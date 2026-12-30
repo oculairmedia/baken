@@ -30,6 +30,7 @@ import androidx.navigation.toRoute
 import ca.oculair.baken.AppLaunchTarget
 import ca.oculair.baken.data.a2ui.A2uiAction
 import ca.oculair.baken.data.chat.runtime.ChatScreenStatus
+import ca.oculair.baken.data.model.backendConnectionStatus
 import ca.oculair.baken.data.model.BackendConnectionStatus
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.repository.api.ISettingsRepository
@@ -259,9 +260,8 @@ internal fun androidPageHost(shell: WorkspaceShell): ShellPageHost {
 /** The backend's state as the shared pages show it: none configured, failed, or there. */
 @Composable
 internal fun rememberAndroidConnection(shell: WorkspaceShell): BackendConnectionStatus {
-    val sessions = shell.drawerModel.sources.sessions
-    val error by sessions.sessionError.collectAsStateWithLifecycle()
-    return shell.roster.status(shell.config, error)
+    val error by shell.drawerModel.sources.sessions.sessionError.collectAsStateWithLifecycle()
+    return backendConnectionStatus(shell.config, error ?: shell.roster?.exceptionOrNull(), shell.roster?.isSuccess == true)
 }
 
 /** Home's connection hero until the backend is there; null once it is. */
@@ -314,3 +314,7 @@ internal fun bindAndroidFocus(
         port.open(agent, conversation)
     }
 }
+internal class AndroidShellExits(
+    val openCanvas: (agentId: String?, conversationId: String?, shareRecipient: String?) -> Unit,
+    val openCanvasById: (canvasId: String) -> Unit,
+    val settings: ca.oculair.baken.ui.screens.config.SettingsDestinations)

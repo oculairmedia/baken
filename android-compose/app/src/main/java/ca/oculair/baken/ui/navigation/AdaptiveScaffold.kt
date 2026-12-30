@@ -1,6 +1,7 @@
 package ca.oculair.baken.ui.navigation
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import ca.oculair.baken.data.session.homeRoster
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -68,11 +69,6 @@ import ca.oculair.baken.ui.shell.workspace.workspaceNavigation
 import ca.oculair.baken.ui.shell.workspace.workspaceNavigationActions
 import ca.oculair.baken.ui.theme.rememberReducedMotionEnabled
 import kotlin.time.Clock
-internal class AndroidShellExits(
-    val openCanvas: (agentId: String?, conversationId: String?, shareRecipient: String?) -> Unit,
-    val openCanvasById: (canvasId: String) -> Unit,
-    val settings: ca.oculair.baken.ui.screens.config.SettingsDestinations,
-)
 internal class WorkspaceShell(
     val config: LettaConfig?,
     val workspace: ShellWorkspaceState,
@@ -83,7 +79,7 @@ internal class WorkspaceShell(
     val exits: AndroidShellExits,
     val chatPanel: MutableState<WorkspaceChatPanel?>,
     val controllers: ShellLibraryControllers,
-    val roster: HomeRoster = HomeRoster.Pending,
+    val roster: Result<Unit>? = null,
 ) {
     val navigator = ShellWorkspaceNavigator(workspace, port)
     val sourceReady = drawerModel.sources.sessions.currentGraph.value.let {
@@ -111,9 +107,10 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     }
     launch.BindFocus(workspace, graph, source) { bindAndroidFocus(workspace, graph, source, port, drawerModel, config, it) }
     val sources = drawerModel.sources
-    val roster by rememberHomeRoster(graph, bound)
     val shell = WorkspaceShell(
-        roster = roster,
+        roster = androidx.compose.runtime.key(graph.id, bound) {
+            if (bound) remember(graph) { graph.homeRoster() }.collectAsStateWithLifecycle(null).value else null
+        },
         config = config, workspace = workspace, port = port, drawerModel = drawerModel,
         layout = rememberShellLayoutController(config, sources.library.settings),
         drawer = remember { ShellWorkspaceDrawer() },

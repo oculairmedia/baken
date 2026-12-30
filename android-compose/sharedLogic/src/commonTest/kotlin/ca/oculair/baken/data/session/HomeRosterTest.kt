@@ -1,4 +1,6 @@
-package ca.oculair.baken.ui.navigation
+package ca.oculair.baken.data.session
+
+import ca.oculair.baken.data.model.backendConnectionStatus
 
 import ca.oculair.baken.data.model.BackendConnectionStatus
 import ca.oculair.baken.data.model.LettaConfig
@@ -6,9 +8,9 @@ import ca.oculair.baken.data.transport.ChannelTransportState
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlin.test.Test
 
 class HomeRosterTest {
     private val configurations = listOf(
@@ -19,14 +21,14 @@ class HomeRosterTest {
     @Test fun emptyRosterIsLoaded() = runTest {
         configurations.forEach { config ->
             val states = homeRoster(flowOf(ChannelTransportState.Idle)) { }.toList()
-            assertTrue(states.last().status(config, null) is BackendConnectionStatus.Connected)
+            assertTrue(backendConnectionStatus(config, states.last()?.exceptionOrNull(), states.last()?.isSuccess == true) is BackendConnectionStatus.Connected)
         }
     }
 
     @Test fun failedReadOffersRetry() = runTest {
         configurations.forEach { config ->
             val states = homeRoster(flowOf(ChannelTransportState.Idle)) { error("offline") }.toList()
-            assertEquals(BackendConnectionStatus.Failed("offline"), states.last().status(config, null))
+            assertEquals(BackendConnectionStatus.Failed("offline"), backendConnectionStatus(config, states.last()?.exceptionOrNull(), states.last()?.isSuccess == true))
         }
     }
 
@@ -37,7 +39,7 @@ class HomeRosterTest {
             val events = flowOf(ChannelTransportState.Idle, ChannelTransportState.Connecting(), ready, ready)
             val states = homeRoster(events) { if (++reads == 1) error("offline") }.toList()
             assertEquals(2, reads)
-            assertTrue(states.last().status(config, null) is BackendConnectionStatus.Connected)
+            assertTrue(backendConnectionStatus(config, states.last()?.exceptionOrNull(), states.last()?.isSuccess == true) is BackendConnectionStatus.Connected)
         }
     }
 }
