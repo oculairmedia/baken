@@ -85,6 +85,10 @@ internal class HolderRecordState(private val closedLimit: Int) {
             recover(marker)
             return recover(row.copy(lost = null, terminal = terminal))
         }
+        return recoverSingle(row)
+    }
+
+    private fun recoverSingle(row: HolderRecordRow): Long {
         if (row.advance) {
             acknowledge(row.key(), row.seq, row.line().size.toLong())
             return 0

@@ -83,8 +83,8 @@ internal class HolderTurns(
         } catch (failure: DeviceJoinWireFailure) {
             if (request.clientMessageId == null) link.close()
             if (failure.oversized || failure.malformed) refused("invalid holder answer") else lost(sending)
-        } catch (failure: Exception) {
-            java.util.logging.Logger.getLogger("HolderTurns").warning("Exchange failed: ${failure.javaClass.simpleName}")
+        } catch (_: Exception) {
+            ca.oculair.baken.util.Telemetry.event("HolderTurns", "exchange.failed", level = ca.oculair.baken.util.Telemetry.Level.WARN)
             if (request.clientMessageId == null) link.close()
             lost(sending)
         }
