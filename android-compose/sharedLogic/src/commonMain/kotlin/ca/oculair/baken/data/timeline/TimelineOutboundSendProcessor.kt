@@ -49,12 +49,26 @@ internal class TimelineOutboundSendProcessor(
 
     private val receipts = MutableStateFlow<Map<String, CompletableDeferred<Unit>>>(emptyMap())
 
-    suspend fun sendTracked(content: String, images: List<MessageContentPart.Image>, receipt: CompletableDeferred<Unit>) {
+    private val admissions = MutableStateFlow<Map<String, () -> Unit>>(emptyMap())
+
+    suspend fun admit(pending: PendingSend) {
+        admissions.value[pending.otid]?.invoke()
+        sendQueue.send(pending)
+    }
+
+    suspend fun sendTracked(
+        content: String,
+        images: List<MessageContentPart.Image>,
+        receipt: CompletableDeferred<Unit>,
+        visible: () -> Unit,
+    ) {
         val otid = newOtid()
+        admissions.update { it + (otid to visible) }
         receipts.update { it + (otid to receipt) }
         val shutdown = sendJob.invokeOnCompletion { receipt.cancel() }
         receipt.invokeOnCompletion {
             shutdown.dispose()
+            admissions.update { it - otid }
             receipts.update { it - otid }
         }
         sendWithOtid(otid, content, images, appendLocal = true)
@@ -95,7 +109,7 @@ internal class TimelineOutboundSendProcessor(
         if (appendLocal) {
             val appendAck = CompletableDeferred<Unit>()
             eventQueue.send(TimelineGatewayEvent.LocalSendAppend(pending, sentAt, appendAck))
-            appendAck.await()
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { appendAck.await() }
         } else {
             // letta-mobile-mxwtn: caller already did the optimistic Local
             // insert synchronously. Still hand the PendingSend to the

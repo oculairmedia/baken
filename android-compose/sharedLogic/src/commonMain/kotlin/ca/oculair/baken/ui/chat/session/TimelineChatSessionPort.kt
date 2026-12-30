@@ -407,7 +407,9 @@ class TimelineChatSessionPort(
         }
         job.invokeOnCompletion { cause ->
             // After local acceptance only the processor knows when the transport has finished.
-            if (cause != null || tracked == null) receipt.complete(Unit)
+            if (tracked == null || cause != null && memory.value.inFlight[id] == ca.oculair.baken.data.chat.runtime.SendPhase.Reserved) {
+                receipt.complete(Unit)
+            }
         }
     }
 
@@ -415,10 +417,11 @@ class TimelineChatSessionPort(
         send: TimelineSend,
         tracked: TimelineSyncLoopSession?,
         receipt: CompletableDeferred<Unit>,
-        delivered: (() -> Unit)?,
+        delivered: () -> Unit,
     ) {
         try {
-            if (tracked != null) tracked.sendTracked(send, receipt) else session.send(send.text, send.attachments)
+            if (tracked != null) return tracked.sendTracked(send, receipt, delivered)
+            session.send(send.text, send.attachments)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -427,7 +430,7 @@ class TimelineChatSessionPort(
             run.update { it.copy(error = message) }
             return
         }
-        delivered?.invoke()
+        delivered()
     }
 
     /** A new run starts clean: no earlier error, and no stop request left over from the last run. */

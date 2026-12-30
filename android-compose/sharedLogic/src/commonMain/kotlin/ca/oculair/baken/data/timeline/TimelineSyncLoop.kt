@@ -750,7 +750,7 @@ class TimelineSyncLoop(
             when (effect) {
                 is TimelineReductionEffect.EmitSyncEvent -> _events.emit(effect.event)
                 is TimelineReductionEffect.Notify -> ingestNotificationDispatcher.dispatch(effect.notification)
-                is TimelineReductionEffect.Send -> outboundSendProcessor.sendQueue.send(effect.pending)
+                is TimelineReductionEffect.Send -> outboundSendProcessor.admit(effect.pending)
                 is TimelineReductionEffect.PersistPendingLocal -> pendingLocalStore.save(
                     PendingLocalRecord(
                         otid = effect.pending.otid,
@@ -1013,7 +1013,8 @@ class TimelineSyncLoop(
         content: String,
         images: List<MessageContentPart.Image>,
         receipt: kotlinx.coroutines.CompletableDeferred<Unit>,
-    ) = outboundSendProcessor.sendTracked(content, images, receipt)
+        visible: () -> Unit,
+    ) = outboundSendProcessor.sendTracked(content, images, receipt, visible)
 
     suspend fun send(content: String, attachments: List<MessageContentPart.Image> = emptyList()): String {
         return outboundSendProcessor.send(content, attachments)

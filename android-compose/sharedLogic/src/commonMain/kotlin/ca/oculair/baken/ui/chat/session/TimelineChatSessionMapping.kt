@@ -213,8 +213,8 @@ class TimelineSyncLoopSession(
 
     override suspend fun hydrate() = loop.hydrate(limit = hydrateLimit)
 
-    internal suspend fun sendTracked(send: TimelineSend, receipt: kotlinx.coroutines.CompletableDeferred<Unit>) =
-        loop.sendTracked(send.text, send.attachments, receipt)
+    internal suspend fun sendTracked(send: TimelineSend, receipt: kotlinx.coroutines.CompletableDeferred<Unit>, visible: () -> Unit) =
+        loop.sendTracked(send.text, send.attachments, receipt, visible)
 
     override suspend fun send(text: String, attachments: List<MessageContentPart.Image>) {
         loop.send(text, attachments)
