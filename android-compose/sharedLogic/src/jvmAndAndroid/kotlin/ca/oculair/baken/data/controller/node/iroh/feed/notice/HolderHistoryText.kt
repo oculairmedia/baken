@@ -1,4 +1,4 @@
-package ca.oculair.baken.data.controller.node.iroh.feed
+package ca.oculair.baken.data.controller.node.iroh.feed.notice
 
 import java.text.MessageFormat
 import java.util.Locale

@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.controller.node.iroh.feed
 
+import ca.oculair.baken.data.controller.node.iroh.feed.notice.HolderHistoryText
+
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RequestId

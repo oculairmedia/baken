@@ -48,9 +48,7 @@ internal suspend fun serveHolderRecords(
     while (true) {
         val text = read() ?: return
         if (text.startsWith("notice\n")) {
-            val fields = text.split('\n')
-            if (fields.size != 3 || !holderWireId.matches(fields[1]) || !Regex("[a-f0-9]{64}").matches(fields[2])) malformedRecords()
-            write(if (sink.notice(AgentId(fields[1]), fields[2], device)) "saved" else "unavailable")
+            write(sink.saveNotice(text, device))
             continue
         }
         val key = decodeRecordKey(text)
@@ -151,4 +149,12 @@ internal fun classifyHolderPlacement(
     claimant != null && claimant != peer -> HolderRecordPlacement.Stale
     claimant == peer && acceptsRecords -> HolderRecordPlacement.Current
     else -> HolderRecordPlacement.Unknown
+}
+
+private fun HolderRecordSink.saveNotice(text: String, device: String): String {
+    val fields = text.split('\n')
+    if (fields.size != 3) malformedRecords()
+    if (!holderWireId.matches(fields[1])) malformedRecords()
+    if (!Regex("[a-f0-9]{64}").matches(fields[2])) malformedRecords()
+    return if (notice(AgentId(fields[1]), fields[2], device)) "saved" else "unavailable"
 }
