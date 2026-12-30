@@ -1,4 +1,5 @@
 """Drive the real composer on a private sway output. Never submit a message."""
+import os
 import subprocess as sp
 import sys
 import time
@@ -10,7 +11,14 @@ from virtual_pointer import Pointer
 def read_screen(out, name):
     shot = sp.check_output(['grim', '-'])
     (out / (name + '.png')).write_bytes(shot)
-    return sp.check_output(['tesseract', 'stdin', 'stdout', '--psm', '11'], input=shot).decode().lower()
+    return read_text(shot)
+
+
+def read_text(shot):
+    """Full-contrast grey first: tesseract loses a bright menu over the darkened page otherwise."""
+    grey = sp.check_output(['convert', 'png:-', '-colorspace', 'Gray', '-auto-level', 'png:-'], input=shot)
+    env = dict(os.environ, OMP_THREAD_LIMIT='1')
+    return sp.check_output(['tesseract', 'stdin', 'stdout', '--psm', '11'], input=grey, env=env, timeout=60).decode().lower()
 
 
 def menu_visible(text):
@@ -65,6 +73,6 @@ def run(out):
 if __name__ == '__main__':
     try:
         sys.exit(run(Path(sys.argv[1])))
-    except (OSError, sp.CalledProcessError) as error:
+    except (OSError, sp.SubprocessError) as error:
         print('environment:', error)
         sys.exit(2)

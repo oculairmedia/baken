@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -8,7 +9,7 @@ from unittest.mock import Mock
 
 from virtual_pointer import receive
 
-from click_menu import verdict
+from click_menu import read_text, verdict
 
 
 class ClickMenuTest(unittest.TestCase):
@@ -35,6 +36,24 @@ class ClickMenuTest(unittest.TestCase):
         self.assertEqual(receive(sock, 8), b'abcdefgh')
         with self.assertRaises(OSError):
             receive(sock, 8)
+
+
+@unittest.skipUnless(shutil.which('tesseract') and shutil.which('convert'), 'needs tesseract and ImageMagick')
+class ReadingTest(unittest.TestCase):
+    """Real pictures of the packaged app from GitHub (run 52738886413), where the plain picture lost the menu."""
+
+    def read(self, name):
+        return read_text(Path(__file__).with_name('screens').joinpath(name + '.png').read_bytes())
+
+    def test_the_menu_is_read_and_its_absence_still_fails(self):
+        before, opened, closed = (self.read(name) for name in ('wide-before', 'wide-menu', 'wide-closed'))
+        self.assertEqual(verdict(before, opened, closed), 'pass')
+        self.assertEqual(verdict(before, before, closed), 'fail: add menu invisible')
+        self.assertTrue(verdict(before, opened, opened).startswith('fail:'))
+
+    def test_the_release_with_the_invisible_menu_fails(self):
+        before, opened, closed = (self.read(name) for name in ('wide-before', 'invisible-menu', 'wide-closed'))
+        self.assertEqual(verdict(before, opened, closed), 'fail: add menu invisible')
 
 
 class LauncherTest(unittest.TestCase):
