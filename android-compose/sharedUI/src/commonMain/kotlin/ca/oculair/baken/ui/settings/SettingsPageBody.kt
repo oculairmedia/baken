@@ -270,7 +270,7 @@ internal class StandardSectionInputs(
             actions = services.backend,
             presentation = state.connectionContext.presentation,
         )
-        services.pairing??.let { pairing ->
+        services.pairing?.let { pairing ->
             val overlays = LocalOverlayHost.current
             // The section tags itself by its key; the page's Pairing tag and anchor sit on this wrapper.
             Box(Modifier.testTag(SettingsPageTags.PAIRING).anchoredTo(anchor, state.section == ShellSettingsSection.Pairing)) {
