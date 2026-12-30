@@ -116,6 +116,8 @@ private fun Modifier.reopensOnPress(focused: () -> Boolean, open: () -> Unit): M
 
 private val BarSpacing = ChatBarSpacing(
     line = LettaDimens.Space.sm,
+    // The first line's own leading already sets the text as far from the top as the controls are from the bottom.
+    above = 0.dp,
     besideText = LettaDimens.Space.sm,
     start = textStart(),
     padding = TouchComposerDimens.barPadding,
