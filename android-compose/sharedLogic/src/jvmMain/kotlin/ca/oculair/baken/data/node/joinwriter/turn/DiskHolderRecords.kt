@@ -62,7 +62,7 @@ internal class DiskHolderRecords(
         if (turn !in state.open) begin(key, turn)
         val row = HolderRecordRow.delta(key, turn, state.next, json)
         storage.persist(row)
-        return state.add(row).also { changed() }
+        return state.add(row).also { revision.value++ }
     }
 
     @Synchronized
@@ -75,12 +75,12 @@ internal class DiskHolderRecords(
             storage.persist(row, -room)
         } catch (failure: java.io.IOException) {
             interrupted.getOrPut(key) { mutableSetOf() }.add(turn)
-            changed()
+            revision.value++
             throw failure
         }
         reserved -= room
         state.open.remove(turn)
-        return state.add(row).also { changed() }
+        return state.add(row).also { revision.value++ }
     }
 
     @Synchronized
@@ -102,12 +102,12 @@ internal class DiskHolderRecords(
             storage.compact(key, seq)
             state.acknowledge(key, seq, 0)
             states.values.forEach { it.resetGarbage() }
-            changed()
+            revision.value++
             return
         }
         state.acknowledge(key, seq, bytes)
         if (states.values.sumOf { it.garbageBytes } > size / 2) storage.compact()
-        changed()
+        revision.value++
     }
 
     @Synchronized
@@ -146,10 +146,9 @@ internal class DiskHolderRecords(
         storage.compact(replacements = key to replacements)
         state.records.replaceAll { replacements[it.seq] ?: it }
         replacements.values.forEach { if (it.turn in state.closed) state.closed[it.turn] = it }
-        changed()
+        revision.value++
     }
 
-    private fun changed() { revision.value++ }
 
     @Synchronized
     private fun commitProgress(agent: AgentId): CommitProgress {

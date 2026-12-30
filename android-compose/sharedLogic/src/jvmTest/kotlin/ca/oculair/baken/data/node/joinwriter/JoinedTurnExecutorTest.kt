@@ -90,7 +90,8 @@ internal class JoinedTurnExecutorTest : JoinedTurnFixture() {
                 throw java.io.IOException("close failed")
             }, journal)
             ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnExecutor({ admission }, {}).execute(request) {}
-            assertEquals(HolderTurnFrame.Failed(request.id, "holder history unavailable"), journal.replay(request.id, request.createdAtMillis))
+            val expected = HolderTurnFrame.Failed(request.id, "holder history unavailable")
+            assertEquals(expected, journal.replay(request.id, request.createdAtMillis))
         } finally {
             dir.toFile().deleteRecursively()
         }

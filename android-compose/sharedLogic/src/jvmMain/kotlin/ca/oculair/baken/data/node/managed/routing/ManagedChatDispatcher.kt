@@ -40,8 +40,9 @@ internal class ManagedChatDispatcher(
         previous?.takeUnless { it.replayable }?.let { return it.ack.await() }
         val agent = AgentId(input.runtime.agentId)
         val target = resolver.resolve(agent)
-        if (previous != null && previous.target != target) return previous.ack.await()
-        if (target !is HolderRoute.Remote) return rejected(if (target == HolderRoute.Here) "moving; not sent" else target.reason())
+        if (target !is HolderRoute.Remote || previous?.target?.let { it != target } == true) {
+            return previous?.ack?.await() ?: rejected(if (target == HolderRoute.Here) "moving; not sent" else target.reason())
+        }
         val request = input.holderRequest(target) ?: return rejected("not supported yet")
         return once(request.id, target) { ack ->
             val refusal = dispatch(
