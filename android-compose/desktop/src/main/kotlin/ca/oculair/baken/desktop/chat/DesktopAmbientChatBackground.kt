@@ -1,7 +1,6 @@
 package ca.oculair.baken.desktop.chat
 
 import ca.oculair.baken.util.attr
-import ca.oculair.baken.ui.theme.LocalDecorationActive
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseInOutCubic
@@ -217,8 +216,6 @@ internal fun DesktopAmbientChatBackground(
 }
 
 private const val AMBIENT_TELEMETRY_TAG = "DesktopAmbient"
-@Composable private fun glowMotionAllowed(visible: Boolean) =
-    visible && LocalDecorationActive.current && !ca.oculair.baken.ui.theme.LocalReducedMotion.current
 private const val HiddenAlpha = 0.001f
 private const val IdentityBlend = 0.35f
 private val TwoPi = (2 * PI).toFloat()
