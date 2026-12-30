@@ -18,6 +18,6 @@ fun rememberReducedMotionEnabled(): Boolean = LocalReducedMotion.current
 /** Hosts with native window focus supply visibility and activation of the owning window, not keyboard focus. */
 val LocalDecorationActive: ProvidableCompositionLocal<Boolean> = androidx.compose.runtime.compositionLocalOf { true }
 
-/** Whether decoration may move here: its window is in use and motion is not reduced. */
+/** Whether decoration may move here: it is [shown], its window is in use and motion is not reduced. */
 @Composable
-fun decorationMoves(): Boolean = LocalDecorationActive.current && !LocalReducedMotion.current
+fun decorationMoves(shown: Boolean = true): Boolean = shown && LocalDecorationActive.current && !LocalReducedMotion.current

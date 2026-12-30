@@ -114,7 +114,7 @@ internal fun DesktopAmbientChatBackground(
 
     var phase by remember { mutableFloatStateOf(0f) }
     val visible = tint.alpha > HiddenAlpha
-    if (visible && decorationMoves()) {
+    if (decorationMoves(shown = visible)) {
         LaunchedEffect(Unit) {
             var last = 0L
             while (true) {
