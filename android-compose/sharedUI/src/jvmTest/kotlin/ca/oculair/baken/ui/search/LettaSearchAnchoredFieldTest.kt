@@ -71,7 +71,9 @@ class LettaSearchAnchoredFieldTest {
                             onRowSelected = {},
                         ),
                         modifier = Modifier.width(FIELD_WIDTH),
-                        config = LettaSearchConfig(placeholder = PLACEHOLDER, autoFocus = false, toggle = toggle, showResults = showResults),
+                        config = LettaSearchConfig(
+                            placeholder = PLACEHOLDER, autoFocus = false, toggle = toggle, showResults = showResults,
+                        ),
                     )
                 }
             }

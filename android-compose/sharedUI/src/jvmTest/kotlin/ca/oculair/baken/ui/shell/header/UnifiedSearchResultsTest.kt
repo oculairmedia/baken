@@ -97,9 +97,8 @@ class UnifiedSearchResultsTest {
         var clicked = false
         setContent {
             slot = rememberShellSearchSlot(null, ShellSearchContext(), catalog.value) { opened += it.id }
-            val current = rememberUnifiedSearch(UnifiedSearchQuery(slot.query), catalog.value)
             SideEffect {
-                if (catalog.value !== large && !clicked && current.sections.isNotEmpty()) {
+                if (catalog.value !== large && !clicked) {
                     clicked = true
                     slot.onRowSelected(slot.sections.first().rows[1])
                 }

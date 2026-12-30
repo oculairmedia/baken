@@ -183,9 +183,7 @@ private fun AnchoredSearchPane(
         testTag = SearchPanelTestTag,
     ) {
         LettaSearchScaffold(
-            query = source.query,
-            onQueryChange = source.onQueryChange,
-            sections = source.sections,
+            source = source,
             onRowSelected = { row -> source.select(row, onClose) },
             modifier = placement.contentModifier(),
             fieldModifier = Modifier.onPreviewKeyEvent { event ->
