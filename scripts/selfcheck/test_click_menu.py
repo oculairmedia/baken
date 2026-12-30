@@ -64,3 +64,35 @@ class LauncherTest(unittest.TestCase):
     def test_living_app_keeps_the_verdict(self):
         for verdict_code in (0, 1, 2):
             self.assertEqual(self.launch('exec sleep 30', verdict_code).returncode, verdict_code)
+
+
+class PackageTest(unittest.TestCase):
+    """The step around the launcher, with the folder names the packager really uses."""
+
+    def click(self, folder, count=1, verdict_code=0):
+        script = Path(__file__).parents[1] / 'desktop' / 'click-package.sh'
+        with tempfile.TemporaryDirectory() as tmp:
+            packages = Path(tmp, 'main', folder)
+            packages.mkdir(parents=True)
+            Path(tmp, 'main', 'graalvm-app').mkdir(exist_ok=True)
+            for index in range(count):
+                Path(packages, f'baken-{index}.AppImage').write_text('#!/bin/bash\nmkdir squashfs-root && touch squashfs-root/AppRun\n')
+            stub = Path(tmp, 'dbus-run-session')
+            stub.write_text(f'#!/bin/bash\ntest -e "$4" || exit 9\necho clicked\nexit {verdict_code}\n')
+            stub.chmod(0o755)
+            env = dict(os.environ, PATH=tmp + ':' + os.environ['PATH'])
+            result = subprocess.run(['bash', str(script), tmp + '/main', tmp + '/out'], env=env, capture_output=True, text=True, timeout=30)
+            return result.returncode, Path(tmp, 'out', 'verdict.txt').read_text()
+
+    def test_the_packagers_folder_name(self):
+        self.assertEqual(self.click('graalvm-AppImage'), (0, 'clicked\n'))
+
+    def test_the_verdict_is_passed_on(self):
+        for verdict_code in (1, 2):
+            self.assertEqual(self.click('graalvm-AppImage', verdict_code=verdict_code)[0], verdict_code)
+
+    def test_no_or_several_packages_fail_with_a_reason(self):
+        for count in (0, 2):
+            code, verdict_text = self.click('graalvm-AppImage', count)
+            self.assertEqual(code, 1)
+            self.assertIn(f'found {count}', verdict_text)
