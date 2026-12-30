@@ -206,7 +206,7 @@ class ChatSessionReducerTest {
     }
 
     @Test
-    fun selectingRemoteConversationClearsComposerAndStartsHydrateGeneration() {
+    fun switchAwayAndBackKeepsText() {
         val state = ChatSessionState(
             conversations = listOf(conversation("a"), conversation("b", unreadCount = 3)),
             selectedConversationId = "a",
@@ -226,6 +226,27 @@ class ChatSessionReducerTest {
         assertEquals(SnapshotAvailability.None, selected.snapshotAvailability)
         assertEquals(RemoteSyncState.Refreshing, selected.remoteSyncState)
         assertEquals(10, selected.selectionGeneration)
+        assertEquals("draft", ChatSessionReducer.selectConversation(selected, "a").composer.text)
+    }
+
+    @Test
+    fun failedSendNeverOverwritesNewerText() {
+        val state = ChatSessionState(composer = ChatComposerState(text = "new"))
+        val failed = ChatSessionReducer.sendFailed(state, "old", emptyList(), "error")
+        assertEquals("new", failed.composer.text)
+    }
+
+    @Test
+    fun attachmentsStayWithTheirChat() {
+        val image = MessageContentPart.Image(base64 = "AAAA", mediaType = "image/png")
+        val state = ChatSessionState(
+            conversations = listOf(conversation("a"), conversation("b")),
+            selectedConversationId = "a",
+            composer = ChatComposerState(pendingImageAttachments = listOf(image)),
+        )
+        val other = ChatSessionReducer.selectConversation(state, "b")
+        assertTrue(other.composer.pendingImageAttachments.isEmpty())
+        assertEquals(state.composer, ChatSessionReducer.selectConversation(other, "a").composer)
     }
 
     @Test
