@@ -40,7 +40,7 @@ import ca.oculair.baken.ui.chat.session.TimelineChatSession
 import ca.oculair.baken.ui.chat.session.TimelineChatSessionOptions
 import ca.oculair.baken.ui.chat.session.TimelineChatSessionPort
 import ca.oculair.baken.ui.chat.session.TimelineChatTarget
-import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.theme.TouchComposerDimens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -138,8 +138,8 @@ class ReattachedTurnStopUiTest {
         val stop = onNodeWithTag(ComposerTestTags.STOP).getUnclippedBoundsInRoot()
         assertTrue(stop.left >= frame.left - TOLERANCE && stop.right <= frame.right + TOLERANCE, "stop $stop leaves $frame at $width")
         assertTrue(stop.top >= frame.top - TOLERANCE && stop.bottom <= frame.bottom + TOLERANCE, "stop $stop leaves $frame at $width")
-        assertEquals(LettaDimens.Control.actionButton.value, (stop.right - stop.left).value, TOLERANCE.value, "stop width at $width")
-        assertEquals(LettaDimens.Control.actionButton.value, (stop.bottom - stop.top).value, TOLERANCE.value, "stop height at $width")
+        assertEquals(TouchComposerDimens.attachButton.value, (stop.right - stop.left).value, TOLERANCE.value, "stop width at $width")
+        assertEquals(TouchComposerDimens.attachButton.value, (stop.bottom - stop.top).value, TOLERANCE.value, "stop height at $width")
     }
 
     /**

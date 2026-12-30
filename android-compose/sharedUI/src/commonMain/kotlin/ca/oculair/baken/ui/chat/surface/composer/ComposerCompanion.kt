@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
-import ca.oculair.baken.ui.chat.surface.touchStyle
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -58,7 +57,7 @@ internal fun ComposerCompanionRow(model: ComposerModel, content: @Composable () 
     val agentId = model.uiState.agentId
     // One structure whether or not the companion sits here: the minimised dock turns it off and
     // restoring turns it back on, and [content] (the prompt field) must stay the same instance.
-    val available = !touchStyle() && !model.surface.sendOnly && LocalComposerCompanion.current &&
+    val available = !mobileBar() && !model.surface.sendOnly && LocalComposerCompanion.current &&
         agentId != null && mascotAvailable(agentId)
     val present = available && LocalMascotTransport.current.activeStage(agentId!!) == MascotStage.COMPOSER_COMPANION
     val animatedSlot by animateDpAsState(

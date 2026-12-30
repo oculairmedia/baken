@@ -76,7 +76,7 @@ internal fun TouchVoiceStrip(
         keyboard?.hide()
     }
     Column(
-        Modifier.fillMaxWidth().padding(vertical = LettaDimens.Space.xs).testTag(VoiceModeTags.CARD).semantics {
+        Modifier.fillMaxWidth().padding(LettaDimens.Space.sm, LettaDimens.Space.xs).testTag(VoiceModeTags.CARD).semantics {
             voiceOutlineRole = voiceGlowRole(state)
         },
     ) {

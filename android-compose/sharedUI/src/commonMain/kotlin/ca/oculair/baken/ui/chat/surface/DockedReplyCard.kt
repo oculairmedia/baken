@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface
 
+import ca.oculair.baken.ui.chat.surface.composer.reportsReaderScroll
 import androidx.compose.runtime.DisposableEffect
 import ca.oculair.baken.ui.chat.surface.composer.LocalComposerFocusHandoff
 import androidx.compose.foundation.layout.Arrangement
@@ -110,6 +111,7 @@ internal fun DockedReplyCard(params: DockedReplyParams, modifier: Modifier = Mod
         reverseLayout = true,
         overscrollEffect = overscroll,
         modifier = modifier
+            .reportsReaderScroll()
             .clipToBounds()
             .timelineFadingEdges(fades)
             .testTag(DOCKED_REPLY_TAG),

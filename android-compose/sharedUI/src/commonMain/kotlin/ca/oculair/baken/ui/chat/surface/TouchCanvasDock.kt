@@ -47,16 +47,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -75,16 +74,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.isSpecified
 import ca.oculair.baken.data.chat.stop.ChatStop
-import ca.oculair.baken.ui.chat.surface.composer.actionseat.ActionSeat
-import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.X
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.chat_surface_collapsed_reply
 import ca.oculair.baken.sharedui.resources.chat_surface_collapsed_reply_unnamed
@@ -94,13 +90,16 @@ import ca.oculair.baken.sharedui.resources.chat_surface_head
 import ca.oculair.baken.sharedui.resources.chat_surface_head_agent
 import ca.oculair.baken.sharedui.resources.composer_stopping
 import ca.oculair.baken.ui.chat.ChatColumnMaxWidth
+import ca.oculair.baken.ui.chat.surface.composer.CompanionSeatAnchor
+import ca.oculair.baken.ui.chat.surface.composer.LocalCompanionSeatAnchors
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.ActionSeat
+import ca.oculair.baken.ui.components.foundation.LettaClickTarget
+import ca.oculair.baken.ui.components.foundation.lettaClickable
 import ca.oculair.baken.ui.components.gesture.SwipeAwayExit
 import ca.oculair.baken.ui.components.gesture.SwipeAwayRelease
 import ca.oculair.baken.ui.components.gesture.SwipeAwaySpec
 import ca.oculair.baken.ui.components.gesture.SwipeAwayThreshold
 import ca.oculair.baken.ui.components.gesture.swipeAway
-import ca.oculair.baken.ui.chat.surface.composer.CompanionSeatAnchor
-import ca.oculair.baken.ui.chat.surface.composer.LocalCompanionSeatAnchors
 import ca.oculair.baken.ui.mascot.AgentAvatar
 import ca.oculair.baken.ui.mascot.mascotAvailable
 import ca.oculair.baken.ui.theme.ChatHeadDimens
@@ -111,11 +110,12 @@ import ca.oculair.baken.ui.theme.LettaMotionTokens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.TouchComposerDimens
 import ca.oculair.baken.ui.theme.headAnchoredShape
+import ca.oculair.baken.ui.theme.shape.barCorners
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.X
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
-import ca.oculair.baken.ui.components.foundation.LettaClickTarget
-import ca.oculair.baken.ui.components.foundation.lettaClickable
 
 /*
  * letta-mobile-bglj6.1.9: the Touch canvas mode. No panel: a flush chat bar pinned to the bottom of
@@ -190,9 +190,9 @@ internal fun TouchDockLayer(
                     if (f <= 0f) return@drawBehind
                     val top = (size.height - bar.heightPx) * (1f - f)
                     // The bar's rounded top, squaring off as it reaches the page's top edge.
-                    val corner = CornerRadius(TouchComposerDimens.restingCorner.toPx() * (1f - f))
-                    val surface = RoundRect(Rect(0f, top, size.width, size.height), topLeft = corner, topRight = corner)
-                    drawPath(Path().apply { addRoundRect(surface) }, lerp(from, to, f))
+                    val corner = TouchComposerDimens.corner.toPx() * (1f - f)
+                    val surface = barCorners(Size(size.width, size.height - top), corner, foot = 0f)
+                    translate(top = top) { drawPath(Path().apply { addRoundRect(surface) }, lerp(from, to, f)) }
                 },
             )
         }

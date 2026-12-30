@@ -488,6 +488,10 @@ Touch text-selection and menu-density adaptation. Provide toolbar/quote-sink bin
 Material theme construction, semantic colors, dimensions, motion and accessibility policy. Desktop and the web wrap their window in HostAppearanceTheme, which draws the host's theme mode (SYSTEM follows the OS) and colour preset through SharedMaterialTheme; the colour presets and their accent contrast boost live here for every client. Integrate through SharedMaterialTheme and accessibility preference/policy locals; platform preference observation belongs to actuals and domain behavior must not depend on color or motion tokens. The package also holds the design-system primitives built only from these tokens (section label and header, the pill family, spinner and busy bar), so every page reaches them through the theme import it already has instead of a new, cyclic edge to ui.components.
 
 
+# Package ca.oculair.baken.ui.theme.shape
+
+The one corner geometry: squircles, the corner of something nested in a rounded surface, and how far content stays from a curve. A surface with a large corner and what sits inside it take their corners and distances from here instead of from fixed numbers.
+
 # Package ca.oculair.baken.ui.theme.tokens
 
 Leaf design values shared by low-level components and the broader dimension facade. [LettaRowDimens] holds the spacing, icon size and muted opacity that LettaDimens also exposes, so a component can use them without depending on the whole theme package. The space, control, stroke and alpha scales (LettaSpaceTokens, LettaControlTokens, LettaStrokeTokens, LettaAlphaTokens), the CustomColors roles and the reduced-motion preference (LocalLettaReducedMotion) live here for the same reason: ui.components.foundation reads them without importing ui.theme. Named shapes (LettaShapes), text styles (LettaTextStyles), component sizes (LettaComponentDimens) and the panel and status tones (LettaPanelTone, LettaStatusTone) are the names call sites use instead of a literal shape, a typography override or a hand-picked colour.

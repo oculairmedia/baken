@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -361,6 +362,11 @@ internal fun DockedChatPanel(
         val fraction = morph.fraction
         val wrapHeight = layers.wrapHeight
         val opennessValue: () -> Float = remember(openness) { { openness.value } }
+        val anchors = LocalAnchors.current
+        DisposableEffect(anchors, opennessValue) {
+            anchors?.panel = opennessValue
+            onDispose { anchors?.panel = { 1f } }
+        }
         Box(
             Modifier
                 .layout { measurable, constraints ->

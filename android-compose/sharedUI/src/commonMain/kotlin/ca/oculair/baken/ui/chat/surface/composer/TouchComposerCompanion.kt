@@ -103,7 +103,7 @@ internal fun companionIndicatorShowing(uiState: ChatUiState): Boolean {
     val agentId = uiState.agentId
     if (agentId == null || !mascotAvailable(agentId)) {
         // The Touch composer's mascot-less thinking token says it instead (ComposerThinkingStatus).
-        return touchStyle() && companionWorking(uiState, presence = null)
+        return mobileBar() && companionWorking(uiState, presence = null)
     }
     return companionWorking(uiState, LocalMascotRegistry.current.presence[agentId])
 }

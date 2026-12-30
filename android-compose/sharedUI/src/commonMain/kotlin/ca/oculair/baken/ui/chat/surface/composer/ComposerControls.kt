@@ -1,26 +1,21 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
-import androidx.compose.animation.animateColorAsState
-import ca.oculair.baken.ui.chat.surface.composer.actionseat.LocalActionSeatGuard
-import ca.oculair.baken.ui.chat.surface.composer.actionseat.SeatDraft
-import ca.oculair.baken.ui.chat.surface.composer.actionseat.TrackStopOffer
-import ca.oculair.baken.ui.theme.LocalReducedMotion
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.core.snap
-import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,24 +35,29 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.ArrowUp
-import com.composables.icons.lucide.Lucide
-import com.composables.icons.lucide.Minimize2
-import com.composables.icons.lucide.Square
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.chat_surface_show_canvas
 import ca.oculair.baken.sharedui.resources.composer_send
 import ca.oculair.baken.sharedui.resources.composer_stop
 import ca.oculair.baken.sharedui.resources.composer_stopping
 import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
-import ca.oculair.baken.ui.haptics.LettaHapticCue
-import ca.oculair.baken.ui.haptics.LocalHaptics
-import ca.oculair.baken.ui.context.ModelPickerHost
-import ca.oculair.baken.ui.theme.LettaDimens
-import ca.oculair.baken.ui.theme.LettaMotionTokens
-import org.jetbrains.compose.resources.stringResource
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.LocalActionSeatGuard
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.SeatDraft
+import ca.oculair.baken.ui.chat.surface.composer.actionseat.TrackStopOffer
 import ca.oculair.baken.ui.components.foundation.LettaClickTarget
 import ca.oculair.baken.ui.components.foundation.lettaClickable
+import ca.oculair.baken.ui.context.ModelPickerHost
+import ca.oculair.baken.ui.haptics.LettaHapticCue
+import ca.oculair.baken.ui.haptics.LocalHaptics
+import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.theme.LettaMotionTokens
+import ca.oculair.baken.ui.theme.LocalReducedMotion
+import ca.oculair.baken.ui.theme.TouchComposerDimens
+import com.composables.icons.lucide.ArrowUp
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Minimize2
+import com.composables.icons.lucide.Square
+import org.jetbrains.compose.resources.stringResource
 
 @Composable
 internal fun ComposerModelPickerHost(model: ComposerModel) {
@@ -79,15 +79,15 @@ internal fun ComposerIconButton(
 ) {
     Box(
         modifier = modifier
-            .size(LettaDimens.Control.iconButton)
-            .clip(CircleShape)
+            .size(TouchComposerDimens.attachButton)
+            .clip(TouchComposerDimens.controlShape)
             .lettaClickable(role = Role.Button, onClickLabel = contentDescription, target = LettaClickTarget.Inline, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
-            modifier = Modifier.size(LettaDimens.Control.icon),
+            modifier = Modifier.size(TouchComposerDimens.attachIcon),
             // onSurface, not onSurfaceVariant: this is an action, and on the composer's own
             // container the muted role sank into it.
             tint = MaterialTheme.colorScheme.onSurface,
@@ -126,7 +126,7 @@ internal fun ComposerShowCanvasButton(onShowCanvas: () -> Unit) {
 internal fun ComposerActionButton(
     model: ComposerModel,
     modifier: Modifier = Modifier,
-    seat: Dp = LettaDimens.Control.actionButton,
+    seat: Dp = TouchComposerDimens.attachButton,
     leadingGap: Dp = 0.dp,
 ) {
     val stops = model.decisions.action != ComposerAction.Send
@@ -159,13 +159,13 @@ private fun ComposerActionSurface(model: ComposerModel, stops: Boolean) {
         onClick = rememberActionPress(model, stops),
         enabled = enabled && model.decisions.action != ComposerAction.Stopping,
         modifier = Modifier
-            .size(LettaDimens.Control.actionButton)
+            .size(TouchComposerDimens.attachButton)
             .testTag(if (stops) ComposerTestTags.STOP else ComposerTestTags.SEND)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
             },
-        shape = CircleShape,
+        shape = TouchComposerDimens.controlShape,
         color = colors.first,
         contentColor = colors.second,
     ) {
@@ -212,7 +212,7 @@ private fun ComposerActionIcon(stops: Boolean, stopping: Boolean) {
     Icon(
         imageVector = if (stops) Lucide.Square else Lucide.ArrowUp,
         contentDescription = actionDescription(stops, stopping),
-        modifier = Modifier.size(if (stops) LettaDimens.Control.iconSm else LettaDimens.Control.icon),
+        modifier = Modifier.size(if (stops) LettaDimens.Control.iconSm else TouchComposerDimens.attachIcon),
     )
 }
 
