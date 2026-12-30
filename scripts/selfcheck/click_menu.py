@@ -1,0 +1,66 @@
+"""Drive the real composer on a private sway output. Never submit a message."""
+import subprocess as sp
+import sys
+import time
+from pathlib import Path
+
+from virtual_pointer import Pointer
+
+
+def read_screen(out, name):
+    shot = out / (name + '.png')
+    sp.run(['grim', str(shot)], check=True)
+    return sp.check_output(['tesseract', str(shot), 'stdout', '--psm', '11'], text=True).lower()
+
+
+def verdict(before, opened, closed):
+    if 'message' not in before or 'attach image' in before:
+        return 'environment: composer not established'
+    if 'attach image' not in opened or 'open canvas' not in opened:
+        return 'fail: add menu invisible'
+    if 'attach image' in closed or 'message' not in closed:
+        return 'fail: scrim click did not restore composer'
+    return 'pass'
+
+
+def run(out):
+    pointer = Pointer()
+
+    def click(x, y):
+        pointer.click(x, y)
+        time.sleep(1.2)
+
+    time.sleep(5)
+    click(701, 340)
+    click(750, 360)
+    time.sleep(4)
+    click(30, 966)
+    click(565, 510)
+    click(1100, 510)
+    sp.run(['wtype', 'Fixture'], check=True)
+    click(1380, 175)
+    time.sleep(5)
+    click(860, 560)
+    click(400, 123)
+    results = []
+    for name, x in [('wide', 557), ('narrow', 131)]:
+        if name == 'narrow':
+            sp.run(['swaymsg', 'output HEADLESS-1 mode 1068x1776 scale 1.78'], check=True)
+            time.sleep(2)
+        before = read_screen(out, name + '-before')
+        click(x, 944)
+        opened = read_screen(out, name + '-menu')
+        click(700, 160)
+        time.sleep(1)
+        result = verdict(before, opened, read_screen(out, name + '-closed'))
+        print(name, result, flush=True)
+        results.append(result)
+    return 1 if any(r.startswith('fail') for r in results) else 2 if 'pass' not in results or len(set(results)) > 1 else 0
+
+
+if __name__ == '__main__':
+    try:
+        sys.exit(run(Path(sys.argv[1])))
+    except (OSError, sp.CalledProcessError) as error:
+        print('environment:', error)
+        sys.exit(2)
