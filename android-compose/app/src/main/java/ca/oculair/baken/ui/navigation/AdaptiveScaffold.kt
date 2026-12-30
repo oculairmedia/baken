@@ -83,6 +83,7 @@ internal class WorkspaceShell(
     val exits: AndroidShellExits,
     val chatPanel: MutableState<WorkspaceChatPanel?>,
     val controllers: ShellLibraryControllers,
+    val roster: HomeRoster = HomeRoster.Pending,
 ) {
     val navigator = ShellWorkspaceNavigator(workspace, port)
     val sourceReady = drawerModel.sources.sessions.currentGraph.value.let {
@@ -110,7 +111,15 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     }
     launch.BindFocus(workspace, graph, source) { bindAndroidFocus(workspace, graph, source, port, drawerModel, config, it) }
     val sources = drawerModel.sources
+    val roster by androidx.compose.runtime.key(graph.id, bound) {
+        androidx.compose.runtime.produceState<HomeRoster>(HomeRoster.Pending) {
+            if (bound) {
+                homeRoster(graph.channelTransport.state, graph.agentRepository::refreshAgents).collect { value = it }
+            }
+        }
+    }
     val shell = WorkspaceShell(
+        roster = roster,
         config = config, workspace = workspace, port = port, drawerModel = drawerModel,
         layout = rememberShellLayoutController(config, sources.library.settings),
         drawer = remember { ShellWorkspaceDrawer() },
@@ -123,7 +132,7 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     }
     if (!shell.sourceReady) return AndroidShellPage(shell, androidx.compose.ui.Modifier)
     LaunchedEffect(agents) { workspace.rosterChanged(agents.map { it.id }) }
-    LaunchedEffect(graph.id) { drawerModel.refresh(workspace.focusedAgentId, roster = true) }
+    LaunchedEffect(graph.id) { drawerModel.refresh(workspace.focusedAgentId) }
     LaunchedEffect(shell.drawer.open, workspace.focusedAgentId) { if (shell.drawer.open) drawerModel.refresh(workspace.focusedAgentId) }
     AndroidShellLaunchEffect(shell, launch)
     ShellHomeBackendFleetEffect(shell.controllers.home, fleet, agents)

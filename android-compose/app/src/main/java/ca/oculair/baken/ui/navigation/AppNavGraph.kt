@@ -32,7 +32,6 @@ import ca.oculair.baken.data.a2ui.A2uiAction
 import ca.oculair.baken.data.chat.runtime.ChatScreenStatus
 import ca.oculair.baken.data.model.BackendConnectionStatus
 import ca.oculair.baken.data.model.LettaConfig
-import ca.oculair.baken.data.model.backendConnectionStatus
 import ca.oculair.baken.data.repository.api.ISettingsRepository
 import ca.oculair.baken.data.shell.ShellDestination
 import ca.oculair.baken.di.pluginViewsOf
@@ -262,8 +261,7 @@ internal fun androidPageHost(shell: WorkspaceShell): ShellPageHost {
 internal fun rememberAndroidConnection(shell: WorkspaceShell): BackendConnectionStatus {
     val sessions = shell.drawerModel.sources.sessions
     val error by sessions.sessionError.collectAsStateWithLifecycle()
-    val agents by shell.drawerModel.agents.collectAsStateWithLifecycle()
-    return backendConnectionStatus(shell.config, error, agentsLoaded = agents.isNotEmpty())
+    return shell.roster.status(shell.config, error)
 }
 
 /** Home's connection hero until the backend is there; null once it is. */
