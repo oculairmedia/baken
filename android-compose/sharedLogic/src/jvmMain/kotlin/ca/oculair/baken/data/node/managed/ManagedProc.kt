@@ -40,8 +40,8 @@ internal object ManagedProc {
     }
 
     private fun scopeBlocker(entry: Path, scope: String, family: Set<Long>): String? {
-        val pid = entry.fileName.toString().toLongOrNull() ?: return null
-        if (pid in family) return null
+        val pid = entry.fileName.toString().toLongOrNull()
+        if (pid == null || pid in family) return null
         val member = stat(entry)?.takeIf { it.live } ?: return null
         val group = cgroup(entry) ?: return stat(entry)?.takeIf { it.live }?.let { "unknown cgroup: ${it.description}" }
         return member.description.takeIf { group == scope || group.startsWith("$scope/") }
