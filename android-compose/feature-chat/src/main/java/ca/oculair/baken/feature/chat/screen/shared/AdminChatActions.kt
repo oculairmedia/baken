@@ -6,6 +6,7 @@ import ca.oculair.baken.data.model.UiMessage
 import ca.oculair.baken.feature.chat.coordination.ChatComposerEffect
 import ca.oculair.baken.feature.chat.coordination.ChatConversationBranching
 import ca.oculair.baken.feature.chat.screen.AdminChatViewModel
+import ca.oculair.baken.ui.chat.render.AppContextSend
 import ca.oculair.baken.ui.chat.session.A2uiSnackbarId
 import ca.oculair.baken.ui.chat.session.A2uiSurfaceId
 import ca.oculair.baken.ui.chat.session.ChatApprovalAnswer
@@ -39,9 +40,12 @@ internal class AdminChatActions(
     // Composer
     override fun updateComposerText(text: String) = forward(viewModel.handleComposerTextChanged(text))
 
-    override fun send() {
+    override fun send(appContext: String): Boolean {
         val text = viewModel.composerState.value.inputText
-        if (!runBranchCommand(text)) forward(viewModel.submitComposer(text))
+        if (runBranchCommand(text)) return false
+        var accepted = false
+        forward(viewModel.submitComposer(text, AppContextSend(appContext) { accepted = true }))
+        return accepted
     }
 
     /**

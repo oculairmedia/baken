@@ -14,6 +14,8 @@ import kotlinx.collections.immutable.persistentMapOf
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.collections.immutable.toPersistentSet
 
+internal fun stripEnvelopeRemindersForApp(text: String): String = text.stripEnvelopeReminders()
+
 internal fun String.stripEnvelopeReminders(): String {
     return this.replace(Regex("<system-reminder>[\\s\\S]*?</system-reminder>\\s*"), "")
                .replace(Regex("<skill-reminder>[\\s\\S]*?</skill-reminder>\\s*"), "")
