@@ -122,9 +122,25 @@ class ConversationManagement(
     )
 
     /** A conversation's newest messages, newest first, for the unified search's message index. */
-    val messageReader = ConversationMessageReader { conversationId, limit ->
-        val gateway = host.gateway.takeUnless { host.isClosed } ?: error("Message search unavailable")
-        gateway.listConversationMessages(ConversationId(conversationId), limit = limit, after = null, order = NEWEST_FIRST)
+    val messageReader: ConversationMessageReader
+        get() {
+            val gateway = host.gateway.takeUnless { host.isClosed }
+            val generation = (host as? SessionConversationHost<*>)?.undo?.backendGeneration
+            val cached = readerBinding
+            if (cached != null && cached.gateway === gateway && cached.generation == generation) return cached
+            return ReaderBinding(gateway, generation).also { readerBinding = it }
+        }
+
+    private var readerBinding: ReaderBinding? = null
+
+    private inner class ReaderBinding(val gateway: ChatGateway?, val generation: Long?) : ConversationMessageReader {
+        override suspend fun recentMessages(conversationId: String, limit: Int): List<ca.oculair.baken.data.model.LettaMessage> {
+            check(gateway != null && messageReader === this) { "Message search unavailable" }
+            val id = ConversationId(conversationId)
+            val messages = gateway.listConversationMessages(id, limit = limit, after = null, order = NEWEST_FIRST)
+            check(messageReader === this) { "Message source changed" }
+            return messages
+        }
     }
 
     /** The pinned conversation ids; lists show them first. */

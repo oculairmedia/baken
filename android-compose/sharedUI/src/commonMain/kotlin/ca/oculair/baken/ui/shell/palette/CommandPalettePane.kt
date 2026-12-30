@@ -161,11 +161,11 @@ internal fun CommandPalettePane(sources: UnifiedSearchSources, onOpen: (UnifiedS
         pane = PickerPane(testTag = CommandPaletteTags.PANE),
         slots = PickerSlots(
             leading = { PaletteRowLeading(it.value) },
-            header = {
-                LettaSearchChipRows(chips)
+            header = { LettaSearchChipRows(chips) },
+            footer = {
                 if (results.sections.isNotEmpty()) results.status?.let { PaletteSearching(it) }
+                if (pointer) PaletteKeys()
             },
-            footer = if (pointer) ({ PaletteKeys() }) else null,
         ),
     )
 }

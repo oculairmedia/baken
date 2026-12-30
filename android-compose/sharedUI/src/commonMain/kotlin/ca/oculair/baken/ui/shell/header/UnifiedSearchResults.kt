@@ -56,8 +56,7 @@ internal fun rememberUnifiedSearch(query: UnifiedSearchQuery, sources: UnifiedSe
         delay(MESSAGE_SEARCH_DEBOUNCE_MILLIS)
         answer = readMessages(source, asked)
     }
-    var metadata by remember(query, sources) { mutableStateOf<List<LettaSearchSection>?>(null) }
-    LaunchedEffect(query, sources) { metadata = UnifiedShellSearch.metadata(query, sources) }
+    val metadata = rememberMetadata(query, sources)
     val sections = remember(metadata, answer, sources, query) {
         val messages = query.copy(scopeId = UnifiedSearchKind.Messages.id)
         val rows = metadata ?: return@remember emptyList()
@@ -70,6 +69,15 @@ internal fun rememberUnifiedSearch(query: UnifiedSearchQuery, sources: UnifiedSe
         searchStatus(incomplete, asked != null, source, answer)
     }
     return UnifiedSearchResults(sections, pending, status)
+}
+
+@Composable
+private fun rememberMetadata(query: UnifiedSearchQuery, sources: UnifiedSearchSources): List<LettaSearchSection>? {
+    // Keep the initial picker populated on its first layout, as before.
+    if (query.text.isBlank()) return remember(query, sources) { UnifiedShellSearch.sections(query, sources) }
+    var rows by remember(query, sources) { mutableStateOf<List<LettaSearchSection>?>(null) }
+    LaunchedEffect(query, sources) { rows = UnifiedShellSearch.metadata(query, sources) }
+    return rows
 }
 
 @Composable
