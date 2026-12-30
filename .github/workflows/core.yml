@@ -105,7 +105,7 @@ jobs:
             host=true
           elif grep -Eq '^android-compose/iroh-wrapper-cli/((build|core-library)\.gradle\.kts$|src/(main|test)/kotlin/ca/oculair/baken/cli/commands/(runtime/|AppServerServeIrohCommand\.kt$))' <<<"$changed"; then
             host=true
-          elif grep -Eq '^android-compose/sharedLogic/(build\.gradle\.kts$|src/(commonMain|jvmMain|jvmAndAndroid|jvmTest)/kotlin/ca/oculair/baken/data/node/(core|managed)/|src/jvmAndAndroid/kotlin/ca/oculair/baken/data/controller/node/iroh/Iroh(NodeIdentity|SecretKeyStore)\.kt$)|^android-compose/gradle/libs\.versions\.toml$' <<<"$changed"; then
+          elif grep -Eq '^android-compose/sharedLogic/(build\.gradle\.kts$|src/(commonMain|jvmMain|jvmAndAndroid|jvmTest)/kotlin/ca/oculair/baken/data/(node/(core|managed|joinwriter|carrier)|controller/node/iroh)/)|^android-compose/gradle/libs\.versions\.toml$' <<<"$changed"; then
             host=true
           fi
           printf 'rust=%s\nhost=%s\n' "$rust" "$host" >> "$GITHUB_OUTPUT"
