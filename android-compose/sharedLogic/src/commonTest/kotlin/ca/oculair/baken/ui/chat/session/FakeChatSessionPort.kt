@@ -32,11 +32,12 @@ internal class FakeChatSessionPort : ChatSessionPort {
     override val actions: ChatActions = object : ChatActions {
         override fun updateComposerText(text: String) = composerState.update { it.copy(text = text) }
 
-        override fun send() {
+        override fun send(appContext: String): Boolean {
             val draft = composerState.value
-            if (!draft.hasPayload) return
+            if (!draft.hasPayload) return false
             sent += draft.text
             composerState.update { it.copy(text = "", attachments = persistentListOf()) }
+            return true
         }
 
         override fun sendText(text: String) {

@@ -65,11 +65,12 @@ private val PromptBarCapabilities = ChatSurfaceCapabilities(
 private fun promptBarActions(read: () -> String, write: (String) -> Unit, submit: (String) -> Unit): ChatActions = object : ChatActions {
     override fun updateComposerText(text: String) = write(text)
 
-    override fun send() {
+    override fun send(appContext: String): Boolean {
         val text = read().trim()
-        if (text.isEmpty()) return
+        if (text.isEmpty()) return false
         write("")
         submit(text)
+        return true
     }
 
     override fun sendText(text: String) {

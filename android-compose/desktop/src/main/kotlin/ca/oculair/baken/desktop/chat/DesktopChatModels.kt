@@ -201,7 +201,7 @@ fun DesktopChatSurfaceState.sendLocalMessage(draft: ChatComposerSendDraft): Desk
     val localMessage = UiMessage(
         id = "desktop-local-${conversationId}-${currentMessages.size + 1}",
         role = "user",
-        content = text,
+        content = ca.oculair.baken.ui.chat.render.visibleAppPrompt(text),
         timestamp = "2026-06-07T16:${(currentMessages.size + 10).toString().padStart(2, '0')}:00Z",
         isPending = true,
         attachments = attachments.map { it.toUiMediaAttachment() },

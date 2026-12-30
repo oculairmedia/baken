@@ -44,7 +44,7 @@ class PluginHostRuntimeTest {
 
     private suspend fun PluginHostRuntime.running() {
         installed()
-        assertIs<PluginHostResult.Done>(consent(PluginId(ID), canvasOnly, emptySet()))
+        assertIs<PluginHostResult.Done>(consent(PluginId(ID), canvasOnly, emptySet(), reviewed(PluginId(ID))))
         assertIs<PluginHostResult.Done>(enable(PluginId(ID)))
     }
 
@@ -77,7 +77,7 @@ class PluginHostRuntimeTest {
         runtime.installed()
         val refused = assertIs<PluginHostResult.Refused>(runtime.enable(PluginId(ID)))
         assertEquals(canvasOnly, refused.consentDiff?.addedCapabilities)
-        assertIs<PluginHostResult.Refused>(runtime.consent(PluginId(ID), emptySet(), emptySet()))
+        assertIs<PluginHostResult.Refused>(runtime.consent(PluginId(ID), emptySet(), emptySet(), runtime.reviewed(PluginId(ID))))
         assertIs<PluginHostResult.Refused>(runtime.enable(PluginId(ID)))
         assertNull(runtime.health().single().driver)
         assertTrue(runtime.toolSource.tools.value.isEmpty())
@@ -119,7 +119,8 @@ class PluginHostRuntimeTest {
     fun anUpdateAddingACapabilityNeedsConsentAgain() = withHost { fixture, runtime ->
         runtime.running()
         val oldPid = runtime.pid()
-        val update = assertNotNull(assertIs<PluginHostResult.Done>(runtime.install(pkg("1.1.0", listOf("canvas:place", "assets:write")))).plugin)
+        val installed = runtime.install(pkg("1.1.0", listOf("canvas:place", "assets:write")))
+        val update = assertNotNull(assertIs<PluginHostResult.Done>(installed).plugin)
         assertEquals("1.1.0", update.version)
         assertEquals(PluginState.Installed, update.state)
         assertFalse(update.consented)
@@ -128,7 +129,9 @@ class PluginHostRuntimeTest {
         assertTrue(Files.isRegularFile(fixture.pluginsDir.resolve(ID).resolve("1.1.0").resolve("run.sh")))
         val refused = assertIs<PluginHostResult.Refused>(runtime.enable(PluginId(ID)))
         assertEquals(setOf(PluginCapability.ASSETS_WRITE), refused.consentDiff?.addedCapabilities)
-        assertIs<PluginHostResult.Done>(runtime.consent(PluginId(ID), canvasOnly + PluginCapability.ASSETS_WRITE, emptySet()))
+        assertIs<PluginHostResult.Done>(
+            runtime.consent(PluginId(ID), canvasOnly + PluginCapability.ASSETS_WRITE, emptySet(), runtime.reviewed(PluginId(ID))),
+        )
         assertIs<PluginHostResult.Done>(runtime.enable(PluginId(ID)))
         assertEquals(ExternalToolResult.Success("ran plot"), runtime.callTool())
     }
@@ -165,4 +168,6 @@ class PluginHostRuntimeTest {
         assertEquals(PluginState.Installed, runtime.health().single().state)
         assertTrue(runtime.toolSource.tools.value.isEmpty())
     }
+
+    private fun PluginHostRuntime.reviewed(id: PluginId) = requireNotNull(state.value[id]).packageSha256
 }
