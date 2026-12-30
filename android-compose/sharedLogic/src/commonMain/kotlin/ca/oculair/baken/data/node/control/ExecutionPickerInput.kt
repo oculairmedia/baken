@@ -20,6 +20,7 @@ import ca.oculair.baken.data.node.placement.AgentPlacement
  *   and no move is offered. A core that keeps no placement is [placement] null with this false.
  * @property executionUnavailable whether an authenticated remote host answered `node.info` without an execution-core
  *   binding. This is a known unavailable capability, not a failed placement read, so it offers no retry or targets.
+ * @property returnUnavailable read-only reason why the current holder cannot return the agent.
  * @property canRunNextTurn whether the host bound a way to run one turn on a node that does not hold the agent.
  *   No such seam exists yet (see [ExecutionBlock.TURN_ROUTING_MISSING]), so hosts pass false.
  */
@@ -32,6 +33,7 @@ data class ExecutionPickerInput(
     val canRunNextTurn: Boolean = false,
     val placementUnknown: Boolean = false,
     val executionUnavailable: Boolean = false,
+    val returnUnavailable: String? = null,
 )
 
 /**
@@ -49,7 +51,8 @@ fun ExecutionPickerInput.toState(failure: ExecutionBlock? = null, refusals: Move
     val evaluation = Evaluation(this, roster, refusals)
     return ExecutionPickerState(
         agent, loading = false, moving = evaluation.moving, targets = evaluation.targets(), failure = failure,
-        placementUnknown = placementUnknown, executionUnavailable = executionUnavailable, refusal = refusals.last?.let(::refusalText),
+        placementUnknown = placementUnknown, executionUnavailable = executionUnavailable,
+        refusal = refusals.last?.let(::refusalText) ?: returnUnavailable,
     )
 }
 

@@ -44,14 +44,27 @@ internal object FeedLogCodec {
         put(HEAD_FIELD, headSeq.value)
     }.toString()
 
-    fun entry(entry: FeedEntry): String = buildJsonObject {
+    private fun snapshotHeader(log: FeedLog): String {
+        val header = FeedLineParser.parseObject(header(log.key, log.baseSeq, log.headSeq))!!
+        return buildJsonObject {
+            header.forEach { (key, value) -> put(key, value) }
+            if (log.holderMarks.isNotEmpty()) put("holder_marks", buildJsonObject {
+                log.holderMarks.forEach { (key, value) -> put(key, value) }
+            })
+            if (log.holderTurns.isNotEmpty()) put("holder_open", buildJsonObject {
+                log.holderTurns.forEach { put(it.value, true) }
+            })
+        }.toString()
+    }
+
+    fun entry(entry: FeedEntry, supersedes: FeedSeq? = entry.supersedes): String = buildJsonObject {
         put(EPOCH_FIELD, entry.epoch.value)
         put(SEQ_FIELD, entry.seq.value)
         put(KIND_FIELD, entry.kind)
         put(TURN_FIELD, entry.turn.value)
         entry.payload?.let { put(PAYLOAD_FIELD, it) }
         entry.pointer?.let { put(POINTER_FIELD, it) }
-        entry.supersedes?.let { put(SUPERSEDES_FIELD, it.value) }
+        supersedes?.let { put(SUPERSEDES_FIELD, it.value) }
     }.toString()
 
     fun missedFlag(turn: JournalTurn): String = flag(FLAG_MISSED, turn)
@@ -71,10 +84,9 @@ internal object FeedLogCodec {
 
     /** What a rewritten file holds: the header, the live entries, then the flags of the turns that still have entries. */
     fun snapshot(log: FeedLog): String = buildString {
-        append(header(log.key, log.baseSeq, log.headSeq)).append('\n')
+        append(snapshotHeader(log)).append('\n')
         log.entries.forEach { entry ->
-            entry.supersedes = null
-            append(entry(entry)).append('\n')
+            append(entry(entry, supersedes = null)).append('\n')
         }
         val kept = log.entries.mapTo(HashSet()) { it.turn }
         log.turns.filterKeys { it in kept }.forEach { (turn, state) ->

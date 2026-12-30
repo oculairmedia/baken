@@ -97,7 +97,28 @@ internal class PairedHost private constructor(
         return result
     }
 
+    suspend fun returnOffer(agent: AgentId, epoch: ControlEpoch): MoveTargetsResponse? {
+        if (FETCH !in handle.serverCapabilities.orEmpty()) return null
+        val result = read<MoveTargetsResponse>(FETCH, Json.encodeToString(ReturnRequest(agent.value, epoch, null)))
+        check(result.epoch == epoch && result.targets.single().nodeId == core.hex)
+        return result
+    }
+
+    private suspend fun bringHere(agent: AgentId, offer: MoveTargetsResponse) {
+        check(FETCH in handle.serverCapabilities.orEmpty())
+        check(placement(agent).redirectedEpoch(agent) == offer.epoch)
+        val request = Json.encodeToString(ReturnRequest(agent.value, offer.epoch, offer.heads))
+        val opened = read<MoveTargetsResponse>(FETCH, request).epoch
+        check(opened.claimant == core.hex && opened.n > offer.epoch.n)
+        val confirmed = kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+            while (!placement(agent).confirmsHolder(agent, opened)) kotlinx.coroutines.delay(100L)
+            true
+        }
+        if (confirmed != true) throw MoveRefusedException("unknown")
+    }
+
     suspend fun move(agent: AgentId, target: CoreNodeId, offer: MoveTargetsResponse) {
+        if (target == core) return bringHere(agent, offer)
         check(placement(agent).confirmsHolder(agent, offer.epoch))
         val current = targets(agent, offer.epoch)
         check(current.heads == offer.heads)
@@ -116,6 +137,7 @@ internal class PairedHost private constructor(
     }
 
     companion object {
+        private const val FETCH = "node.agent.fetch"
         private val ID = Regex("[0-9a-f]{64}")
         private val verifier = NodeCoreBindingVerifier(IrohEd25519Verifier)
 
@@ -153,8 +175,16 @@ internal class PairedHost private constructor(
             check(session.isCurrent())
             val reply = handle.adminRpc(method, "", body)
             check(session.isCurrent())
+            if (method == FETCH && !reply.success) throw MoveRefusedException(reply.error ?: "unknown")
             check(reply.requestId.isNotBlank() && reply.success && reply.error == null)
             return checkNotNull(reply.result)
         }
     }
 }
+
+@kotlinx.serialization.Serializable
+private data class ReturnRequest(
+    @kotlinx.serialization.SerialName("agent_id") val agentId: String,
+    val epoch: ControlEpoch,
+    val heads: List<String>?,
+)

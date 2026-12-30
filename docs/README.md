@@ -418,6 +418,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [node.agent.adopt v1](reference/contracts/node.agent.adopt/control-v1.md)
 
+### reference/contracts/node.agent.fetch
+
+- [node.agent.fetch v1](reference/contracts/node.agent.fetch/control-v1.md)
+
 ### reference/contracts/node.agent.move
 
 - [node.agent.move v1](reference/contracts/node.agent.move/control-v1.md)

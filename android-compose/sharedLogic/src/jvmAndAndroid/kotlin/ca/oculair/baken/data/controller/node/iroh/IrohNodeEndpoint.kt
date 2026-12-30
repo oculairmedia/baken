@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycleTurn
+import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.data.transport.identity.TransportPeerId
 
 import ca.oculair.baken.data.model.AgentId
@@ -490,9 +492,23 @@ class IrohNodeEndpoint(
      * Creates this endpoint generation's [NodeTurnHost] and starts its relay of the turns the App Server starts by
      * itself, so they reach the feed and the conversation's viewers like a client's turn.
      */
+    internal var remoteInput: RemoteInputDispatcher? = null
+
+    /** Installed by the feed journal before the endpoint starts. */
+    internal var openHolders: (AppServerRuntimeScope) -> List<HolderLifecycleTurn> = { emptyList() }
+
+    /** Reads committed close state only. */
+    internal var holderEnd: ((AppServerRuntimeScope, String) -> Boolean?)? = null
+
+    internal fun holderChanged(key: AppServerRuntimeScope) {
+        val endOf = holderEnd ?: return
+        turnHost?.let { host -> host.scope.launch { host.lifecycle.holderChanged(key, endOf) } }
+    }
 
     internal fun startTurnHost(controller: AppServerController): NodeTurnHost {
-        val host = NodeTurnHost.childOf(scope, turnJournal, placementRefusal)
+        val host = NodeTurnHost.childOf(scope, turnJournal, placementRefusal, openHolders)
+        host.remoteInput = remoteInput
+        host.holderEnd = holderEnd
         turnHost = host
         servingController = controller
         host.lifecycle.owner = { adminRpcRouter.recordedOwnerOf(it) }
