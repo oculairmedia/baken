@@ -39,9 +39,8 @@ import kotlin.math.ln
 import kotlin.math.sqrt
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 internal val LocalWheel = staticCompositionLocalOf<WheelBurst?> { null }
 
@@ -147,8 +146,10 @@ private class WheelTarget(
 
     suspend fun move(wheel: WheelBurst, step: Float) = kotlinx.coroutines.coroutineScope {
         val owner = wheel.version
-        val lifted = wheel.lifted
-        val quiet = async(start = CoroutineStart.UNDISPATCHED) { withTimeoutOrNull(wheel.config.quiet) { lifted.await() } }
+        val quiet = launch(start = CoroutineStart.UNDISPATCHED) { delay(wheel.config.quiet) }
+        // Lifted fingers end the wait at once; without that signal it runs out as before.
+        val lift = wheel.lifted.invokeOnCompletion { quiet.cancel() }
+        quiet.invokeOnCompletion { lift.dispose() }
         val motion = CoastMotion(wheel.config)
         state.scroll(MutatePriority.UserInput) {
             if (owner != wheel.version) return@scroll
@@ -166,9 +167,9 @@ private class WheelTarget(
                         wheel.frame(time)
                     }
                 }
-                quiet.await()
+                quiet.join()
                 frames.cancel()
-            } else quiet.await()
+            } else quiet.join()
         }
         if (owner == wheel.version) state.scroll {
             var now = withFrameNanos { it }
