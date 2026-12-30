@@ -19,6 +19,7 @@ import ca.oculair.baken.data.search.MessageSearchSource
 import ca.oculair.baken.ui.search.LettaSearchSection
 import org.jetbrains.compose.resources.stringResource
 import ca.oculair.baken.sharedui.resources.Res
+import ca.oculair.baken.sharedui.resources.search_catalog_pending
 import ca.oculair.baken.sharedui.resources.search_pending
 import ca.oculair.baken.sharedui.resources.search_partial
 import ca.oculair.baken.sharedui.resources.search_offline
@@ -55,13 +56,19 @@ internal fun rememberUnifiedSearch(query: UnifiedSearchQuery, sources: UnifiedSe
         delay(MESSAGE_SEARCH_DEBOUNCE_MILLIS)
         answer = readMessages(source, asked)
     }
-    val metadata = remember(query, sources) { UnifiedShellSearch.sections(query, sources) }
+    var metadata by remember(query, sources) { mutableStateOf<List<LettaSearchSection>?>(null) }
+    LaunchedEffect(query, sources) { metadata = UnifiedShellSearch.metadata(query, sources) }
     val sections = remember(metadata, answer, sources, query) {
         val messages = query.copy(scopeId = UnifiedSearchKind.Messages.id)
-        metadata + UnifiedShellSearch.sections(messages, sources, answer?.hits.orEmpty())
+        val rows = metadata ?: return@remember emptyList()
+        rows + UnifiedShellSearch.sections(messages, sources, answer?.hits.orEmpty())
     }
     val pending = asked != null && source != null && answer == null
-    val status = searchStatus(incomplete, asked != null, source, answer)
+    val status = if (metadata == null && query.text.isNotBlank()) {
+        stringResource(Res.string.search_catalog_pending)
+    } else {
+        searchStatus(incomplete, asked != null, source, answer)
+    }
     return UnifiedSearchResults(sections, pending, status)
 }
 

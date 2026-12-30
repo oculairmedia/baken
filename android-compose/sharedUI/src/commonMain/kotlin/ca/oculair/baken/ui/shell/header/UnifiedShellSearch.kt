@@ -13,6 +13,7 @@ import ca.oculair.baken.data.search.MessageSearchSource
 import ca.oculair.baken.data.search.TextMatch
 import ca.oculair.baken.data.search.rankCatalog
 import ca.oculair.baken.ui.icons.LettaIcons
+import kotlinx.coroutines.yield
 import ca.oculair.baken.ui.search.LettaSearchLeading
 import ca.oculair.baken.ui.search.LettaSearchRow
 import ca.oculair.baken.ui.search.LettaSearchScope
@@ -162,11 +163,27 @@ object UnifiedShellSearch {
         sources: UnifiedSearchSources,
         messages: List<MessageSearchHit> = emptyList(),
         limitPerSection: Int = DEFAULT_LIMIT,
+    ): List<LettaSearchSection> = collectSections(query, SearchedSources(sources, messages), limitPerSection) {}
+
+    internal suspend fun metadata(query: UnifiedSearchQuery, sources: UnifiedSearchSources): List<LettaSearchSection> {
+        var visited = 0
+        return collectSections(query, SearchedSources(sources, emptyList()), DEFAULT_LIMIT) {
+            if (++visited % YIELD_INTERVAL == 0) yield()
+        }
+    }
+
+    private const val YIELD_INTERVAL = 128
+
+    private inline fun collectSections(
+        query: UnifiedSearchQuery,
+        searched: SearchedSources,
+        limit: Int,
+        checkpoint: () -> Unit,
     ): List<LettaSearchSection> {
-        val search = SectionSearch(query, SearchedSources(sources, messages), limitPerSection)
+        val search = SectionSearch(query, searched, limit)
         return query.surface.kinds
             .filter(query::includes)
-            .map { kind -> LettaSearchSection(kind.label, search.rows(kind)) }
+            .map { kind -> LettaSearchSection(kind.label, search.rows(kind, checkpoint)) }
             .filter { it.rows.isNotEmpty() }
     }
 
@@ -187,22 +204,25 @@ object UnifiedShellSearch {
         private val scopedAgentId = sources.agentId.takeIf { asked.filterToAgent }
         private val agentNames: Map<String, String> by lazy { sources.agents.associate { it.id.value to it.name } }
 
-        fun rows(kind: UnifiedSearchKind): List<LettaSearchRow> = when (kind) {
-            UnifiedSearchKind.Conversations -> conversations()
+        inline fun rows(kind: UnifiedSearchKind, checkpoint: () -> Unit): List<LettaSearchRow> = when (kind) {
+            UnifiedSearchKind.Conversations -> conversations(checkpoint)
             UnifiedSearchKind.Messages -> messages()
-            UnifiedSearchKind.Agents -> agents()
-            UnifiedSearchKind.Canvases -> canvases()
-            UnifiedSearchKind.Destinations -> destinations()
-            UnifiedSearchKind.Settings -> settings()
+            UnifiedSearchKind.Agents -> agents(checkpoint)
+            UnifiedSearchKind.Canvases -> canvases(checkpoint)
+            UnifiedSearchKind.Destinations -> destinations(checkpoint)
+            UnifiedSearchKind.Settings -> settings(checkpoint)
         }
 
         /** The items "Filter to this agent" keeps: all of them, or those [owner] says the focused agent owns. */
         private fun <T> List<T>.inScope(owner: (T) -> String?): List<T> =
             if (scopedAgentId == null) this else filter { owner(it) == scopedAgentId }
 
-        private fun conversations(): List<LettaSearchRow> = sources.conversations
+        private inline fun conversations(checkpoint: () -> Unit): List<LettaSearchRow> = sources.conversations
             .inScope { it.agentId }
-            .filter { TextMatch.matches(query, it.displayTitle(), agentNameOf(it)) }
+            .filter {
+                checkpoint()
+                TextMatch.matches(query, it.displayTitle(), agentNameOf(it))
+            }
             .sortedByDescending { conversationRecency(it.updatedAtLabel) }
             .rankCatalog(query, limit) { it.displayTitle() }
             .map { conversation ->
@@ -236,8 +256,11 @@ object UnifiedShellSearch {
                 }
         }
 
-        private fun agents(): List<LettaSearchRow> = sources.agents
-            .filter { TextMatch.matches(query, it.name, it.description, it.model) }
+        private inline fun agents(checkpoint: () -> Unit): List<LettaSearchRow> = sources.agents
+            .filter {
+                checkpoint()
+                TextMatch.matches(query, it.name, it.description, it.model)
+            }
             .rankCatalog(query, limit) { it.name }
             .map { agent ->
                 LettaSearchRow(
@@ -249,9 +272,12 @@ object UnifiedShellSearch {
             }
 
         /** A canvas no agent owns is everyone's: the agent filter keeps it. */
-        private fun canvases(): List<LettaSearchRow> = sources.canvases
+        private inline fun canvases(checkpoint: () -> Unit): List<LettaSearchRow> = sources.canvases
             .inScope { it.agentId ?: scopedAgentId }
-            .filter { TextMatch.matches(query, it.title) }
+            .filter {
+                checkpoint()
+                TextMatch.matches(query, it.title)
+            }
             .sortedByDescending { it.updatedAtEpochMs }
             .rankCatalog(query, limit) { it.title }
             .map { canvas ->
@@ -263,17 +289,26 @@ object UnifiedShellSearch {
                 )
             }
 
-        private fun destinations(): List<LettaSearchRow> = sources.destinations
-            .filter { TextMatch.matches(query, it.label) }
+        private inline fun destinations(checkpoint: () -> Unit): List<LettaSearchRow> = sources.destinations
+            .filter {
+                checkpoint()
+                TextMatch.matches(query, it.label)
+            }
             .rankCatalog(query, limit) { it.label }
-            .map { LettaSearchRow(id = rowId(UnifiedSearchKind.Destinations, it.id), label = it.label, leading = LettaSearchLeading.Icon(LettaIcons.ArrowForward)) }
+            .map {
+                val id = rowId(UnifiedSearchKind.Destinations, it.id)
+                LettaSearchRow(id = id, label = it.label, leading = LettaSearchLeading.Icon(LettaIcons.ArrowForward))
+            }
 
         /**
          * The Settings options the host catalogs, matched like every other kind (label, helper and
          * section); a row opens its group, its own title riding the row id only to keep rows apart.
          */
-        private fun settings(): List<LettaSearchRow> = sources.settings
-            .filter { TextMatch.matches(query, it.title, it.helper, it.section) }
+        private inline fun settings(checkpoint: () -> Unit): List<LettaSearchRow> = sources.settings
+            .filter {
+                checkpoint()
+                TextMatch.matches(query, it.title, it.helper, it.section)
+            }
             .rankCatalog(query, limit) { it.title }
             .map { option ->
                 LettaSearchRow(
