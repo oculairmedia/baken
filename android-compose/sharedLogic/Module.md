@@ -1603,3 +1603,4 @@ Orders host connection generations and rejects stale lifecycle frames after a di
 # Package ca.oculair.baken.data.controller.node.iroh.feed.notice
 
 Localized text for retained holder history and move failures.
+The server writes a notice into the normal conversation feed after the holder archives refused history. The holder reports when storage or connectivity prevents a safe move.
