@@ -438,6 +438,7 @@ private fun WideBody(frame: WorkspaceFrame, inspectors: InspectorHost) {
 @Composable
 private fun CompactBody(frame: WorkspaceFrame, inspectors: InspectorHost, floating: FloatingChrome?) {
     val drawer = frame.drawer
+    val slots = frame.host.slots
     // Keep the host as the sole owner. Only a gesture or scrim request may change it from here;
     // a delayed observation of an animation target must not reopen the drawer after a pick.
     val drawerState = remember(drawer) {
