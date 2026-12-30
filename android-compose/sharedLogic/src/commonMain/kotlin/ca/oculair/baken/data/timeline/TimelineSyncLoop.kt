@@ -422,7 +422,8 @@ class TimelineSyncLoop(
         // Reason precedence for telemetry: explicit gates first, planner verdict last.
         val reason: SnapshotPlanningFallback? = when {
             checkpointDue -> SnapshotPlanningFallback.CHECKPOINT_DUE
-            result is TimelineIncrementalSnapshotPlanner.Result.Planned && !storeSupportsIncremental -> SnapshotPlanningFallback.STORE_UNSUPPORTED
+            result is TimelineIncrementalSnapshotPlanner.Result.Planned && !storeSupportsIncremental ->
+                SnapshotPlanningFallback.STORE_UNSUPPORTED
             result is TimelineIncrementalSnapshotPlanner.Result.FullScan -> result.reason
             else -> null
         }
@@ -1064,7 +1065,11 @@ class TimelineSyncLoop(
         stateTransitionHandler.markOptimisticLocalFailedSync(otid)
     }
 
-    suspend fun appendExternalTransportLocal(content: String, otid: String, attachments: List<MessageContentPart.Image> = emptyList()): String {
+    suspend fun appendExternalTransportLocal(
+        content: String,
+        otid: String,
+        attachments: List<MessageContentPart.Image> = emptyList(),
+    ): String {
         return externalTransportAppender.appendExternalTransportLocal(
             TimelineExternalAppendRequest(content, TimelineExternalOtid(otid), attachments),
         )
