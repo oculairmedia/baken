@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -25,7 +26,6 @@ import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.horizontalScroll as foundationHorizontal
 import androidx.compose.foundation.verticalScroll as foundationVertical
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -96,21 +96,25 @@ internal fun Modifier.wheelTarget(
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                if (event.type != PointerEventType.Scroll || !wheel.active) continue
-                val change = event.changes.firstOrNull() ?: continue
-                val delta = change.scrollDelta
-                if (change.isConsumed || horizontal != (abs(delta.x) > abs(delta.y))) continue
-                // DesktopScrollable.LinuxGnomeConfig scales fractional units by sqrt(viewport).
-                val pixels = if (horizontal) delta.x * sqrt(size.width.toFloat()) else delta.y * sqrt(size.height.toFloat())
-                val step = if (reverse) -pixels else pixels
-                if (state.dispatchRawDelta(step) == 0f) continue
+                val change = event.changes.firstOrNull()
+                val step = if (event.type == PointerEventType.Scroll && wheel.active && change != null) {
+                    change.wheelStep(horizontal, if (horizontal) size.width else size.height)
+                } else 0f
+                if (step == 0f || change == null || state.dispatchRawDelta(if (reverse) -step else step) == 0f) continue
                 change.consume()
                 wheel.measure(step)
                 val ticket = wheel.version
-                scope.launch(start = CoroutineStart.UNDISPATCHED) { wheel.coast(ticket, state, step) }
+                scope.launch(start = CoroutineStart.UNDISPATCHED) { wheel.coast(ticket, state, if (reverse) -step else step) }
             }
         }
     }
+}
+
+// DesktopScrollable.LinuxGnomeConfig scales fractional units by sqrt(viewport).
+private fun PointerInputChange.wheelStep(horizontal: Boolean, extent: Int): Float {
+    val delta = scrollDelta
+    if (isConsumed || horizontal != (abs(delta.x) > abs(delta.y))) return 0f
+    return (if (horizontal) delta.x else delta.y) * sqrt(extent.toFloat())
 }
 
 private suspend fun WheelBurst.coast(owner: Long, state: ScrollableState, direction: Float) {
