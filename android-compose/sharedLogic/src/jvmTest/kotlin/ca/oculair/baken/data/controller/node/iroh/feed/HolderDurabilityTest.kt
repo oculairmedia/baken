@@ -4,6 +4,7 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.node.carrier.turn.HolderRecordKey
+import ca.oculair.baken.data.node.carrier.turn.RecordRefusal
 import ca.oculair.baken.data.node.core.CoreNodeId
 import ca.oculair.baken.data.node.joinwriter.turn.DiskHolderRecords
 import ca.oculair.baken.data.node.managed.routing.DispatchLedger
@@ -20,6 +21,45 @@ class HolderDurabilityTest : FeedJournalTestBase() {
     private val key = HolderRecordKey(AgentId("agent"), ConversationId("chat"), 1u)
     private val id = RequestId("message")
     private val target = HolderRoute.Remote("shell", 1u, CoreNodeId("ab".repeat(32)))
+
+    @Test fun replaySeeds() {
+        for (seed in 0 until 200) {
+            try {
+                exercise(seed)
+            } catch (failure: Throwable) {
+                throw AssertionError("seed=$seed", failure)
+            }
+        }
+    }
+
+    private fun exercise(seed: Int) {
+        val random = kotlin.random.Random(seed)
+        val root = directory()
+        val path = root.resolve("records")
+        val source = DiskHolderRecords(path)
+        val original = source.append(key, id, "payload")
+        source.close(key, id, false)
+        val reason = RecordRefusal.entries[seed % RecordRefusal.entries.size]
+        val ledger = DispatchLedger(root)
+        ledger.pin(id, target, 10)
+        if (random.nextBoolean()) blocked(path, 1) { source.acknowledged(key, 1) }
+        if (reason == RecordRefusal.BAD_DELTA) source.quarantine(key, 1)
+        else repeat(3) { DiskHolderRecords(path).retryOrRefuse(key) }
+        val recovered = DiskHolderRecords(path)
+        recovered.pendingKeys()
+        val archived = recovered.archive.list().flatMap { recovered.archive.read(it) }
+        assertTrue(archived.any { it.record() == original })
+        val restarted = DispatchLedger(root)
+        assertEquals(target, restarted.pending(id)?.target())
+        restarted.expire(86_400_010L)
+        assertTrue(DispatchLedger(root).isSpent(id))
+        if (random.nextBoolean()) {
+            assertTrue(recovered.checkpointFailure(key.agent).isNotBlank())
+        } else {
+            recovered.confirmed(key, 2)
+            assertTrue(DiskHolderRecords(path).pendingKeys().isEmpty())
+        }
+    }
 
     @Test fun unavailableDestinationsNeverAuthorizeLoss() {
         for (attempts in listOf(1, 5)) {
