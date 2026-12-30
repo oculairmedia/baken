@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -184,6 +185,7 @@ private fun TouchCommandChips(
 ) {
     if (commands.isEmpty()) return
     LazyRow(
+        flingBehavior = rememberListFling(),
         modifier = Modifier.fillMaxWidth().testTag(ComposerTestTags.COMMAND_SUGGESTIONS),
         horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
         contentPadding = PaddingValues(vertical = LettaDimens.Space.xs),

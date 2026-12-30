@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.shell.workspace
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,7 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import ca.oculair.baken.ui.scroll.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -257,7 +258,8 @@ private class NoteActions(val open: (SharedNote) -> Unit, val more: () -> Unit)
 private fun NoteRows(notes: List<SharedNote>, more: MoreNotes?, enabled: Boolean, capped: Boolean, actions: NoteActions) {
     val untitled = stringResource(Res.string.shared_notes_untitled)
     LazyColumn(
-        Modifier.fillMaxSize().padding(horizontal = LettaDimens.Space.sm).testTag(ShellDocumentTags.LIST),
+        flingBehavior = rememberListFling(),
+        modifier = Modifier.fillMaxSize().padding(horizontal = LettaDimens.Space.sm).testTag(ShellDocumentTags.LIST),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.hair),
     ) {
         // Only while the host has more to check: an empty listing with nothing more is the empty state.

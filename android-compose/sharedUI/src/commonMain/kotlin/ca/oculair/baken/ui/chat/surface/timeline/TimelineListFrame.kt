@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface.timeline
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import ca.oculair.baken.avatar.core.gaze.AttentionKey
 import ca.oculair.baken.avatar.core.gaze.AttentionKind
 import androidx.compose.foundation.layout.Arrangement
@@ -141,6 +142,7 @@ internal fun TimelineListFrame(
             LocalTimelineBreakoutLane provides breakoutLane,
         ) {
             LazyColumn(
+                flingBehavior = rememberListFling(),
                 state = listState,
                 reverseLayout = true,
                 // Replaces the platform's stretch, so the two never bounce together.

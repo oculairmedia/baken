@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.shell.shortcuts
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,7 +36,10 @@ internal fun ShortcutHelpOverlay(onDismiss: () -> Unit) {
         testTag = ShortcutHelpTags.PANE,
     )
     LettaAlertPane(spec, onDismiss) {
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md)) {
+        LazyColumn(
+            flingBehavior = rememberListFling(),
+            verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
+        ) {
             ShortcutRegistry.grouped(binding::covers).forEach { (group, entries) ->
                 item(key = group) { GroupTitle(group) }
                 items(entries, key = { it.id }) { shortcut ->

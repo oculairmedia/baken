@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.schedules
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,7 +62,10 @@ internal fun ScheduleAgendaList(params: ScheduleCalendarParams, modifier: Modifi
     LaunchedEffect(targetKey, header == null) {
         if (target >= 0 && header == null) state.scrollToItem(target)
     }
-    LazyColumn(modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(LettaDimens.Space.lg)) {
+    LazyColumn(
+        flingBehavior = rememberListFling(),
+        modifier = modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(LettaDimens.Space.lg),
+    ) {
         header?.invoke(this)
         items(
             items = items,

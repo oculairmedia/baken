@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.shell.pages.home
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import kotlin.math.pow
@@ -20,7 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import ca.oculair.baken.ui.scroll.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
@@ -273,6 +274,7 @@ private fun homeListTopPadding(searching: Boolean) =
 private fun WideHomeList(page: HomePageScope) {
     val searching = page.state.search.isActive
     LazyColumn(
+        flingBehavior = rememberListFling(),
         modifier = homeListModifier(searching),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
         contentPadding = PaddingValues(
@@ -302,6 +304,7 @@ private fun CompactHomeLayout(page: HomePageScope) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             HomeRefreshable(page, Modifier.fillMaxSize()) {
                 LazyColumn(
+                    flingBehavior = rememberListFling(),
                     modifier = homeListModifier(searching),
                     verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
                     contentPadding = PaddingValues(

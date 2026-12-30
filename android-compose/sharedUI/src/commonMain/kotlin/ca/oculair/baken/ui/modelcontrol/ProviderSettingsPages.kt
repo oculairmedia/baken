@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.modelcontrol
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import ca.oculair.baken.ui.components.foundation.LettaCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -46,7 +47,10 @@ private val pagePadding = PaddingValues(horizontal = LettaDimens.Space.lg, verti
 @Composable
 internal fun AccountsPage(lists: ProviderSettingsLists, context: ProviderPageContext, modifier: Modifier) {
     val voice = rememberVoiceProviderEntry()
-    LazyColumn(modifier = modifier, contentPadding = pagePadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
+    LazyColumn(
+        flingBehavior = rememberListFling(),
+        modifier = modifier, contentPadding = pagePadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+    ) {
         accountsSection(lists.accounts, context)
         connectedSection(lists.connected, context, voice?.takeIf { it.connected })
         otherSection(lists.other, context, voice?.takeUnless { it.connected })
@@ -150,7 +154,10 @@ internal fun CredentialsPage(
     context: ProviderPageContext,
     modifier: Modifier,
 ) {
-    LazyColumn(modifier = modifier, contentPadding = pagePadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm)) {
+    LazyColumn(
+        flingBehavior = rememberListFling(),
+        modifier = modifier, contentPadding = pagePadding, verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+    ) {
         item("subtitle") { Hint(kind.subtitle) }
         items(providers, key = { "cred-${it.id}" }) { provider -> CredentialCard(kind, provider, context) }
         if (kind == CredentialsKind.ENDPOINTS) item("named-note") { Hint(ModelControlStrings.NAMED_ENDPOINTS_UNSUPPORTED) }

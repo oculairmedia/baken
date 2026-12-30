@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface.timeline.rows
 
+import ca.oculair.baken.ui.scroll.rememberListFling
 import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -142,7 +143,10 @@ internal fun FullOutputPane(text: String, onClose: () -> Unit) {
     val lines = remember(text) { text.lines() }
     InspectorPane(title = stringResource(Res.string.rows_tool_full_output), onClose = onClose, testTag = ChatRowTestTags.TOOL_FULL_OUTPUT) {
         SelectionContainer {
-            LazyColumn(Modifier.fillMaxWidth().padding(horizontal = LettaDimens.Space.xl)) {
+            LazyColumn(
+                flingBehavior = rememberListFling(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = LettaDimens.Space.xl),
+            ) {
                 itemsIndexed(lines) { _, line ->
                     Text(line, style = LettaTextStyles.mono)
                 }
