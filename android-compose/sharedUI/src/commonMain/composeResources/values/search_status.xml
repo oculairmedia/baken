@@ -1,0 +1,8 @@
+<resources>
+    <string name="search_catalog_pending">Searching…</string>
+    <string name="search_pending">Searching messages…</string>
+    <string name="search_partial">Some messages could not be searched</string>
+    <string name="search_offline">Message search not connected</string>
+    <string name="search_unavailable">Message search unavailable</string>
+    <string name="search_incomplete">Some conversations could not be searched</string>
+</resources>

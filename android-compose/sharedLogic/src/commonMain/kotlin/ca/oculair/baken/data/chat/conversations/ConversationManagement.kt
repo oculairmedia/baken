@@ -122,9 +122,26 @@ class ConversationManagement(
     )
 
     /** A conversation's newest messages, newest first, for the unified search's message index. */
-    val messageReader = ConversationMessageReader { conversationId, limit ->
-        val gateway = host.gateway.takeUnless { host.isClosed } ?: return@ConversationMessageReader emptyList()
-        gateway.listConversationMessages(ConversationId(conversationId), limit = limit, after = null, order = NEWEST_FIRST)
+    val messageReader: ConversationMessageReader
+        get() {
+            val gateway = host.gateway.takeUnless { host.isClosed }
+            val generation = (host as? SessionConversationHost<*>)?.undo?.backendGeneration
+            val cached = readerBinding.value
+            if (cached != null && cached.gateway === gateway && cached.generation == generation) return cached.reader
+            val next = ReaderBinding(gateway, generation)
+            return if (readerBinding.compareAndSet(cached, next)) next.reader else messageReader
+        }
+
+    private val readerBinding = MutableStateFlow<ReaderBinding?>(null)
+
+    private inner class ReaderBinding(val gateway: ChatGateway?, val generation: Long?) {
+        val reader = ConversationMessageReader { conversationId, limit ->
+            check(gateway != null && readerBinding.value === this) { "Message search unavailable" }
+            val id = ConversationId(conversationId)
+            val messages = gateway.listConversationMessages(id, limit = limit, after = null, order = NEWEST_FIRST)
+            check(readerBinding.value === this) { "Message source changed" }
+            messages
+        }
     }
 
     /** The pinned conversation ids; lists show them first. */

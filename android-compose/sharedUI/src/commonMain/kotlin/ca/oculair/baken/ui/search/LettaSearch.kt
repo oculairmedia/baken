@@ -87,14 +87,15 @@ internal enum class LettaSearchParts { All, FieldOnly, PanelOnly }
 
 @Composable
 internal fun LettaSearchScaffold(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    sections: List<LettaSearchSection>,
+    source: LettaSearchSource,
     onRowSelected: (LettaSearchRow) -> Unit,
     modifier: Modifier,
     config: LettaSearchConfig,
     parts: LettaSearchParts,
+    fieldModifier: Modifier = Modifier,
 ) {
+    val query = source.query
+    val sections = source.sections
     val focusRequester = remember { FocusRequester() }
     if (config.autoFocus && parts != LettaSearchParts.PanelOnly) {
         LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
@@ -102,7 +103,7 @@ internal fun LettaSearchScaffold(
 
     Column(modifier = modifier) {
         if (parts != LettaSearchParts.PanelOnly) {
-            LettaSearchHeader(query, onQueryChange, config, focusRequester)
+            Column(fieldModifier) { LettaSearchHeader(query, source.onQueryChange, config, focusRequester) }
         }
         if (parts == LettaSearchParts.FieldOnly) return@Column
 
