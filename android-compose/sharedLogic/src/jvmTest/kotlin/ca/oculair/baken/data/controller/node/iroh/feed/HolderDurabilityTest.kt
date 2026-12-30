@@ -27,7 +27,9 @@ class HolderDurabilityTest : FeedJournalTestBase() {
     @Test fun oneNoticePerPeerInExistingConversation() {
         val root = directory()
         val before = start(root)
-        before.openTurn(key.agent, key.conversation, "first").close(true)
+        val writer = before.openTurn(key.agent, key.conversation, "first")
+        writer.append("""{"message_type":"assistant_message","text":"existing"}""")
+        writer.close(true)
         val feed = JournalKey.of(key.agent, key.conversation)
         val first = before.page(feed, null, 100)
         assertTrue(before.holderRecordSink.notice(key, "peer", "Desk"))
