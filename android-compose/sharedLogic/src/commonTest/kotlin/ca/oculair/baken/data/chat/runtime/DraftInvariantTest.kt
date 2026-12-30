@@ -113,7 +113,7 @@ class DraftInvariantTest {
         assertEquals(id.draft, settled.composer)
     }
 
-    private enum class Event { Append, Enqueue, Finish, Refuse, Cancel, Close }
+    private enum class Event { Append, Enqueue, Finish, Refuse, Cancel, Close, CancelAfterAppend, RetireCaptured, AcceptedAppendFailure }
 
     @Test
     fun allBoundedSendHistories() {
@@ -126,14 +126,18 @@ class DraftInvariantTest {
                 assertEquals(emptyMap(), current.parked)
                 if (depth == 0) return
                 for (event in Event.entries) {
-                    if (event == Event.Enqueue && route != "canonical") continue
+                    if (event in listOf(Event.Enqueue, Event.RetireCaptured, Event.AcceptedAppendFailure) && route != "canonical") continue
                     val next = when (event) {
                         Event.Append, Event.Enqueue -> id.handOver(current)
+                        Event.RetireCaptured -> current
+                        Event.CancelAfterAppend, Event.AcceptedAppendFailure -> id.settle(id.handOver(current))
                         Event.Close -> current.forgetDrafts()
                         else -> id.settle(current)
                     }
                     val expectedOwner = when {
                         event == Event.Close -> "closed"
+                        event == Event.RetireCaptured -> owner
+                        owner == "reserved" && event in listOf(Event.CancelAfterAppend, Event.AcceptedAppendFailure) -> "row"
                         owner == "reserved" -> if (event == Event.Append || event == Event.Enqueue) "visible" else "field"
                         owner == "visible" && event !in listOf(Event.Append, Event.Enqueue) -> "row"
                         else -> owner
