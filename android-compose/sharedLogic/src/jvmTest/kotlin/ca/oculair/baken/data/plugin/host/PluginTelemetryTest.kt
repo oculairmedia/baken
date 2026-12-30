@@ -130,7 +130,7 @@ class PluginTelemetryTest {
                 runtime.start()
                 assertIs<PluginHostResult.Refused>(runtime.install(byteArrayOf(1, 2, 3)))
                 runtime.install(pkg())
-                runtime.consent(PluginId(ID), canvasOnly, emptySet())
+                runtime.consent(PluginId(ID), canvasOnly, emptySet(), runtime.reviewed(PluginId(ID)))
                 runtime.enable(PluginId(ID))
                 assertEquals(ExternalToolResult.Success("ran plot"), runtime.callTool())
                 runtime.install(pkg("1.0.1"))
@@ -140,7 +140,7 @@ class PluginTelemetryTest {
                 runtime.disableAll()
                 runtime.remove(PluginId(ID))
                 runtime.install(pkg(mode = "crash", id = CRASHING))
-                runtime.consent(PluginId(CRASHING), canvasOnly, emptySet())
+                runtime.consent(PluginId(CRASHING), canvasOnly, emptySet(), runtime.reviewed(PluginId(CRASHING)))
                 runtime.enable(PluginId(CRASHING))
                 // FAULT is recorded just after the registry commits the Faulted state; await the event itself.
                 withTimeout(60.seconds) {
@@ -156,4 +156,6 @@ class PluginTelemetryTest {
     private companion object {
         const val CRASHING = "letta.crashy"
     }
+
+    private fun PluginHostRuntime.reviewed(id: PluginId) = requireNotNull(state.value[id]).packageSha256
 }

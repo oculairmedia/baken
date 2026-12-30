@@ -129,7 +129,9 @@ class PluginHostRuntimeTest {
         assertTrue(Files.isRegularFile(fixture.pluginsDir.resolve(ID).resolve("1.1.0").resolve("run.sh")))
         val refused = assertIs<PluginHostResult.Refused>(runtime.enable(PluginId(ID)))
         assertEquals(setOf(PluginCapability.ASSETS_WRITE), refused.consentDiff?.addedCapabilities)
-        assertIs<PluginHostResult.Done>(runtime.consent(PluginId(ID), canvasOnly + PluginCapability.ASSETS_WRITE, emptySet()))
+        assertIs<PluginHostResult.Done>(
+            runtime.consent(PluginId(ID), canvasOnly + PluginCapability.ASSETS_WRITE, emptySet(), runtime.reviewed(PluginId(ID))),
+        )
         assertIs<PluginHostResult.Done>(runtime.enable(PluginId(ID)))
         assertEquals(ExternalToolResult.Success("ran plot"), runtime.callTool())
     }
