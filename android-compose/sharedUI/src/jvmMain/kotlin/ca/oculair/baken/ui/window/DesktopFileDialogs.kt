@@ -62,7 +62,7 @@ private class FileKitDesktopFileDialogs(
     }
 
     private suspend fun <T> dialog(title: String, open: suspend (FileKitDialogSettings) -> T?): T? = fileDialogResult(onFailure) {
-        if (!System.getenv("WAYLAND_DISPLAY").isNullOrBlank()) requireFileChooserPortal()
+        if (!useNativePopupLayers()) requireFileChooserPortal() // the same rule: a native Wayland window
         val settings = FileKitDialogSettings(title = title)
         if (window == null) open(settings) else window.withFileKitDialogSettings(settings, open)
     }

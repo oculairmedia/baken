@@ -23,4 +23,11 @@ export XDG_CONFIG_HOME=$HOME/config-dir XDG_DATA_HOME=$HOME/data XDG_CACHE_HOME=
 export SWAYSOCK=$(find "$XDG_RUNTIME_DIR" -name 'sway-ipc*' -print -quit)
 "$bin" -Duser.home="$HOME" > "$out/app.log" 2>&1 &
 app=$!
-python3 "$(dirname "$0")/../selfcheck/click_menu.py" "$out"
+rc=0
+python3 "$(dirname "$0")/../selfcheck/click_menu.py" "$out" || rc=$?
+# An app that ended by itself is a fault of the app, unless the compositor went first.
+if kill -0 "$server" 2>/dev/null && ! kill -0 "$app" 2>/dev/null; then
+    printf 'fail: the app ended during the check\n'
+    exit 1
+fi
+exit "$rc"
