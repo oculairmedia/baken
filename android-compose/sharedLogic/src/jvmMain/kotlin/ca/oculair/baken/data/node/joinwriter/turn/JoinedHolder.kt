@@ -80,6 +80,9 @@ internal fun joinedDeviceDial(
         }
     }
 
+private fun reconnectDelay(start: kotlin.time.TimeMark, previous: Long) =
+    if (start.elapsedNow().inWholeSeconds >= 30) 250L else previous
+
 internal suspend fun runJoinedHolder(
     shell: String, executor: HolderExecutor, active: () -> Boolean,
     records: DiskHolderRecords? = null,
@@ -95,7 +98,7 @@ internal suspend fun runJoinedHolder(
                     try {
                         serveWithRecords(link, executor, records)
                     } finally {
-                        if (connected.elapsedNow().inWholeSeconds >= 30) backoff = 250L
+                        backoff = reconnectDelay(connected, backoff)
                     }
                 }
             }

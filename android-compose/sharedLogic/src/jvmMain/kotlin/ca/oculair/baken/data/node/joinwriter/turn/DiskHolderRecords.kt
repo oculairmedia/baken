@@ -167,7 +167,8 @@ internal class DiskHolderRecords(
         val state = states.getValue(key)
         val row = state.records.find { it.seq == seq } as? HolderRecord.Delta ?: return retryOrRefuse(key)
         val id = archive.save(key, listOf(row)) ?: return
-        val marker = row.copy(json = """{"message_type":"assistant_message","logical_message_id":"notice-$id","text":"Part of the history is only on the other device."}""")
+        val text = "Part of the history is only on the other device."
+        val marker = row.copy(json = """{"message_type":"assistant_message","logical_message_id":"notice-$id","text":"$text"}""")
         if (row == marker || row.json.contains("notice-")) return retryOrRefuse(key)
         storage.compact(replacements = key to mapOf(seq to marker))
         state.records[state.records.indexOf(row)] = marker

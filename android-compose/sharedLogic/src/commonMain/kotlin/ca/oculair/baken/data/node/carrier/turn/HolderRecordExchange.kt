@@ -136,7 +136,10 @@ private fun decodeImport(parts: List<String>, seq: Long): HolderImport =
     when (parts[0]) {
         "committed" -> if (parts.size == 2) HolderImport.Committed(seq) else malformedRecords()
         "gap" -> if (parts.size == 2 && seq > 0) HolderImport.Gap(seq) else malformedRecords()
-        "rejected" -> HolderImport.Rejected(seq, RecordRefusal.decode(parts.getOrNull(2)?.takeIf(::validHolderReason) ?: malformedRecords()))
+        "rejected" -> {
+            val reason = parts.getOrNull(2)?.takeIf(::validHolderReason) ?: malformedRecords()
+            HolderImport.Rejected(seq, RecordRefusal.decode(reason))
+        }
         else -> malformedRecords()
     }
 
