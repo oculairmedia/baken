@@ -6384,6 +6384,8 @@ public final class ca/oculair/baken/ui/theme/PresetThemeColorsKt {
 }
 
 public final class ca/oculair/baken/ui/theme/ReducedMotionKt {
+	public static final fun decorationMoves (ZLandroidx/compose/runtime/Composer;II)Z
+	public static final fun getLocalDecorationActive ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 	public static final fun getLocalReducedMotion ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 	public static final fun rememberReducedMotionEnabled (Landroidx/compose/runtime/Composer;I)Z
 }
