@@ -22,7 +22,7 @@ import ca.oculair.baken.data.shell.ShellWorkspaceNavigator
 import ca.oculair.baken.util.TimelineOpenTrace
 import ca.oculair.baken.data.presence.runningAgentIds
 import ca.oculair.baken.data.session.agentRosterOrEmpty
-import ca.oculair.baken.data.repository.homeRoster
+import ca.oculair.baken.data.session.graph.firstAgentRoster
 import ca.oculair.baken.data.session.SessionRepositoryGraph
 import ca.oculair.baken.data.shell.ShellDestination
 import ca.oculair.baken.data.shell.ShellHomePrompt
@@ -188,7 +188,7 @@ internal fun ShellWorkspaceNavigator.openFleetConversation(id: String) {
 
 @Composable
 private fun SessionRepositoryGraph.showFirstAgentOffer(): Boolean {
-    val read by remember(this) { homeRoster() }.collectAsState()
+    val read by remember(this) { firstAgentRoster() }.collectAsState()
     val agents by agentRepository.agents.collectAsState()
     val failure by agentRepository.refreshError.collectAsState()
     val loading by agentRepository.isRefreshing.collectAsState()

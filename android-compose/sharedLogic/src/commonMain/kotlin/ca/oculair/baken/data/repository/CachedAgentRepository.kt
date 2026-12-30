@@ -19,8 +19,6 @@ import kotlin.time.Clock
 import ca.oculair.baken.data.session.BackendScopedCache
 import ca.oculair.baken.data.session.SessionRepositoryGraph
 import ca.oculair.baken.data.repository.api.IAgentRepository
-import ca.oculair.baken.data.repository.appserver.AppServerAgentRepository
-import ca.oculair.baken.data.repository.iroh.IrohAgentRepository
 import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.runCatchingCancellable
@@ -728,10 +726,6 @@ open class CachedAgentRepository(
     }
 }
 
-/** Only a completed roster read distinguishes an empty backend from one still connecting. */
-fun SessionRepositoryGraph.homeRoster(): StateFlow<Result<Unit>?> = when (val repository = agentRepository) {
-    is CachedAgentRepository -> repository.homeRoster
-    is IrohAgentRepository -> repository.homeRoster
-    is AppServerAgentRepository -> repository.homeRoster
-    else -> MutableStateFlow(null)
-}
+/** Android graphs use a session-scoped [CachedAgentRepository]. Its first complete read survives later errors. */
+fun SessionRepositoryGraph.homeRoster(): StateFlow<Result<Unit>?> =
+    (agentRepository as CachedAgentRepository).homeRoster
