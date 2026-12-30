@@ -3,6 +3,7 @@ package ca.oculair.baken.data.node.joinwriter.turn
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RequestId
+import ca.oculair.baken.data.node.carrier.turn.RecordRefusal
 import ca.oculair.baken.data.node.carrier.turn.HolderImport
 import ca.oculair.baken.data.node.carrier.turn.HolderRecord
 import ca.oculair.baken.data.node.carrier.turn.HolderRecordKey
@@ -38,6 +39,23 @@ internal class HolderRecordSenderTest {
     }
 
     @Test
+    fun unknownCodeCannotLoop() = runTest {
+        val source = DiskHolderRecords(directory.resolve("records"))
+        source.close(key, RequestId("turn"), false)
+        val code = RecordRefusal.decode("FUTURE")
+        assertEquals(RecordRefusal.UNKNOWN, code)
+        var calls = 0
+        backgroundScope.launch {
+            sendPendingHolderRecords(source) { _, _ ->
+                calls++
+                HolderImport.Rejected(0, code)
+            }
+        }
+        testScheduler.advanceTimeBy(5000)
+        assertEquals(3, calls)
+    }
+
+    @Test
     fun stalePlacementRetriesWhenTheRouteRecovers() = runTest {
         val source = DiskHolderRecords(directory.resolve("records"))
         val key = HolderRecordKey(AgentId("agent"), ConversationId("chat"), 1u)
@@ -45,7 +63,7 @@ internal class HolderRecordSenderTest {
         var attempts = 0
         backgroundScope.launch {
             sendPendingHolderRecords(source) { _, _ ->
-                if (attempts++ == 0) HolderImport.Rejected(0, "holder placement refused") else HolderImport.Committed(1)
+                if (attempts++ == 0) HolderImport.Rejected(0, RecordRefusal.STALE) else HolderImport.Committed(1)
             }
         }
         assertEquals(true, source.awaitCommitted(key.agent, 1000))
@@ -61,7 +79,7 @@ internal class HolderRecordSenderTest {
         backgroundScope.launch {
             sendPendingHolderRecords(source) { _, next ->
                 val batch = next(0)
-                if (batch.first() is HolderRecord.Delta) HolderImport.Rejected(1, "invalid or out-of-scope feed record")
+                if (batch.first() is HolderRecord.Delta) HolderImport.Rejected(1, RecordRefusal.BAD_DELTA)
                 else HolderImport.Committed(batch.last().seq)
             }
         }

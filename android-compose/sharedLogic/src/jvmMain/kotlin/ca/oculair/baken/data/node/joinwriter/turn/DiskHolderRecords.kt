@@ -30,6 +30,7 @@ internal class DiskHolderRecords(
     internal var appendForces = 0L
         private set
     internal val revision = MutableStateFlow(0L)
+    private val retries = mutableMapOf<HolderRecordKey, Int>()
     private val refused = mutableSetOf<HolderRecordKey>()
     private val interrupted = mutableMapOf<HolderRecordKey, MutableSet<RequestId>>()
     private var size = 0L
@@ -105,6 +106,7 @@ internal class DiskHolderRecords(
             revision.value++
             return
         }
+        retries.remove(key)
         state.acknowledge(key, seq, bytes)
         if (states.values.sumOf { it.garbageBytes } > size / 2) storage.compact()
         revision.value++
@@ -123,6 +125,13 @@ internal class DiskHolderRecords(
         interrupted.forEach { (key, turns) -> turns.forEach { close(key, it, false) } }
         interrupted.clear()
         return states.keys.filter { it !in refused && states.getValue(it).records.isNotEmpty() }
+    }
+
+    @Synchronized
+    fun retryOrRefuse(key: HolderRecordKey) {
+        val count = retries.getOrDefault(key, 0) + 1
+        retries[key] = count
+        if (count >= 3) refuse(key)
     }
 
     @Synchronized

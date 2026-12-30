@@ -48,7 +48,7 @@ internal class HolderRecordExchangeTest {
             assertEquals(4L, mark)
             listOf(delta, closed)
         })
-        assertEquals(HolderImport.Rejected(0, HOLDER_RECORD_REFUSAL), client.exchange(key.copy(epoch = 1u)) {
+        assertEquals(HolderImport.Rejected(0, RecordRefusal.STALE), client.exchange(key.copy(epoch = 1u)) {
             error("unauthorized key revealed a watermark")
         })
         assertEquals(HolderImport.Unavailable, client.exchange(key.copy(epoch = 3u)) {

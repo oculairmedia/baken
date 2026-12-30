@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.node.joinwriter.turn
 
 import ca.oculair.baken.data.node.carrier.turn.HOLDER_RECORD_BATCH_COUNT
+import ca.oculair.baken.data.node.carrier.turn.RecordRefusal
 import ca.oculair.baken.data.node.carrier.turn.HolderImport
 import ca.oculair.baken.data.node.carrier.turn.HolderRecord
 import ca.oculair.baken.data.node.carrier.turn.HolderRecordKey
@@ -77,16 +78,16 @@ private suspend fun deliverHolderBatch(
             if (!source.acceptCommit(key, result.watermark)) refuseKey(source, key)
             cursors.remove(key)
         }
-        is HolderImport.Gap -> cursors[key] = result.expected - 1
+        is HolderImport.Gap -> {
+            cursors[key] = result.expected - 1
+            source.retryOrRefuse(key)
+        }
         is HolderImport.Rejected -> {
             cursors.remove(key)
-            when (result.reason) {
-                "invalid or out-of-scope feed record" -> source.quarantine(key, result.seq)
-                "foreign conversation", "invalid holder batch", "invalid holder sequence" -> refuseKey(source, key)
-                else -> Unit // Placement refusals can clear after the next synchronization.
-            }
+            if (result.reason == RecordRefusal.BAD_DELTA) source.quarantine(key, result.seq)
+            else source.retryOrRefuse(key)
         }
-        HolderImport.Unavailable -> Unit
+        HolderImport.Unavailable -> source.retryOrRefuse(key)
     } }
 }
 

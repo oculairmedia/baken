@@ -17,6 +17,7 @@ import ca.oculair.baken.data.model.IdFormats
 import ca.oculair.baken.data.model.MessageId
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
+import ca.oculair.baken.data.node.carrier.turn.RecordRefusal
 import ca.oculair.baken.data.node.carrier.turn.HolderImport
 import ca.oculair.baken.data.node.carrier.turn.HolderRecord
 import ca.oculair.baken.data.node.carrier.turn.HolderRecordKey
@@ -111,14 +112,14 @@ class FeedJournalStore internal constructor(
 
         override fun import(key: HolderRecordKey, records: List<HolderRecord>): HolderImport {
             val feed = key.feedKey()
-            if (feed.agentId != key.agent) return HolderImport.Rejected(records.firstOrNull()?.seq ?: 0, "foreign conversation")
+            if (feed.agentId != key.agent) return HolderImport.Rejected(records.firstOrNull()?.seq ?: 0, RecordRefusal.FOREIGN)
             var before: Long? = null
             val result = try {
                 synchronized(lock) { importLocked(feed, key, records) { before = it } }
             } catch (_: IOException) {
                 HolderImport.Unavailable
             } catch (_: IllegalArgumentException) {
-                HolderImport.Rejected(records.firstOrNull()?.seq ?: 0, "invalid holder batch")
+                HolderImport.Rejected(records.firstOrNull()?.seq ?: 0, RecordRefusal.BAD_BATCH)
             }
             before?.let {
                 onAppended(feed, it)

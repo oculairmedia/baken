@@ -2,6 +2,7 @@ package ca.oculair.baken.data.controller.node.iroh.feed
 
 
 import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycleTurn
+import ca.oculair.baken.data.node.carrier.turn.RecordRefusal
 import ca.oculair.baken.data.node.carrier.turn.HolderImport
 import ca.oculair.baken.data.node.carrier.turn.HolderRecord
 import ca.oculair.baken.data.runtime.admitsParentStreamDelta
@@ -13,12 +14,12 @@ import kotlinx.serialization.json.contentOrNull
 
 internal fun applyHolderRecords(editor: FeedLogEditor, log: FeedLog, source: String, records: List<HolderRecord>,
 ): HolderImport {
-    records.firstOrNull { it.seq <= 0 }?.let { return HolderImport.Rejected(it.seq, "invalid holder sequence") }
+    records.firstOrNull { it.seq <= 0 }?.let { return HolderImport.Rejected(it.seq, RecordRefusal.BAD_SEQUENCE) }
     var mark = log.holderMarks[source] ?: 0
     firstGap(records, mark)?.let { return it }
     for (record in records) {
         if (record.seq <= mark) continue
-        if (!applyRecord(editor, log, record)) return HolderImport.Rejected(record.seq, "invalid or out-of-scope feed record")
+        if (!applyRecord(editor, log, record)) return HolderImport.Rejected(record.seq, RecordRefusal.BAD_DELTA)
         mark = record.seq
         log.holderMarks[source] = mark
     }
@@ -92,5 +93,5 @@ internal fun FeedLog.openHolderTurns(): List<HolderLifecycleTurn> =
 internal fun FeedLog.rejectStale(epoch: ULong, records: List<HolderRecord>): HolderImport.Rejected? {
     val newest = newestHolderEpoch() ?: return null
     if (epoch >= newest) return null
-    return HolderImport.Rejected(records.firstOrNull()?.seq ?: 0, "stale holder epoch")
+    return HolderImport.Rejected(records.firstOrNull()?.seq ?: 0, RecordRefusal.STALE)
 }

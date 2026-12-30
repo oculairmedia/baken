@@ -3,6 +3,7 @@ package ca.oculair.baken.data.controller.node.iroh.feed
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.RequestId
+import ca.oculair.baken.data.node.carrier.turn.RecordRefusal
 import ca.oculair.baken.data.node.carrier.turn.HolderImport
 import ca.oculair.baken.data.node.carrier.turn.HolderRecord
 import ca.oculair.baken.data.node.carrier.turn.HolderRecordKey
@@ -135,12 +136,12 @@ class HolderRecordImportTest : FeedJournalTestBase() {
         val store = start(dir)
         assertEquals(HolderImport.Committed(1), store.holderRecordSink.import(key, listOf(record)))
         assertEquals(HolderImport.Committed(1), store.holderRecordSink.import(key.copy(epoch = 2uL), listOf(record)))
-        assertEquals(HolderImport.Rejected(1, "stale holder epoch"), start(dir).holderRecordSink.import(key, listOf(record)))
+        assertEquals(HolderImport.Rejected(1, RecordRefusal.STALE), start(dir).holderRecordSink.import(key, listOf(record)))
     }
 
     @Test fun nonPositiveSequenceIsRejected() {
         val store = start(directory())
-        assertEquals(HolderImport.Rejected(0, "invalid holder sequence"),
+        assertEquals(HolderImport.Rejected(0, RecordRefusal.BAD_SEQUENCE),
             store.holderRecordSink.import(key, listOf(HolderRecord.Closed(0, turn, false))))
     }
 

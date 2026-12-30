@@ -50,7 +50,7 @@ internal sealed interface HolderImport {
     data class Gap(val expected: Long) : HolderImport
 
     /** The record at [seq] can never be imported, for a fixed [reason]; the ones before it are durable. */
-    data class Rejected(val seq: Long, val reason: String) : HolderImport
+    data class Rejected(val seq: Long, val reason: RecordRefusal) : HolderImport
 
     /** The server could not store it now; the holder sends it again. */
     data object Unavailable : HolderImport
@@ -62,4 +62,12 @@ internal interface HolderRecordSink {
 
     /** The last imported sequence, 0 for a key it has never seen. */
     fun watermark(key: HolderRecordKey): Long
+}
+
+internal enum class RecordRefusal {
+    BAD_DELTA, FOREIGN, BAD_SEQUENCE, BAD_BATCH, STALE, UNKNOWN;
+
+    companion object {
+        fun decode(code: String) = entries.firstOrNull { it.name == code } ?: UNKNOWN
+    }
 }

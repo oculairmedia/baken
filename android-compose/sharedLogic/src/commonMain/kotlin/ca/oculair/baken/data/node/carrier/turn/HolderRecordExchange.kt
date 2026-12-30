@@ -9,7 +9,6 @@ import ca.oculair.baken.data.node.carrier.readHolderPayload
 import ca.oculair.baken.data.node.carrier.validHolderReason
 import ca.oculair.baken.data.node.carrier.writeHolderPayload
 
-internal const val HOLDER_RECORD_REFUSAL = "holder placement refused"
 
 internal enum class HolderRecordPlacement {
     Current, Unknown, Stale;
@@ -17,7 +16,7 @@ internal enum class HolderRecordPlacement {
     fun refusal(): HolderImport? = when (this) {
         Current -> null
         Unknown -> HolderImport.Unavailable
-        Stale -> HolderImport.Rejected(0, HOLDER_RECORD_REFUSAL)
+        Stale -> HolderImport.Rejected(0, RecordRefusal.STALE)
     }
 }
 
@@ -124,7 +123,7 @@ private fun decodeImport(parts: List<String>, seq: Long): HolderImport =
     when (parts[0]) {
         "committed" -> if (parts.size == 2) HolderImport.Committed(seq) else malformedRecords()
         "gap" -> if (parts.size == 2 && seq > 0) HolderImport.Gap(seq) else malformedRecords()
-        "rejected" -> HolderImport.Rejected(seq, parts.getOrNull(2)?.takeIf(::validHolderReason) ?: malformedRecords())
+        "rejected" -> HolderImport.Rejected(seq, RecordRefusal.decode(parts.getOrNull(2)?.takeIf(::validHolderReason) ?: malformedRecords()))
         else -> malformedRecords()
     }
 
