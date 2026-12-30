@@ -1599,3 +1599,7 @@ Defines device enrollment and holder protocol operations independently of the tr
 # Package ca.oculair.baken.data.controller.node.iroh.lifecycle
 
 Orders host connection generations and rejects stale lifecycle frames after a disconnect.
+
+# Package ca.oculair.baken.data.controller.node.iroh.feed.notice
+
+Localized text for retained holder history and move failures.
