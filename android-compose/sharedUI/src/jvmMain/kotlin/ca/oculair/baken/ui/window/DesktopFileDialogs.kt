@@ -16,13 +16,17 @@ import io.github.vinceglb.filekit.FileKit
 import io.github.vinceglb.filekit.PlatformFile
 import io.github.vinceglb.filekit.dialogs.FileKitDialogSettings
 import io.github.vinceglb.filekit.dialogs.FileKitMode
-import io.github.vinceglb.filekit.dialogs.FileKitDialogException
 import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.openDirectoryPicker
 import io.github.vinceglb.filekit.dialogs.openFilePicker
 import io.github.vinceglb.filekit.dialogs.openFileSaver
 import java.io.File
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.freedesktop.dbus.connections.impl.DBusConnectionBuilder
+import org.freedesktop.dbus.interfaces.Properties
 
 /** Desktop file dialogs with cancellation represented by an empty selection. */
 interface DesktopFileDialogs {
@@ -57,14 +61,26 @@ private class FileKitDesktopFileDialogs(
     }
 
     private suspend fun <T> dialog(title: String, open: suspend (FileKitDialogSettings) -> T?): T? = fileDialogResult(onFailure) {
+        if (!System.getenv("WAYLAND_DISPLAY").isNullOrBlank()) requireFileChooserPortal()
         val settings = FileKitDialogSettings(title = title)
         if (window == null) open(settings) else window.withFileKitDialogSettings(settings, open)
     }
 }
 
+// FileKit falls back to AWT without a portal, but AWT cannot own a Wayland dialog.
+private suspend fun requireFileChooserPortal() = withContext(Dispatchers.IO) {
+    DBusConnectionBuilder.forSessionBus().build().use { bus ->
+        val portal = bus.getRemoteObject("org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop", Properties::class.java)
+        portal.Get<Any>("org.freedesktop.portal.FileChooser", "version")
+    }
+}
+
 internal suspend fun <T> fileDialogResult(onFailure: () -> Unit, open: suspend () -> T?): T? = try {
     open()
-} catch (failure: FileKitDialogException) {
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (failure: Exception) {
+    // Platform and portal exceptions can escape FileKit unwrapped and otherwise terminate the scene.
     Telemetry.error("DesktopFileDialogs", "dialog.failed", failure)
     onFailure()
     null
