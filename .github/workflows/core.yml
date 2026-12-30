@@ -196,13 +196,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ steps.desktop-node.outputs.version }}
-      - name: Move an agent from a phone and back (none may be skipped)
+      - name: Check offline refusal and reconnects during and after moves (none may be skipped)
         shell: bash
         working-directory: android-compose
         env:
           BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
         run: |
-          ./gradlew :sharedLogic:jvmTest --tests '*PhoneTransferEndToEndTest' \
+          ./gradlew :sharedLogic:jvmTest \
+            --tests '*PhoneTransferEndToEndTest.offlineDeviceRefusesFetch' \
+            --tests '*PhoneTransferEndToEndTest.phoneReconnectsDuringMove' \
+            --tests '*PhoneTransferEndToEndTest.phoneReconnectsAfterMove' \
             "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")" "-Djoined.test.node=$(node -p process.execPath)"
           python3 - <<'PY'
           from pathlib import Path
@@ -212,8 +215,8 @@ jobs:
           cases = [case for file in report for case in ElementTree.parse(file).getroot().iter("testcase")]
           bad = [case.get("name") for case in cases if any(case.find(tag) is not None for tag in ("skipped", "failure", "error"))]
           print(f"{len(cases)} phone cases, {len(bad)} skipped or failed")
-          if len(cases) != 20 or bad:
-              raise SystemExit(f"expected 20 passing phone cases: {bad}")
+          if len(cases) != 15 or bad:
+              raise SystemExit(f"expected 15 passing phone cases: {bad}")
           PY
       - name: Run managed host recovery in a dedicated cgroup v2 scope
         shell: bash
@@ -325,6 +328,36 @@ jobs:
           java-version: |
             17
             21
+      - name: Read the desktop Node version
+        id: desktop-node
+        working-directory: android-compose
+        run: |
+          version=$(awk -F'"' '/^val desktopNodeVersion = / {print $2}' desktop/build.gradle.kts)
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ steps.desktop-node.outputs.version }}
+      - name: Move an agent from a phone and back (none may be skipped)
+        shell: bash
+        working-directory: android-compose
+        env:
+          BAKEN_CORE_LIBRARY: ${{ steps.core.outputs.library }}
+        run: |
+          git.exe --version
+          ./gradlew :sharedLogic:jvmTest --tests '*PhoneTransferEndToEndTest.phoneTransfersChatAndHistory' \
+            "-DbakenCore.libraryDir=$(dirname "$BAKEN_CORE_LIBRARY")" "-Djoined.test.node=$(node -p process.execPath | tr -d '\r')"
+          python.exe - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          report = Path("sharedLogic/build/test-results/jvmTest").glob("*PhoneTransferEndToEndTest.xml")
+          cases = [case for file in report for case in ElementTree.parse(file).getroot().iter("testcase")]
+          bad = [case.get("name") for case in cases if any(case.find(tag) is not None for tag in ("skipped", "failure", "error"))]
+          print(f"{len(cases)} phone cases, {len(bad)} skipped or failed")
+          if len(cases) != 5 or bad:
+              raise SystemExit(f"expected 5 passing phone cases: {bad}")
+          PY
       - name: Run the Kotlin core contracts (membership, runtime host, loopback failover)
         shell: bash
         working-directory: android-compose
