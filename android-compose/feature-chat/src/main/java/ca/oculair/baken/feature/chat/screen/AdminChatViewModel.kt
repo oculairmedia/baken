@@ -165,7 +165,7 @@ internal class AdminChatViewModel @Inject constructor(
     internal val approvalRelay: ca.oculair.baken.feature.chat.coordination.ChatApprovalRelay? = null,
     @param:ApplicationContext applicationContext: Context? = null,
 ) : ViewModel() {
-    suspend fun originalImage(conversation: String, ref: OriginalImage): UiMediaAttachment? =
+    internal suspend fun originalImage(conversation: String, ref: OriginalImage): UiMediaAttachment? =
         timelineTransport?.originalImage(conversation, ref)
 
     /** Initialize before startup because cached runtime events can arrive during construction. */
