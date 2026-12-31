@@ -4,7 +4,7 @@ import ca.oculair.baken.data.pairing.journey.device.cleanPartialModels
 import ca.oculair.baken.data.pairing.journey.device.sanitizeEmbeddedModelDownloadFailure
 import ca.oculair.baken.data.pairing.journey.device.shouldPublishEmbeddedModelProgress
 import android.app.ActivityManager
-import android.net.NetworkCapabilities
+import org.robolectric.shadows.ShadowNetworkCapabilities
 import android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET
 import android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED
 import android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN
@@ -52,12 +52,14 @@ class EmbeddedModelRepositoryStateTest {
         assertTrue(!ModelNetwork.accepts(link(false, TRANSPORT_WIFI), links))
     }
 
-    private fun link(free: Boolean, vararg types: Int) = NetworkCapabilities.Builder().apply {
-        addCapability(NET_CAPABILITY_INTERNET)
-        if (TRANSPORT_VPN in types) removeCapability(NET_CAPABILITY_NOT_VPN) else addCapability(NET_CAPABILITY_NOT_VPN)
-        if (free) addCapability(NET_CAPABILITY_NOT_METERED)
-        types.forEach { addTransportType(it) }
-    }.build()
+    private fun link(free: Boolean, vararg types: Int) = ShadowNetworkCapabilities.newInstance().apply {
+        val shadow = shadowOf(this)
+        shadow.addCapability(NET_CAPABILITY_INTERNET)
+        if (TRANSPORT_VPN in types) shadow.removeCapability(NET_CAPABILITY_NOT_VPN)
+        else shadow.addCapability(NET_CAPABILITY_NOT_VPN)
+        if (free) shadow.addCapability(NET_CAPABILITY_NOT_METERED)
+        types.forEach { shadow.addTransportType(it) }
+    }
 
     @Test
     fun oddReadsStillRecheckCostOnTheSameRoute() = runTest {
