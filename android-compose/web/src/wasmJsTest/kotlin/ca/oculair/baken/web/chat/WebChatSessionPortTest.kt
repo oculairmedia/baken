@@ -67,13 +67,44 @@ class WebChatSessionPortTest {
         port.close()
     }
 
+    private fun openingBinding(start: () -> (() -> Unit)) = WebChatBinding(
+        target, FakeAppServer(history = HISTORY).transport(), TimelineChatRunControls(),
+        beginHistory = start, slashCommands = { null },
+    )
+
+    @Test
+    fun unusedBindingDoesNotHoldReads() {
+        var held = false
+        openingBinding { held = true; { held = false } }
+        assertTrue(!held)
+    }
+
+    @Test
+    fun failedPortConstructionReleasesReads() {
+        var held = false
+        val binding = openingBinding { held = true; { held = false } }
+        kotlin.test.assertFailsWith<IllegalStateException> {
+            binding.open(scope) { check(held); error("failed construction") }
+        }
+        assertTrue(!held)
+    }
+
+    @Test
+    fun cancelledPageWithoutHydrationReleasesReads() {
+        var held = false
+        val binding = openingBinding { held = true; { held = false } }
+        scope.cancel()
+        binding.open(scope) { Unit }
+        assertTrue(!held)
+    }
+
     @Test
     fun failedHistoryReleasesSecondaryReads() = runTest {
         val server = FakeAppServer(history = HISTORY, fail = true)
         val settled = kotlinx.coroutines.CompletableDeferred<Unit>()
         val binding = WebChatBinding(
             target, server.transport(), TimelineChatRunControls(),
-            onHistorySettled = { settled.complete(Unit) }, slashCommands = { null },
+            beginHistory = { { settled.complete(Unit) } }, slashCommands = { null },
         )
         val port = WebChatSessionPort(binding, scope)
         withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { settled.await() } }

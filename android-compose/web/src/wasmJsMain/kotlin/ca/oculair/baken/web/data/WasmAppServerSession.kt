@@ -124,6 +124,7 @@ internal class WasmAppServerSession(
     /** Lets go of everything this session holds over its link; [close] also ends the link. */
     internal suspend fun onTransportDisconnected() {
         withContext(NonCancellable) {
+            graphClient.retire()
             link.iroh?.retireSibling()
             releaseIrohChat()
             router.detach()

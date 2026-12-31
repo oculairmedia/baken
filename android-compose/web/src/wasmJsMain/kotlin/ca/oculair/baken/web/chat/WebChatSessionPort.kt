@@ -26,6 +26,7 @@ import ca.oculair.baken.ui.chat.session.TimelineChipSources
 import ca.oculair.baken.ui.chat.session.backgroundProcessHost
 import ca.oculair.baken.ui.chat.session.withChips
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -45,17 +46,27 @@ class WebChatBinding(
     val hostApprovals: IrohAdminRpcChatGateway? = null,
     /** The shared conversation owner (fork, edit, rerun, `/recompile`) and the shell's `/` palette; null: neither. */
     val conversations: TimelineConversationChat? = null,
-    val onHistorySettled: () -> Unit = {},
+    val beginHistory: () -> (() -> Unit) = { {} },
     val slashCommands: SlashCommandBinding,
-)
+) {
+    /** Acquire before chip construction, but only for a port that has a page lifetime. */
+    internal fun <T> open(scope: CoroutineScope, construct: (() -> Unit) -> T): T {
+        val owner = scope.coroutineContext.job
+        val release = beginHistory()
+        val cleanup = owner.invokeOnCompletion { release() }
+        val settle = { cleanup.dispose(); release() }
+        return runCatching { construct(settle) }.onFailure { settle() }.getOrThrow()
+    }
+}
 
 /**
  * The browser's chat host: binds its timeline, chips and shared command submission to one
  * conversation and page scope. Closing the host stops its in-memory timeline loop.
  */
-class WebChatSessionPort(
+class WebChatSessionPort private constructor(
     binding: WebChatBinding,
     scope: CoroutineScope,
+    private val settled: () -> Unit,
 ) : ChatSessionPort {
     private val loop = TimelineSyncLoop(
         messageApi = binding.transport,
@@ -64,7 +75,6 @@ class WebChatSessionPort(
         logTag = LOG_TAG,
         agentId = binding.target.agentId,
     )
-    private val settled = binding.onHistorySettled
     private val hostInputs = MutableStateFlow(ChatComposerHostInputs())
     private val options = TimelineChatSessionOptions(
         controls = binding.controls,
@@ -99,11 +109,15 @@ class WebChatSessionPort(
     /** Stops the conversation's timeline (its stream subscriber and send pipeline). */
     fun close() = try { loop.close() } finally { settled() }
 
-    private companion object {
-        const val LOG_TAG = "WebChat"
+    companion object {
+        /** Opens the page with history ahead of any secondary reads started by its chips. */
+        operator fun invoke(binding: WebChatBinding, scope: CoroutineScope): WebChatSessionPort =
+            binding.open(scope) { WebChatSessionPort(binding, scope, it) }
+
+        private const val LOG_TAG = "WebChat"
 
         /** The host's outbox and parked requests, mirrored for as long as [scope] (the chat) lives. */
-        fun hostApprovalState(binding: WebChatBinding, scope: CoroutineScope): ChatApprovalStateSource? {
+        private fun hostApprovalState(binding: WebChatBinding, scope: CoroutineScope): ChatApprovalStateSource? {
             val host = binding.hostApprovals ?: return null
             return ChatApprovalAnswerer(scope).apply { bind(host.queuedApprovalRequestIds, host.pendingApprovalDetails) }
         }

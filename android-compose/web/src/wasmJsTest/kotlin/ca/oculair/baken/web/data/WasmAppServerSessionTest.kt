@@ -87,6 +87,25 @@ import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class WasmAppServerSessionTest {
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun initialRosterHasItsOwnDeadlineAfterHistory() = runTest {
+        val raw = DefaultAppServerClient(FakeTransport(), parentScope = backgroundScope)
+        val graph = HistoryFirstClient(object : AppServerClient by raw {
+            override suspend fun adminRpc(command: AppServerCommand.AdminRpc): AppServerInboundFrame.AdminRpcResponse {
+                kotlinx.coroutines.delay(5_000)
+                return AppServerInboundFrame.AdminRpcResponse(command.requestId, true)
+            }
+        })
+        val channel = AppServerClientChannel(graph, backgroundScope)
+        val release = graph.begin()
+        val list = async { graph.initialRoster { channel.adminRpc("agent.list", "", "{}") } }
+        kotlinx.coroutines.delay(19_000)
+        release()
+        assertTrue(list.await().success)
+        assertEquals(24_000L, testScheduler.currentTime)
+    }
+
     @Test
     fun chatOpenSharesSecondaryReadsAndReleasesThemAfterHistory() = runTest {
         val calls = mutableListOf<String>()
@@ -374,7 +393,13 @@ class WasmAppServerSessionTest {
         assertSame(gateway, session.permissionModes)
         assertSame(gateway, session.conversations, "the conversation owner lists and edits through the same gateway")
         assertNotNull(gateway.permissionModes, "the host advertises the mode relay")
+        session.graphClient.begin()
+        val waiting = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            runCatching { session.graphClient.adminRpc(AppServerCommand.AdminRpc("waiting", "agent.list")) }
+        }
+        assertFalse(waiting.isCompleted)
         session.close()
+        assertIs<IllegalStateException>(waiting.await().exceptionOrNull())
         assertNull(session.irohChat)
         assertNull(session.conversations)
     }

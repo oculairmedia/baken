@@ -171,7 +171,7 @@ class WasmAppServerClientGateway(
                     ),
                 )
             }
-            bounded(REQUEST_TIMEOUT_MS, "Agent list timed out") { graph.agentRepository.refreshAgents() }
+            session.graphClient.initialRoster { graph.agentRepository.refreshAgents() }
             mutableState.value = BackendConnectionStatus.Connected(session.label)
             mutableCanvasRelay.value = session.canvasRelay
             monitor(session)
@@ -204,7 +204,7 @@ class WasmAppServerClientGateway(
         val session = activeSession ?: return null
         return WebChatBinding(
             target = target,
-            onHistorySettled = session.graphClient.begin(),
+            beginHistory = session.graphClient::begin,
             slashCommands = { sessionGraphProvider.current.takeIf { activeSession === session }?.slashCommands?.let { api ->
                 api to AppServerRuntimeScope(target.agentId, target.conversationId)
             } },

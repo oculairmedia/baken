@@ -9,7 +9,29 @@ import kotlinx.coroutines.CompletableDeferred
 internal class HistoryFirstClient(private val client: AppServerClient) : AppServerClient by client {
     private var opening: CompletableDeferred<Unit>? = null
 
+    private var retired = false
+
+    fun retire() {
+        retired = true
+        opening?.complete(Unit)
+        opening = null
+    }
+
+    suspend fun <T> initialRoster(refresh: suspend () -> T): T {
+        awaitHistory()
+        return bounded(REQUEST_TIMEOUT_MS, "Agent list timed out", refresh)
+    }
+
+    private suspend fun awaitHistory() {
+        while (true) {
+            check(!retired) { "Session ended" }
+            val waiting = opening ?: return
+            waiting.await()
+        }
+    }
+
     fun begin(): () -> Unit {
+        check(!retired) { "Session ended" }
         val previous = opening
         val ready = CompletableDeferred<Unit>()
         opening = ready
@@ -21,12 +43,7 @@ internal class HistoryFirstClient(private val client: AppServerClient) : AppServ
     }
 
     override suspend fun adminRpc(command: AppServerCommand.AdminRpc): AppServerInboundFrame.AdminRpcResponse {
-        if (command.method in SECONDARY) {
-            while (true) {
-                val waiting = opening ?: break
-                waiting.await()
-            }
-        }
+        if (command.method in SECONDARY) awaitHistory()
         return client.adminRpc(command)
     }
 
