@@ -77,8 +77,13 @@ LETTA_CLI_PATH_REAL=/root/letta-code-<version>/node_modules/@letta-ai/letta-code
 
 ## Live turn identity and conditional stop
 
-The 0.34.98 pin with this patch set reports `applied=63 skipped=0` and
-`ids_sha256=4358c796f3512ca6c06dbc27bc1124d136609be87ff20a57d4e25801d3bae924`.
+`lcp-stop-background-bash` releases local workers after listener close. Background
+Bash uses its own TERM then KILL (2 s) handler. Local subagents receive an
+interrupt without a forced group kill. Node drains writes naturally; there is
+no absolute deadline for an unresponsive worker or slow storage.
+
+The 0.34.98 pin with this patch set reports `applied=64 skipped=0` and
+`ids_sha256=8f361f526812a0f9cf1902f1a2e81a6a1d3f1b7eb2ab028a6d255c6263a82759`.
 
 `agentMessageTurns` routes local SendAgentMessage calls through the App Server's normal
 WebSocket handler. Both processes must run as the same uid with the same temporary directory

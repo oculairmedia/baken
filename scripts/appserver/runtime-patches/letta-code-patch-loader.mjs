@@ -3559,6 +3559,32 @@ const liveTokens = exactOncePatch("lcp-live-tokens", releaseSites([
   { token: "function processStreamEvent(line, state2, subagentId, publishInit = true) {", replacement: "// lcp-live-tokens: sum the per-step usage_statistics chunks into the per-subagent state\n// and publish the running total the way the external coding-agent path does. The guard\n// keeps the store's reported total monotonic; the final result envelope overwrites it.\nfunction recordLiveUsageStatistics(event, state2, subagentId) {\n  const stepTokens = event.total_tokens;\n  if (typeof stepTokens !== \"number\" || !Number.isFinite(stepTokens) || stepTokens <= 0) {\n    return;\n  }\n  state2.usageTokens += stepTokens;\n  const agent = store.agents.get(subagentId);\n  if (agent && state2.usageTokens >= agent.totalTokens) {\n    updateSubagent(subagentId, { totalTokens: state2.usageTokens });\n  }\n}\nfunction processStreamEvent(line, state2, subagentId, publishInit = true) {" },
 ]), "running local subagents keep reporting no tokens until they finish");
 
+// Listener close drains server work, but detached Bash groups still own referenced
+// pipes. Reuse Bash's own TERM/KILL escalation; let Node drain writes naturally.
+const stopBackgroundBash = exactOncePatch("lcp-stop-background-bash", [{
+  token: `      close().then(() => {
+        console.log(\`\nStopped App Server`,
+  replacement: `      close().then(() => {
+        for (const task of backgroundTasks?.values() ?? []) {
+          if (!task.remote && task.status === "running") task.abortController?.abort(Symbol.for("lcp.listener.close"));
+        }
+        for (const shell of backgroundProcesses?.values() ?? []) {
+          if (shell.foregroundBash === false && shell.status === "running") shell.terminate();
+        }
+        console.log(\`\nStopped App Server`,
+}, {
+  // Headless SIGINT interrupts the model turn cooperatively. Never apply
+  // TaskStop's group SIGKILL deadline to the worker or its memory git child.
+  token: `    aborted3 = true;
+    termination = terminateSubagentProcessTree(`,
+  replacement: `    aborted3 = true;
+    if (options.signal?.reason === Symbol.for("lcp.listener.close")) {
+      childProcess2.kill("SIGINT");
+      return;
+    }
+    termination = terminateSubagentProcessTree(`,
+}], "Background shells can delay App Server shutdown until systemd kills the server.");
+
 // Recover backend runs left behind when the listener loses its turn lifecycle.
 const abortOrphanedRun = exactOncePatch("lcp-abort-orphaned-run", [{
   token: `  if (params.command.run_id && (!hasCurrentTurn || params.command.run_id !== lifecycleSnapshot.runId)) {
@@ -5016,6 +5042,7 @@ const PATCH_STEPS = {
   mailboxChatReceipts,
   liveTokens,
   abortOrphanedRun,
+  stopBackgroundBash,
   providerAbort,
   firstSetupIdentity,
   providerLoginFailure,
