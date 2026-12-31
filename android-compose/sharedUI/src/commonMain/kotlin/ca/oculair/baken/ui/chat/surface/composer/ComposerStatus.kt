@@ -5,6 +5,7 @@ import ca.oculair.baken.ui.context.compactAction
 import ca.oculair.baken.ui.context.compactMessage
 import androidx.compose.runtime.getValue
 import ca.oculair.baken.data.context.ContextWindowUsage
+import ca.oculair.baken.data.compaction.CompactionOutcome
 import ca.oculair.baken.ui.context.LocalCompaction
 import ca.oculair.baken.sharedui.resources.composer_compact_wait
 import ca.oculair.baken.sharedui.resources.composer_compact_running
@@ -63,8 +64,15 @@ internal fun contextWarning(usage: ContextWindowUsage?, agent: String?): LettaAt
             stringResource(Res.string.composer_context_nearly_full, formatContextPercent(usage.usedFraction))
         else -> return null
     }
+    val icon = when {
+        state?.running == true -> LettaIcons.Autorenew
+        state?.outcome is CompactionOutcome.Compacted || state?.outcome is CompactionOutcome.AlreadyCompact -> LettaIcons.Check
+        else -> null
+    }
+    val tone = if (icon == null) LettaPanelTone.Warning else LettaPanelTone.Neutral
     return LettaAttachedStatus(
-        notice = LettaNotice(message, tone = LettaPanelTone.Warning, contentTag = ComposerTestTags.CONTEXT_WARNING),
+        notice = LettaNotice(message, tone = tone, contentTag = ComposerTestTags.CONTEXT_WARNING),
+        icon = icon,
         edge = LettaStatusEdge.Bottom,
         action = state?.let { compactAction(it) },
         dismiss = state?.takeUnless { it.running }?.let {

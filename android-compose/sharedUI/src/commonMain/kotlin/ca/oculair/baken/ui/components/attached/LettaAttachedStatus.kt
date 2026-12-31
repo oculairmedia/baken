@@ -61,6 +61,7 @@ internal data class LettaAttachedStatus(
     val dismiss: LettaNoticeAction? = null,
     val action: LettaNoticeAction? = null,
     val lineModifier: Modifier = Modifier,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
 )
 
 /**
@@ -154,7 +155,7 @@ private fun StatusBody(status: LettaAttachedStatus, accent: Color, inset: Dp, mo
             horizontalArrangement = Arrangement.spacedBy(LettaSpaceTokens.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LettaIcon(status.notice.tone.glyph(), contentDescription = null, style = LettaIconStyle(tint = accent))
+            LettaIcon(status.icon ?: status.notice.tone.glyph(), contentDescription = null, style = LettaIconStyle(tint = accent))
             BoxWithConstraints(Modifier.weight(1f).padding(vertical = LettaSpaceTokens.sm)) {
                 val message = status.notice.message
                 when {

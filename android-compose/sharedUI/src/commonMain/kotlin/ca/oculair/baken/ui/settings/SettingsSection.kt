@@ -146,7 +146,7 @@ internal object SettingsScope {
     fun ToggleRow(row: SettingsRow.Toggle) {
         val lock = LocalSettingsLock.current
         val enabled = row.enabled && lock == null
-        val label = LettaRowLabel(row.title, lock ?: row.supporting, enabled)
+        val label = LettaRowLabel(row.title, lock ?: row.supporting, enabled, supportingMaxLines = Int.MAX_VALUE)
         val tag = Modifier.testTag(SettingsSectionTags.ROW_PREFIX + row.key)
         if (LocalProviderSettingsRows.current) {
             ProviderRowSurface {
