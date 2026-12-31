@@ -132,7 +132,7 @@ class LiveIdentityTest {
         assertTrue(context.enqueue(fresh))
         assertTrue(Json.parseToJsonElement((fresh.receive() as Frame.Text).readText()).jsonObject.containsKey("evidence"))
 
-        clock += 1.seconds
+        clock += 30.seconds
         assertFalse(context.canRelease())
         val stale = Channel<Frame>(1)
         assertTrue(context.enqueue(stale), "an identity-only frame still goes out")
