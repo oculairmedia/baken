@@ -86,3 +86,16 @@ test('default worker ownership', async () => {
     assert.equal(await routing.lcpTarget(backend, {agentId:'a',conversationId:'default'}), null);
   }
 });
+
+import {readFileSync} from 'node:fs';
+test('permission parity', {skip:!bundle}, () => {
+  const raw = readFileSync(bundle, 'utf8');
+  assert.match(raw, /var DEFAULT_PERMISSION_MODE = "unrestricted"/);
+  assert.match(raw, /function createDefaultPermissionModeState\(\) \{\s*return \{\s*mode: permissionMode.getMode\(\)/);
+  assert.match(raw, /const configuredMode = await loadPermissionMode\(options.workingDirectory\)/);
+  for (const expected of ['unrestricted','acceptEdits']) {
+    for (const actual of ['unrestricted','acceptEdits']) {
+      assert.equal(routing.lcpModeMatches({'x-turn-mode':expected}, actual), expected === actual);
+    }
+  }
+});

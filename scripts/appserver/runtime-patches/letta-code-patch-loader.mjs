@@ -3410,10 +3410,17 @@ export async function lcpTarget(backend, destination) {
   return target.agent_id;
 }
 
+// Reject before sending if the target differs from an ordinary detached launch.
+export function lcpModeMatches(headers, actual) {
+  return headers['x-turn-mode'] === actual;
+}
+
 async function lcpSendMessage(agentId, conversationId, text, files) {
   let endpoint;
   try { endpoint = await lcpMessageEndpoint(); } catch { return null; }
   const id = globalThis.crypto.randomUUID();
+  const mode = await loadPermissionMode(getCurrentWorkingDirectory()) ?? DEFAULT_PERMISSION_MODE;
+  const headers = {'x-turn-agent':agentId, 'x-turn-conversation':conversationId, 'x-turn-mode':mode};
   const content = await agentFileContent(text, files);
   const input = JSON.stringify({type:'input', request_id:id,
     runtime:{agent_id:agentId, conversation_id:conversationId},
@@ -3423,7 +3430,7 @@ async function lcpSendMessage(agentId, conversationId, text, files) {
   let delay = 100;
   do {
     const ack = await new Promise(resolve => {
-      const ws = new WebSocket15('ws+unix://' + endpoint + ':/ws');
+      const ws = new WebSocket15('ws+unix://' + endpoint + ':/ws', {headers});
       let done = false;
       const finish = result => {
         if (done) return;
@@ -3461,6 +3468,9 @@ function agentMessageTurns(state) {
   if (isLocalBackendEnabled() && process.platform !== 'win32') {
     await lcpMessageEndpoint({owner:server2, upgrade:(request, socket, head) => {
       if (request.headers.origin !== undefined) return socket.destroy();
+      const headers = request.headers;
+      const target = getConversationPermissionModeState(runtime, headers['x-turn-agent'], headers['x-turn-conversation']);
+      if (!lcpModeMatches(headers, target.mode)) return socket.destroy();
       wss.handleUpgrade(request, socket, head, handleWebSocketConnection);
     }}).catch(() => options.onLog?.('Local turn socket unavailable'));
   }`],
@@ -3475,7 +3485,7 @@ function agentMessageTurns(state) {
     return;
   }
   for (const [token, addition] of edits) state.patched = state.patched.replace(token, () => token + addition);
-  state.patched = injectHelperAfterShebang(state.patched, `${lcpTarget}\n${lcpMessageEndpoint}\n${lcpSendMessage}\n`);
+  state.patched = injectHelperAfterShebang(state.patched, `${lcpModeMatches}\n${lcpTarget}\n${lcpMessageEndpoint}\n${lcpSendMessage}\n`);
   state.appliedPatches++;
 }
 
