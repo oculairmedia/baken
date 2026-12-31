@@ -10,7 +10,6 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -103,7 +102,7 @@ class TouchImageViewerTest {
                 ChatImageViewerContent(listOf(preview, images.last()), 0) {}
             }
         }
-        onRoot().performTouchInput { swipeLeft() }
+        onNodeWithContentDescription("Attachment fullscreen").performTouchInput { swipeLeft() }
         runOnIdle { assertTrue(cancelled) }
     }
 
@@ -118,7 +117,7 @@ class TouchImageViewerTest {
         }
         runOnIdle { assertTrue(ref.get() != null); open.value = false }
         waitForIdle()
-        waitUntil(5000) { System.gc(); ref.get() == null }
+        waitUntil(timeoutMillis = 5000) { System.gc(); ref.get() == null }
     }
 
     @Test

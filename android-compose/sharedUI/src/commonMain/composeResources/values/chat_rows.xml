@@ -293,5 +293,5 @@
         <item quantity="one">%1$d event</item>
         <item quantity="other">%1$d events</item>
     </plurals>
-    <string name="rows_original_failed">Original unavailable. Showing preview.</string>
+    <string name="rows_original_failed">Showing preview because the original is unavailable.</string>
 </resources>
