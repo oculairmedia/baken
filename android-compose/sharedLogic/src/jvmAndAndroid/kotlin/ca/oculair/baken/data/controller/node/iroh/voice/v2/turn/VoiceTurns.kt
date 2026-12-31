@@ -33,7 +33,7 @@ import kotlinx.serialization.json.contentOrNull
 /** One thing a voice turn's agent said while it ran. */
 internal sealed interface VoiceReply {
     /** More of the agent's reply text, in order. The person's conversation: never log or keep it. */
-    class Text(val text: String) : VoiceReply {
+    class Text(val text: String, val reset: Boolean = false) : VoiceReply {
         override fun toString(): String = "Text(chars=${text.length})"
     }
 
@@ -73,19 +73,24 @@ internal class AppServerVoiceTurns(
         val runtime = AppServerRuntimeScope(agentId = agent.value, conversationId = conversation.value)
         val request = requestId()
         val steering = kotlin.coroutines.coroutineContext[VoiceSteering]
-        val own = OwnTurn(request, id.value)
+        val chain = VoiceTurnChain(OwnTurn(request, id.value))
         val replies = Channel<VoiceReply>(Channel.UNLIMITED)
         coroutineScope {
             val listening = launch(start = CoroutineStart.UNDISPATCHED) {
                 frames.filter { it.frame.runtime?.isSameConversation(runtime) == true }
                     .collect { received ->
+                        if (chain.advance(received.frame)) replies.trySend(VoiceReply.Text("", reset = true))
+                        val own = chain.current
                         if (own.wasCancelledBy(received.frame)) {
                             steering?.close()
                             replies.trySend(VoiceReply.Finished(failed = true)); replies.close(); return@collect
                         }
                         val claimed = own.claims(received.frame)
                         if (own.started) steering?.start { update ->
-                            send(runtime, requestId(), VoiceTurnId("voice-update-${UUID.randomUUID()}"), update)
+                            val next = requestId()
+                            val message = VoiceTurnId("voice-update-${UUID.randomUUID()}")
+                            chain.expect(next, message.value)
+                            send(runtime, next, message, update)
                             true
                         }
                         if (!claimed) return@collect
@@ -103,7 +108,7 @@ internal class AppServerVoiceTurns(
                     if (reply is VoiceReply.Finished) break
                 }
             } catch (cancelled: CancellationException) {
-                withContext(NonCancellable) { withTimeoutOrNull(150) { runCatching { stop(runtime, own) } } }
+                withContext(NonCancellable) { withTimeoutOrNull(150) { runCatching { stop(runtime, chain.current) } } }
                 throw cancelled
             } finally {
                 steering?.close()

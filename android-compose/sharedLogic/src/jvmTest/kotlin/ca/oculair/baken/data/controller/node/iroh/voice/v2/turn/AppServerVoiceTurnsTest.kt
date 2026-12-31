@@ -110,7 +110,7 @@ class AppServerVoiceTurnsTest {
         runtime, ++seq, NOW, "k$seq",
         AppServerLoopStatus(
             "PROCESSING_API_RESPONSE", listOf(mapping.last().first),
-            mapping.associate { (run, id) -> run to listOf(id) },
+            mapping.groupBy({ it.first }, { it.second }),
         ),
     )
 
@@ -135,11 +135,45 @@ class AppServerVoiceTurnsTest {
         server.emit(runs(OWN_RUN to DELEGATION))
         update.join()
         assertEquals(2, server.inputs.distinct().size)
+        server.emit(dequeued(server.inputs.last()))
+        server.emit(runs(OWN_RUN to server.inputs.last()))
         server.emit(finished(OWN_RUN))
         collecting.join()
         assertEquals(false, steering.steer("Too late"))
         assertEquals(2, server.inputs.size)
         assertEquals(emptyList(), server.aborts.toList())
+    }
+
+    // Reduced socket fixtures from letta-code 0.34.98: external tool continuation vs plain completion.
+    @Test fun correctionOnToolContinuation() = runTest { replayCorrection(tool = true) }
+    @Test fun correctionStartsItsOwnTurn() = runTest { replayCorrection(tool = false) }
+    @Test fun newestQueuedCorrectionOwnsTheReply() = runTest { replayCorrection(tool = false, twice = true) }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.replayCorrection(tool: Boolean, twice: Boolean = false) {
+        val server = Server("queued") { emptyList() }
+        val steering = VoiceSteering()
+        val replies = mutableListOf<VoiceReply>()
+        val collecting = launch(steering) { replies += ask(server) }
+        runCurrent()
+        val first = "local-run-1"
+        val second = "local-run-2"
+        server.emit(dequeued(DELEGATION))
+        if (tool) server.emit(runs(first to DELEGATION))
+        assertEquals(true, steering.steer("change"))
+        if (twice) assertEquals(true, steering.steer("change again"))
+        if (!tool) {
+            server.emit(runs(first to DELEGATION))
+            server.emit(said(first, "old"))
+            server.emit(finished(first))
+        }
+        val updates = server.inputs.drop(1)
+        updates.forEach { server.emit(dequeued(it)) }
+        val owners = if (tool) server.inputs.toList() else updates
+        server.emit(runs(first to DELEGATION, *owners.map { second to it }.toTypedArray()))
+        server.emit(said(second, "corrected"))
+        server.emit(finished(second))
+        collecting.join()
+        assertEquals(listOf("corrected", "finished(failed=false)"), replies.described().filter(String::isNotEmpty))
     }
 
     private suspend fun ask(server: Server): List<VoiceReply> =

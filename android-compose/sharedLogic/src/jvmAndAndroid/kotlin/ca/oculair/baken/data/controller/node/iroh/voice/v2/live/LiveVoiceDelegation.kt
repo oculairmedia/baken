@@ -124,12 +124,13 @@ internal class Delegations(
 
     private suspend fun collectReply(id: ToolCallId, text: String): DelegationResult {
         val submitter = turns ?: return DelegationResult.Failed("voice.upstream_unreachable")
-        val reply = StreamedReply(MAX_REPLY, chunk?.let { send -> { piece: String -> send(id, piece) } })
+        fun fresh() = StreamedReply(MAX_REPLY, chunk?.let { send -> { piece: String -> send(id, piece) } })
+        var reply = fresh()
         var finished: VoiceReply.Finished? = null
         submitter.submit(agent, conversation, VoiceTurnId("voice-delegation-${UUID.randomUUID()}"), liveRequest(text))
             .collect { event ->
                 when (event) {
-                    is VoiceReply.Text -> reply.append(event.text)
+                    is VoiceReply.Text -> if (event.reset) reply = fresh() else reply.append(event.text)
                     is VoiceReply.Finished -> finished = event
                 }
             }
@@ -143,6 +144,7 @@ internal class Delegations(
         const val MAX_CALL_IDS = 256
         const val MAX_REQUEST = 8_192
         const val MAX_REPLY = 16_384
+        // One wall-clock budget for the entire delegation, including any queued corrections.
         const val TIMEOUT_MS = 60_000L
     }
 }
