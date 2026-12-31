@@ -191,12 +191,12 @@ class FirstAgentScreenTest {
         picture("name-$device-$width")
         onNodeWithTag("setup_name").performTextReplacement("Vega")
         click("setup_create")
-        waitUntil(5_000L) { done || journey.draft.value.failure != null }
+        waitUntil(timeoutMillis = 5_000L) { done || journey.draft.value.failure != null }
         if (failOpen) {
             picture("failed-open-$width")
             onNodeWithText(FirstOpenStrings.RETRY).assertExists()
             click("setup_home")
-            waitUntil(5_000L) { done }
+            waitUntil(timeoutMillis = 5_000L) { done }
             assertTrue(done && runtime.home)
         } else {
             picture("opening-$width")
@@ -234,7 +234,9 @@ class FirstAgentScreenTest {
         click("setup_model_cloud/fast")
     }
 
-    private fun ComposeUiTest.awaitTag(tag: String) = waitUntil(5_000L) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+    private fun ComposeUiTest.awaitTag(tag: String) = waitUntil(timeoutMillis = 5_000L) {
+        onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    }
 
     private fun ComposeUiTest.click(tag: String) { onNodeWithTag(tag).performClick() }
 
