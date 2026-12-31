@@ -193,40 +193,47 @@ class FirstAgentScreenTest {
             onNodeWithText("Waiting for Wi-Fi…").assertExists()
             awaitTag("device_cancel")
             picture("waiting-$width")
-            // Cancel and Back return to the page the model was chosen on: here the list.
-            click("device_cancel")
-            awaitTag("s")
-            onNodeWithText("Waiting for Wi-Fi…").assertDoesNotExist()
-            click("s")
-            click(FirstOpenTags.BACK)
-            awaitTag("s")
-            click(FirstOpenTags.BACK)
-            // From the recommendation they return to the recommendation.
-            for (leave in listOf("device_cancel", FirstOpenTags.BACK)) {
-                click("first_open_model_s-download")
-                click("device_wait")
-                awaitTag("device_cancel")
-                click(leave)
-                awaitTag("device_choose")
-            }
+            leavesTheWifiWaitWhereItBegan()
             click("first_open_model_s-download")
             click("device_mobile")
             picture("progress-0.35-$width")
-            fun show(label: String, state: SetUpModel.State) {
-                runtime.models.value = listOf(gemma.copy(state = state))
-                picture("$label-$width")
-            }
-            show("progress-1.0", SetUpModel.State.Downloading(1f))
-            show("failed", SetUpModel.State.Failed("checksum"))
-            show("offline", SetUpModel.State.Failed("no network"))
-            show("oom", SetUpModel.State.Failed("out of memory"))
-            onNodeWithText("The download ran out of memory. Close other apps and try again.").assertExists()
-            show("lost", SetUpModel.State.Failed("wifi_lost"))
-            awaitTag("device_retry")
+            transferStates(width) { runtime.models.value = listOf(gemma.copy(state = it)) }
             click("device_retry")
             awaitTag("device_wait")
             picture("lost-$width")
         }
+    }
+
+    /** Cancel and Back return to the page the model was chosen on: the list, then the recommendation. */
+    private fun ComposeUiTest.leavesTheWifiWaitWhereItBegan() {
+        click("device_cancel")
+        awaitTag("s")
+        onNodeWithText("Waiting for Wi-Fi…").assertDoesNotExist()
+        click("s")
+        click(FirstOpenTags.BACK)
+        awaitTag("s")
+        click(FirstOpenTags.BACK)
+        for (leave in listOf("device_cancel", FirstOpenTags.BACK)) {
+            click("first_open_model_s-download")
+            click("device_wait")
+            awaitTag("device_cancel")
+            click(leave)
+            awaitTag("device_choose")
+        }
+    }
+
+    private fun ComposeUiTest.transferStates(width: Int, show: (SetUpModel.State) -> Unit) {
+        fun picture(label: String, state: SetUpModel.State) {
+            show(state)
+            picture("$label-$width")
+        }
+        picture("progress-1.0", SetUpModel.State.Downloading(1f))
+        picture("failed", SetUpModel.State.Failed("checksum"))
+        picture("offline", SetUpModel.State.Failed("no network"))
+        picture("oom", SetUpModel.State.Failed("out of memory"))
+        onNodeWithText("The download ran out of memory. Close other apps and try again.").assertExists()
+        picture("lost", SetUpModel.State.Failed("wifi_lost"))
+        awaitTag("device_retry")
     }
 
     @Test fun providerPath() = listOf(360, 1200).forEach { runPath(it, Runtime(hasDownload = false)) }
