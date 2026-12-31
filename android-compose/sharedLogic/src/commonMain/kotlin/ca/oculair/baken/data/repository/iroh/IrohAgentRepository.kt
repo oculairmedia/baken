@@ -40,6 +40,7 @@ internal class IrohAgentRepository(
 ) : IAgentRepository {
     private val agentsFlow = MutableStateFlow<List<Agent>>(emptyList())
     private val refreshingFlow = MutableStateFlow(false)
+    internal val homeRoster = MutableStateFlow<Result<Unit>?>(null)
     private val refreshErrorFlow = MutableStateFlow<Throwable?>(null)
     private var lastRefreshMs = 0L
     private val refreshMutex = Mutex()
@@ -112,6 +113,7 @@ internal class IrohAgentRepository(
             }
 
             lastRefreshMs = Clock.System.now().toEpochMilliseconds()
+            homeRoster.value = Result.success(Unit)
             refreshErrorFlow.value = null
         } catch (t: Throwable) {
             refreshErrorFlow.value = t

@@ -28,6 +28,7 @@ class AppServerAgentRepository(
 ) : IAgentRepository {
     private val agentsFlow = MutableStateFlow<List<Agent>>(emptyList())
     private val refreshingFlow = MutableStateFlow(false)
+    internal val homeRoster = MutableStateFlow<Result<Unit>?>(null)
     private val refreshErrorFlow = MutableStateFlow<Throwable?>(null)
     private val refreshMutex = Mutex()
     private var lastRefreshMs = 0L
@@ -53,6 +54,7 @@ class AppServerAgentRepository(
                 transport.listAgents(),
             )
             lastRefreshMs = Clock.System.now().toEpochMilliseconds()
+            homeRoster.value = Result.success(Unit)
             refreshErrorFlow.value = null
         } catch (cancelled: CancellationException) {
             throw cancelled
