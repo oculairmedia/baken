@@ -6802,7 +6802,9 @@ abstract interface ca.oculair.baken.data.pairing.journey/SetUpModels { // ca.ocu
 
     abstract fun cancel(ca.oculair.baken.data.pairing.journey/SetUpModel) // ca.oculair.baken.data.pairing.journey/SetUpModels.cancel|cancel(ca.oculair.baken.data.pairing.journey.SetUpModel){}[0]
     abstract fun download(ca.oculair.baken.data.pairing.journey/SetUpModel) // ca.oculair.baken.data.pairing.journey/SetUpModels.download|download(ca.oculair.baken.data.pairing.journey.SetUpModel){}[0]
+    open fun downloadOnWifi(ca.oculair.baken.data.pairing.journey/SetUpModel) // ca.oculair.baken.data.pairing.journey/SetUpModels.downloadOnWifi|downloadOnWifi(ca.oculair.baken.data.pairing.journey.SetUpModel){}[0]
     open fun metered(): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/SetUpModels.metered|metered(){}[0]
+    open suspend fun awaitWifi() // ca.oculair.baken.data.pairing.journey/SetUpModels.awaitWifi|awaitWifi(){}[0]
     open suspend fun refresh() // ca.oculair.baken.data.pairing.journey/SetUpModels.refresh|refresh(){}[0]
 }
 
