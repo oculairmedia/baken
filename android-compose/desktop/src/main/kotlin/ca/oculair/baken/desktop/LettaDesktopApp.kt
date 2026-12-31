@@ -66,9 +66,11 @@ internal fun LettaDesktopApp(
     DisposableEffect(Unit) { installDesktopMemoryPressure().let { onDispose(it::close) } }
     // Journey 1 (letta-mobile-fdkd9): a desktop that never chose a backend opens on Welcome.
     val store = desktopConfigStore
-    FirstOpenGate(remember { DesktopFirstOpenPorts(store.hasChosen, store::save, defaultDesktopLettaConfig()) }) {
+    val setup = remember { DesktopFirstOpenPorts(store.hasChosen, store::save, defaultDesktopLettaConfig()) }
+    FirstOpenGate(setup) {
     val navigator = rememberShellWorkspaceState(ShellDestination.Home)
     val context = rememberDesktopShellContext(shell, navigator)
+    LaunchedEffect(setup) { setup.conversation?.let { context.router.openConversation(it) } }
     val chatState = context.chatState.value
     val frame = rememberDesktopShellFrame(context, chatState)
     DesktopShellEffects(context, frame)

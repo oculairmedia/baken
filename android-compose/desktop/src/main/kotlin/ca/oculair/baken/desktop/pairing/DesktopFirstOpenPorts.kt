@@ -1,7 +1,11 @@
 package ca.oculair.baken.desktop.pairing
 
 import ca.oculair.baken.data.chat.runtime.BackendConfigPolicy
+import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaConfig
+import ca.oculair.baken.data.pairing.journey.LocalFirstAgent
+import ca.oculair.baken.desktop.runtime.DesktopLettaCodeRuntimeLocator
+import ca.oculair.baken.desktop.runtime.DesktopLocalRuntimeHost
 import ca.oculair.baken.data.pairing.confirmed.ConfirmedHostSession
 import ca.oculair.baken.data.pairing.journey.FirstOpenPorts
 import ca.oculair.baken.data.pairing.journey.SetUpModel
@@ -24,7 +28,21 @@ internal class DesktopFirstOpenPorts(
 
     override val pairing = DesktopPairingPorts(ConfirmedHostSession(), save, adminRpc = null)
 
-    override val canSetUpHere: Boolean = true
+    override val canSetUpHere by lazy { DesktopLettaCodeRuntimeLocator.locate() != null }
+    var conversation: ConversationId? = null
+        private set
+    override val firstAgent by lazy {
+        LocalFirstAgent(
+            host = DesktopLocalRuntimeHost.appServer,
+            directory = { DesktopLocalRuntimeHost.backendDirectory() },
+            checkpoint = DesktopLocalRuntimeHost.backendDirectory().resolve("setup-provider"),
+            prepare = { model, _ -> model.id },
+            finish = { _, chat ->
+                save(firstDevice)
+                conversation = chat
+            },
+        )
+    }
 
     override suspend fun setUpHere(model: SetUpModel?) = save(firstDevice)
 
