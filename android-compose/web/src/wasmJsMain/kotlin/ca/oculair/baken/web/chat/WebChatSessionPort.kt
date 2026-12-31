@@ -19,12 +19,11 @@ import ca.oculair.baken.ui.chat.session.ChatSessionPort
 import ca.oculair.baken.ui.chat.session.ChatSurfaceCapabilities
 import ca.oculair.baken.ui.chat.session.ConversationModels
 import ca.oculair.baken.ui.chat.session.TimelineChatRunControls
-import ca.oculair.baken.ui.chat.session.TimelineChatSession
 import ca.oculair.baken.ui.chat.session.TimelineChatSessionOptions
 import ca.oculair.baken.ui.chat.session.TimelineChatSessionPort
 import ca.oculair.baken.ui.chat.session.TimelineChatTarget
 import ca.oculair.baken.ui.chat.session.TimelineChipSources
-import ca.oculair.baken.ui.chat.session.TimelineSyncLoopSession
+import ca.oculair.baken.web.data.openingHistory
 import ca.oculair.baken.ui.chat.session.backgroundProcessHost
 import ca.oculair.baken.ui.chat.session.withChips
 import kotlinx.coroutines.CoroutineScope
@@ -67,7 +66,6 @@ class WebChatSessionPort(
         agentId = binding.target.agentId,
     )
     private val settled = binding.onHistorySettled
-    private val history = TimelineSyncLoopSession(loop)
     private val hostInputs = MutableStateFlow(ChatComposerHostInputs())
     private val options = TimelineChatSessionOptions(
         controls = binding.controls,
@@ -76,15 +74,7 @@ class WebChatSessionPort(
         backgroundProcesses = binding.hostApprovals?.let { backgroundProcessHost(scope, it, binding.target) },
     ).withChips(scope, binding.target, binding.chips).withConversations(binding.conversations)
     private val port = SlashCommandSessionPort(TimelineChatSessionPort(
-        session = object : TimelineChatSession by history {
-            override suspend fun hydrate() {
-                try {
-                    history.hydrate()
-                } finally {
-                    settled()
-                }
-            }
-        },
+        session = openingHistory(loop, settled),
         target = binding.target,
         scope = scope,
         options = options,
@@ -108,10 +98,7 @@ class WebChatSessionPort(
     override val recompileStatus: StateFlow<RecompileStatus> get() = port.recompileStatus
 
     /** Stops the conversation's timeline (its stream subscriber and send pipeline). */
-    fun close() {
-        settled()
-        loop.close()
-    }
+    fun close() = try { loop.close() } finally { settled() }
 
     private companion object {
         const val LOG_TAG = "WebChat"

@@ -22,17 +22,20 @@ internal class ChannelReads {
             val snapshot = pending.value
             val existing = snapshot[key]
             if (existing != null) {
-                try {
-                    return existing.await()
-                } catch (_: CancellationException) {
-                    // A departing chat cancelled its send. A surviving caller can take over.
-                    currentCoroutineContext().ensureActive()
-                }
+                awaitReply(existing)?.let { return it }
             } else {
                 val reply = CompletableDeferred<AdminRpcResponse>()
                 if (pending.compareAndSet(snapshot, snapshot + (key to reply))) return publish(key, reply, send)
             }
         }
+    }
+
+    private suspend fun awaitReply(reply: CompletableDeferred<AdminRpcResponse>): AdminRpcResponse? = try {
+        reply.await()
+    } catch (_: CancellationException) {
+        // Only retry if the sender, not this waiter, departed.
+        currentCoroutineContext().ensureActive()
+        null
     }
 
     private suspend fun publish(

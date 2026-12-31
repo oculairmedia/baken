@@ -219,12 +219,7 @@ class WasmAppServerClientGateway(
         )
     }
 
-    /**
-     * The shared Iroh chat gateway over the live session's channel, as desktop binds it: its models
-     * (`model.list` / `model.update`), and through the shared [ca.oculair.baken.data.runtime.IrohApprovalControls] the host's parked
-     * approvals (`pending_approvals`, replayed when the chat hydrates), `approval.submit` answers
-     * through the durable outbox, and the mode chip over `permission_mode.get/set`.
-     */
+    /** Shared Iroh models, approvals and permission modes on this session's channel. */
     private fun irohChatGateway(): IrohAdminRpcChatGateway {
         val channel = sessionGraphProvider.current.channelTransport
         return IrohAdminRpcChatGateway(
