@@ -36,7 +36,7 @@ internal class WrapperCoreOptions(
     )
 
     val directOnly by option(
-        "--core-no-relays",
+        "--core-no-relays", "--direct-only",
         help = "Disable relays on both endpoints. Local core discovery stays on.",
     ).flag()
 

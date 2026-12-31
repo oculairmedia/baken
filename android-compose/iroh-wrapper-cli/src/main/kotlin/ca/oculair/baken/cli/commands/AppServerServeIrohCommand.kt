@@ -280,6 +280,7 @@ class AppServerServeIrohCommand : CliktCommand(
             "next authoritative subagent snapshot (orphans become terminal, never spinners).",
     )
 
+    private val relayUrls by hostRelayUrls()
     private val coreOptions by WrapperCoreOptions()
 
     private val ownAppServer by option(
@@ -414,6 +415,7 @@ class AppServerServeIrohCommand : CliktCommand(
 
     @Suppress("NoDetachedCoroutineLifecycle")
     override fun run() = runBlocking {
+        val relay = hostRelayConfig(relayUrls, coreOptions.directOnly)
         if (notebookGrantsFile != null) ca.oculair.baken.wrapper.notebook.requireNotebookHostDurability()
         val host = WrapperHostResources(CoroutineScope(Dispatchers.IO))
         runWithLifecycleCleanup(
@@ -427,12 +429,12 @@ class AppServerServeIrohCommand : CliktCommand(
                 )
             },
         ) {
-            host.startServing()
+            host.startServing(relay)
             awaitServerLoop()
         }
     }
 
-    private suspend fun WrapperHostResources.startServing() {
+    private suspend fun WrapperHostResources.startServing(relay: IrohRelayConfig) {
         val backendDir = effectiveA2aBackendDir(localBackendDir, ownAppServer, System.getProperty("user.home"))
         coreOptions.validateLegacyLaunch(ownAppServer, backendDir)
         val coreNetwork = coreOptions.network(irohSecretKeyPath, irohPort)
@@ -454,7 +456,7 @@ class AppServerServeIrohCommand : CliktCommand(
         val registry = buildProductionExternalToolRegistry(a2a)
         pluginHost = startPluginHost(PluginHostFlags(pluginsMode, pluginsDir, appAgents), pluginCanvas, registry, scope)
         val node = NodeComposition(
-            config = nodeConfig(mailboxStore = a2a?.mailboxStore),
+            config = nodeConfig(relay, mailboxStore = a2a?.mailboxStore),
             ports = nodePorts(registry),
             scope = scope,
         )
@@ -613,14 +615,14 @@ class AppServerServeIrohCommand : CliktCommand(
     }
 
     /** The node's configuration from this command's options. */
-    private fun nodeConfig(mailboxStore: ca.oculair.baken.data.mailbox.AgentMailboxStore? = null) = NodeConfig(
+    private fun nodeConfig(relay: IrohRelayConfig, mailboxStore: ca.oculair.baken.data.mailbox.AgentMailboxStore? = null) = NodeConfig(
         modelExposureFile = resolvedModelExposureFile(),
         requestTimeoutMs = requestTimeout.toLong(),
         endpoint = NodeEndpointConfig(
             bindAddr = "$irohBindIpv4:$irohPort",
             announce = announcedSockets(irohAnnounce, irohPort),
             secretKeyPath = irohSecretKeyPath,
-            relay = if (coreOptions.directOnly) IrohRelayConfig.Disabled else IrohRelayConfig.Default,
+            relay = relay,
         ),
         admin = NodeAdminConfig(
             vibesyncBaseUrl = vibesyncBaseUrl,
