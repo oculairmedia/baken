@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.backend.port
 
+import ca.oculair.baken.data.timeline.stripEnvelopeReminders
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.decision.HostVoiceQuestions
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.decision.LiveDelegationGate
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.decision.LiveLineJudge
@@ -73,7 +74,8 @@ class BackendCallRelayJevGateTest {
     }
 
     private val turns = VoiceTurns { _, _, _, request ->
-        requests += request
+        assertTrue("live voice call right now" in request)
+        requests += request.stripEnvelopeReminders()
         flow {
             delay(AGENT_MS)
             emit(VoiceReply.Text("Jazz festival downtown."))
@@ -343,7 +345,7 @@ class BackendCallRelayJevGateTest {
         relay.fromBackend(final("item-u2", VANCOUVER))
         settle()
         val request = requests.single()
-        assertTrue(request.endsWith(VANCOUVER), request)
+        assertTrue(request.startsWith(VANCOUVER), request)
         assertTrue("Toronto" in request && "jazz festival" in request, request)
         assertEquals(listOf(BackendEventType.TOOL_PROGRESS, BackendEventType.TOOL_RESULT), backend.sent.map { it.type })
         assertTrue(backend.sent.all { it.inReplyTo == "item-u2" })

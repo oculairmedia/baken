@@ -20,6 +20,10 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
+private fun liveRequest(text: String) =
+    "$text\n\n<system-reminder>You are on a live voice call right now. The caller hears your reply. " +
+        "Keep it short. Do not start a call.</system-reminder>"
+
 /** The phases of the timeline row a delegation shows the person: checking, then ready or failed. */
 internal enum class DelegationPhase(val wire: String) { CHECKING("checking"), READY("ready"), FAILED("failed") }
 
@@ -98,7 +102,7 @@ internal class Delegations(
         val submitter = turns ?: return DelegationResult.Failed("voice.upstream_unreachable")
         val reply = StreamedReply(MAX_REPLY, chunk?.let { send -> { piece: String -> send(id, piece) } })
         var finished: VoiceReply.Finished? = null
-        submitter.submit(agent, conversation, VoiceTurnId("voice-delegation-${UUID.randomUUID()}"), text)
+        submitter.submit(agent, conversation, VoiceTurnId("voice-delegation-${UUID.randomUUID()}"), liveRequest(text))
             .collect { event ->
                 when (event) {
                     is VoiceReply.Text -> reply.append(event.text)

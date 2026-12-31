@@ -64,6 +64,7 @@ internal class LiveDelegationGate(
     private val answerProgress: Boolean = false,
 ) {
     private class Line(val item: String) {
+        var context: String? = null
         var model: ToolCallId? = null
         var host: ToolCallId? = null
         var hostResult: DelegationResult? = null
@@ -122,7 +123,9 @@ internal class LiveDelegationGate(
     /** The model's own `tool.call` [id] with [request]: delegated, unless the host already delegates the line it belongs to. */
     suspend fun modelCall(id: ToolCallId, request: String?) = starts.withLock {
         when (val join = synchronized(lines) { join(id) }) {
-            Join.Delegate -> delegations.request(id, request)
+            Join.Delegate -> delegations.request(id, request?.takeUnless { it.isBlank() }?.let {
+                request(it, synchronized(lines) { lines[lastUser]?.context })
+            })
             Join.Answered -> Unit
             is Join.Answer -> send(join.event)
         }
@@ -159,7 +162,7 @@ internal class LiveDelegationGate(
         val (context, line) = synchronized(lines) {
             val context = turns.takeLast(CONTEXT_TURNS).joinToString("\n").ifBlank { null }
             if (text.isNotEmpty()) remember("$USER$text")
-            context to lineOf(item)
+            context to lineOf(item).also { it.context = context }
         }
         val judge = judge ?: return
         // Nothing to judge, or the model already delegated this line itself: no question is sent.
@@ -320,7 +323,7 @@ internal class LiveDelegationGate(
 
         /** The delegated request: the line alone, or the preceding turns of the call and then the line. */
         fun request(line: String, context: String?): String =
-            if (context == null) line else "Earlier in this voice call:\n$context\n\nThe user now says: $line"
+            if (context == null) line else "$line\n\nEarlier in this voice call:\n$context"
 
         private fun toolError(code: String): ToolErrorCode =
             ToolErrorCode.entries.firstOrNull { "voice.${it.wire}" == code } ?: ToolErrorCode.DELEGATION_FAILED
