@@ -9,7 +9,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.LocalContentColor
-import androidx.compose.ui.unit.dp
+import ca.oculair.baken.ui.theme.tokens.LettaStrokeTokens
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -88,7 +88,7 @@ internal fun LettaInlineNotice(
                         enabled = it.enabled,
                         modifier = Modifier.testTag(it.tag),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalContentColor.current),
-                        border = BorderStroke(1.dp, LocalContentColor.current),
+                        border = BorderStroke(LettaStrokeTokens.hairline, LocalContentColor.current),
                     ) { Text(it.label) }
                 }
                 dismiss?.let { NoticeDismiss(it) }
