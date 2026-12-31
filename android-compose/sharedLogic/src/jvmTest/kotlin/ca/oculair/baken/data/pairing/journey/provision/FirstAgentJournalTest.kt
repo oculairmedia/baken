@@ -129,7 +129,7 @@ class FirstAgentJournalTest {
             assertFailsWith<IllegalStateException> {
                 val changes = SetupRequest("Changed", model.copy(id = "p/other"), true)
                 journal.create(changes, { JsonArray(agents) }) { retry ->
-                    assertEquals(stored, checkNotNull(retry.params(model.id).tags).single())
+                    assertEquals(listOf(stored, CompactAgentProfile.TAG), retry.params(model.id).tags?.toList())
                     assertEquals(changes.model.id, retry.model)
                     assertEquals(changes.name, retry.name)
                     error("still waiting")
