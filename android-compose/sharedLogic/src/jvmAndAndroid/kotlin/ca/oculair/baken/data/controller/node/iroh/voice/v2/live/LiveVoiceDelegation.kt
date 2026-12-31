@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh.voice.v2.live
 
+import ca.oculair.baken.data.controller.node.iroh.voice.v2.turn.VoiceSteering
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.core.VoiceV2Refusal
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.turn.VoiceReply
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.turn.VoiceTurns
@@ -19,6 +20,13 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+
+internal const val REQUEST_LIMIT = 8_192
+internal const val REMINDER =
+    "\n\n<system-reminder>You are on a live voice call right now. The caller hears your reply. " +
+        "Keep it short. Do not start a call.</system-reminder>"
+
+private fun liveRequest(text: String) = if (text.length + REMINDER.length <= REQUEST_LIMIT) text + REMINDER else text
 
 /** The phases of the timeline row a delegation shows the person: checking, then ready or failed. */
 internal enum class DelegationPhase(val wire: String) { CHECKING("checking"), READY("ready"), FAILED("failed") }
@@ -53,12 +61,21 @@ internal class Delegations(
     private val agent: AgentId,
     private val conversation: ConversationId,
     private val turns: VoiceTurns?,
-    private val deliver: suspend (ToolCallId, DelegationResult) -> Unit,
+    private val deliver: suspend (ToolCallId, DelegationResult) -> Boolean,
     private val status: suspend (ToolCallId, DelegationPhase) -> Unit,
     private val chunk: (suspend (ToolCallId, String) -> Boolean)? = null,
 ) {
     private val seen = mutableSetOf<ToolCallId>()
     private var running: Job? = null
+
+    @Volatile var active: ToolCallId? = null
+        private set
+    private var steering = VoiceSteering()
+
+    suspend fun update(id: ToolCallId, text: String): Boolean {
+        val session = steering
+        return active == id && session.steer(text)
+    }
 
     /** Serves [request] for call [id] unless that id was served already; refuses when busy, empty or over the cap. */
     suspend fun request(id: ToolCallId, request: String?) {
@@ -73,35 +90,59 @@ internal class Delegations(
     }
 
     /** Cancels the running turn, if any. */
-    fun cancel() { running?.cancel() }
+    fun cancel() { steering.close(); running?.cancel() }
+
+    fun stop(id: ToolCallId) {
+        if (active != id) return
+        steering.explicitStop = true
+        cancel()
+        active = null
+        running = null
+    }
 
     private suspend fun accept(id: ToolCallId, request: String?) {
         when {
             running?.isCompleted == false -> deliver(id, DelegationResult.Failed(BUSY))
-            request.isNullOrBlank() || request.length > MAX_REQUEST -> deliver(id, DelegationResult.Failed(INVALID_REQUEST))
-            else -> running = scope.launch {
+            request.isNullOrBlank() || request.length > REQUEST_LIMIT -> deliver(id, DelegationResult.Failed(INVALID_REQUEST))
+            else -> start(id, request)
+        }
+    }
+
+    private fun start(id: ToolCallId, request: String) {
+        val session = VoiceSteering()
+        steering = session
+        active = id
+        running = scope.launch(session) {
+            try {
                 status(id, DelegationPhase.CHECKING)
                 val result = run(id, request)
-                deliver(id, result)
+                session.close()
+                if (session === steering) active = null
+                if (!deliver(id, result)) return@launch
                 status(id, if (result is DelegationResult.Failed) DelegationPhase.FAILED else DelegationPhase.READY)
+            } finally {
+                session.close()
+                if (session === steering) active = null
             }
         }
     }
 
     private suspend fun run(id: ToolCallId, text: String): DelegationResult = try {
-        withTimeoutOrNull(TIMEOUT_MS) { collectReply(id, text) } ?: DelegationResult.Failed("voice.delegation_timeout")
+        val session = steering
+        val reply = StreamedReply(MAX_REPLY, chunk?.let { send -> { piece: String -> send(id, piece) } })
+        withTimeoutOrNull(TIMEOUT_MS) { collectReply(text, reply) }
+            ?: if (session.completedBeforeAck) reply.result() else DelegationResult.Failed("voice.delegation_timeout")
     } catch (refusal: VoiceV2Refusal) {
         DelegationResult.Failed(refusal.wire)
     }
 
-    private suspend fun collectReply(id: ToolCallId, text: String): DelegationResult {
+    private suspend fun collectReply(text: String, reply: StreamedReply): DelegationResult {
         val submitter = turns ?: return DelegationResult.Failed("voice.upstream_unreachable")
-        val reply = StreamedReply(MAX_REPLY, chunk?.let { send -> { piece: String -> send(id, piece) } })
         var finished: VoiceReply.Finished? = null
-        submitter.submit(agent, conversation, VoiceTurnId("voice-delegation-${UUID.randomUUID()}"), text)
+        submitter.submit(agent, conversation, VoiceTurnId("voice-delegation-${UUID.randomUUID()}"), liveRequest(text))
             .collect { event ->
                 when (event) {
-                    is VoiceReply.Text -> reply.append(event.text)
+                    is VoiceReply.Text -> if (event.reset) reply.reset() else reply.append(event.text)
                     is VoiceReply.Finished -> finished = event
                 }
             }
@@ -113,8 +154,8 @@ internal class Delegations(
         const val BUSY = "voice.busy"
         const val INVALID_REQUEST = "voice.invalid_request"
         const val MAX_CALL_IDS = 256
-        const val MAX_REQUEST = 8_192
         const val MAX_REPLY = 16_384
+        // One wall-clock budget for the entire delegation, including any queued corrections.
         const val TIMEOUT_MS = 60_000L
     }
 }
@@ -127,6 +168,8 @@ internal class StreamedReply(private val max: Int, private val send: (suspend (S
     private val reply = StringBuilder()
     private var sent = 0
     private var streaming = send != null
+
+    fun reset() { reply.setLength(sent) }
 
     suspend fun append(text: String) {
         reply.append(text, 0, minOf(text.length, max - reply.length))
@@ -188,7 +231,7 @@ internal class LiveVoiceDelegation(
 ) {
     private val delegations = Delegations(
         scope, agent, conversation, turns,
-        { id, result -> sendOutput(output(id.value, result)) },
+        { id, result -> sendOutput(output(id.value, result)); true },
         { id, phase -> sendStatus(status(id.value, phase)) },
     )
 

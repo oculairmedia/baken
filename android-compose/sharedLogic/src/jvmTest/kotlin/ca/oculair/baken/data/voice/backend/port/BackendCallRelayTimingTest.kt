@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.backend.port
 
+import ca.oculair.baken.data.timeline.stripEnvelopeReminders
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.decision.HostVoiceQuestions
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.decision.LiveDelegationGate
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.decision.LiveLineJudge
@@ -115,7 +116,7 @@ class BackendCallRelayTimingTest {
             val relay = relay()
             relay.fromBackend(toolCall("delegate_1"))
             runCurrent()
-            assertEquals(listOf("toronto events"), asked)
+            assertEquals(listOf("toronto events"), asked.map { it.stripEnvelopeReminders() })
             advanceTimeBy(AGENT_MS)
             runCurrent()
         }

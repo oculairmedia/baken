@@ -35,7 +35,7 @@ class LiveVoiceDelegationTest {
         val relay = handler(VoiceTurns { a, c, _, request ->
             assertEquals(agent, a)
             assertEquals(conversation, c)
-            assertEquals("Summarize our next steps.", request)
+            assertEquals("Summarize our next steps.", request.substringBefore("\n\n<system-reminder>"))
             submits++
             flow {
                 emit(VoiceReply.Text("Here are "))
