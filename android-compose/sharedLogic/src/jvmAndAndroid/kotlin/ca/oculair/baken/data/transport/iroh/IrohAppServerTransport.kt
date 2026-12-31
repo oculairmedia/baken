@@ -240,14 +240,18 @@ class IrohAppServerTransport(
     }
 
     private suspend fun readResponse(stream: computer.iroh.RecvStream): String? {
+        readLogicalFrames(stream) { return it }
+        return null
+    }
+
+    private suspend inline fun readLogicalFrames(stream: computer.iroh.RecvStream, onFrame: (String) -> Unit) {
         val decoder = framing.decoder()
         while (true) {
             val chunk = stream.read(READ_CHUNK_SIZE.toUInt())
             if (chunk.isEmpty()) break
-            decoder.feed(chunk).firstOrNull()?.let { return it }
+            decoder.feed(chunk).forEach(onFrame)
         }
         decoder.finish()
-        return null
     }
 
     private suspend fun adminRpcOverStream(
@@ -448,13 +452,7 @@ class IrohAppServerTransport(
     ) {
         Telemetry.event("IrohTransport", "frame.reader_start", "channel" attr channel.name)
         try {
-            val decoder = framing.decoder()
-            while (true) {
-                val chunk = recvStream.read(READ_CHUNK_SIZE.toUInt())
-                if (chunk.isEmpty()) break
-                decoder.feed(chunk).forEach { json -> receiveFrame(decodeFrame(json, channel), sink) }
-            }
-            decoder.finish()
+            readLogicalFrames(recvStream) { json -> receiveFrame(decodeFrame(json, channel), sink) }
         } catch (error: IrohFrameCodec.ProtocolException) {
             reportProtocolError(channel, error)
             throw error

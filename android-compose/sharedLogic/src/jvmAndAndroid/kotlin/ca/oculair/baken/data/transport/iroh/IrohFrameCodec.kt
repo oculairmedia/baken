@@ -1,11 +1,5 @@
 package ca.oculair.baken.data.transport.iroh
 
-import ca.oculair.baken.util.Telemetry
-import ca.oculair.baken.util.attr
-import java.io.ByteArrayOutputStream
-import java.io.IOException
-import java.util.zip.GZIPInputStream
-import java.util.zip.GZIPOutputStream
 import computer.iroh.RecvStream
 import computer.iroh.SendStream
 
@@ -47,22 +41,8 @@ object IrohFrameCodec {
 
     /** A logical payload may be a gzip member (magic 1f 8b, impossible in UTF-8 JSON), before splitting. */
     const val GZIP_CAPABILITY: String = "frame_gzip_v1"
-    private const val GZIP_THRESHOLD = 8192
 
-    /** Keep small and incompressible frames plain. The original logical size limit always applies. */
-    internal fun pack(frame: String, gzip: Boolean, method: String = "unknown"): ByteArray {
-        val raw = frame.encodeToByteArray()
-        if (raw.size > DEFAULT_MAX_REASSEMBLED_BYTES) throw FrameTooLargeException("Logical frame exceeds 32 MiB")
-        if (!gzip || raw.size <= GZIP_THRESHOLD) return raw
-        val output = ByteArrayOutputStream()
-        GZIPOutputStream(output).use { it.write(raw) }
-        val packed = if (output.size() < raw.size) output.toByteArray() else raw
-        Telemetry.event(
-            "IrohTransport", "frame.gzip", "method" attr method,
-            "rawBytes" attr raw.size, "packedBytes" attr packed.size,
-        )
-        return packed
-    }
+    internal fun pack(frame: String, gzip: Boolean, method: String = "unknown") = packFrame(frame, gzip, method)
 
     /** Writes a negotiated logical frame, sharing the same continuation format as plain JSON. */
     internal suspend fun writeLogical(send: SendStream, frame: String, parts: Boolean, gzip: Boolean, method: String) {
@@ -151,26 +131,7 @@ object IrohFrameCodec {
         /** Checked after reassembly so a persistent lane can switch at authentication. */
         internal var gzipAllowed: () -> Boolean = { false }
 
-        private fun unpack(bytes: ByteArray): String {
-            if (bytes.size < 2 || bytes[0] != 0x1f.toByte() || bytes[1] != 0x8b.toByte()) return bytes.decodeToString()
-            if (!gzipAllowed()) throw ProtocolException("Unnegotiated gzip frame")
-            val limit = minOf(DEFAULT_MAX_REASSEMBLED_BYTES, maxReassembledBytesProvider())
-            val output = ByteArrayOutputStream()
-            try {
-                GZIPInputStream(bytes.inputStream()).use { input ->
-                    val buffer = ByteArray(8192)
-                    while (true) {
-                        val count = input.read(buffer, 0, minOf(buffer.size, limit - output.size() + 1))
-                        if (count < 0) break
-                        if (count > limit - output.size()) throw FrameTooLargeException("Unpacked frame exceeds $limit bytes")
-                        output.write(buffer, 0, count)
-                    }
-                }
-            } catch (_: IOException) {
-                throw ProtocolException("Invalid or truncated gzip frame")
-            }
-            return output.toString("UTF-8")
-        }
+        private fun unpack(bytes: ByteArray) = unpackFrame(bytes, gzipAllowed, maxReassembledBytesProvider)
 
         private var expectedLength: Int? = null
         private val prefix = ByteArray(LENGTH_PREFIX_BYTES)
@@ -208,29 +169,7 @@ object IrohFrameCodec {
                     prefixBytes += toCopy
                     offset += toCopy
                     if (prefixBytes == LENGTH_PREFIX_BYTES) {
-                        prefixBytes = 0
-                        val decodedLength = decodeInt(prefix, 0)
-                        if (decodedLength == PART_SENTINEL) {
-                            readingPartHeader = true
-                            partHeaderBytes = 0
-                        } else {
-                            if (reassemblyInProgress()) {
-                                throw ProtocolException(
-                                    "Plain Iroh frame interleaved mid frame_part sequence (expected part $expectedPartIndex)"
-                                )
-                            }
-                            if (decodedLength !in 0..maxFrameBytes) {
-                                throw ProtocolException("Iroh frame too large: $decodedLength bytes > max $maxFrameBytes")
-                            }
-                            currentSegmentIsPart = false
-                            expectedLength = decodedLength
-                            payload = ByteArray(decodedLength)
-                            payloadBytes = 0
-                            if (decodedLength == 0) {
-                                frames += ""
-                                resetSegment()
-                            }
-                        }
+                        beginSegment(frames)
                     }
                 } else {
                     val toCopy = minOf(length - payloadBytes, chunk.size - offset)
@@ -255,6 +194,32 @@ object IrohFrameCodec {
                 }
             }
             return frames
+        }
+
+        private fun beginSegment(frames: MutableList<String>) {
+            prefixBytes = 0
+            val decodedLength = decodeInt(prefix, 0)
+            if (decodedLength == PART_SENTINEL) {
+                readingPartHeader = true
+                partHeaderBytes = 0
+            } else {
+                if (reassemblyInProgress()) {
+                    throw ProtocolException(
+                        "Plain Iroh frame interleaved mid frame_part sequence (expected part $expectedPartIndex)"
+                    )
+                }
+                if (decodedLength !in 0..maxFrameBytes) {
+                    throw ProtocolException("Iroh frame too large: $decodedLength bytes > max $maxFrameBytes")
+                }
+                currentSegmentIsPart = false
+                expectedLength = decodedLength
+                payload = ByteArray(decodedLength)
+                payloadBytes = 0
+                if (decodedLength == 0) {
+                    frames += ""
+                    resetSegment()
+                }
+            }
         }
 
         fun finish() {

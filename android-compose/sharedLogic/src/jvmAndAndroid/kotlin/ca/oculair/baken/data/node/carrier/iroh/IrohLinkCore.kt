@@ -177,7 +177,8 @@ internal class IrohLinkCore(
 
     private fun readFailed(sink: SendChannel<NodeFrame>, closeAtEnd: Boolean, failure: Exception?) {
         if (peerClosed()) return
-        if (closeAtEnd || (violationsEndTheLane && failure is IrohFrameCodec.ProtocolException)) {
+        val laneViolation = violationsEndTheLane && failure is IrohFrameCodec.ProtocolException
+        if (closeAtEnd || laneViolation) {
             sink.close(failure)
         } else {
             close(NodeLinkClosure.LOST)
