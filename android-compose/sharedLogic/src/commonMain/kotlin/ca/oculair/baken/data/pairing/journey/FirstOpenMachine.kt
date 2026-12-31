@@ -12,6 +12,7 @@ import ca.oculair.baken.data.pairing.nearby.join.NearbyRequesterState
  * or making this device the first one.
  */
 sealed interface FirstOpenStep {
+    data object BuildAgent : FirstOpenStep
     /** "I already use Baken" or "Set up Baken here". */
     data object Welcome : FirstOpenStep
 
@@ -76,6 +77,7 @@ enum class FirstOpenFailure {
 
 /** What happens in a first open: the person's choices and what the join reports. */
 sealed interface FirstOpenEvent {
+    data object BuildAgent : FirstOpenEvent
     data object AlreadyUseBaken : FirstOpenEvent
     data object SetUpHere : FirstOpenEvent
 
@@ -141,6 +143,7 @@ internal class FirstOpenMachine(private val canListen: Boolean = true, private v
     }
 
     private fun choice(step: FirstOpenStep, event: FirstOpenEvent): FirstOpenStep = when (event) {
+        FirstOpenEvent.BuildAgent -> if (step == FirstOpenStep.SetUpHere) FirstOpenStep.BuildAgent else step
         FirstOpenEvent.AlreadyUseBaken -> join()
         FirstOpenEvent.SetUpHere -> FirstOpenStep.SetUpHere
         FirstOpenEvent.ChooseModel -> if (step == FirstOpenStep.SetUpHere) FirstOpenStep.ChooseModel else step
@@ -166,7 +169,7 @@ internal class FirstOpenMachine(private val canListen: Boolean = true, private v
     }
 
     private fun back(step: FirstOpenStep): FirstOpenStep = when (step) {
-        FirstOpenStep.Advanced, FirstOpenStep.ChooseModel -> FirstOpenStep.SetUpHere
+        FirstOpenStep.BuildAgent, FirstOpenStep.Advanced, FirstOpenStep.ChooseModel -> FirstOpenStep.SetUpHere
         FirstOpenStep.ScanCode, FirstOpenStep.PasteLink -> join().takeIf { it != step } ?: FirstOpenStep.Welcome
         is FirstOpenStep.YoureIn, FirstOpenStep.Done -> step
         else -> FirstOpenStep.Welcome
@@ -214,7 +217,7 @@ internal class FirstOpenMachine(private val canListen: Boolean = true, private v
     private fun FirstOpenStep.joining() = this == FirstOpenStep.Listening || this is FirstOpenStep.CheckCode
 
     private fun FirstOpenStep.settingUp() =
-        this == FirstOpenStep.SetUpHere || this == FirstOpenStep.Advanced || this == FirstOpenStep.ChooseModel
+        this == FirstOpenStep.BuildAgent || this == FirstOpenStep.SetUpHere || this == FirstOpenStep.Advanced || this == FirstOpenStep.ChooseModel
 
     private fun FirstOpenStep.linking() = this == FirstOpenStep.ScanCode || this == FirstOpenStep.PasteLink
 }

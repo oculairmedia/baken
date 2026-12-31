@@ -72,7 +72,7 @@ internal fun FirstOpenStepScreen(step: FirstOpenStep, inputs: FirstOpenInputs, a
             FirstOpenStep.Done -> YoureIn(FirstOpenStep.YoureIn(), actions)
             FirstOpenStep.ScanCode -> Fallback(Copy(FirstOpenStrings.SCAN_TITLE, FirstOpenStrings.SCAN_BODY), inputs, actions)
             FirstOpenStep.PasteLink -> Fallback(Copy(FirstOpenStrings.PASTE_TITLE, FirstOpenStrings.PASTE_BODY), inputs, actions)
-            FirstOpenStep.SetUpHere -> SetUpHere(inputs, actions)
+            FirstOpenStep.BuildAgent, FirstOpenStep.SetUpHere -> SetUpHere(inputs, actions)
             FirstOpenStep.Advanced -> Advanced(actions)
             FirstOpenStep.ChooseModel -> ChooseModel(inputs.models, actions)
             is FirstOpenStep.Failed -> FailureScreen(step.failure, actions)
