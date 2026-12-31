@@ -47,7 +47,7 @@ class AppServerClientChannel(
     scope: CoroutineScope,
     /** What the host advertised when this session authenticated (its `auth_response` capabilities). */
     override val hostCapabilities: Set<String> = emptySet(),
-) : CronRpcChannel(appServerCronRpc(client)) {
+) : CronRpcChannel(appServerCronRpc(client, ChannelReads())) {
     override val deviceStatuses get() = toolsets.deviceStatuses
     private val toolsets = ToolsetStatusStore()
     override val toolsetStates = toolsets.states
@@ -123,12 +123,10 @@ class AppServerClientChannel(
 }
 
 @OptIn(ExperimentalUuidApi::class)
-private fun appServerCronRpc(client: AppServerClient):
+private fun appServerCronRpc(client: AppServerClient, reads: ChannelReads):
     suspend (String, String, String?) -> AppServerInboundFrame.AdminRpcResponse = { method, path, body ->
-    client.adminRpc(
-        AppServerCommand.AdminRpc(
-            requestId = "admin-${Uuid.random()}", method = method,
-            params = appServerAdminRpcParams(path = path, body = body),
-        ),
-    )
+    val params = appServerAdminRpcParams(path = path, body = body)
+    reads.request(method, params) {
+        client.adminRpc(AppServerCommand.AdminRpc(requestId = "admin-${Uuid.random()}", method = method, params = params))
+    }
 }
