@@ -4,9 +4,15 @@ import ca.oculair.baken.util.attr
 import ca.oculair.baken.util.TelemetryValue
 
 import ca.oculair.baken.util.Telemetry
+import ca.oculair.baken.util.awaitUnlessAbandoned
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Roster/name-resolution telemetry.
@@ -293,7 +299,8 @@ object RosterNameTelemetry {
 
 /**
  * Platform-neutral per-agent resolve policy. Concurrent callers for the same id
- * share one request; a successful resolve remains completed until invalidated.
+ * share one request; a successful resolve remains completed until invalidated. When the caller running
+ * the request is cancelled, one of those waiting asks again.
  */
 class RosterNameResolver<T>(
     private val fetch: suspend (String) -> T?,
@@ -309,41 +316,50 @@ class RosterNameResolver<T>(
 
     suspend fun resolve(agentId: String): T? {
         mutex.withLock { resolveCallsCount += 1 }
-        var owner = false
-        val request = mutex.withLock {
-            completed[agentId]?.let { return it }
-            inFlight[agentId] ?: CompletableDeferred<Result<T?>>().also {
-                inFlight[agentId] = it
-                owner = true
+        while (true) {
+            val request = CompletableDeferred<Result<T?>>()
+            val running = mutex.withLock {
+                completed[agentId]?.let { return it }
+                inFlight[agentId].also { if (it == null) inFlight[agentId] = request }
             }
+            if (running == null) return runResolve(agentId, request).getOrNull()
+            running.awaitUnlessAbandoned()?.let { return it.getOrNull() }
         }
-        if (owner) {
-            val result = runCatching { fetch(agentId) }
+    }
+
+    private suspend fun runResolve(agentId: String, request: CompletableDeferred<Result<T?>>): Result<T?> {
+        val result = runCatching { fetch(agentId) }
+        val abandoned = result.isFailure && !currentCoroutineContext().isActive
+        // Even when cancelled: a request left in flight would be waited on forever.
+        withContext(NonCancellable) {
             mutex.withLock {
                 result.getOrNull()?.let { completed[agentId] = it }
                 inFlight.remove(agentId)
-                request.complete(result)
+                if (abandoned) request.cancel() else request.complete(result)
             }
-            result.fold(
-                onSuccess = { value ->
-                    RosterNameTelemetry.resolveOutcome(
-                        agentId,
-                        if (value == null) RosterNameTelemetry.ResolveOutcome.NOT_FOUND else RosterNameTelemetry.ResolveOutcome.SUCCESS,
-                        source,
-                    )
-                },
-                onFailure = { error ->
-                    RosterNameTelemetry.resolveOutcome(
-                        agentId,
-                        RosterNameTelemetry.ResolveOutcome.FAILURE,
-                        source,
-                        error::class.simpleName,
-                    )
-                },
-            )
         }
-        return request.await().getOrNull()
+        if (abandoned) currentCoroutineContext().ensureActive()
+        report(agentId, result)
+        return result
     }
+
+    private fun report(agentId: String, result: Result<T?>) = result.fold(
+        onSuccess = { value ->
+            RosterNameTelemetry.resolveOutcome(
+                agentId,
+                if (value == null) RosterNameTelemetry.ResolveOutcome.NOT_FOUND else RosterNameTelemetry.ResolveOutcome.SUCCESS,
+                source,
+            )
+        },
+        onFailure = { error ->
+            RosterNameTelemetry.resolveOutcome(
+                agentId,
+                RosterNameTelemetry.ResolveOutcome.FAILURE,
+                source,
+                error::class.simpleName,
+            )
+        },
+    )
 
     suspend fun invalidate(agentId: String) {
         mutex.withLock { completed.remove(agentId) }
