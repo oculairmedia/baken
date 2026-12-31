@@ -220,7 +220,7 @@ class AdminRpcRouter(
             // Thrown or cancelled: an observation made first is rolled back before the failure propagates.
             if (!answered) settle(early, false)
         }
-        val succeeded = !isAdminRpcFailureEnvelope(response)
+        val succeeded = !isAdminRpcFailureEnvelope(response) || authorizedPageFailure(invocation, response)
         val late = if (!observesFirst && succeeded) observe() else null
         settle(early ?: late, succeeded)
         return response

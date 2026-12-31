@@ -143,7 +143,11 @@ class IrohAdminRpcTimelineTransportOlderMessagesTest {
     @Test
     fun `trimmed oldest-first initial derives after continuation`() = runTest {
         val fake = FakeChannelTransport().apply {
-            adminRpcHandler = { _, _, _ -> ok("""{"messages":[{"id":"first","message_type":"assistant_message","content":"a"},{"id":"last","message_type":"assistant_message","content":"b"}],"has_more":true,"next_before":"wrong-direction"}""") }
+            adminRpcHandler = { _, _, _ ->
+                ok("""{"messages":[{"id":"first","message_type":"assistant_message","content":"a"},
+{"id":"last","message_type":"assistant_message","content":"b"}],
+"has_more":true,"next_before":"wrong-direction"}""")
+            }
         }
         val request = typedRequest(TimelineContinuation.Initial, TimelineRemoteOrder.OldestFirst)
 
@@ -156,7 +160,10 @@ class IrohAdminRpcTimelineTransportOlderMessagesTest {
     fun `trimmed after request derives after continuation and reaches no-progress classifier`() = runTest {
         val previous = TimelineContinuation.After(TimelineMessageId("last"))
         val fake = FakeChannelTransport().apply {
-            adminRpcHandler = { _, _, _ -> ok("""{"messages":[{"id":"last","message_type":"assistant_message","content":"duplicate"}],"has_more":true,"next_before":"wrong-direction"}""") }
+            adminRpcHandler = { _, _, _ ->
+                ok("""{"messages":[{"id":"last","message_type":"assistant_message","content":"duplicate"}],
+"has_more":true,"next_before":"wrong-direction"}""")
+            }
         }
         val request = typedRequest(previous, TimelineRemoteOrder.OldestFirst)
 
@@ -168,12 +175,29 @@ class IrohAdminRpcTimelineTransportOlderMessagesTest {
     @Test
     fun `blank next-before is malformed for before request`() = runTest {
         val fake = FakeChannelTransport().apply {
-            adminRpcHandler = { _, _, _ -> ok("""{"messages":[{"id":"old","message_type":"assistant_message","content":"a"}],"has_more":true,"next_before":" "}""") }
+            adminRpcHandler = { _, _, _ ->
+                ok("""{"messages":[{"id":"old","message_type":"assistant_message","content":"a"}],
+"has_more":true,"next_before":" "}""")
+            }
         }
 
         assertThrows(TimelineRemotePageException.MalformedPage::class.java) {
-            kotlinx.coroutines.runBlocking { transport(fake).listConversationMessagePage(typedRequest(TimelineContinuation.Before(TimelineMessageId("cursor")))) }
+            kotlinx.coroutines.runBlocking {
+                transport(fake).listConversationMessagePage(typedRequest(TimelineContinuation.Before(TimelineMessageId("cursor"))))
+            }
         }
+    }
+
+    @Test
+    fun failedOlderPageUsesPlainLanguage() {
+        val fake = FakeChannelTransport().apply {
+            adminRpcHandler = { _, _, _ -> ok("[]").copy(success = false) }
+        }
+        val request = typedRequest(TimelineContinuation.Before(TimelineMessageId("cursor")))
+        val failure = assertThrows(TimelineRemotePageException.Transport::class.java) {
+            kotlinx.coroutines.runBlocking { transport(fake).listConversationMessagePage(request) }
+        }
+        assertEquals("Older messages are taking too long to load.", failure.message)
     }
 
     private fun typedRequest(

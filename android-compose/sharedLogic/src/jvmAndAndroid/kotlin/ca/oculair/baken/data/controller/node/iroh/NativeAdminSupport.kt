@@ -11,6 +11,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -61,7 +62,13 @@ internal object NativeAdmin {
         return false
     }
 
-    private fun tripBreaker(client: AppServerClient, op: String) {
+    private suspend fun disconnected(client: AppServerClient): Boolean =
+        withTimeoutOrNull(100.milliseconds) { client.isConnected.firstOrNull() } == false
+
+    private suspend fun tripBreaker(client: AppServerClient, op: String) {
+        // A failed page says nothing about other conversations. Only a known disconnect
+        // warrants suppressing reads across the client.
+        if (op == NativeAdminOp.MessageList.method && !disconnected(client)) return
         breakers(client)[op] = monotonic.markNow()
     }
 
@@ -171,7 +178,7 @@ internal object NativeAdmin {
         adminError("app_server_error: ${op.method} failed: $detail")
     }
 
-    private fun onRequireTimeout(client: AppServerClient, op: String, policy: NativeAdminOperationPolicy): Nothing {
+    private suspend fun onRequireTimeout(client: AppServerClient, op: String, policy: NativeAdminOperationPolicy): Nothing {
         // Mutations: report timeout but do not trip the breaker — a late success
         // on the server must not black-hole subsequent reads/writes for 60s.
         if (policy == NativeAdminOperationPolicy.Read || policy == NativeAdminOperationPolicy.ReadScan) tripBreaker(client, op)

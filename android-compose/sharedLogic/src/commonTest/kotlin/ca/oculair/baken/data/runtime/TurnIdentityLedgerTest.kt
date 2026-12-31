@@ -130,7 +130,9 @@ class TurnIdentityLedgerTest {
     @Test
     fun identicalTextsPairByPosition() = runTest {
         val store = MemoryStore()
-        val rows = listOf(assistant(RowId("ui-msg-1"), Text("Done.")), assistant(RowId("ui-msg-2"), Text("Done.")), assistant(RowId("ui-msg-3"), Text("Done.")))
+        val rows = listOf(assistant(RowId("ui-msg-1"), Text("Done.")),
+            assistant(RowId("ui-msg-2"), Text("Done.")),
+            assistant(RowId("ui-msg-3"), Text("Done.")))
         val settled = SettledTurn(
             "t",
             listOf(
@@ -235,6 +237,19 @@ class TurnIdentityLedgerTest {
         rows.gate?.complete(Unit)
 
         listings.forEach { assertEquals(listOf("cm-a", "cm-a"), it.await().map { row -> row.text("turn_id") }) }
+        assertEquals(1, rows.walks)
+    }
+
+    @Test
+    fun nodeReadsNeverWaitForHistory() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val rows = Rows(turnRows, gate)
+        val ledger = ledger(MemoryStore(), rows).also { it.historyScope = this }
+        assertEquals(turnRows, ledger.enrich(conversation, turnRows))
+        kotlinx.coroutines.yield()
+        ledger.enrich(conversation, turnRows)
+        gate.complete(Unit)
+        kotlinx.coroutines.yield()
         assertEquals(1, rows.walks)
     }
 

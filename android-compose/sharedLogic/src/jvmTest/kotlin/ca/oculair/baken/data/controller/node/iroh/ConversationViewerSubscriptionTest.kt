@@ -72,6 +72,21 @@ class ConversationViewerSubscriptionTest {
      * letta-mobile-wisqe.2 F2: two admin_rpc message.list calls run on separate streams. When the
      * older one (X) fails AFTER a newer one (Y) succeeded, settling X must not undo Y.
      */
+    @Test
+    fun authorizedPageTimeoutKeepsViewerButDenialRollsBack() = runTest {
+        val router = AdminRpcRouter()
+        val request = AdminRpcInvocation("read", "message.list", buildJsonObject { put("conversation_id", "convA") })
+        val outcomes = mutableListOf<Boolean>()
+        for (reason in listOf("capability_unavailable: message.list App Server v2 timed out", "denied")) {
+            router.dispatchObserving(
+                request,
+                { { ok -> outcomes.add(ok) } },
+                { """{"success":false,"error":"$reason"}""" },
+            ) { observation, ok -> observation?.invoke(ok) }
+        }
+        assertEquals(listOf(true, false), outcomes)
+    }
+
     @Test fun unknownFeedOwnerDoesNotObserve() = runTest { assertFeedRefused(null, null, AgentScopeGuard.DENIED) }
 
     @Test fun foreignFeedOwnerDoesNotObserve() = runTest { assertFeedRefused("agent-B", null, AgentScopeGuard.DENIED) }
