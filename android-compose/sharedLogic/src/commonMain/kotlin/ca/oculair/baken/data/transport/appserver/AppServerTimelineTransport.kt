@@ -185,12 +185,29 @@ class AppServerTimelineTransport(
     ): List<TimelineTurnSignal<LettaMessage>> {
         val frame = received.frame
         if (frame.runtime?.conversationId != conversation.value) return emptyList()
-        if (frame is AppServerInboundFrame.TurnFinished) {
-            val key = frame.runId ?: frame.turnId?.value ?: running.singleOrNull() ?: return emptyList()
-            running.remove(key)
-            return listOf(TimelineTurnSignal.Finished(key, frame.error == null && frame.stopReason != "error"))
+        return when (frame) {
+            is AppServerInboundFrame.TurnFinished -> finished(frame, running)
+            is AppServerInboundFrame.StreamDelta -> deltaSignals(frame, received, conversation, running)
+            else -> emptyList()
         }
-        if (frame !is AppServerInboundFrame.StreamDelta || frame.subagentId != null) return emptyList()
+    }
+
+    private fun finished(
+        frame: AppServerInboundFrame.TurnFinished,
+        running: MutableSet<String>,
+    ): List<TimelineTurnSignal<LettaMessage>> {
+        val key = frame.runId ?: frame.turnId?.value ?: running.singleOrNull() ?: return emptyList()
+        running.remove(key)
+        return listOf(TimelineTurnSignal.Finished(key, frame.error == null && frame.stopReason != "error"))
+    }
+
+    private fun deltaSignals(
+        frame: AppServerInboundFrame.StreamDelta,
+        received: AppServerReceivedFrame,
+        conversation: ConversationId,
+        running: MutableSet<String>,
+    ): List<TimelineTurnSignal<LettaMessage>> {
+        if (frame.subagentId != null) return emptyList()
         val key = received.turnKey(frame) ?: running.singleOrNull() ?: return emptyList()
         val ids = observerIds(conversation, AgentId(frame.runtime.agentId)).copy(turnId = key, fallbackRunId = key)
         val command = turnCommand(ids, TurnInput.UserMessage(localMessageId = key, text = ""))
