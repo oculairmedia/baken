@@ -74,6 +74,19 @@ class LiveTranscriptJournalTest {
         assertFalse("Friday" in untold.summary.orEmpty(), "the legacy adapter is not: ${untold.summary}")
     }
 
+    /** A call that was seeded can end after the voice's first answer: that answer is all there is to remember. */
+    @Test
+    fun aCallThatEndedAfterTheVoicesFirstAnswerIsStillTold() {
+        val entry = call(VoiceSpeaker.VOICE to "Your dentist appointment is on Friday at three.")
+        val rows = rows("a1" to ("assistant" to "Noted."), "u1" to ("user" to entry))
+        val told = composeHandoff(assertNotNull(parseTranscript(rows, voiceWords = true)), null, HandoffBudget(Tokens(2_000)))
+        val summary = told.summary.orEmpty()
+        assertTrue("over and nothing pending" in summary && "Friday" in summary, summary)
+        assertNull(told.evidence, "still not a turn: $told")
+        val legacy = composeHandoff(assertNotNull(parseTranscript(rows)), null, HandoffBudget(Tokens(2_000)))
+        assertFalse("Friday" in legacy.summary.orEmpty(), "the legacy adapter is not told: ${legacy.summary}")
+    }
+
     @Test
     fun theChatAgentsOrdinaryRepliesStayInTheContext() {
         val entry = call(VoiceSpeaker.USER to "Hi.", VoiceSpeaker.VOICE to "Hello from the voice.")

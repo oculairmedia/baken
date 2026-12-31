@@ -258,8 +258,10 @@ class HostTurns(
         fun finish(end: TurnEnd?, failure: VoiceErrorCode?) {
             synchronized(gate) {
                 if (finished) return
-                // Only a clean end without audio invites the device to read the sentence.
-                audioFailure = failure?.let { HostTurnException(it) }
+                // Only a clean end without audio invites the device to read the sentence. An agent that did not answer in
+                // time is reported as timed out (TriageResponder), so what little it wrote is not read aloud either.
+                val unspoken = failure ?: VoiceErrorCode.TIMED_OUT.takeIf { end == TurnEnd.AGENT_UNAVAILABLE }
+                audioFailure = unspoken?.let { HostTurnException(it) }
                 finished = true
             }
             val waiting = synchronized(gate) { pending.also { pending = null } }

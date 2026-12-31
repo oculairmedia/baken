@@ -194,9 +194,12 @@ private class Summary(private val transcript: LiveTranscript, private val budget
 
 /** A past call as one line that reads as over and settled; null when nothing said on it is told. */
 private fun noteLine(note: VoiceCallNote, budget: HandoffBudget): String? {
-    val raised = note.raised.asTopics()?.let { "Earlier voice call, over and nothing pending: the user raised $it.".clipHead(budget.gist) }
-    val told = note.told.asTopics()?.let { "You told them on that call: $it.".clipHead(budget.gist) }
-    return listOfNotNull(raised, told).takeIf { raised != null }?.joinToString(" ")
+    val raised = note.raised.asTopics()?.let { "Earlier voice call, over and nothing pending: the user raised $it." }
+    val told = note.told.asTopics()?.let {
+        // A call can end after the voice's first answer, before the user said anything on it.
+        if (raised == null) "Earlier voice call, over and nothing pending: you told them $it." else "You told them on that call: $it."
+    }
+    return listOfNotNull(raised, told).map { it.clipHead(budget.gist) }.ifEmpty { null }?.joinToString(" ")
 }
 
 private fun List<String>.asTopics(): String? =

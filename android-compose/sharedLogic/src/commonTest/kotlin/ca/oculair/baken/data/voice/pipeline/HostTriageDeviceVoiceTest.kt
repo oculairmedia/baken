@@ -133,6 +133,15 @@ class HostTriageDeviceVoiceTest {
     }
 
     @Test
+    fun timedOutBeforeAudio() = runTest {
+        waitForAudio()
+        host.stream(second).send(HostTurnItem.Done(TurnEnd.AGENT_UNAVAILABLE))
+        host.stream(second).close()
+        runCurrent()
+        assertEquals(emptyList(), device.said, "partial words of an agent that did not answer in time stay silent")
+    }
+
+    @Test
     fun failedBeforeAudio() = runTest {
         waitForAudio()
         host.stream(second).close(HostTurnException(VoiceErrorCode.ENGINE_FAILED))
