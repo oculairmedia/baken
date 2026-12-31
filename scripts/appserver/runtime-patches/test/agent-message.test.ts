@@ -59,7 +59,7 @@ await new Promise((resolve,reject)=>{
  if(m.type==='runtime_start_response'){
  if(!m.success)return reject(Error(data));
  try {
- if(delivery){await exercise(context,home,child,m.runtime,frames,url[1],busy,release);resolve();return;}
+ if(delivery){await exercise(context,{home,child,runtime:m.runtime,frames,url:url[1],busy,release});resolve();return;}
  for (const format of ['text','json','stream-json']) {
    worker=spawn(process.execPath,[bundle,'--backend','local','-p','--conv',m.runtime.conversation_id,'--output-format',format,marker],opts);
    let answer='';
@@ -144,7 +144,9 @@ test('malformed frames ignored', () => {
 
 import {writeFileSync} from 'node:fs';
 import {setTimeout as pause} from 'node:timers/promises';
-async function exercise(context,home,child,runtime,frames,url,busy,release) {
+/** Sends messages through the running App Server [server] and reads what its transcript holds afterwards. */
+async function exercise(context, server) {
+  const {home, child, runtime, frames, url, busy, release} = server;
   const attempts=[];
   child.on('message',m=>{if(m.attempt)attempts.push(m);});
   const send = (message, args={}) => new Promise(resolve=>{
