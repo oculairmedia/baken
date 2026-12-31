@@ -49475,6 +49475,10 @@ public final class ca/oculair/baken/data/session/graph/BrowserSessionRoutesKt {
 	public static final fun unservedBrowserSessionStatus (Lca/oculair/baken/data/model/LettaConfig;)Lca/oculair/baken/data/model/BackendConnectionStatus;
 }
 
+public final class ca/oculair/baken/data/session/graph/FirstAgentRosterKt {
+	public static final fun firstAgentRoster (Lca/oculair/baken/data/session/SessionRepositoryGraph;)Lkotlinx/coroutines/flow/StateFlow;
+}
+
 public final class ca/oculair/baken/data/session/graph/HostAdminRepositories {
 	public fun <init> (Lca/oculair/baken/data/repository/api/IToolRepository;Lca/oculair/baken/data/repository/api/IAgentBlockRepository;Lca/oculair/baken/data/repository/api/IMcpServerRepository;Lca/oculair/baken/data/repository/api/IModelRepository;Lca/oculair/baken/data/repository/api/IProjectRepository;Lca/oculair/baken/data/repository/api/IProviderRepository;Lca/oculair/baken/data/repository/api/IRunRepository;)V
 	public final fun getBlockRepository ()Lca/oculair/baken/data/repository/api/IAgentBlockRepository;
