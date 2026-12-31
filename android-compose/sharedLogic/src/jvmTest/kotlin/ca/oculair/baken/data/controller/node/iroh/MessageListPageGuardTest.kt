@@ -103,7 +103,7 @@ class MessageListPageGuardTest {
             val rows = pageRows(envelope.getValue("result"))
             assertEquals(listOf("image-request", "image-result"), rows.map { it.jsonObject.getValue("id").jsonPrimitive.content })
             if (frameParts) {
-                assertEquals(page.toList(), rows, "negotiated peer retains the inline image")
+                assertTrue(rows.last().toString().contains("too_large"), "invalid image is not forwarded")
             } else {
                 assertTrue(byteLen(envelope) <= 921_600, "capability-off peer must receive a usable page")
                 assertTrue(rows.last().toString().contains("too_large"))
