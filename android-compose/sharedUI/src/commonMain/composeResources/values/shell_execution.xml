@@ -6,4 +6,10 @@
     <string name="shell_execution_this_device">%1$s (this device)</string>
     <string name="shell_execution_move">Move here</string>
     <string name="shell_execution_moving">Moving…</string>
+    <string name="shell_execution_removed">Removed from your Baken</string>
+    <string name="shell_execution_empty">None of your devices can run agents yet.</string>
+    <string name="shell_execution_unavailable">This device does not support moving agents.</string>
+    <string name="shell_execution_add">To move this agent, first add it to your Baken.</string>
+    <string name="shell_execution_confirm">Add this agent to your Baken?</string>
+    <string name="shell_execution_ineligible">That device cannot run agents in your Baken.</string>
 </resources>

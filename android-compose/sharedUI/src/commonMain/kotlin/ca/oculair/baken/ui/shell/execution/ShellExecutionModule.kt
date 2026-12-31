@@ -1,5 +1,9 @@
 package ca.oculair.baken.ui.shell.execution
 
+import ca.oculair.baken.sharedui.resources.shell_execution_empty
+import ca.oculair.baken.sharedui.resources.shell_execution_removed
+import ca.oculair.baken.sharedui.resources.shell_execution_unavailable
+import ca.oculair.baken.sharedui.resources.shell_execution_ineligible
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -220,7 +224,7 @@ private fun PlacementNotice(placementUnknown: Boolean, onRetry: () -> Unit) {
 
 @Composable
 private fun UnavailableNotice(executionUnavailable: Boolean) {
-    if (executionUnavailable) Notice(ExecutionCopy.EXECUTION_UNAVAILABLE, LettaPanelTone.Warning)
+    if (executionUnavailable) Notice(stringResource(Res.string.shell_execution_unavailable), LettaPanelTone.Warning)
 }
 
 @Composable
@@ -229,7 +233,7 @@ private fun EmptyNotice(state: ExecutionPickerState) {
     if (state.failure != null) return
     if (state.placementUnknown) return
     if (state.executionUnavailable) return
-    Notice(ExecutionCopy.EMPTY, LettaPanelTone.Neutral)
+    Notice(stringResource(Res.string.shell_execution_empty), LettaPanelTone.Neutral)
 }
 
 @Composable
@@ -258,7 +262,11 @@ private fun Status(target: ExecutionTarget) {
     val block = target.action(ExecutionAction.MOVE_NOW).blockedBy
     val reason = when (block) {
         null, ExecutionBlock.MOVING, ExecutionBlock.ALREADY_RUNS_HERE -> null
-        ExecutionBlock.MOVE_REFUSED -> target.refusal ?: block.text
+        ExecutionBlock.REVOKED -> stringResource(Res.string.shell_execution_removed)
+        ExecutionBlock.MOVE_REFUSED -> when (target.refusalCode) {
+            "not_eligible", "target_ineligible" -> stringResource(Res.string.shell_execution_ineligible)
+            else -> target.refusal ?: block.text
+        }
         else -> block.text
     }
     val (text, tone) = when {
@@ -301,9 +309,7 @@ internal object ExecutionCopy {
     const val TITLE = "Where this agent runs"
     const val AVAILABLE = "Available"
     const val PLACEMENT_UNKNOWN = "Can't tell where this agent runs right now."
-    const val EXECUTION_UNAVAILABLE = "This host isn't reporting an execution node. Pairing alone doesn't enable moves."
     const val RETRY = "Try again"
-    const val EMPTY = "No device in this constellation can run agents yet."
 }
 
 @Composable

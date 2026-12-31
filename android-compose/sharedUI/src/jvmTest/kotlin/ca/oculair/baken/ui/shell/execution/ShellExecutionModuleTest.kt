@@ -185,7 +185,7 @@ class ShellExecutionModuleTest {
                     } }
                     val count = if (index in 1..3) 2 else 1
                     onAllNodesWithText(status, useUnmergedTree = true).assertCountEquals(count)
-                    onAllNodesWithText(ExecutionBlock.REVOKED.text, useUnmergedTree = true).assertCountEquals(1)
+                    onAllNodesWithText("Removed from your Baken", useUnmergedTree = true).assertCountEquals(1)
                     val image = onNodeWithTag("picture").captureToImage().toAwtImage()
                     val dir = File("build/reports/execution").apply { mkdirs() }
                     ImageIO.write(image, "png", File(dir, "$width-$index.png"))
@@ -290,7 +290,7 @@ class ShellExecutionModuleTest {
             onAllNodesWithTag(ExecutionPickerTags.NOTICE, useUnmergedTree = true).assertCountEquals(1)
             onAllNodesWithTag(ExecutionPickerTags.RETRY, useUnmergedTree = true).assertCountEquals(1)
             onAllNodesWithText(ExecutionCopy.RETRY, substring = true, useUnmergedTree = true).assertCountEquals(1)
-            onAllNodesWithText(ExecutionCopy.EMPTY, useUnmergedTree = true).assertCountEquals(0)
+            onAllNodesWithText("None of your devices can run agents yet.", useUnmergedTree = true).assertCountEquals(0)
             onNodeWithTag(ExecutionPickerTags.RETRY, useUnmergedTree = true).performClick()
             assertEquals(1, retries)
         }
@@ -312,9 +312,9 @@ class ShellExecutionModuleTest {
             val out = File("build/shell-execution-renders").apply { mkdirs() }.resolve("execution-unavailable.png")
             ImageIO.write(onNodeWithTag(ExecutionPickerTags.MODULE).captureToImage().toAwtImage(), "png", out)
             assertTrue(out.length() > 0)
-            onAllNodesWithText(ExecutionCopy.EXECUTION_UNAVAILABLE, useUnmergedTree = true).assertCountEquals(1)
+            onAllNodesWithText("This device does not support moving agents.", useUnmergedTree = true).assertCountEquals(1)
             onAllNodesWithTag(ExecutionPickerTags.RETRY, useUnmergedTree = true).assertCountEquals(0)
-            onAllNodesWithText(ExecutionCopy.EMPTY, useUnmergedTree = true).assertCountEquals(0)
+            onAllNodesWithText("None of your devices can run agents yet.", useUnmergedTree = true).assertCountEquals(0)
         }
     }
 
@@ -325,7 +325,7 @@ class ShellExecutionModuleTest {
             setContent { Frame(700.dp) { ExecutionPickerContent(empty, ExecutionPickerControls(choose = { _, _ -> })) } }
             waitForIdle()
             onAllNodesWithTag(ExecutionPickerTags.NOTICE, useUnmergedTree = true).assertCountEquals(1)
-            onAllNodesWithText(ExecutionCopy.EMPTY, useUnmergedTree = true).assertCountEquals(1)
+            onAllNodesWithText("None of your devices can run agents yet.", useUnmergedTree = true).assertCountEquals(1)
             onAllNodesWithTag(ExecutionPickerTags.RETRY, useUnmergedTree = true).assertCountEquals(0)
         }
     }
@@ -339,7 +339,7 @@ class ShellExecutionModuleTest {
             runDesktopComposeUiTest(width = 700, height = WindowHeight.value.toInt()) {
                 setContent { Frame(700.dp) { ExecutionPickerContent(state, ExecutionPickerControls(choose = { _, _ -> })) } }
                 waitForIdle()
-                onAllNodesWithText(ExecutionCopy.EMPTY, useUnmergedTree = true).assertCountEquals(0)
+                onAllNodesWithText("None of your devices can run agents yet.", useUnmergedTree = true).assertCountEquals(0)
             }
         }
     }
