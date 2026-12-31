@@ -2,6 +2,8 @@
 
 package ca.oculair.baken.ui.pairing.journey
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.captureToImage
@@ -282,6 +284,28 @@ class FirstAgentScreenTest {
         waitForIdle()
         click("device_cancel")
         awaitTag("first_open_model_s-download")
+    }
+
+    /** The size of a common phone: every sign-in is on the screen, and so is the way back. */
+    @Test
+    fun allProvidersShowOnAPhone() = runDesktopComposeUiTest(width = 411, height = 823) {
+        val names = listOf("Anthropic", "Google Gemini", "OpenAI", "OpenRouter", "Anthropic (Claude Pro/Max)", "OpenAI (ChatGPT Plus/Pro)")
+        val method = ProviderAuthMethod("key", "Key", fields = listOf(ProviderField("apiKey", "API key", secret = true, required = true)))
+        val runtime = Runtime()
+        val ports = object : FirstAgentPorts by runtime {
+            override suspend fun providers() = names.mapIndexed { index, name ->
+                ConnectableProvider("p$index", name, "", "p$index", "p$index", false, true, listOf(method), emptyList())
+            }
+        }
+        val journey = FirstAgentJourney(ports) {}
+        setContent { SharedMaterialTheme(darkTheme = false) { FirstAgentScreen(journey, ports, null) {} } }
+        click("setup_provider")
+        awaitTag("setup_p5")
+        val list = onNodeWithTag("setup_providers").getUnclippedBoundsInRoot()
+        val last = onNodeWithTag("setup_p5").getUnclippedBoundsInRoot()
+        assertTrue(last.bottom <= list.bottom, "last $last in $list")
+        assertTrue(onNodeWithTag(FirstOpenTags.BACK).getUnclippedBoundsInRoot().bottom <= 823.dp)
+        picture("providers-phone")
     }
 
     @Test fun providerPath() = listOf(360, 1200).forEach { runPath(it, Runtime(hasDownload = false)) }

@@ -212,6 +212,12 @@ object LettaDimens {
         val modalWidth: Dp = 520.dp
         val modalMaxHeight: Dp = 600.dp
 
+        /** Brand, title and search above a list on a setup page, the hint and Back below it. */
+        internal val setupAroundList: Dp = 340.dp
+
+        /** A list on a setup page never gets lower than this, even in a small window. */
+        internal val setupListMin: Dp = 240.dp
+
         /** A confirmation (LettaPane Alert): narrower than a modal, one message and two actions. */
         val alertWidth: Dp = 420.dp
 
