@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.yield
 
 class FirstAgentScreenTest {
     private class Runtime(private val hasDownload: Boolean = true, private val failOpen: Boolean = false) : FirstAgentPorts, SetUpModels {
@@ -47,6 +50,7 @@ class FirstAgentScreenTest {
         private val remote = SetUpModel("cloud/fast", "Cloud Fast", 0, SetUpModel.State.Ready)
         override val models = MutableStateFlow<List<SetUpModel>>(emptyList())
         override suspend fun refresh() {
+            suspendRequest()
             if (hasDownload && models.value.isEmpty()) models.value = listOf(local)
         }
         var connected = false
@@ -59,20 +63,25 @@ class FirstAgentScreenTest {
         }
         override fun cancel(model: SetUpModel) = Unit
         override suspend fun providers(): List<ConnectableProvider> {
+            suspendRequest()
             val key = ProviderField("apiKey", "API key", secret = true, required = true)
             val method = ProviderAuthMethod("key", "Key", fields = listOf(key))
             val cloud = ConnectableProvider("cloud", "Cloud", "", "cloud", "cloud", false, true, listOf(method), emptyList())
-            return listOf(cloud, cloud.copy(id = "terminal", isOauth = true))
+            val others = List(50) { cloud.copy(id = "other$it", displayName = "A provider $it") }
+            return others + listOf(cloud, cloud.copy(id = "terminal", isOauth = true), cloud.copy(id = "openai", displayName = "OpenAI"))
         }
         override suspend fun connect(request: ProviderConnectRequest) {
+            suspendRequest()
             check(request.fields["apiKey"] == "fixture" && request.providerId == "cloud")
             connected = true
         }
         override suspend fun models(provider: String): List<SetUpModel> {
+            suspendRequest()
             check(connected && provider == "cloud")
             return List(299) { remote.copy(id = "cloud/$it", name = "Model $it") } + remote
         }
         override suspend fun create(name: String, model: SetUpModel, onDevice: Boolean, committing: () -> Unit): AgentId {
+            suspendRequest()
             check(name == "Vega" && model.state == SetUpModel.State.Ready)
             check(if (onDevice) model == models.value.single() else connected && model == remote)
             committing()
@@ -80,13 +89,19 @@ class FirstAgentScreenTest {
             return AgentId("agent-one")
         }
         override suspend fun openChat(id: AgentId) {
+            suspendRequest()
             check(id.value == "agent-one" && created == 1)
             check(!failOpen)
             opened = true
         }
         override suspend fun goHome(id: AgentId) {
+            suspendRequest()
             check(id.value == "agent-one" && created == 1)
             home = true
+        }
+        private suspend fun suspendRequest() {
+            yield()
+            delay(20)
         }
     }
 
@@ -134,7 +149,7 @@ class FirstAgentScreenTest {
         val journey = FirstAgentJourney(runtime) {}
         setContent { SharedMaterialTheme(darkTheme = false) { FirstAgentScreen(journey, runtime, slow) {} } }
         click("setup_provider")
-        onNodeWithTag("setup_cloud").assertExists()
+        awaitTag("setup_openai")
     }
 
     private fun runPath(width: Int, device: Boolean, failOpen: Boolean = false) = runDesktopComposeUiTest(width = width, height = 780) {
@@ -162,6 +177,7 @@ class FirstAgentScreenTest {
         click(FirstOpenTags.SET_UP_HERE)
         picture("setup-$width")
         click(FirstOpenTags.CONTINUE)
+        if (device) awaitTag("setup_local")
         picture("source-$device-$width")
         if (device) {
             click("setup_local")
@@ -175,12 +191,12 @@ class FirstAgentScreenTest {
         picture("name-$device-$width")
         onNodeWithTag("setup_name").performTextReplacement("Vega")
         click("setup_create")
-        waitForIdle()
+        waitUntil(5_000L) { done || journey.draft.value.failure != null }
         if (failOpen) {
             picture("failed-open-$width")
             onNodeWithText(FirstOpenStrings.RETRY).assertExists()
             click("setup_home")
-            waitForIdle()
+            waitUntil(5_000L) { done }
             assertTrue(done && runtime.home)
         } else {
             picture("opening-$width")
@@ -194,13 +210,19 @@ class FirstAgentScreenTest {
         onNodeWithText(FirstOpenStrings.MODEL_NONE).assertDoesNotExist()
         onNodeWithText(FirstOpenStrings.NO_MODELS).assertDoesNotExist()
         click("setup_provider")
+        awaitTag("setup_openai")
         onNodeWithText(FirstOpenStrings.MORE_PROVIDERS).assertExists()
         onNodeWithTag("setup_terminal").assertDoesNotExist()
+        onNodeWithTag("setup_openai").assertExists()
         picture("providers-$width")
+        onNodeWithTag("setup_provider_search").performTextReplacement("cloud")
+        onNodeWithTag("setup_openai").assertDoesNotExist()
         click("setup_cloud")
         picture("login-$width")
         onNodeWithTag("provider_field_apiKey").performTextReplacement("fixture")
         click("provider_connect_submit")
+        awaitTag("setup_search")
+        onNodeWithTag("setup_provider_search").assertDoesNotExist()
         picture("catalog-$width")
         onNodeWithTag("setup_models").performScrollToIndex(299)
         onNodeWithTag("setup_model_cloud/fast").assertExists()
@@ -211,6 +233,8 @@ class FirstAgentScreenTest {
         picture("filtered-$width")
         click("setup_model_cloud/fast")
     }
+
+    private fun ComposeUiTest.awaitTag(tag: String) = waitUntil(5_000L) { onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
 
     private fun ComposeUiTest.click(tag: String) { onNodeWithTag(tag).performClick() }
 

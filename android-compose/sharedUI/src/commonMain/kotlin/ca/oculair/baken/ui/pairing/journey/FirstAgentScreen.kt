@@ -92,14 +92,12 @@ private fun Providers(agent: FirstAgentJourney, ports: FirstAgentPorts, scope: C
         return
     }
     val providers by agent.providers.collectAsState()
-    providers.forEach { provider ->
-        SecondaryAction(Action(provider.displayName, "setup_${provider.id}", !busy) {
-            when {
-                provider.isConnected -> scope.launch { agent.connected(provider.id) }
-                provider.isOauth -> oauth?.start(provider)
-                else -> form = ProviderConnectForm(provider)
-            }
-        })
+    SetupProviderPicker(providers) { provider ->
+        when {
+            provider.isConnected -> scope.launch { agent.connected(provider.id) }
+            provider.isOauth -> oauth?.start(provider)
+            else -> form = ProviderConnectForm(provider)
+        }
     }
     if (draft.moreProviders) Hint(FirstOpenStrings.MORE_PROVIDERS)
     if (providers.isEmpty()) Retry { scope.launch { agent.listProviders() } }
@@ -146,6 +144,7 @@ private fun DeviceModels(agent: FirstAgentJourney, local: SetUpModels, busy: Boo
 private fun NameAgent(agent: FirstAgentJourney, draft: FirstAgentDraft, scope: CoroutineScope) {
     if (draft.created == null) {
         Heading(Copy(FirstOpenStrings.NAME_AGENT, draft.model?.name))
+        if (draft.provider != null) Hint(FirstOpenStrings.VERIFY_ON_SEND)
         LabelledField(Copy(FirstOpenStrings.AGENT_NAME), FieldState(draft.name, agent::rename), Modifier.testTag("setup_name"))
     }
     val label = if (draft.failure == null) FirstOpenStrings.CREATE else FirstOpenStrings.RETRY

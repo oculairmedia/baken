@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import ca.oculair.baken.data.pairing.journey.SetUpModel
+import ca.oculair.baken.data.repository.modelcontrol.ConnectableProvider
 import ca.oculair.baken.ui.components.foundation.LettaCard
 import ca.oculair.baken.ui.components.picker.LettaPickerSearchField
 import ca.oculair.baken.ui.components.picker.PickerSearch
@@ -23,6 +24,32 @@ import ca.oculair.baken.ui.modelcontrol.ModelControlStrings
 import ca.oculair.baken.ui.scroll.WheelColumn
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
+
+private val frequentProviders = setOf("anthropic", "openai", "google", "openrouter")
+
+@Composable
+internal fun SetupProviderPicker(providers: List<ConnectableProvider>, choose: (ConnectableProvider) -> Unit) {
+    if (providers.isEmpty()) return
+    var query by remember { mutableStateOf("") }
+    val matches = remember(providers, query) {
+        val needle = query.trim()
+        providers.filter { it.displayName.contains(needle, true) || it.id.contains(needle, true) }
+            .sortedWith(compareBy({ !it.isConnected }, { it.id.lowercase() !in frequentProviders }))
+    }
+    LettaPickerSearchField(
+        query, { query = it }, PickerSearch(FirstOpenStrings.SEARCH_PROVIDERS, autoFocus = false),
+        Modifier.testTag("setup_provider_search"),
+    )
+    if (matches.isEmpty()) Hint(FirstOpenStrings.NO_MATCH)
+    WheelColumn(
+        modifier = Modifier.fillMaxWidth().heightIn(max = LettaDimens.Pane.modalMaxHeight / 2).testTag("setup_providers"),
+        verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
+    ) {
+        items(matches, key = { it.id }) { provider ->
+            SecondaryAction(Action(provider.displayName, "setup_${provider.id}") { choose(provider) })
+        }
+    }
+}
 
 @Composable
 internal fun SetupModelPicker(models: List<SetUpModel>, choose: (SetUpModel) -> Unit) {
