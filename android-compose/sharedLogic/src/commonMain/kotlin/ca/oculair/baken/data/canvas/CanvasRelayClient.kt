@@ -10,8 +10,10 @@ import ca.oculair.baken.data.storage.AssetRefs
 import ca.oculair.baken.data.storage.AssetStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /** One connection to the host, as [CanvasRelayClient] drives it. */
 interface CanvasRelayConnection {
@@ -158,6 +161,10 @@ class CanvasRelayClient(
 
         /** What the host said it reads, by topic, from its [CanvasRelayMessage.Joined]. */
         val hostReads = mutableMapOf<String, Set<String>>()
+
+        /** Ops, with their topic, whose publisher was cancelled mid-send, for [resendCutOff] to finish. */
+        // overflow: at most one per cancelled publish, drained as this connection sends them and dropped with it.
+        val cutOff = Channel<Pair<String, CanvasOp>>(Channel.UNLIMITED)
     }
 
     /** What to do with one of this app's ops on a connection ([claimSend]). */
@@ -182,22 +189,44 @@ class CanvasRelayClient(
     override suspend fun publish(canvasId: CanvasId, op: CanvasOp) {
         val canvas = canvas(canvasId)
         // Durable before the network: a publish that fails leaves the op queued, not lost (I3).
-        delivery.enqueue(canvas.topic, listOf(op.canvasOpId))
-        lock.withLock { canvasesOf(canvas.topic) }.forEach { it.local.tryEmit(op) }
-        val live = lock.withLock {
-            current?.takeIf { canvas.topic in it.joinSent && claimSend(it, canvas.topic, op) == SendClaim.SEND }
-        }
-        if (live != null) {
-            try {
-                sendAssetsFor(live, canvas.topic, op)
-                sendOp(live, canvas.topic, op)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                lock.withLock { live.inFlight -= op.canvasOpId }
+        // From there to the claim a cancelled publisher must not leave: nobody else would send the op before a reconnect.
+        val live = withContext(NonCancellable) {
+            delivery.enqueue(canvas.topic, listOf(op.canvasOpId))
+            lock.withLock { canvasesOf(canvas.topic) }.forEach { it.local.tryEmit(op) }
+            lock.withLock {
+                current?.takeIf { canvas.topic in it.joinSent && claimSend(it, canvas.topic, op) == SendClaim.SEND }
             }
         }
+        if (live != null) sendClaimed(live, canvas.topic, op)
         refresh(canvas.topic)
+    }
+
+    /**
+     * Sends [op], already claimed on [live]. A failed send leaves it queued for the next connection.
+     * A cancelled one means only its publisher went away (a board closed mid-edit): the connection is
+     * still good, so it is handed to [resendCutOff] rather than waiting for a reconnect.
+     */
+    private suspend fun sendClaimed(live: Live, topic: String, op: CanvasOp) {
+        try {
+            sendAssetsFor(live, topic, op)
+            sendOp(live, topic, op)
+        } catch (e: CancellationException) {
+            live.cutOff.trySend(topic to op)
+            throw e
+        } catch (_: Exception) {
+            lock.withLock { live.inFlight -= op.canvasOpId }
+        }
+    }
+
+    /** Finishes, for as long as [live] is served, what cancelled publishers left unsent on it. */
+    private suspend fun resendCutOff(live: Live) {
+        for ((topic, op) in live.cutOff) {
+            val unsent = op.canvasOpId in delivery.queued(topic)
+            if (unsent && lock.withLock { claimSend(live, topic, op) } == SendClaim.SEND) {
+                sendClaimed(live, topic, op)
+                refresh(topic)
+            }
+        }
     }
 
     override suspend fun reserveDelivery(canvasId: CanvasId, opIds: Collection<CanvasOpId>) {
@@ -307,10 +336,9 @@ class CanvasRelayClient(
             forEachAssetChunk(bytes) { index, count, data ->
                 live.connection.send(CanvasRelayMessage.AssetPut(topic, asset, index, count, data))
             }
-        } catch (e: CancellationException) {
-            throw e
         } catch (e: Exception) {
-            lock.withLock { live.assetsUp -= asset.ref }
+            // Cancelled part way too: the host does not have it, so the next op that shows it sends it again.
+            withContext(NonCancellable) { lock.withLock { live.assetsUp -= asset.ref } }
             throw e
         }
     }
@@ -373,12 +401,13 @@ class CanvasRelayClient(
             }
         }
         try {
-            refreshAll()
-            val open = lock.withLock { canvases.values.filter { it.appliers.isNotEmpty() }.map { it.topic } }
-            (open + knownTopics()).toSet().forEach { join(live, it) }
-            while (true) {
-                val message = connection.receive() ?: break
-                if (!handle(live, message)) break
+            coroutineScope {
+                val resends = launch { resendCutOff(live) }
+                try {
+                    serve(live)
+                } finally {
+                    resends.cancel()
+                }
             }
         } finally {
             retire(live)
@@ -386,6 +415,17 @@ class CanvasRelayClient(
             val pending = lock.withLock { fetches.values.toList().also { fetches.clear() } }
             pending.forEach { it.result.complete(null) }
             refreshAll()
+        }
+    }
+
+    /** Joins every open canvas on [live], then handles what the host sends until the connection ends. */
+    private suspend fun serve(live: Live) {
+        refreshAll()
+        val open = lock.withLock { canvases.values.filter { it.appliers.isNotEmpty() }.map { it.topic } }
+        (open + knownTopics()).toSet().forEach { join(live, it) }
+        while (true) {
+            val message = live.connection.receive() ?: break
+            if (!handle(live, message)) break
         }
     }
 
