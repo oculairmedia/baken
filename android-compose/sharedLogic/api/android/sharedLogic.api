@@ -35362,6 +35362,7 @@ public final class ca/oculair/baken/data/pairing/journey/DeviceCapacity {
 	public final fun getPeaks ()Ljava/util/Map;
 	public fun hashCode ()I
 	public final fun missing (Lca/oculair/baken/data/pairing/journey/SetUpModel;)J
+	public final fun needed (Lca/oculair/baken/data/pairing/journey/SetUpModel;)J
 	public final fun options (Ljava/util/List;)Ljava/util/List;
 	public final fun runnable (Lca/oculair/baken/data/pairing/journey/SetUpModel;)Z
 	public fun toString ()Ljava/lang/String;

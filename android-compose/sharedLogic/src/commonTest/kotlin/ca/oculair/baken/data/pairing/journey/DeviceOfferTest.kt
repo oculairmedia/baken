@@ -15,6 +15,7 @@ class DeviceOfferTest {
         val phone = DeviceCapacity(16_000_000_000, 6_000_000_000, ram)
         assertEquals(listOf(small, large), phone.options(listOf(large, small)))
         assertEquals(1_508_951_040L, phone.missing(large))
+        assertEquals(5_536_870_912L, phone.needed(small))
         assertEquals(0L, phone.missing(large.copy(state = SetUpModel.State.Downloading(0.8f))))
     }
 

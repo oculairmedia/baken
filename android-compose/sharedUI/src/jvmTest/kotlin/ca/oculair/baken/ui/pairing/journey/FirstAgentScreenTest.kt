@@ -154,8 +154,10 @@ class FirstAgentScreenTest {
             val gemma = SetUpModel("s", "Gemma 4 E2B", 2_500_000_000, SetUpModel.State.NotDownloaded)
             val phone = ca.oculair.baken.data.pairing.journey.DeviceCapacity(16L, 6_000_000_000, mapOf("s" to 8L, "l" to 12L))
             val limits = mutableStateOf(phone)
+            // Like the phone: freed space is not announced, only read again.
+            var freed = 0L
             val catalog = object : SetUpModels by runtime {
-                override val capacity get() = limits.value
+                override val capacity get() = limits.value.run { copy(free = free + freed) }
                 override fun metered() = true
                 override suspend fun awaitWifi(): Unit = kotlinx.coroutines.awaitCancellation()
                 override fun download(model: SetUpModel) {
@@ -175,7 +177,13 @@ class FirstAgentScreenTest {
             limits.value = phone.copy(memory = 1L)
             picture("memory-$width")
             limits.value = phone.copy(free = 0L)
+            onNodeWithText("Gemma 4 E2B needs 5.6 GB in total. Free up 5.6 GB, or connect a provider.").assertExists()
+            awaitTag("device_provider")
             picture("space-$width")
+            freed = 6_000_000_000
+            click("device_recheck")
+            awaitTag("first_open_model_s-download")
+            freed = 0L
             limits.value = phone
             click("device_choose")
             picture("choices-$width")

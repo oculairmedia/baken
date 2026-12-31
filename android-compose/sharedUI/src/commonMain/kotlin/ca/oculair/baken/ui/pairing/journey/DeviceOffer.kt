@@ -15,16 +15,24 @@ import ca.oculair.baken.sharedui.resources.device_lost
 import ca.oculair.baken.sharedui.resources.device_memory
 import ca.oculair.baken.sharedui.resources.device_mobile
 import ca.oculair.baken.sharedui.resources.device_recommended
+import ca.oculair.baken.sharedui.resources.device_full
+import ca.oculair.baken.sharedui.resources.device_needs
+import ca.oculair.baken.sharedui.resources.device_recheck
 import ca.oculair.baken.sharedui.resources.device_space
 import ca.oculair.baken.sharedui.resources.device_storage
 import ca.oculair.baken.sharedui.resources.device_wait
 import ca.oculair.baken.sharedui.resources.device_waiting
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import ca.oculair.baken.data.pairing.journey.device.DevicePath
 import ca.oculair.baken.data.pairing.journey.device.DeviceStage
+import ca.oculair.baken.data.pairing.journey.DeviceCapacity
 import ca.oculair.baken.data.pairing.journey.FirstAgentJourney
 import ca.oculair.baken.data.pairing.journey.SetUpModel
 import ca.oculair.baken.data.pairing.journey.SetUpModels
@@ -36,7 +44,9 @@ internal fun DeviceOffer(agent: FirstAgentJourney, local: SetUpModels, path: Dev
     val stage by path.stage.collectAsState()
     val scope = rememberCoroutineScope()
     val active = models.find { it.id == path.pending?.id }
-    val capacity = local.capacity
+    // Free space is no state of its own: "Check again" reads it anew.
+    var reading by remember { mutableIntStateOf(0) }
+    val capacity = key(reading) { local.capacity }
     val choices = capacity?.options(models) ?: models
     val start: (SetUpModel) -> Unit = { model ->
         path.request(model, local.metered())
@@ -45,9 +55,8 @@ internal fun DeviceOffer(agent: FirstAgentJourney, local: SetUpModels, path: Dev
     when {
         active != null -> ActiveModel(active, path, local, agent, start)
         capacity != null && choices.none { capacity.missing(it) == 0L } -> {
-            val missing = models.filter(capacity::runnable).minOfOrNull(capacity::missing)
-            Heading(Copy(missing?.let { stringResource(Res.string.device_space, gb(it, true)) }
-                ?: stringResource(Res.string.device_memory)))
+            choices.firstOrNull()?.let { NoSpace(it, capacity) { reading++ } }
+                ?: Heading(Copy(stringResource(Res.string.device_memory)))
             PrimaryAction(Action(FirstOpenStrings.PROVIDER, "device_provider") { scope.launch { agent.listProviders() } })
         }
         stage == DeviceStage.CHOICES -> choices.forEach { model ->
@@ -66,6 +75,14 @@ internal fun DeviceOffer(agent: FirstAgentJourney, local: SetUpModels, path: Dev
             if (choices.size > 1) QuietAction(Action(stringResource(Res.string.device_choose), "device_choose", onClick = path::choose))
         }
     }
+}
+
+@Composable
+private fun NoSpace(model: SetUpModel, capacity: DeviceCapacity, again: () -> Unit) {
+    val total = gb(capacity.needed(model), true)
+    val missing = gb(capacity.missing(model), true)
+    Heading(Copy(stringResource(Res.string.device_full), stringResource(Res.string.device_needs, model.name, total, missing)))
+    SecondaryAction(Action(stringResource(Res.string.device_recheck), "device_recheck", onClick = again))
 }
 
 @Composable

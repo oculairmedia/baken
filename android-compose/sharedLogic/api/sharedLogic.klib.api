@@ -48775,6 +48775,7 @@ final class ca.oculair.baken.data.pairing.journey/DeviceCapacity { // ca.oculair
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/DeviceCapacity.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.pairing.journey/DeviceCapacity.hashCode|hashCode(){}[0]
     final fun missing(ca.oculair.baken.data.pairing.journey/SetUpModel): kotlin/Long // ca.oculair.baken.data.pairing.journey/DeviceCapacity.missing|missing(ca.oculair.baken.data.pairing.journey.SetUpModel){}[0]
+    final fun needed(ca.oculair.baken.data.pairing.journey/SetUpModel): kotlin/Long // ca.oculair.baken.data.pairing.journey/DeviceCapacity.needed|needed(ca.oculair.baken.data.pairing.journey.SetUpModel){}[0]
     final fun options(kotlin.collections/List<ca.oculair.baken.data.pairing.journey/SetUpModel>): kotlin.collections/List<ca.oculair.baken.data.pairing.journey/SetUpModel> // ca.oculair.baken.data.pairing.journey/DeviceCapacity.options|options(kotlin.collections.List<ca.oculair.baken.data.pairing.journey.SetUpModel>){}[0]
     final fun runnable(ca.oculair.baken.data.pairing.journey/SetUpModel): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/DeviceCapacity.runnable|runnable(ca.oculair.baken.data.pairing.journey.SetUpModel){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.pairing.journey/DeviceCapacity.toString|toString(){}[0]

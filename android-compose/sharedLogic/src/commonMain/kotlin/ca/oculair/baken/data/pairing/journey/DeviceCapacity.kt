@@ -5,11 +5,14 @@ data class DeviceCapacity(val memory: Long, val free: Long, val peaks: Map<Strin
     /** Whether the model can run, independent of available storage. */
     fun runnable(model: SetUpModel): Boolean = memory >= peaks.getOrElse(model.id) { 0L }
 
-    /** Temporary and final files plus a safety reserve; installed files need no additional space. */
+    /** Free space a download of [model] asks for: its file, room for the engine's copy of the weights, and a reserve. */
+    fun needed(model: SetUpModel): Long = model.sizeBytes * 2 + RESERVE
+
+    /** Space still missing for [model]; installed files and running downloads need no more. */
     fun missing(model: SetUpModel): Long = if (model.state == SetUpModel.State.Ready || model.state is SetUpModel.State.Downloading) {
         0L
     } else {
-        (model.sizeBytes * 2 + RESERVE - free).coerceAtLeast(0L)
+        (needed(model) - free).coerceAtLeast(0L)
     }
 
     /** Runnable choices, preferring installed files and then the smallest download. */
