@@ -71,7 +71,7 @@ internal object FirstOpenStrings {
     // Choose a model (setting up here on a device that runs its agents on a model it holds).
     const val MODEL_TITLE = "Choose a model to finish"
     const val MODEL_BODY = "Your agents run on this device, so it needs a model. Download one, then finish."
-    const val MODEL_NONE = "No models are available yet. Check this device's connection, or use your own server."
+    const val MODEL_NONE = "No models are available for this device."
     const val DOWNLOAD = "Download"
     const val DOWNLOADING = "Downloading…"
     const val USE_MODEL = "Use this model"
@@ -88,7 +88,7 @@ internal object FirstOpenStrings {
     const val LOADING = "Loading…"
     const val NO_PROVIDERS = "The local runtime could not list providers."
     const val REJECTED = "The provider did not accept the connection. Check your login and try again."
-    const val NO_MODELS = "No models were returned. Check your connection and try again."
+    const val NO_MODELS = "No models were returned. Try again or choose another provider."
     const val NOT_CREATED = "The runtime could not create the agent with this model."
     const val NOT_OPEN = "Your agent is ready, but the chat could not open."
 

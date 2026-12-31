@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,10 +41,13 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class FirstAgentScreenTest {
-    private class Runtime : FirstAgentPorts, SetUpModels {
+    private class Runtime(private val hasDownload: Boolean = true) : FirstAgentPorts, SetUpModels {
         private val local = SetUpModel("device", "Gemma", 1_500_000_000, SetUpModel.State.NotDownloaded)
         private val remote = SetUpModel("cloud/fast", "Cloud Fast", 0, SetUpModel.State.Ready)
-        override val models = MutableStateFlow(listOf(local))
+        override val models = MutableStateFlow<List<SetUpModel>>(emptyList())
+        override suspend fun refresh() {
+            if (hasDownload && models.value.isEmpty()) models.value = listOf(local)
+        }
         var connected = false
         var created = 0
         var opened = false
@@ -80,8 +84,27 @@ class FirstAgentScreenTest {
     @Test fun providerPath() = listOf(360, 1200).forEach { runPath(it, false) }
     @Test fun devicePath() = listOf(360, 1200).forEach { runPath(it, true) }
 
-    private fun runPath(width: Int, device: Boolean) = runDesktopComposeUiTest(width = width, height = 780) {
+    @Test
+    fun emptyCatalogDoesNotSuggestANetworkFailure() {
+        for (message in listOf(FirstOpenStrings.MODEL_NONE, FirstOpenStrings.NO_MODELS)) {
+            assertTrue(!message.contains("connection", ignoreCase = true))
+        }
+    }
+
+    @Test
+    fun providerListingDoesNotWaitForTheLocalCatalog() = runDesktopComposeUiTest {
         val runtime = Runtime()
+        val slow = object : SetUpModels by runtime {
+            override suspend fun refresh(): Unit = kotlinx.coroutines.awaitCancellation()
+        }
+        val journey = FirstAgentJourney(runtime) {}
+        setContent { SharedMaterialTheme(darkTheme = false) { FirstAgentScreen(journey, runtime, slow) {} } }
+        click("setup_provider")
+        onNodeWithTag("setup_cloud").assertExists()
+    }
+
+    private fun runPath(width: Int, device: Boolean) = runDesktopComposeUiTest(width = width, height = 780) {
+        val runtime = Runtime(hasDownload = device)
         var done = false
         val journey = FirstAgentJourney(runtime) { done = true }
         val step = mutableStateOf<FirstOpenStep>(FirstOpenStep.Welcome)
@@ -94,7 +117,7 @@ class FirstAgentScreenTest {
             SharedMaterialTheme(darkTheme = false) {
                 Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                     if (step.value == FirstOpenStep.BuildAgent) {
-                        FirstAgentScreen(journey, runtime, runtime.takeIf { device }) {}
+                        FirstAgentScreen(journey, runtime, runtime) {}
                     } else {
                         FirstOpenStepScreen(step.value, FirstOpenInputs(scan, 0L, "My device"), actions)
                     }
@@ -113,6 +136,9 @@ class FirstAgentScreenTest {
             picture("ready-$width")
             click("first_open_model_device-use")
         } else {
+            onNodeWithTag("setup_local").assertDoesNotExist()
+            onNodeWithText(FirstOpenStrings.MODEL_NONE).assertDoesNotExist()
+            onNodeWithText(FirstOpenStrings.NO_MODELS).assertDoesNotExist()
             click("setup_provider")
             picture("providers-$width")
             click("setup_cloud")

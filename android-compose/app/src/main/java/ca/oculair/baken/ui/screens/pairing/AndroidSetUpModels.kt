@@ -24,14 +24,20 @@ class AndroidSetUpModels(private val repository: EmbeddedModelRepository, privat
     private val thrown = MutableStateFlow<Map<String, String>>(emptyMap())
 
     override val models: StateFlow<List<SetUpModel>> = combine(repository.catalog, thrown) { items, failures ->
-        items.filter { it.entry.isSupported && !it.entry.requiresAuth }.map { item ->
+        items.filter(::available).map { item ->
             val model = modelOf(item)
             failures[model.id]?.takeIf { model.state !is SetUpModel.State.Ready }
                 ?.let { model.copy(state = SetUpModel.State.Failed(it)) } ?: model
         }
     }.stateIn(scope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), emptyList())
 
-    /** Loads the catalog; the model step calls it when it shows. */
+    private fun available(item: EmbeddedModelCatalogItem): Boolean {
+        if (!item.entry.isSupported) return false
+        if (item.state is EmbeddedModelDownloadState.Downloaded) return true
+        return !item.entry.requiresAuth && !item.entry.downloadUrl.isNullOrBlank()
+    }
+
+    /** Loads the catalog before offering the on-device path. */
     override suspend fun refresh() = repository.refresh()
 
     /** Starts (or retries) [model]'s download; one that throws shows as failed, with Download to try again. */

@@ -22,6 +22,7 @@ import ca.oculair.baken.ui.modelcontrol.ProviderConnectDialog
 import ca.oculair.baken.ui.modelcontrol.ProviderFormActions
 import ca.oculair.baken.ui.modelcontrol.ProviderSignInActions
 import ca.oculair.baken.ui.modelcontrol.ProviderSignInDialog
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
@@ -35,7 +36,7 @@ internal fun FirstAgentScreen(agent: FirstAgentJourney, ports: FirstAgentPorts, 
             Page.SOURCE -> {
                 Heading(Copy(FirstOpenStrings.THINK))
                 PrimaryAction(Action(FirstOpenStrings.PROVIDER, "setup_provider") { scope.launch { agent.listProviders() } })
-                if (local != null) SecondaryAction(Action(FirstOpenStrings.LOCAL, "setup_local", onClick = agent::local))
+                if (local != null) DeviceOption(local, agent::local)
             }
             Page.PROVIDERS -> Providers(agent, ports, busy)
             Page.MODELS -> Models(agent, draft, local, busy)
@@ -52,6 +53,22 @@ internal fun FirstAgentScreen(agent: FirstAgentJourney, ports: FirstAgentPorts, 
             })
         }
     }
+}
+
+@Composable
+private fun DeviceOption(local: SetUpModels, choose: () -> Unit) {
+    // This optional catalog must never occupy the provider journey's busy or error state.
+    LaunchedEffect(local) {
+        try {
+            local.refresh()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Without a catalog, only offer the provider path.
+        }
+    }
+    val choices by local.models.collectAsState()
+    if (choices.isNotEmpty()) SecondaryAction(Action(FirstOpenStrings.LOCAL, "setup_local", onClick = choose))
 }
 
 @Composable
@@ -92,7 +109,6 @@ private fun Models(agent: FirstAgentJourney, draft: FirstAgentDraft, local: SetU
     val provider = draft.provider
     Heading(Copy(FirstOpenStrings.PICK))
     if (provider == null && local != null) {
-        LaunchedEffect(local) { agent.refresh(local) }
         val models by local.models.collectAsState()
         if (models.isEmpty()) {
             if (busy) Hint(FirstOpenStrings.LOADING)
