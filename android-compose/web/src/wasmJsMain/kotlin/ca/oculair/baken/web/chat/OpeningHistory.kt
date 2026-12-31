@@ -64,6 +64,7 @@ internal class OpeningHistory(
         )
 
         fun withPaging(flow: StateFlow<ChatSurfaceCapabilities>, scope: CoroutineScope) =
-            flow.map { it.copy(pagedHistory = true) }.stateIn(scope, SharingStarted.WhileSubscribed(5_000), flow.value.copy(pagedHistory = true))
+            flow.map { it.copy(pagedHistory = true) }
+                .stateIn(scope, SharingStarted.WhileSubscribed(5_000), flow.value.copy(pagedHistory = true))
     }
 }
