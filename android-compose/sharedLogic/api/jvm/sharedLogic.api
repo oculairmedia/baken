@@ -68925,7 +68925,11 @@ public final class ca/oculair/baken/data/voice/VoiceErrorCode : java/lang/Enum {
 	public static final field BUSY Lca/oculair/baken/data/voice/VoiceErrorCode;
 	public static final field CANCELLED Lca/oculair/baken/data/voice/VoiceErrorCode;
 	public static final field CAPTURE_EXPIRED Lca/oculair/baken/data/voice/VoiceErrorCode;
+	public static final field DEVICE_ENGINE Lca/oculair/baken/data/voice/VoiceErrorCode;
+	public static final field DEVICE_LANGUAGE Lca/oculair/baken/data/voice/VoiceErrorCode;
 	public static final field DEVICE_NOT_SELECTED Lca/oculair/baken/data/voice/VoiceErrorCode;
+	public static final field DEVICE_RECOGNITION Lca/oculair/baken/data/voice/VoiceErrorCode;
+	public static final field DEVICE_SPEAKING Lca/oculair/baken/data/voice/VoiceErrorCode;
 	public static final field ENGINE_FAILED Lca/oculair/baken/data/voice/VoiceErrorCode;
 	public static final field INSECURE_TRANSPORT Lca/oculair/baken/data/voice/VoiceErrorCode;
 	public static final field INVALID_ENDPOINT Lca/oculair/baken/data/voice/VoiceErrorCode;
@@ -69396,8 +69400,10 @@ public final class ca/oculair/baken/data/voice/audio/SamplePosition {
 public final class ca/oculair/baken/data/voice/audio/desktop/DesktopVoiceAudio : ca/oculair/baken/data/voice/audio/port/VoiceAudio {
 	public static final field INSTANCE Lca/oculair/baken/data/voice/audio/desktop/DesktopVoiceAudio;
 	public fun deviceChanges ()Lkotlinx/coroutines/flow/Flow;
+	public fun getDeviceSpeech ()Z
 	public fun localRecognizer ()Lca/oculair/baken/data/voice/local/LocalSpeechRecognizer;
 	public fun microphone (Lca/oculair/baken/data/voice/audio/AudioFrameFormat;)Lca/oculair/baken/data/voice/audio/AudioFrameSource;
+	public fun openSpeech (Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/voice/audio/port/DeviceSpeech;
 	public fun speaker ()Lca/oculair/baken/data/voice/audio/AudioPlayer;
 	public fun speaker (Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/voice/audio/AudioPlayer;
 	public fun speakerModel ()Lca/oculair/baken/data/voice/speaker/SpeakerModelEnvironment;
@@ -69494,10 +69500,21 @@ public abstract interface class ca/oculair/baken/data/voice/audio/opus/OpusEncod
 	public abstract fun finish ()[B
 }
 
+public abstract interface class ca/oculair/baken/data/voice/audio/port/DeviceSpeech : ca/oculair/baken/data/voice/endpoint/StreamingSpeechSynthesizer, java/lang/AutoCloseable {
+}
+
+public final class ca/oculair/baken/data/voice/audio/port/DeviceSpeech$DefaultImpls {
+	public static fun stream-JGEj8Bo (Lca/oculair/baken/data/voice/audio/port/DeviceSpeech;Ljava/lang/String;FLca/oculair/baken/data/voice/tone/ToneModule;)Lkotlinx/coroutines/flow/Flow;
+	public static fun stream-a6SPDio (Lca/oculair/baken/data/voice/audio/port/DeviceSpeech;Lca/oculair/baken/data/voice/engine/SpeechSegment;F)Lkotlinx/coroutines/flow/Flow;
+	public static fun warm (Lca/oculair/baken/data/voice/audio/port/DeviceSpeech;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public abstract interface class ca/oculair/baken/data/voice/audio/port/VoiceAudio {
 	public abstract fun deviceChanges ()Lkotlinx/coroutines/flow/Flow;
+	public fun getDeviceSpeech ()Z
 	public fun localRecognizer ()Lca/oculair/baken/data/voice/local/LocalSpeechRecognizer;
 	public abstract fun microphone (Lca/oculair/baken/data/voice/audio/AudioFrameFormat;)Lca/oculair/baken/data/voice/audio/AudioFrameSource;
+	public fun openSpeech (Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/voice/audio/port/DeviceSpeech;
 	public abstract fun speaker ()Lca/oculair/baken/data/voice/audio/AudioPlayer;
 	public fun speaker (Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/voice/audio/AudioPlayer;
 	public fun speakerModel ()Lca/oculair/baken/data/voice/speaker/SpeakerModelEnvironment;
@@ -69505,7 +69522,9 @@ public abstract interface class ca/oculair/baken/data/voice/audio/port/VoiceAudi
 }
 
 public final class ca/oculair/baken/data/voice/audio/port/VoiceAudio$DefaultImpls {
+	public static fun getDeviceSpeech (Lca/oculair/baken/data/voice/audio/port/VoiceAudio;)Z
 	public static fun localRecognizer (Lca/oculair/baken/data/voice/audio/port/VoiceAudio;)Lca/oculair/baken/data/voice/local/LocalSpeechRecognizer;
+	public static fun openSpeech (Lca/oculair/baken/data/voice/audio/port/VoiceAudio;Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/voice/audio/port/DeviceSpeech;
 	public static fun speaker (Lca/oculair/baken/data/voice/audio/port/VoiceAudio;Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/voice/audio/AudioPlayer;
 	public static fun speakerModel (Lca/oculair/baken/data/voice/audio/port/VoiceAudio;)Lca/oculair/baken/data/voice/speaker/SpeakerModelEnvironment;
 	public static fun wakeWords (Lca/oculair/baken/data/voice/audio/port/VoiceAudio;)Lca/oculair/baken/data/voice/session/choice/WakeWordEnvironment;
@@ -72168,6 +72187,7 @@ public final class ca/oculair/baken/data/voice/pipeline/factory/HostTriageEngine
 	public fun <init> (Lca/oculair/baken/data/voice/session/EndpointVoiceEngineFactory;Lca/oculair/baken/data/voice/audio/port/VoiceAudio;Lca/oculair/baken/data/voice/pipeline/factory/HostTurnAccess;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/voice/session/choice/WakeActivations;Lkotlin/jvm/functions/Function0;)V
 	public synthetic fun <init> (Lca/oculair/baken/data/voice/session/EndpointVoiceEngineFactory;Lca/oculair/baken/data/voice/audio/port/VoiceAudio;Lca/oculair/baken/data/voice/pipeline/factory/HostTurnAccess;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/voice/session/choice/WakeActivations;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun create (Lca/oculair/baken/data/voice/session/VoiceEngineRequest;)Lca/oculair/baken/data/voice/session/VoiceEngineSet;
+	public fun getDeviceSpeech ()Z
 	public fun getLiveCalls ()Lca/oculair/baken/data/voice/live/call/LiveVoiceCalls;
 	public fun getWakeActivations ()Lca/oculair/baken/data/voice/session/choice/WakeActivations;
 	public fun listensOnServer (Lca/oculair/baken/data/voice/session/VoiceSetup;)Z
@@ -72477,6 +72497,7 @@ public final class ca/oculair/baken/data/voice/session/EndpointVoiceEngineFactor
 	public fun <init> (Lca/oculair/baken/data/voice/audio/port/VoiceAudio;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/voice/audio/AudioFrameFormat;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/voice/live/call/LiveVoiceCalls;Lkotlin/jvm/functions/Function1;)V
 	public synthetic fun <init> (Lca/oculair/baken/data/voice/audio/port/VoiceAudio;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/voice/audio/AudioFrameFormat;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/voice/live/call/LiveVoiceCalls;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun create (Lca/oculair/baken/data/voice/session/VoiceEngineRequest;)Lca/oculair/baken/data/voice/session/VoiceEngineSet;
+	public fun getDeviceSpeech ()Z
 	public fun getLiveCalls ()Lca/oculair/baken/data/voice/live/call/LiveVoiceCalls;
 	public fun getWakeActivations ()Lca/oculair/baken/data/voice/session/choice/WakeActivations;
 	public fun listensOnServer (Lca/oculair/baken/data/voice/session/VoiceSetup;)Z
@@ -72512,12 +72533,14 @@ public final class ca/oculair/baken/data/voice/session/VoiceEndpointRules {
 
 public abstract interface class ca/oculair/baken/data/voice/session/VoiceEngineFactory {
 	public abstract fun create (Lca/oculair/baken/data/voice/session/VoiceEngineRequest;)Lca/oculair/baken/data/voice/session/VoiceEngineSet;
+	public fun getDeviceSpeech ()Z
 	public fun getLiveCalls ()Lca/oculair/baken/data/voice/live/call/LiveVoiceCalls;
 	public fun getWakeActivations ()Lca/oculair/baken/data/voice/session/choice/WakeActivations;
 	public fun listensOnServer (Lca/oculair/baken/data/voice/session/VoiceSetup;)Z
 }
 
 public final class ca/oculair/baken/data/voice/session/VoiceEngineFactory$DefaultImpls {
+	public static fun getDeviceSpeech (Lca/oculair/baken/data/voice/session/VoiceEngineFactory;)Z
 	public static fun getLiveCalls (Lca/oculair/baken/data/voice/session/VoiceEngineFactory;)Lca/oculair/baken/data/voice/live/call/LiveVoiceCalls;
 	public static fun getWakeActivations (Lca/oculair/baken/data/voice/session/VoiceEngineFactory;)Lca/oculair/baken/data/voice/session/choice/WakeActivations;
 	public static fun listensOnServer (Lca/oculair/baken/data/voice/session/VoiceEngineFactory;Lca/oculair/baken/data/voice/session/VoiceSetup;)Z
@@ -72792,6 +72815,8 @@ public final class ca/oculair/baken/data/voice/session/VoiceSetupStore {
 	public static synthetic fun clearEndpoint$default (Lca/oculair/baken/data/voice/session/VoiceSetupStore;ZILjava/lang/Object;)V
 	public final fun getKeepsApiKey ()Z
 	public final fun getLivePartials ()Z
+	public final fun getPhoneSelected ()Z
+	public final fun getPhoneSpeech ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getSetup ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun keyAfter (Lca/oculair/baken/data/voice/session/VoiceSetupDraft;)Ljava/lang/String;
 	public final fun save (Lca/oculair/baken/data/voice/session/VoiceSetupDraft;)Lca/oculair/baken/data/voice/VoiceErrorCode;
@@ -72801,6 +72826,7 @@ public final class ca/oculair/baken/data/voice/session/VoiceSetupStore {
 	public final fun setInterruptBySpeaking (Z)V
 	public final fun setListening (Lca/oculair/baken/data/voice/session/VoiceListening;)V
 	public final fun setLivePartials (Ljava/lang/Boolean;)V
+	public final fun setPhoneSelected (Z)V
 	public final fun setPipelineAndWakeWord (Lca/oculair/baken/data/voice/session/choice/VoicePipeline;Z)V
 	public final fun setSpeechSpeed-o4rb3l8 (F)V
 }

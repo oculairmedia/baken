@@ -14,6 +14,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.testTag
 import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.theme.tokens.LettaPanelTone
@@ -71,26 +72,68 @@ internal fun LettaInlineNotice(
     val title = notice.title
     val shadow = if (notice.elevated) Modifier.shadow(LettaComponentDimens.floatingNoticeElevation, LettaShapes.panel) else Modifier
     LettaPanel(modifier = modifier.fillMaxWidth().then(shadow), tone = tone) {
-        Row(
+        NoticeLayout(
             modifier = Modifier
                 .testTag(notice.contentTag)
                 .padding(if (title == null) LettaSpaceTokens.md else LettaSpaceTokens.lg),
-            horizontalArrangement = Arrangement.spacedBy(LettaSpaceTokens.md),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (title != null) LettaIcon(tone.glyph, contentDescription = null)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(LettaSpaceTokens.hair)) {
-                title?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
-                Text(
-                    text = notice.message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = tone.contentColor().copy(alpha = if (title == null) 1f else MESSAGE_ALPHA),
-                )
-            }
-            action?.let {
-                OutlinedButton(onClick = it.onClick, enabled = it.enabled, modifier = Modifier.testTag(it.tag)) { Text(it.label) }
-            }
-            dismiss?.let { NoticeDismiss(it) }
+            words = { NoticeWords(notice) },
+            buttons = {
+                action?.let {
+                    OutlinedButton(onClick = it.onClick, enabled = it.enabled, modifier = Modifier.testTag(it.tag)) { Text(it.label) }
+                }
+                dismiss?.let { NoticeDismiss(it) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun NoticeWords(notice: LettaNotice) {
+    val title = notice.title
+    Row(horizontalArrangement = Arrangement.spacedBy(LettaSpaceTokens.md), verticalAlignment = Alignment.CenterVertically) {
+        if (title != null) LettaIcon(notice.tone.glyph, contentDescription = null)
+        Column(verticalArrangement = Arrangement.spacedBy(LettaSpaceTokens.hair)) {
+            title?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+            Text(
+                text = notice.message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = notice.tone.contentColor().copy(alpha = if (title == null) 1f else MESSAGE_ALPHA),
+            )
+        }
+    }
+}
+
+/**
+ * [words] beside the [buttons]; when the buttons would leave a wrapping text less than half of the
+ * width, the text takes the whole width and the buttons go below it, at the end.
+ */
+@Composable
+private fun NoticeLayout(
+    modifier: Modifier,
+    words: @Composable () -> Unit,
+    buttons: @Composable () -> Unit,
+) {
+    val gap = LettaSpaceTokens.md
+    Layout(
+        modifier = modifier,
+        content = {
+            words()
+            Row(horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically) { buttons() }
+        },
+    ) { (text, row), limits ->
+        val width = limits.maxWidth
+        val loose = limits.copy(minWidth = 0, minHeight = 0)
+        val actions = row.measure(loose)
+        val taken = if (actions.width == 0) 0 else actions.width + gap.roundToPx()
+        val beside = (width - taken).coerceAtLeast(0)
+        val wraps = text.maxIntrinsicWidth(limits.maxHeight) > beside
+        val stacked = wraps && beside * 2 < width
+        val body = text.measure(loose.copy(maxWidth = if (stacked) width else beside))
+        val below = body.height + LettaSpaceTokens.sm.roundToPx()
+        val height = if (stacked) below + actions.height else maxOf(body.height, actions.height)
+        layout(width, height) {
+            body.placeRelative(0, if (stacked) 0 else (height - body.height) / 2)
+            actions.placeRelative(width - actions.width, if (stacked) below else (height - actions.height) / 2)
         }
     }
 }

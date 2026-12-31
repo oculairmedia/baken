@@ -4998,7 +4998,11 @@ final enum class ca.oculair.baken.data.voice/VoiceErrorCode : kotlin/Enum<ca.ocu
     enum entry BUSY // ca.oculair.baken.data.voice/VoiceErrorCode.BUSY|null[0]
     enum entry CANCELLED // ca.oculair.baken.data.voice/VoiceErrorCode.CANCELLED|null[0]
     enum entry CAPTURE_EXPIRED // ca.oculair.baken.data.voice/VoiceErrorCode.CAPTURE_EXPIRED|null[0]
+    enum entry DEVICE_ENGINE // ca.oculair.baken.data.voice/VoiceErrorCode.DEVICE_ENGINE|null[0]
+    enum entry DEVICE_LANGUAGE // ca.oculair.baken.data.voice/VoiceErrorCode.DEVICE_LANGUAGE|null[0]
     enum entry DEVICE_NOT_SELECTED // ca.oculair.baken.data.voice/VoiceErrorCode.DEVICE_NOT_SELECTED|null[0]
+    enum entry DEVICE_RECOGNITION // ca.oculair.baken.data.voice/VoiceErrorCode.DEVICE_RECOGNITION|null[0]
+    enum entry DEVICE_SPEAKING // ca.oculair.baken.data.voice/VoiceErrorCode.DEVICE_SPEAKING|null[0]
     enum entry ENGINE_FAILED // ca.oculair.baken.data.voice/VoiceErrorCode.ENGINE_FAILED|null[0]
     enum entry INSECURE_TRANSPORT // ca.oculair.baken.data.voice/VoiceErrorCode.INSECURE_TRANSPORT|null[0]
     enum entry INVALID_ENDPOINT // ca.oculair.baken.data.voice/VoiceErrorCode.INVALID_ENDPOINT|null[0]
@@ -5706,6 +5710,8 @@ abstract fun interface ca.oculair.baken.data.voice.session/VoiceChatSessions { /
 }
 
 abstract fun interface ca.oculair.baken.data.voice.session/VoiceEngineFactory { // ca.oculair.baken.data.voice.session/VoiceEngineFactory|null[0]
+    open val deviceSpeech // ca.oculair.baken.data.voice.session/VoiceEngineFactory.deviceSpeech|{}deviceSpeech[0]
+        open fun <get-deviceSpeech>(): kotlin/Boolean // ca.oculair.baken.data.voice.session/VoiceEngineFactory.deviceSpeech.<get-deviceSpeech>|<get-deviceSpeech>(){}[0]
     open val liveCalls // ca.oculair.baken.data.voice.session/VoiceEngineFactory.liveCalls|{}liveCalls[0]
         open fun <get-liveCalls>(): ca.oculair.baken.data.voice.live.call/LiveVoiceCalls? // ca.oculair.baken.data.voice.session/VoiceEngineFactory.liveCalls.<get-liveCalls>|<get-liveCalls>(){}[0]
     open val wakeActivations // ca.oculair.baken.data.voice.session/VoiceEngineFactory.wakeActivations|{}wakeActivations[0]
@@ -8144,11 +8150,17 @@ abstract interface ca.oculair.baken.data.voice.audio.opus/OpusEncoder { // ca.oc
     abstract fun finish(): kotlin/ByteArray // ca.oculair.baken.data.voice.audio.opus/OpusEncoder.finish|finish(){}[0]
 }
 
+abstract interface ca.oculair.baken.data.voice.audio.port/DeviceSpeech : ca.oculair.baken.data.voice.endpoint/StreamingSpeechSynthesizer, kotlin/AutoCloseable // ca.oculair.baken.data.voice.audio.port/DeviceSpeech|null[0]
+
 abstract interface ca.oculair.baken.data.voice.audio.port/VoiceAudio { // ca.oculair.baken.data.voice.audio.port/VoiceAudio|null[0]
+    open val deviceSpeech // ca.oculair.baken.data.voice.audio.port/VoiceAudio.deviceSpeech|{}deviceSpeech[0]
+        open fun <get-deviceSpeech>(): kotlin/Boolean // ca.oculair.baken.data.voice.audio.port/VoiceAudio.deviceSpeech.<get-deviceSpeech>|<get-deviceSpeech>(){}[0]
+
     abstract fun deviceChanges(): kotlinx.coroutines.flow/Flow<kotlin/Unit> // ca.oculair.baken.data.voice.audio.port/VoiceAudio.deviceChanges|deviceChanges(){}[0]
     abstract fun microphone(ca.oculair.baken.data.voice.audio/AudioFrameFormat): ca.oculair.baken.data.voice.audio/AudioFrameSource // ca.oculair.baken.data.voice.audio.port/VoiceAudio.microphone|microphone(ca.oculair.baken.data.voice.audio.AudioFrameFormat){}[0]
     abstract fun speaker(): ca.oculair.baken.data.voice.audio/AudioPlayer // ca.oculair.baken.data.voice.audio.port/VoiceAudio.speaker|speaker(){}[0]
     open fun localRecognizer(): ca.oculair.baken.data.voice.local/LocalSpeechRecognizer? // ca.oculair.baken.data.voice.audio.port/VoiceAudio.localRecognizer|localRecognizer(){}[0]
+    open fun openSpeech(kotlinx.coroutines/CoroutineScope): ca.oculair.baken.data.voice.audio.port/DeviceSpeech? // ca.oculair.baken.data.voice.audio.port/VoiceAudio.openSpeech|openSpeech(kotlinx.coroutines.CoroutineScope){}[0]
     open fun speaker(kotlinx.coroutines/CoroutineScope): ca.oculair.baken.data.voice.audio/AudioPlayer // ca.oculair.baken.data.voice.audio.port/VoiceAudio.speaker|speaker(kotlinx.coroutines.CoroutineScope){}[0]
     open fun speakerModel(): ca.oculair.baken.data.voice.speaker/SpeakerModelEnvironment? // ca.oculair.baken.data.voice.audio.port/VoiceAudio.speakerModel|speakerModel(){}[0]
     open fun wakeWords(): ca.oculair.baken.data.voice.session.choice/WakeWordEnvironment? // ca.oculair.baken.data.voice.audio.port/VoiceAudio.wakeWords|wakeWords(){}[0]
@@ -65118,6 +65130,8 @@ final class ca.oculair.baken.data.voice.output/VoiceTurnClock { // ca.oculair.ba
 final class ca.oculair.baken.data.voice.pipeline.factory/HostTriageEngineFactory : ca.oculair.baken.data.voice.session/VoiceEngineFactory { // ca.oculair.baken.data.voice.pipeline.factory/HostTriageEngineFactory|null[0]
     constructor <init>(ca.oculair.baken.data.voice.session/EndpointVoiceEngineFactory, ca.oculair.baken.data.voice.audio.port/VoiceAudio, ca.oculair.baken.data.voice.pipeline.factory/HostTurnAccess, kotlin/Function0<ca.oculair.baken.data.voice.session.choice/SharedEarMicrophone?> = ..., ca.oculair.baken.data.voice.session.choice/WakeActivations? = ..., kotlin/Function0<ca.oculair.baken.data.voice.host.client.turn/WakeModelRef?> = ...) // ca.oculair.baken.data.voice.pipeline.factory/HostTriageEngineFactory.<init>|<init>(ca.oculair.baken.data.voice.session.EndpointVoiceEngineFactory;ca.oculair.baken.data.voice.audio.port.VoiceAudio;ca.oculair.baken.data.voice.pipeline.factory.HostTurnAccess;kotlin.Function0<ca.oculair.baken.data.voice.session.choice.SharedEarMicrophone?>;ca.oculair.baken.data.voice.session.choice.WakeActivations?;kotlin.Function0<ca.oculair.baken.data.voice.host.client.turn.WakeModelRef?>){}[0]
 
+    final val deviceSpeech // ca.oculair.baken.data.voice.pipeline.factory/HostTriageEngineFactory.deviceSpeech|{}deviceSpeech[0]
+        final fun <get-deviceSpeech>(): kotlin/Boolean // ca.oculair.baken.data.voice.pipeline.factory/HostTriageEngineFactory.deviceSpeech.<get-deviceSpeech>|<get-deviceSpeech>(){}[0]
     final val liveCalls // ca.oculair.baken.data.voice.pipeline.factory/HostTriageEngineFactory.liveCalls|{}liveCalls[0]
         final fun <get-liveCalls>(): ca.oculair.baken.data.voice.live.call/LiveVoiceCalls? // ca.oculair.baken.data.voice.pipeline.factory/HostTriageEngineFactory.liveCalls.<get-liveCalls>|<get-liveCalls>(){}[0]
     final val wakeActivations // ca.oculair.baken.data.voice.pipeline.factory/HostTriageEngineFactory.wakeActivations|{}wakeActivations[0]
@@ -65448,6 +65462,8 @@ final class ca.oculair.baken.data.voice.session.words/LiveCallWords { // ca.ocul
 final class ca.oculair.baken.data.voice.session/EndpointVoiceEngineFactory : ca.oculair.baken.data.voice.session/VoiceEngineFactory { // ca.oculair.baken.data.voice.session/EndpointVoiceEngineFactory|null[0]
     constructor <init>(ca.oculair.baken.data.voice.audio.port/VoiceAudio, kotlin/Function0<io.ktor.client.engine/HttpClientEngine>, ca.oculair.baken.data.voice.audio/AudioFrameFormat = ..., kotlin/Function0<ca.oculair.baken.data.voice.session.choice/SharedEarMicrophone?> = ..., ca.oculair.baken.data.voice.live.call/LiveVoiceCalls? = ..., kotlin/Function1<ca.oculair.baken.data.voice.session/VoiceTuning, ca.oculair.baken.data.voice.speaker/BargeInGate?> = ...) // ca.oculair.baken.data.voice.session/EndpointVoiceEngineFactory.<init>|<init>(ca.oculair.baken.data.voice.audio.port.VoiceAudio;kotlin.Function0<io.ktor.client.engine.HttpClientEngine>;ca.oculair.baken.data.voice.audio.AudioFrameFormat;kotlin.Function0<ca.oculair.baken.data.voice.session.choice.SharedEarMicrophone?>;ca.oculair.baken.data.voice.live.call.LiveVoiceCalls?;kotlin.Function1<ca.oculair.baken.data.voice.session.VoiceTuning,ca.oculair.baken.data.voice.speaker.BargeInGate?>){}[0]
 
+    final val deviceSpeech // ca.oculair.baken.data.voice.session/EndpointVoiceEngineFactory.deviceSpeech|{}deviceSpeech[0]
+        final fun <get-deviceSpeech>(): kotlin/Boolean // ca.oculair.baken.data.voice.session/EndpointVoiceEngineFactory.deviceSpeech.<get-deviceSpeech>|<get-deviceSpeech>(){}[0]
     final val liveCalls // ca.oculair.baken.data.voice.session/EndpointVoiceEngineFactory.liveCalls|{}liveCalls[0]
         final fun <get-liveCalls>(): ca.oculair.baken.data.voice.live.call/LiveVoiceCalls? // ca.oculair.baken.data.voice.session/EndpointVoiceEngineFactory.liveCalls.<get-liveCalls>|<get-liveCalls>(){}[0]
 
@@ -65597,8 +65613,14 @@ final class ca.oculair.baken.data.voice.session/VoiceSetupStore { // ca.oculair.
         final fun <get-keepsApiKey>(): kotlin/Boolean // ca.oculair.baken.data.voice.session/VoiceSetupStore.keepsApiKey.<get-keepsApiKey>|<get-keepsApiKey>(){}[0]
     final val livePartials // ca.oculair.baken.data.voice.session/VoiceSetupStore.livePartials|{}livePartials[0]
         final fun <get-livePartials>(): kotlin/Boolean // ca.oculair.baken.data.voice.session/VoiceSetupStore.livePartials.<get-livePartials>|<get-livePartials>(){}[0]
+    final val phoneSpeech // ca.oculair.baken.data.voice.session/VoiceSetupStore.phoneSpeech|{}phoneSpeech[0]
+        final fun <get-phoneSpeech>(): kotlinx.coroutines.flow/StateFlow<kotlin/Boolean> // ca.oculair.baken.data.voice.session/VoiceSetupStore.phoneSpeech.<get-phoneSpeech>|<get-phoneSpeech>(){}[0]
     final val setup // ca.oculair.baken.data.voice.session/VoiceSetupStore.setup|{}setup[0]
         final fun <get-setup>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.voice.session/VoiceSetup> // ca.oculair.baken.data.voice.session/VoiceSetupStore.setup.<get-setup>|<get-setup>(){}[0]
+
+    final var phoneSelected // ca.oculair.baken.data.voice.session/VoiceSetupStore.phoneSelected|{}phoneSelected[0]
+        final fun <get-phoneSelected>(): kotlin/Boolean // ca.oculair.baken.data.voice.session/VoiceSetupStore.phoneSelected.<get-phoneSelected>|<get-phoneSelected>(){}[0]
+        final fun <set-phoneSelected>(kotlin/Boolean) // ca.oculair.baken.data.voice.session/VoiceSetupStore.phoneSelected.<set-phoneSelected>|<set-phoneSelected>(kotlin.Boolean){}[0]
 
     final fun acknowledgeHostAudio(ca.oculair.baken.data.voice.consent/EndpointOrigin?) // ca.oculair.baken.data.voice.session/VoiceSetupStore.acknowledgeHostAudio|acknowledgeHostAudio(ca.oculair.baken.data.voice.consent.EndpointOrigin?){}[0]
     final fun apiKey(): ca.oculair.baken.data.voice.endpoint/SpeechApiKey? // ca.oculair.baken.data.voice.session/VoiceSetupStore.apiKey|apiKey(){}[0]

@@ -23,14 +23,14 @@
     <string name="voice_status_speaking">Speaking… — talk to interrupt</string>
     <string name="voice_status_speaking_press">Speaking… — press to interrupt</string>
     <string name="voice_status_setup">Voice mode needs a speech server and your consent.</string>
-    <string name="voice_status_permission">Voice mode needs the microphone. Allow it when asked, or in system settings.</string>
+    <string name="voice_status_permission">Microphone access is off. Allow it in phone settings and try again.</string>
     <string name="voice_action_retry">Retry</string>
     <string name="voice_card_label">Voice conversation</string>
     <string name="voice_card_status_listening">Listening</string>
     <string name="voice_card_status_hearing">Hearing you</string>
     <string name="voice_card_status_thinking">Thinking…</string>
     <string name="voice_card_status_speaking">Speaking</string>
-    <string name="voice_card_status_failed">Not sent</string>
+    <string name="voice_card_status_failed">Voice issue</string>
     <string name="voice_card_status_muted">Muted</string>
     <string name="voice_card_options">Voice options</string>
     <string name="voice_action_type_message">Type a message</string>
@@ -75,7 +75,7 @@
 
     <!-- The Voice settings section. -->
     <string name="voice_settings_title">Voice</string>
-    <string name="voice_settings_supporting">Talk with the agent hands-free. A speech server you choose turns what you say into text and the agent's replies into speech.</string>
+    <string name="voice_settings_supporting">Talk with the agent hands-free. Choose how to recognize speech and read replies aloud.</string>
     <string name="voice_settings_url">Speech server URL</string>
     <string name="voice_settings_url_placeholder">https://speech.example.net</string>
     <string name="voice_settings_url_help">An OpenAI-compatible server, without /v1.</string>
@@ -185,4 +185,12 @@
     <string name="voice_routing_sensitivity">Sensitivity for %1$s</string>
     <string name="voice_routing_sensitivity_help">Applies only to this device.</string>
     <string name="voice_mode_state_connecting">Connecting</string>
+    <string name="voice_device_engine">No voice engine is installed. Install a text-to-speech engine in phone settings.</string>
+    <string name="voice_device_language">No voice is installed for this language. Download a voice to hear replies.</string>
+    <string name="voice_device_speaking">Your phone couldn’t speak the reply. Try speaking again.</string>
+    <string name="voice_device_recognition">No speech recognition is available. Enable it in phone settings or use a speech server.</string>
+    <string name="voice_install">Download voice</string>
+    <string name="voice_phone_title">This device</string>
+    <string name="voice_phone_help">Uses your phone's speech recognition and voice. No server needed.</string>
+    <string name="voice_phone_network">Your phone may use the internet for this.</string>
 </resources>

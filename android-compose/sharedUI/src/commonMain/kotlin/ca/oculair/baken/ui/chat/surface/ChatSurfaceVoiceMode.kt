@@ -75,7 +75,7 @@ internal fun rememberVoiceMode(sessions: VoiceChatSessions?): VoiceModeHandle? {
         )
         VoiceModeHandle(
             controller,
-            canCall = { calls?.available == true },
+            canCall = { calls?.available == true && !setup.store.phoneSpeech.value },
             pipelineStore = setup.store.takeIf { setup.hostTurns != null && setup.localListening.available },
         )
     }

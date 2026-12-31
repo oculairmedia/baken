@@ -2,6 +2,7 @@ package ca.oculair.baken.data.voice.endpoint
 
 import ca.oculair.baken.data.voice.AudioLevel
 import ca.oculair.baken.data.voice.VoiceError
+import ca.oculair.baken.data.voice.CodedSpeechFailure
 import ca.oculair.baken.data.voice.VoiceErrorCode
 import ca.oculair.baken.data.voice.VoicePort
 import ca.oculair.baken.data.voice.audio.AudioPlayer
@@ -207,7 +208,11 @@ internal class EndpointVoiceMouth(
             workers.cancel()
             texts.cancel()
             streams.cancel()
-            val code = (error as? SpeechEndpointException)?.code ?: failure.fallback
+            val code = when (error) {
+                is SpeechEndpointException -> error.code
+                is CodedSpeechFailure -> error.code
+                else -> failure.fallback
+            }
             val failed = VoiceMouthEvent.Failed(VoiceError(code, VoicePort.MOUTH), failure.id)
             if (!mutableEvents.tryEmit(failed)) scope.launch { mutableEvents.emit(failed) }
         }

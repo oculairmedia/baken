@@ -159,6 +159,7 @@ class HostVoiceRoutingTest {
 
         assertEquals(VoicePress.STARTED, h.press())
         val route = assertIs<VoiceRoute.Host>(h.requests.single().route)
+        assertEquals(false, h.requests.single().onDevice)
         assertNull(h.requests.single().apiKey, "this device's key is never handed to host-routed engines")
         assertEquals(VoiceModeState.Listening, h.controller.state.value)
         assertEquals(EndpointOrigin("https://speech.example.invalid:443"), route.origin)

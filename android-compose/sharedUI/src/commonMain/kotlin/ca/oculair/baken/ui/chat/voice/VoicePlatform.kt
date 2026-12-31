@@ -29,3 +29,9 @@ internal expect fun rememberVoiceAudio(): VoiceAudio?
 internal expect fun rememberMicrophoneAccess(): MicrophoneAccess
 
 internal expect val liveVoiceCodec: OpusCodec?
+
+@Composable
+internal expect fun voiceInstaller(): (() -> Unit)?
+
+@Composable
+internal expect fun phoneNetwork(): Boolean?

@@ -2,6 +2,10 @@ package ca.oculair.baken.ui.chat.voice
 
 import ca.oculair.baken.data.voice.VoiceErrorCode
 import ca.oculair.baken.sharedui.resources.Res
+import ca.oculair.baken.sharedui.resources.voice_device_engine
+import ca.oculair.baken.sharedui.resources.voice_device_language
+import ca.oculair.baken.sharedui.resources.voice_device_speaking
+import ca.oculair.baken.sharedui.resources.voice_device_recognition
 import ca.oculair.baken.sharedui.resources.voice_error_audio
 import ca.oculair.baken.sharedui.resources.voice_error_generic
 import ca.oculair.baken.sharedui.resources.voice_error_insecure
@@ -28,6 +32,10 @@ private val audioFailures = setOf(
 )
 
 private val errorTexts = mapOf(
+    VoiceErrorCode.DEVICE_ENGINE to Res.string.voice_device_engine,
+    VoiceErrorCode.DEVICE_LANGUAGE to Res.string.voice_device_language,
+    VoiceErrorCode.DEVICE_SPEAKING to Res.string.voice_device_speaking,
+    VoiceErrorCode.DEVICE_RECOGNITION to Res.string.voice_device_recognition,
     VoiceErrorCode.PERMISSION_REQUIRED to Res.string.voice_error_permission_required,
     VoiceErrorCode.BUSY to Res.string.voice_error_busy,
     VoiceErrorCode.DEVICE_NOT_SELECTED to Res.string.voice_error_device_not_selected,

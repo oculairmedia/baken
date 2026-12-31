@@ -39,6 +39,18 @@ enum class VoiceErrorCode(
     val action: VoiceUserAction,
 ) {
     /** The engine is not available on this device or build. */
+    /** No voice engine is installed. Install a text-to-speech engine in phone settings. */
+    DEVICE_ENGINE(VoiceUserAction.NONE),
+
+    /** No voice is installed for this language. Download a voice to hear replies. */
+    DEVICE_LANGUAGE(VoiceUserAction.NONE),
+
+    /** Your phone couldn’t speak the reply. Try speaking again. */
+    DEVICE_SPEAKING(VoiceUserAction.NONE),
+
+    /** No speech recognition is available. Enable it in phone settings or use a speech server. */
+    DEVICE_RECOGNITION(VoiceUserAction.NONE),
+
     UNAVAILABLE(VoiceUserAction.OPEN_SETTINGS),
 
     /** The engine does not support the configured language. */
@@ -134,4 +146,8 @@ data class VoiceError(
 ) {
     /** The action a page should offer. */
     val action: VoiceUserAction get() = code.action
+}
+
+internal interface CodedSpeechFailure {
+    val code: VoiceErrorCode
 }

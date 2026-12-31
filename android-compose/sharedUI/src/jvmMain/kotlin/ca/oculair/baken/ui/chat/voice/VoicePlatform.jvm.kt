@@ -27,3 +27,12 @@ internal actual fun rememberVoiceAudio(): VoiceAudio? = DesktopVoiceAudio
 internal actual fun rememberMicrophoneAccess(): MicrophoneAccess = MicrophoneAccess.Granted
 
 internal actual val liveVoiceCodec: OpusCodec? = LiveOpusCodec
+
+internal val LocalTestInstaller = androidx.compose.runtime.staticCompositionLocalOf<(() -> Unit)?> { null }
+internal val LocalTestVoiceNetwork = androidx.compose.runtime.staticCompositionLocalOf<Boolean?> { null }
+
+@Composable
+internal actual fun voiceInstaller(): (() -> Unit)? = LocalTestInstaller.current
+
+@Composable
+internal actual fun phoneNetwork(): Boolean? = LocalTestVoiceNetwork.current

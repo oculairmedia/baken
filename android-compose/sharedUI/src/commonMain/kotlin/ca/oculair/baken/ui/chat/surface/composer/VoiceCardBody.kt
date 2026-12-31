@@ -41,6 +41,9 @@ import androidx.compose.ui.unit.isSpecified
 import ca.oculair.baken.data.voice.VoiceUserAction
 import ca.oculair.baken.data.voice.session.VoiceModeState
 import ca.oculair.baken.sharedui.resources.Res
+import ca.oculair.baken.data.voice.VoiceErrorCode
+import ca.oculair.baken.ui.chat.voice.voiceInstaller
+import ca.oculair.baken.sharedui.resources.voice_install
 import ca.oculair.baken.sharedui.resources.voice_action_retry
 import ca.oculair.baken.sharedui.resources.voice_action_setup
 import ca.oculair.baken.sharedui.resources.voice_card_status_speaking
@@ -139,10 +142,16 @@ internal fun FailedTurn(handle: VoiceModeHandle, state: VoiceModeState.TurnFaile
         Text(
             text = stringResource(voiceErrorText(state.code)),
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.error,
+            color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.testTag(VoiceModeTags.CARD_BODY).semantics { liveRegion = LiveRegionMode.Polite },
         )
+        val install = voiceInstaller()
         when {
+            state.code == VoiceErrorCode.DEVICE_LANGUAGE && install != null -> LettaChip(
+                text = stringResource(Res.string.voice_install),
+                onClick = install,
+                modifier = Modifier.testTag(VoiceModeTags.CARD_ACTION),
+            )
             state.retryable -> LettaChip(
                 text = stringResource(Res.string.voice_action_retry),
                 onClick = { handle.controller.retry() },

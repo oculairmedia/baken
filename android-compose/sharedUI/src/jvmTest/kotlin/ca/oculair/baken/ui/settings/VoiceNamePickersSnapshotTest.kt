@@ -13,6 +13,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.runtime.CompositionLocalProvider
+import ca.oculair.baken.ui.chat.voice.LocalTestVoiceNetwork
+import ca.oculair.baken.data.voice.local.LocalSpeechAvailability
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.isRoot
@@ -44,6 +50,44 @@ import kotlin.test.assertTrue
  * only; images land in build/voice-picker-snapshots for review.
  */
 class VoiceNamePickersSnapshotTest {
+    @Test
+    fun phoneSelectionAndNetworkDisclosure() {
+        for (dark in listOf(true, false)) {
+            phonePage(server = false, online = false, platform = false, dark = dark)
+            phonePage(server = true, online = true, platform = false, dark = dark)
+        }
+        phonePage(server = true, online = false, platform = true)
+    }
+
+    private fun phonePage(server: Boolean, online: Boolean, platform: Boolean, dark: Boolean = false) =
+        runDesktopComposeUiTest(width = 360, height = 780) {
+        val store = VoiceSetupStore(InMemorySecureSettingsStore(), null)
+        if (server) store.save(VoiceSetupDraft("https://speech.example.invalid", consent = true))
+        val ear = if (platform) LocalSpeechAvailability.PLATFORM_SERVICE else LocalSpeechAvailability.ON_DEVICE
+        val access = VoiceSetupAccess(store, localListening = ear) { null }
+        setContent {
+            CompositionLocalProvider(LocalTestVoiceNetwork provides online) {
+                ProvideLettaHost(LettaHost(input = LettaInput.Touch)) {
+                    SharedMaterialTheme(darkTheme = dark) {
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                            Box(Modifier.padding(LettaDimens.Space.lg).verticalScroll(rememberScrollState())) {
+                                VoiceSettingsSection(access)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        val name = "settings-$server-${if (dark) "dark" else "light"}.png"
+        val file = File("build/voice-card-render").apply { mkdirs() }.resolve(name)
+        ImageIO.write(onAllNodes(isRoot())[0].captureToImage().toAwtImage(), "png", file)
+        val choice = onNodeWithText("This device")
+        if (server) choice.assertIsOff() else choice.assertIsOn()
+        val note = onNodeWithText("Your phone may use the internet for this.", substring = true)
+        if (online || platform) note.assertExists() else note.assertDoesNotExist()
+    }
+
     private val listed = SpeechCatalog(
         listOf("whisper-1", "gpt-4o-transcribe", "tts-1", "tts-model-b"),
         listOf("voice-a", "voice-b", "voice-c", "voice-d"),

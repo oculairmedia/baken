@@ -64,9 +64,11 @@ class HostTriageEngineFactory(
     override val wakeActivations: ca.oculair.baken.data.voice.session.choice.WakeActivations? = null,
     private val wakeModel: () -> WakeModelRef? = { null },
 ) : VoiceEngineFactory {
+    override val deviceSpeech get() = cascade.deviceSpeech
     override val liveCalls get() = cascade.liveCalls
 
     override fun create(request: VoiceEngineRequest): VoiceEngineSet {
+        if (request.onDevice) return cascade.create(request)
         val wanted = request.setup.pipeline == VoicePipeline.HOST_TRIAGE
         val link = host.link()
         // The device's recogniser, when it can transcribe now.
@@ -95,7 +97,7 @@ class HostTriageEngineFactory(
     override fun listensOnServer(setup: VoiceSetup): Boolean =
         if (setup.pipeline == VoicePipeline.HOST_TRIAGE && host.link() != null) false else cascade.listensOnServer(setup)
 
-    /** The turn's target: the wake phrase's model when one started the session, else the agent of the chat in focus, else the primary agent. */
+    /** Target the wake phrase model, then the focused agent, then the primary agent. */
     private fun contextOf(
         request: VoiceEngineRequest,
         wakeModel: () -> WakeModelRef?,

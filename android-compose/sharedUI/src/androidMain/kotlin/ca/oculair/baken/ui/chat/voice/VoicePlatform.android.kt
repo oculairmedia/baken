@@ -71,3 +71,43 @@ private class AndroidMicrophoneAccess(private val context: Context) : Microphone
 }
 
 internal actual val liveVoiceCodec: OpusCodec? = LiveOpusCodec
+
+@Composable
+internal actual fun voiceInstaller(): (() -> Unit)? {
+    val context = LocalContext.current
+    return {
+        val intent = android.content.Intent(android.speech.tts.TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA)
+        try {
+            context.startActivity(intent)
+        } catch (_: android.content.ActivityNotFoundException) {
+            context.startActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS))
+        }
+    }
+}
+
+@Composable
+internal actual fun phoneNetwork(): Boolean? {
+    val context = LocalContext.current.applicationContext
+    val online = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    androidx.compose.runtime.DisposableEffect(context) {
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        var engine: android.speech.tts.TextToSpeech? = null
+        engine = android.speech.tts.TextToSpeech(context) { result ->
+            main.post {
+                if (result == android.speech.tts.TextToSpeech.SUCCESS) online.value = engine?.needsNetwork() == true
+            }
+        }
+        onDispose {
+            engine?.shutdown()
+            engine = null
+        }
+    }
+    return online.value
+}
+
+private fun android.speech.tts.TextToSpeech.needsNetwork(): Boolean {
+    val locale = java.util.Locale.getDefault()
+    if (setLanguage(locale) < 0) return false
+    val offline = voices.orEmpty().any { it.locale.language == locale.language && !it.isNetworkConnectionRequired }
+    return !offline && voice?.isNetworkConnectionRequired == true
+}

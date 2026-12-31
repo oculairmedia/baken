@@ -14,6 +14,12 @@ import kotlinx.coroutines.flow.Flow
  * operating system's audio; every decision about when to open or release them is the controller's.
  */
 interface VoiceAudio {
+    /** Device synthesis support, independent of installed languages. */
+    val deviceSpeech: Boolean get() = false
+
+    /** Open one session's device synthesizer, if supported. */
+    fun openSpeech(owner: CoroutineScope): DeviceSpeech? = null
+
     /** A microphone frame source producing exactly [format]; nothing is opened until it is collected. */
     fun microphone(format: AudioFrameFormat): AudioFrameSource
 
@@ -52,3 +58,20 @@ interface VoiceAudio {
  * before any session (the Voice settings use it).
  */
 val VoiceAudio.echoCancelled: Boolean get() = microphone(AudioFrameFormat()).echoCancelled
+
+/** Device speech resources owned by one voice session. */
+interface DeviceSpeech : ca.oculair.baken.data.voice.endpoint.StreamingSpeechSynthesizer, AutoCloseable
+
+internal sealed class SpeechFailure : Exception(), ca.oculair.baken.data.voice.CodedSpeechFailure {
+    override val code: ca.oculair.baken.data.voice.VoiceErrorCode
+        get() = when (this) {
+            is LanguageMissing -> ca.oculair.baken.data.voice.VoiceErrorCode.DEVICE_LANGUAGE
+            is EngineMissing -> ca.oculair.baken.data.voice.VoiceErrorCode.DEVICE_ENGINE
+            is SynthesisFailed, is TimedOut -> ca.oculair.baken.data.voice.VoiceErrorCode.DEVICE_SPEAKING
+        }
+
+    class EngineMissing : SpeechFailure()
+    class LanguageMissing : SpeechFailure()
+    class SynthesisFailed : SpeechFailure()
+    class TimedOut : SpeechFailure()
+}

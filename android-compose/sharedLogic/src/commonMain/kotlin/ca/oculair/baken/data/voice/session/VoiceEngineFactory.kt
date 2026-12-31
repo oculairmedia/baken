@@ -76,6 +76,7 @@ class VoiceEngineRequest internal constructor(
     val route: VoiceRoute = VoiceRoute.Direct,
 ) {
     /** This session's standing with the host's voice device: one value, so a turn and the controller always read it whole. */
+    internal val onDevice get() = route == VoiceRoute.Direct && setup.endpoint.baseUrl == null
     internal val ownership = DeviceOwnership.forLoop(DeviceIntent.NONE)
 
     /**
@@ -165,6 +166,9 @@ internal class VoiceSessionServices(
 
 /** Builds the engines for one voice session. */
 fun interface VoiceEngineFactory {
+    /** Whether an absent server can be replaced by device speech. */
+    val deviceSpeech: Boolean get() = false
+
     /** The engines for [request]. */
     fun create(request: VoiceEngineRequest): VoiceEngineSet
 
@@ -229,9 +233,12 @@ class EndpointVoiceEngineFactory(
      */
     private val bargeInGate: (VoiceTuning) -> BargeInGate? = { null },
 ) : VoiceEngineFactory {
+    override val deviceSpeech: Boolean get() = audio.deviceSpeech
+
     override fun create(request: VoiceEngineRequest): VoiceEngineSet {
-        // Each session says for itself whether its ear reads the shared microphone; a stale answer from the last one never holds the device.
+        // Clear the previous session’s microphone sharing decision.
         wake()?.earShares(false)
+        if (request.onDevice) return deviceEngines(request)
         val speech = speechFor(request)
         val throughHost = request.route is VoiceRoute.Host
         val telemetry = request.telemetry
@@ -249,6 +256,22 @@ class EndpointVoiceEngineFactory(
         val engines = VoiceEngines(ear = hearing.ear, responder = responder, mouth = mouth, handoff = wake() ?: MicrophoneHandoff.None)
         return VoiceEngineSet(engines, hearing.echoCancelled, hearing.bargeInByVoice, hearing.handover) {
             hearing.close()
+            speech.close()
+        }
+    }
+
+    private fun deviceEngines(request: VoiceEngineRequest): VoiceEngineSet {
+        val local = audio.localRecognizer() ?: UnavailableRecognizer
+        val ear = LocalVoiceEar(local, config = LocalEarConfig(pauseDuringOutput = true))
+        val controls = request.controls
+        val speaker = controls.speaker(audio.speaker(request.scope))
+        // One engine write at a time; the player consumes independently of the synthesis slot.
+        val options = MouthOptions(maxInFlight = 1, prefetch = 1, speed = controls::speed, meter = controls.meter)
+        val speech = audio.openSpeech(request.scope) ?: throw ca.oculair.baken.data.voice.audio.port.SpeechFailure.EngineMissing()
+        val mouth = EndpointVoiceMouth(speech, speaker, request.scope, options)
+        val engines = VoiceEngines(ear, VoiceChatResponder(request.session), mouth, wake() ?: MicrophoneHandoff.None)
+        return VoiceEngineSet(engines, bargeInByVoice = false) {
+            ear.close()
             speech.close()
         }
     }
