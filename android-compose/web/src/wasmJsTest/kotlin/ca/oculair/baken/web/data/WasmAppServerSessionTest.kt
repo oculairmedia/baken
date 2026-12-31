@@ -131,14 +131,21 @@ class WasmAppServerSessionTest {
                 appServerAdmin = AppServerLocalAdminGateway(client) { operation -> "test-$operation" },
             ),
         )
-        val coordinator = session.timelines { "test-$it" }
-        assertSame(coordinator, session.timelines { "other-$it" })
+        val coordinator = session.timelines {
+            ca.oculair.baken.data.transport.appserver.AppServerTimelineTransport(
+                ca.oculair.baken.data.transport.appserver.AppServerTimelineConnection(
+                    turnEngine = session.engine, events = client.events, isConnected = transport.isConnected,
+                    admin = { _, _ -> error("no RPC during allocation") }, agentIdFor = { error("no send") },
+                ),
+            )
+        }
+        assertSame(coordinator, session.timelines { error("already open") })
         val scope = ca.oculair.baken.data.timeline.snapshot.TimelineScope("web", "conv-1")
         val owner = coordinator.acquire(scope)
         assertSame(owner, coordinator.acquire(scope))
         session.onTransportDisconnected()
         assertFailsWith<IllegalStateException> { coordinator.acquire(scope) }
-        assertFailsWith<IllegalStateException> { session.timelines { "late-$it" } }
+        assertFailsWith<IllegalStateException> { session.timelines { kotlin.test.fail("already closed") } }
     }
 
     @Test

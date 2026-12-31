@@ -21,9 +21,7 @@ import ca.oculair.baken.data.transport.appserver.AppServerTransport
 import ca.oculair.baken.data.transport.appserver.AppServerWebSocketDial
 import ca.oculair.baken.data.timeline.CanonicalTimelineCoordinator
 import ca.oculair.baken.data.timeline.memory.memoryTimelineCoordinator
-import ca.oculair.baken.data.transport.appserver.AppServerTimelineConnection
 import ca.oculair.baken.data.transport.appserver.AppServerTimelineTransport
-import ca.oculair.baken.runtime.BackendId
 import ca.oculair.baken.data.transport.appserver.DefaultAppServerClient
 import ca.oculair.baken.data.transport.appserver.openAppServerWebSocket
 import ca.oculair.baken.web.iroh.IrohWasmAppServerTransport
@@ -47,20 +45,9 @@ internal class WasmAppServerSession(
     private var coordinator: CanonicalTimelineCoordinator? = null
     private var disconnected = false
 
-    fun timelines(requestId: (String) -> String): CanonicalTimelineCoordinator {
+    fun timelines(transport: () -> AppServerTimelineTransport): CanonicalTimelineCoordinator {
         check(!disconnected) { "Session ended" }
-        return coordinator ?: memoryTimelineCoordinator(
-            AppServerTimelineTransport(
-                AppServerTimelineConnection(
-                    turnEngine = engine,
-                    events = client.events,
-                    isConnected = isConnected,
-                    admin = { method, params -> admin(method.value, params, requestId) },
-                    agentIdFor = { appServerAdmin.getConversation(it).agentId },
-                    backendId = BackendId("web-app-server"),
-                ),
-            ),
-        ).also { coordinator = it }
+        return coordinator ?: memoryTimelineCoordinator(transport()).also { coordinator = it }
     }
 
     val client: DefaultAppServerClient get() = link.client

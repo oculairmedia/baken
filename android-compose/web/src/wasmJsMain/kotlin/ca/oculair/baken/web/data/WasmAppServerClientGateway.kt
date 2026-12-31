@@ -202,7 +202,7 @@ class WasmAppServerClientGateway(
     /** letta-mobile-o4ygk.4.5: [target]'s chat on the live session (timeline, run controls, chips); null with none. */
     fun chatBinding(target: TimelineChatTarget, agentModel: String?, conversations: TimelineConversationChat?): WebChatBinding? {
         val session = activeSession ?: return null
-        session.timelines(::nextRequestId)
+        session.timelines { timelineTransport(session) { session.appServerAdmin.getConversation(it).agentId } }
         return WebChatBinding(
             target = target,
             beginHistory = session.graphClient::begin,
