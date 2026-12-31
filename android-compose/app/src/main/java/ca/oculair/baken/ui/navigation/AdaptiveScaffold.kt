@@ -131,7 +131,7 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     val context = LocalContext.current
     LaunchedEffect(drawerModel) { drawerModel.failures.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
     BackHandler(enabled = shell.drawer.open || workspace.page != ShellDestination.Home) {
-        if (shell.drawer.open) shell.drawer.open = false else workspace.navigate(ShellDestination.Home)
+        if (shell.drawer.open) shell.drawer.open = false else shell.navigator.androidBack()
     }
     val pairing: PairingViewModel = hiltViewModel()
     val choices by pairing.agents.collectAsStateWithLifecycle()
@@ -146,6 +146,11 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
         )
     }
 }
+internal fun ShellWorkspaceNavigator.androidBack() {
+    if (state.page is ShellDestination.Providers && back()) return
+    navigate(ShellDestination.Home)
+}
+
 @Composable
 private fun androidState(shell: WorkspaceShell, agents: List<Agent>, fleet: List<Conversation>): LettaShellWorkspaceState {
     val header = rememberShellWorkspaceHeader(

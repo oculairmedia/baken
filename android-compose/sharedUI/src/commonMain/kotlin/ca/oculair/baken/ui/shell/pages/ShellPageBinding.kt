@@ -188,24 +188,16 @@ private fun ProvideVoiceSetup(voice: VoiceSetupAccess?, openVoice: (() -> Unit)?
     )
 }
 
-/** One-shot subpage request alongside the shell's normal Providers navigation. */
+/** Android recreates its host and navigator. The provider tab travels with the workspace route. */
 internal class VoiceProviderDestination(private val navigator: ShellWorkspaceNavigator) {
-    private var pending = ProviderSettingsPage.ACCOUNTS
+    fun open() = navigator.navigate(ShellDestination.Providers.Voice)
 
-    fun open() = request(ProviderSettingsPage.VOICE)
+    fun openKeys() = navigator.navigate(ShellDestination.Providers.ApiKeys)
 
-    fun openKeys() = request(ProviderSettingsPage.API_KEYS)
-
-    private fun request(page: ProviderSettingsPage) {
-        pending = page
-        navigator.navigate(ShellDestination.Providers)
-        if (navigator.state.page != ShellDestination.Providers) pending = ProviderSettingsPage.ACCOUNTS
-    }
-
-    fun takeInitialPage(): ProviderSettingsPage {
-        val initial = pending
-        pending = ProviderSettingsPage.ACCOUNTS
-        return initial
+    fun takeInitialPage(): ProviderSettingsPage = when (navigator.state.page) {
+        ShellDestination.Providers.Voice -> ProviderSettingsPage.VOICE
+        ShellDestination.Providers.ApiKeys -> ProviderSettingsPage.API_KEYS
+        else -> ProviderSettingsPage.ACCOUNTS
     }
 }
 
