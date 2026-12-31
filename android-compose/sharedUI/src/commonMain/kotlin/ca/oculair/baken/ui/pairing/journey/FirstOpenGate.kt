@@ -135,7 +135,9 @@ internal fun JoinRequestOverlay(bindings: InstallAndPairBindings?) {
         JoinRequestWatcher(rpc, elapsedSec = ::monotonicSec, canPickAgents = bindings.nearby.pickAgents)
     }
     // Only a host that takes nearby joins is asked; the host's capabilities arrive once it is connected.
-    LaunchedEffect(watcher) { watcher.watch(bindings.nearbyJoins) }
+    LaunchedEffect(watcher) {
+        bindings.watchJoins?.invoke(watcher) ?: watcher.watch(bindings.nearbyJoins)
+    }
     val card by watcher.card.collectAsState()
     if (card == JoinRequestCard.None) return
     Box(

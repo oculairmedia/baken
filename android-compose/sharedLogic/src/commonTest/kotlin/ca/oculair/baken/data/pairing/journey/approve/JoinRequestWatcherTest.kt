@@ -258,17 +258,59 @@ class JoinRequestWatcherTest {
     }
 
     @Test
-    fun idleAdminDesktopBacksOffToAtMostAFewPollsPerMinute() = runTest {
+    fun pushReadsOnceInTenMinutesThenShowsRequestImmediately() = runTest {
         val host = Host().apply { waiting = false }
         val watcher = JoinRequestWatcher(host.rpc)
-        val watching = backgroundScope.launch { watcher.watch() }
-        // 15 minutes idle with no waiting requests: unthrottled 3s polling would issue ~300 calls;
-        // capping idle backoff at 10s cuts this >3x to ~91 calls (~360/hour) while bounding worst-case latency.
-        testScheduler.advanceTimeBy(15 * 60 * 1_000L)
-        watching.cancel()
-        val requestCalls = host.calls.count { it.first == NearbyJoinAdminWire.REQUESTS }
-        assertTrue(requestCalls in 80..100, "expected bounded 10s idle backoff (~91 calls/15m), got $requestCalls calls")
+        val pushes = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
+        backgroundScope.launch { watcher.watchPushes(pushes) }
+        testScheduler.advanceTimeBy(600_000L)
+        testScheduler.runCurrent()
+        assertEquals(listOf(NearbyJoinAdminWire.REQUESTS), host.calls.map { it.first })
+        host.waiting = true
+        pushes.emit(Unit)
+        testScheduler.runCurrent()
+        assertIs<JoinRequestCard.Asking>(watcher.card.value)
+    }
+
+    @Test
+    fun aRequestIsShownWhenItsPushMetAFailedRead() = runTest {
+        val host = Host().apply { waiting = false }
+        val watcher = JoinRequestWatcher(host.rpc)
+        val pushes = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
+        backgroundScope.launch { watcher.watchPushes(pushes) }
+        testScheduler.runCurrent()
+        host.waiting = true
+        host.refuse = "connection reset"
+        pushes.emit(Unit)
+        testScheduler.runCurrent()
         assertEquals(JoinRequestCard.None, watcher.card.value)
+        host.refuse = null
+        testScheduler.advanceTimeBy(4_000L)
+        testScheduler.runCurrent()
+        assertIs<JoinRequestCard.Asking>(watcher.card.value, "no second push comes for the same request")
+    }
+
+    @Test
+    fun aRequestWaitingBehindTheFirstIsShownAfterItsDecision() = runTest {
+        val host = Host()
+        val watcher = JoinRequestWatcher(host.rpc)
+        val pushes = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
+        backgroundScope.launch { watcher.watchPushes(pushes) }
+        testScheduler.runCurrent()
+        assertIs<JoinRequestCard.Asking>(watcher.card.value)
+        watcher.notMe()
+        watcher.close()
+        testScheduler.advanceTimeBy(4_000L)
+        testScheduler.runCurrent()
+        assertIs<JoinRequestCard.Asking>(watcher.card.value, "looked again without a push")
+    }
+
+    @Test
+    fun legacyHostGetsOneIdleReadPerMinute() = runTest {
+        val host = Host().apply { waiting = false }
+        backgroundScope.launch { JoinRequestWatcher(host.rpc).watch() }
+        testScheduler.advanceTimeBy(600_000L)
+        assertEquals(10, host.calls.size)
     }
 
     @Test
@@ -282,7 +324,7 @@ class JoinRequestWatcherTest {
         val idleMs = JoinRequestWatcher.IDLE_INTERVAL.inWholeMilliseconds
         val watcher = JoinRequestWatcher(timedRpc)
         val watching = backgroundScope.launch { watcher.watch() }
-        // Let the watcher settle at its 10s idle interval and verify consecutive idle polls are exact.
+        // Let the watcher settle at its minute idle interval and verify consecutive idle polls are exact.
         testScheduler.advanceTimeBy(60_000L)
         testScheduler.runCurrent()
         assertEquals(idleMs, pollTimes.last() - pollTimes[pollTimes.lastIndex - 1])

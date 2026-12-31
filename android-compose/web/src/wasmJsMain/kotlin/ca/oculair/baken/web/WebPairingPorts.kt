@@ -2,6 +2,8 @@
 
 package ca.oculair.baken.web
 
+import kotlinx.coroutines.flow.map
+import ca.oculair.baken.data.session.graph.HostSessionGraphProvider
 import ca.oculair.baken.data.pairing.QrEncoder
 import ca.oculair.baken.data.pairing.composition.PairingNetwork
 import ca.oculair.baken.data.pairing.composition.PairingPorts
@@ -35,9 +37,10 @@ internal class WebPairingPorts(
     override val hostStore: WebPairedHostStore,
     override val adminRpc: AdminRpcInvoker?,
     scope: CoroutineScope,
-    private val capabilities: () -> Set<String> = { emptySet() },
+    private val graphs: HostSessionGraphProvider? = null,
 ) : PairingPorts, PairingShellPorts {
-    override fun hostCapabilities(): Set<String> = capabilities()
+    override val joinTransports = graphs?.currentGraph?.map { it.channelTransport }
+    override fun hostCapabilities(): Set<String> = graphs?.current?.channelTransport?.hostCapabilities.orEmpty()
 
     override val confirmedHosts = ca.oculair.baken.data.pairing.confirmed.ConfirmedHostSession()
 

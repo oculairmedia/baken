@@ -34837,6 +34837,7 @@ public abstract interface class ca/oculair/baken/data/pairing/composition/Pairin
 	public abstract fun getConfirmedHosts ()Lca/oculair/baken/data/pairing/confirmed/ConfirmedHostSession;
 	public abstract fun getDeviceName ()Ljava/lang/String;
 	public abstract fun getHostStore ()Lca/oculair/baken/data/pairing/PairedHostStore;
+	public fun getJoinTransports ()Lkotlinx/coroutines/flow/Flow;
 	public fun getNearbyHostDiscovery ()Lca/oculair/baken/data/pairing/nearby/NearbyHostDiscoveryPort;
 	public abstract fun getNetwork ()Lca/oculair/baken/data/pairing/composition/PairingNetwork;
 	public abstract fun getQrEncoder ()Lca/oculair/baken/data/pairing/QrEncoder;
@@ -34847,6 +34848,7 @@ public abstract interface class ca/oculair/baken/data/pairing/composition/Pairin
 }
 
 public final class ca/oculair/baken/data/pairing/composition/PairingPorts$DefaultImpls {
+	public static fun getJoinTransports (Lca/oculair/baken/data/pairing/composition/PairingPorts;)Lkotlinx/coroutines/flow/Flow;
 	public static fun getNearbyHostDiscovery (Lca/oculair/baken/data/pairing/composition/PairingPorts;)Lca/oculair/baken/data/pairing/nearby/NearbyHostDiscoveryPort;
 	public static fun hostCapabilities (Lca/oculair/baken/data/pairing/composition/PairingPorts;)Ljava/util/Set;
 	public static fun requesterFor (Lca/oculair/baken/data/pairing/composition/PairingPorts;Lca/oculair/baken/data/pairing/nearby/NearbyHost;)Lca/oculair/baken/data/pairing/nearby/join/NearbyRequester;
@@ -35092,6 +35094,8 @@ public final class ca/oculair/baken/data/pairing/join/NearbyJoinAdminWire {
 	public static final field INSTANCE Lca/oculair/baken/data/pairing/join/NearbyJoinAdminWire;
 	public static final field NAME Ljava/lang/String;
 	public static final field PICK_AGENTS_CAPABILITY Ljava/lang/String;
+	public static final field PUSH_CAPABILITY Ljava/lang/String;
+	public static final field PUSH_FRAME Ljava/lang/String;
 	public static final field REQUESTED_ACCESS Ljava/lang/String;
 	public static final field REQUESTER_NODE_ID Ljava/lang/String;
 	public static final field REQUESTER_NONCE Ljava/lang/String;
@@ -35978,6 +35982,7 @@ public final class ca/oculair/baken/data/pairing/journey/approve/JoinRequestWatc
 	public final fun notMe (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun watch (Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun watch$default (Lca/oculair/baken/data/pairing/journey/approve/JoinRequestWatcher;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun watchHosts (Lkotlinx/coroutines/flow/Flow;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/data/pairing/journey/approve/JoinRequestWatcher$Companion {

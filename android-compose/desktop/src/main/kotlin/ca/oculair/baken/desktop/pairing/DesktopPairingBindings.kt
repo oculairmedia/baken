@@ -1,5 +1,7 @@
 package ca.oculair.baken.desktop.pairing
 
+import kotlinx.coroutines.flow.map
+import ca.oculair.baken.data.session.graph.HostSessionGraphProvider
 import ca.oculair.baken.data.chat.runtime.BackendConfigPolicy
 import ca.oculair.baken.data.model.Agent
 import ca.oculair.baken.data.model.LettaConfig
@@ -31,9 +33,10 @@ internal class DesktopPairingPorts(
     override val confirmedHosts: ca.oculair.baken.data.pairing.confirmed.ConfirmedHostSession,
     private val applyConfig: (LettaConfig) -> Unit,
     override val adminRpc: AdminRpcInvoker?,
-    private val capabilities: () -> Set<String> = { emptySet() },
+    private val graphs: HostSessionGraphProvider? = null,
 ) : PairingPorts {
-    override fun hostCapabilities(): Set<String> = capabilities()
+    override val joinTransports = graphs?.currentGraph?.map { it.channelTransport }
+    override fun hostCapabilities(): Set<String> = graphs?.current?.channelTransport?.hostCapabilities.orEmpty()
 
     override suspend fun loadIdentityKey(): ByteArray = DesktopIrohIdentity.loadOrCreate()
 

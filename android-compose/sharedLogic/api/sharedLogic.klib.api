@@ -6746,6 +6746,8 @@ abstract interface ca.oculair.baken.data.pairing.composition/PairingPorts { // c
         abstract fun <get-network>(): ca.oculair.baken.data.pairing.composition/PairingNetwork // ca.oculair.baken.data.pairing.composition/PairingPorts.network.<get-network>|<get-network>(){}[0]
     abstract val qrEncoder // ca.oculair.baken.data.pairing.composition/PairingPorts.qrEncoder|{}qrEncoder[0]
         abstract fun <get-qrEncoder>(): ca.oculair.baken.data.pairing/QrEncoder // ca.oculair.baken.data.pairing.composition/PairingPorts.qrEncoder.<get-qrEncoder>|<get-qrEncoder>(){}[0]
+    open val joinTransports // ca.oculair.baken.data.pairing.composition/PairingPorts.joinTransports|{}joinTransports[0]
+        open fun <get-joinTransports>(): kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.transport.api/IChannelTransport?>? // ca.oculair.baken.data.pairing.composition/PairingPorts.joinTransports.<get-joinTransports>|<get-joinTransports>(){}[0]
     open val nearbyHostDiscovery // ca.oculair.baken.data.pairing.composition/PairingPorts.nearbyHostDiscovery|{}nearbyHostDiscovery[0]
         open fun <get-nearbyHostDiscovery>(): ca.oculair.baken.data.pairing.nearby/NearbyHostDiscoveryPort? // ca.oculair.baken.data.pairing.composition/PairingPorts.nearbyHostDiscovery.<get-nearbyHostDiscovery>|<get-nearbyHostDiscovery>(){}[0]
 
@@ -48780,6 +48782,7 @@ final class ca.oculair.baken.data.pairing.journey.approve/JoinRequestWatcher { /
     final suspend fun lookOnce(): kotlin/Boolean // ca.oculair.baken.data.pairing.journey.approve/JoinRequestWatcher.lookOnce|lookOnce(){}[0]
     final suspend fun notMe() // ca.oculair.baken.data.pairing.journey.approve/JoinRequestWatcher.notMe|notMe(){}[0]
     final suspend fun watch(kotlin/Function0<kotlin/Boolean> = ...) // ca.oculair.baken.data.pairing.journey.approve/JoinRequestWatcher.watch|watch(kotlin.Function0<kotlin.Boolean>){}[0]
+    final suspend fun watchHosts(kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.transport.api/IChannelTransport?>) // ca.oculair.baken.data.pairing.journey.approve/JoinRequestWatcher.watchHosts|watchHosts(kotlinx.coroutines.flow.Flow<ca.oculair.baken.data.transport.api.IChannelTransport?>){}[0]
 
     final object Companion { // ca.oculair.baken.data.pairing.journey.approve/JoinRequestWatcher.Companion|null[0]
         final val DEFAULT_INTERVAL // ca.oculair.baken.data.pairing.journey.approve/JoinRequestWatcher.Companion.DEFAULT_INTERVAL|{}DEFAULT_INTERVAL[0]
@@ -73433,6 +73436,10 @@ final object ca.oculair.baken.data.pairing.join/NearbyJoinAdminWire { // ca.ocul
         final fun <get-NAME>(): kotlin/String // ca.oculair.baken.data.pairing.join/NearbyJoinAdminWire.NAME.<get-NAME>|<get-NAME>(){}[0]
     final const val PICK_AGENTS_CAPABILITY // ca.oculair.baken.data.pairing.join/NearbyJoinAdminWire.PICK_AGENTS_CAPABILITY|{}PICK_AGENTS_CAPABILITY[0]
         final fun <get-PICK_AGENTS_CAPABILITY>(): kotlin/String // ca.oculair.baken.data.pairing.join/NearbyJoinAdminWire.PICK_AGENTS_CAPABILITY.<get-PICK_AGENTS_CAPABILITY>|<get-PICK_AGENTS_CAPABILITY>(){}[0]
+    final const val PUSH_CAPABILITY // ca.oculair.baken.data.pairing.join/NearbyJoinAdminWire.PUSH_CAPABILITY|{}PUSH_CAPABILITY[0]
+        final fun <get-PUSH_CAPABILITY>(): kotlin/String // ca.oculair.baken.data.pairing.join/NearbyJoinAdminWire.PUSH_CAPABILITY.<get-PUSH_CAPABILITY>|<get-PUSH_CAPABILITY>(){}[0]
+    final const val PUSH_FRAME // ca.oculair.baken.data.pairing.join/NearbyJoinAdminWire.PUSH_FRAME|{}PUSH_FRAME[0]
+        final fun <get-PUSH_FRAME>(): kotlin/String // ca.oculair.baken.data.pairing.join/NearbyJoinAdminWire.PUSH_FRAME.<get-PUSH_FRAME>|<get-PUSH_FRAME>(){}[0]
     final const val REQUESTED_ACCESS // ca.oculair.baken.data.pairing.join/NearbyJoinAdminWire.REQUESTED_ACCESS|{}REQUESTED_ACCESS[0]
         final fun <get-REQUESTED_ACCESS>(): kotlin/String // ca.oculair.baken.data.pairing.join/NearbyJoinAdminWire.REQUESTED_ACCESS.<get-REQUESTED_ACCESS>|<get-REQUESTED_ACCESS>(){}[0]
     final const val REQUESTER_NODE_ID // ca.oculair.baken.data.pairing.join/NearbyJoinAdminWire.REQUESTER_NODE_ID|{}REQUESTER_NODE_ID[0]

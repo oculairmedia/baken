@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.pairing.composition
 
+import ca.oculair.baken.data.transport.api.IChannelTransport
+import kotlinx.coroutines.flow.Flow
 import ca.oculair.baken.data.model.IrohServerAddress
 import ca.oculair.baken.data.pairing.PairInviteSession
 import ca.oculair.baken.data.pairing.PairedHost
@@ -78,6 +80,9 @@ interface PairingPorts {
 
     /** What the connected host advertised (empty when none is connected): nearby joins are offered only where it says so. */
     fun hostCapabilities(): Set<String> = emptySet()
+
+    /** Active session transports for connection-scoped join events; null retains the legacy watch. */
+    val joinTransports: Flow<IChannelTransport?>? get() = null
 
     /** Only transports that support a direct authenticated join supply a requester. */
     fun requesterFor(host: NearbyHost): NearbyRequester? = null

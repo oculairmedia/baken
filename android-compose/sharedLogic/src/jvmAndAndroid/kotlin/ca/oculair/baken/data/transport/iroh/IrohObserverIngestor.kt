@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.transport.iroh
 
+import ca.oculair.baken.data.pairing.join.NearbyJoinAdminWire
 import ca.oculair.baken.data.feed.wire.ConversationFeedWire
 import ca.oculair.baken.data.pins.wire.AgentPinsWire
 import ca.oculair.baken.data.shellstate.wire.ShellStateWire
@@ -783,6 +784,7 @@ internal class IrohObserverIngestor(
             ca.oculair.baken.data.runtime.PermissionModeRpc.FRAME_TYPE,
             // The host's pinned-agents and shell-state pushes: no typed frame, they stay ServerFrame.Unknown for
             // the shared pins and the shared shell state.
+            NearbyJoinAdminWire.PUSH_FRAME,
             AgentPinsWire.FRAME_TYPE, ShellStateWire.FRAME_TYPE, ConversationFeedWire.FRAME_TYPE,
             // The host's voice device push: this device is no longer the active voice device (voice mode ends calmly).
             HostVoiceV2Wire.DEVICE_FRAME_TYPE,
@@ -790,6 +792,7 @@ internal class IrohObserverIngestor(
 
         /** The pushes that stay [ServerFrame.Unknown] for the shared clients that decode their own raw body. */
         private val UNTYPED_HOST_PUSH_TYPES = setOf(
+            NearbyJoinAdminWire.PUSH_FRAME,
             AgentPinsWire.FRAME_TYPE, ShellStateWire.FRAME_TYPE, ConversationFeedWire.FRAME_TYPE, HostVoiceV2Wire.DEVICE_FRAME_TYPE,
         )
 
