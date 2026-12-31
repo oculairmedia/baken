@@ -3372,29 +3372,40 @@ const TURN_LOCK_CURRENT = [
 
 // A private local transport into the normal App Server connection handler. Pin retries to
 // one server generation: a replacement may not have the old process's admission ledger.
-async function lcpMessageEndpoint(publish) {
+export async function lcpMessageEndpoint(publish, storage = getLocalBackendStorageDir(), serve = () => createServer8()) {
   const fs = await import('node:fs');
   const path = await import('node:path');
-  const root = path.resolve(getLocalBackendStorageDir());
-  const dir = path.join(root, '.turns');
-  const pointer = path.join(dir, 'current');
+  const os = await import('node:os');
+  const crypto = await import('node:crypto');
+  const uid = process.getuid();
+  const digest = crypto.createHash('sha256').update(path.resolve(storage)).digest('hex').slice(0,24);
+  const dir = path.join(os.tmpdir(), 'letta-msg-' + uid + '-' + digest);
   if (publish) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const st = fs.lstatSync(dir);
-  if (!st.isDirectory() || st.uid !== process.getuid() || (st.mode & 0o077)) throw Error('Unsafe turn socket directory');
-  if (!publish) {
-    const name = fs.readFileSync(pointer, 'utf8');
-    if (!/^[a-f0-9]{16}$/.test(name)) throw Error('Invalid socket');
-    return path.join(dir, name);
+  if (!st.isDirectory() || st.uid !== uid || (st.mode & 0o777) !== 0o700) throw Error('Unsafe turn socket directory');
+  // Per-generation names double as discovery records: no shared pointer to race on close.
+  const entries = fs.readdirSync(dir, {withFileTypes:true})
+    .filter(e => e.isSocket() && /^[0-9]{13}-[a-f0-9]{16}$/.test(e.name))
+    .map(e => path.join(dir,e.name)).sort().reverse();
+  const net = await import('node:net');
+  for (const entry of entries) {
+    const dead = await new Promise(resolve => {
+      const probe = net.createConnection(entry);
+      probe.setTimeout(500, () => { probe.destroy(); resolve(false); });
+      probe.once('connect', () => { probe.destroy(); resolve(false); });
+      probe.once('error', err => resolve(err.code === 'ECONNREFUSED' || err.code === 'ENOENT'));
+    });
+    if (!dead && !publish) return entry;
+    if (dead && publish) fs.rmSync(entry, {force:true});
   }
-  const name = (await import('node:crypto')).randomBytes(8).toString('hex');
+  if (!publish) throw Error('No turn socket');
+  const name = Date.now() + '-' + crypto.randomBytes(8).toString('hex');
   const endpoint = path.join(dir, name);
   if (Buffer.byteLength(endpoint) > 100) throw Error('Socket path too long');
-  const listener = createServer8();
+  const listener = serve();
   listener.on('upgrade', publish.upgrade);
   await new Promise((resolve, reject) => listener.once('error', reject).listen(endpoint, resolve));
   publish.owner.once('close', () => listener.close());
-  fs.writeFileSync(endpoint + '.tmp', name, {flag:'wx', mode:0o600});
-  fs.renameSync(endpoint + '.tmp', pointer);
 }
 
 export async function lcpTarget(backend, destination) {

@@ -99,3 +99,31 @@ test('permission parity', {skip:!bundle}, () => {
     }
   }
 });
+
+import {EventEmitter} from 'node:events';
+import {existsSync,statSync} from 'node:fs';
+import {dirname} from 'node:path';
+test('private socket generations', async () => {
+  const root = mkdtempSync(join(tmpdir(),'turn-test-'));
+  const first = new EventEmitter(), second = new EventEmitter();
+  const open = owner => routing.lcpMessageEndpoint({owner,upgrade(){}},root,createServer);
+  const current = () => routing.lcpMessageEndpoint(null,root);
+  try {
+    await open(first);
+    const old = await current();
+    assert(!old.startsWith(root));
+    assert.equal(statSync(dirname(old)).mode & 0o777,0o700);
+    await open(second);
+    const next = await current();
+    assert.notEqual(next,old);
+    assert(existsSync(old));
+    first.emit('close');
+    assert.equal(await current(),next);
+    assert(!existsSync(old));
+    second.emit('close');
+    assert(!existsSync(next));
+    await assert.rejects(current());
+  } finally {
+    first.emit('close'); second.emit('close'); rmSync(root,{recursive:true,force:true});
+  }
+});
