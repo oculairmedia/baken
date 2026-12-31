@@ -529,8 +529,8 @@ object ConversationAdminHandlers {
             val projected = withLocalImages(MessageListWireProjection.projectMessageList(response, convId), localStore, conversation)
             // The App Server reads only "asc" as ascending; no order (or any other) is newest first.
             val identified = timedPhase(AdminRpcPhase.Identity) { MessageListIdentity.enrich(turnIdentity, convId, projected) }
-            val restored = restoreHistoryImages(identified, response, { ids ->
-                localStore?.imageRows(conversation, ids).orEmpty()
+            val restored = restoreHistoryImages(identified, response, { ids, project, full ->
+                localStore?.imageRows(conversation, ids, project, full).orEmpty()
             }) { index ->
                 val direction = param(params, AdminParamKey("order"))
                 val edge = if (direction == ASCENDING_ORDER) "after" else "before"

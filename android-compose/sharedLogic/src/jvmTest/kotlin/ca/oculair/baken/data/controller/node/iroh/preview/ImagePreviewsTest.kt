@@ -34,19 +34,19 @@ class ImagePreviewsTest {
         fun request(): Int = kotlinx.coroutines.runBlocking {
             val refs = mutableListOf<java.lang.ref.WeakReference<String>>()
             var peak = 0
-            val previews = restoreHistoryImages(rows, rows, { keys ->
-                keys.associateWith { id ->
+            val previews = restoreHistoryImages(rows, rows, { keys, project, full ->
+                keys.asSequence().takeWhile { !full() }.associateWith { id ->
                     val data = Base64.getEncoder().encodeToString(bytes)
                     refs.add(java.lang.ref.WeakReference(data))
                     System.gc()
                     peak = maxOf(peak, refs.count { it.get() != null })
-                    buildJsonObject {
+                    project(buildJsonObject {
                         put("id", id)
                         put("content", JsonArray(listOf(buildJsonObject {
                             put("type", "image")
                             put("data", data)
                         })))
-                    }
+                    })
                 }
             }) { error("unexpected fetch") } as JsonArray
             assertEquals(ids, previews.map { it.jsonObject.getValue("id").jsonPrimitive.content })
@@ -107,7 +107,7 @@ class ImagePreviewsTest {
         val originals = ids.associateWith { id ->
             Json.parseToJsonElement("""{"id":"$id","content":[{"type":"image","data":"$data"}]}""").jsonObject
         }
-        val previews = restoreHistoryImages(rows, rows, { originals }) { error("unexpected fetch") }
+        val previews = restoreHistoryImages(rows, rows, { _, project, _ -> originals.mapValues { project(it.value) } }) { error("unexpected fetch") }
         assertTrue(previews.toString().length < 1_500_000)
         assertTrue((previews as JsonArray).all { "original_image" in it.toString() })
     }
@@ -141,7 +141,7 @@ class ImagePreviewsTest {
             )
         })
         val calls = mutableListOf<Int>()
-        val result = restoreHistoryImages(rows, rows, { emptyMap() }) {
+        val result = restoreHistoryImages(rows, rows, { _, _, _ -> emptyMap() }) {
             calls += it
             delay(5.seconds)
             null

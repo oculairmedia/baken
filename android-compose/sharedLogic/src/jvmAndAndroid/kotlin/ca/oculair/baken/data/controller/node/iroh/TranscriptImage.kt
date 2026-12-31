@@ -14,6 +14,8 @@ internal fun LocalBackendMessageReader.findImageRows(
     conversation: ConversationId,
     ids: Set<String>,
     countBytes: (Int) -> Unit,
+    project: (JsonObject) -> JsonObject,
+    full: () -> Boolean,
 ): Map<String, JsonObject> = runCatching {
     val (internalId, agent) = resolveConversation(conversation.value, null) ?: return emptyMap()
     val key = support.b64UrlEncode(support.conversationKey(internalId, agent))
@@ -23,9 +25,9 @@ internal fun LocalBackendMessageReader.findImageRows(
         for (line in input.matchingLines(ids, countBytes)) {
             projectedImage(line, ids)?.let { row ->
                 val id = checkNotNull(row["id"]?.stringOrNull())
-                found.putIfAbsent(id, row)
+                if (id !in found) found[id] = project(row)
             }
-            if (found.size == ids.size) break
+            if (full() || found.size == ids.size) break
         }
     }
     found

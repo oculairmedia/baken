@@ -42,31 +42,57 @@ internal fun JsonElement.imagePayloadBytes(): Int {
 internal suspend fun restoreHistoryImages(
     page: JsonElement,
     source: JsonArray,
-    local: (Set<String>) -> Map<String, JsonObject>,
+    local: (Set<String>, (JsonObject) -> JsonObject, () -> Boolean) -> Map<String, JsonObject>,
     fetch: suspend (Int) -> JsonObject?,
 ): JsonElement {
     val rows = page as? JsonArray ?: (page as? JsonObject)?.get("messages") as? JsonArray ?: return page
-    val ids = rows.filter { it.hasImagePointer() }.mapNotNull { (it as JsonObject)["id"]?.stringOrNull() }.toSet()
-    val pictures = if (ids.isEmpty()) emptyMap() else local(ids)
-    val fallback = mutableMapOf<String, JsonObject>()
-    withTimeoutOrNull(2.seconds) {
-        for (row in rows.filterIsInstance<JsonObject>()) {
-            val id = row["id"]?.stringOrNull() ?: continue
-            if (id !in ids || id in pictures || !row.fitsNativeReply()) continue
-            val index = source.indexOfFirst { (it as? JsonObject)?.get("id") == row["id"] }
-            if (index >= 0) rowOrNull { fetch(index) }?.let { fallback[id] = it }
+    val targets = rows.filterIsInstance<JsonObject>().filter { it.hasImagePointer() && it["id"] != null }
+        .associateBy { it.getValue("id") }
+    val ids = targets.keys.mapNotNull { it.stringOrNull() }.toSet()
+    val ready = mutableMapOf<JsonElement, JsonElement>()
+    var remaining = PREVIEW_PAGE_BYTES - 1
+    var next = 0
+    fun advance() {
+        while (next < rows.size && remaining >= 0) {
+            val row = rows[next]
+            val result = ready[row] ?: if (row in targets.values) return else previewRow(row)
+            ready[row] = result
+            remaining -= result.toString().encodeToByteArray().size + 1
+            next++
         }
     }
-    var remaining = PREVIEW_PAGE_BYTES - 1
-    val restored = JsonArray(rows.map { row ->
-        if (row !is JsonObject || remaining < 0) return@map row
-        val id = row["id"]?.stringOrNull()
-        val full = if (row.hasImagePointer()) row.restoreParts(pictures[id] ?: fallback[id]) else row
-        val preview = ImagePreviews.page(JsonArray(listOf(full))) as JsonArray
-        preview.single().also { remaining -= it.toString().encodeToByteArray().size + 1 }
+    fun project(original: JsonObject): JsonObject {
+        val target = targets.getValue(original.getValue("id"))
+        val result = previewRow(target.restoreParts(original)) as JsonObject
+        ready[target] = result
+        advance()
+        return result
+    }
+    advance()
+    if (ids.isNotEmpty() && remaining >= 0) local(ids, ::project) { remaining < 0 }
+    withTimeoutOrNull(2.seconds) {
+        for (row in targets.values) {
+            if (remaining < 0) break
+            if (row in ready) continue
+            val index = source.indexOfFirst { (it as? JsonObject)?.get("id") == row["id"] }
+            val original = if (index >= 0 && row.fitsNativeReply()) rowOrNull { fetch(index) } else null
+            ready[row] = previewRow(row.restoreParts(original))
+            advance()
+        }
+    }
+    val restored = JsonArray(rows.mapIndexed { index, row ->
+        when {
+            index >= next && remaining < 0 -> row
+            row in ready -> ready.getValue(row)
+            row is JsonObject && row.hasImagePointer() -> row.restoreParts(null)
+            else -> previewRow(row)
+        }
     })
     return if (page is JsonObject) JsonObject(page + ("messages" to restored)) else restored
 }
+
+private fun previewRow(row: JsonElement): JsonElement =
+    (ImagePreviews.page(JsonArray(listOf(row))) as JsonArray).single()
 
 // Native replies are capped at 4 MiB. Count base64 expansion across the entire row.
 private fun JsonObject.fitsNativeReply(): Boolean {
