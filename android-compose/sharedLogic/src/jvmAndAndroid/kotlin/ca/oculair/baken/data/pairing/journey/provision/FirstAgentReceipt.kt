@@ -71,7 +71,8 @@ internal class FirstAgentJournal(private val file: File) {
         pending?.id?.let { return@withLock AgentId(it) }
         val rows = roster()
         pending?.find(rows)?.let { return@withLock complete(pending, AgentId(it)) }
-        val intent = pending ?: FirstAgentReceipt(UUID.randomUUID().toString(), request.name, request.model.id, request.local)
+        val key = pending?.key ?: UUID.randomUUID().toString()
+        val intent = FirstAgentReceipt(key, request.name, request.model.id, request.local)
         write(intent, backup)
         write(intent)
         complete(intent, send(intent))

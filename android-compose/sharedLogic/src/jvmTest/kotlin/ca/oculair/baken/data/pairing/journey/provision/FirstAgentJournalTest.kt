@@ -69,6 +69,32 @@ class FirstAgentJournalTest {
     }
 
     @Test
+    fun retryAfterARefusedModelUsesTheNewChoiceAndOriginalKey() = runTest {
+        val dir = Files.createTempDirectory("new-choice").toFile()
+        try {
+            val file = dir.resolve("setup-agent.json")
+            val first = FirstAgentJournal(file)
+            val model = SetUpModel("x", "Model", 0, SetUpModel.State.Ready)
+            val old = SetupRequest("Atlas", model, false)
+            assertFailsWith<IllegalStateException> {
+                first.create(old, { JsonArray(emptyList()) }) { error("unknown model x") }
+            }
+            val key = checkNotNull(first.read()).key
+            val changed = SetupRequest("Ada", model.copy(id = "y"), true)
+            val id = FirstAgentJournal(file).create(changed, { JsonArray(emptyList()) }) { intent ->
+                assertEquals(key, intent.key)
+                assertEquals("Ada", intent.name)
+                assertEquals("y", intent.model)
+                assertEquals(true, intent.local)
+                AgentId("created")
+            }
+            assertEquals("created", id.value)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun interruptedCreationReconcilesTheIntentBeforeSendingAgain() = runTest {
         val dir = Files.createTempDirectory("first-agent").toFile()
         try {
@@ -89,7 +115,8 @@ class FirstAgentJournalTest {
                 val changes = SetupRequest("Changed", model.copy(id = "p/other"), true)
                 journal.create(changes, { JsonArray(agents) }) { retry ->
                     assertEquals(stored, checkNotNull(retry.params(model.id).tags).single())
-                    assertEquals(model.id, retry.model)
+                    assertEquals(changes.model.id, retry.model)
+                    assertEquals(changes.name, retry.name)
                     error("still waiting")
                 }
             }
