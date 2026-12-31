@@ -22,8 +22,11 @@ internal fun JsonObject.string(key: String) = (get(key) as? JsonPrimitive)?.take
 
 internal enum class TranscriptPart { User, Assistant, Compaction, Other }
 
-/** Unsupported rows are ignored. A malformed user or assistant row invalidates the handoff. */
-internal fun parseTranscript(snapshot: JsonArray): LiveTranscript? {
+/**
+ * Unsupported rows are ignored. A malformed user or assistant row invalidates the handoff. With [voiceWords] the note of an
+ * earlier call also tells what the voice said on it.
+ */
+internal fun parseTranscript(snapshot: JsonArray, voiceWords: Boolean = false): LiveTranscript? {
     val rows = snapshot.asReversed().filterIsInstance<JsonObject>().map { it to transcriptPart(it) }
     // Rows are oldest first here, so the last non-blank summary is the newest, which stands in for everything before it.
     val compaction = rows.filter { it.second == TranscriptPart.Compaction }
@@ -31,29 +34,45 @@ internal fun parseTranscript(snapshot: JsonArray): LiveTranscript? {
     val speech = rows.filter { it.second == TranscriptPart.User || it.second == TranscriptPart.Assistant }
     val ids = speech.map { (row, _) -> row.string("id")?.takeIf(rowIdPattern::matches) ?: return null }
     val kept = speech.zip(ids).filterIndexed { index, _ -> !acknowledgesVoiceCall(speech, index) }
-    return readSpeech(kept, compaction)
+    return readSpeech(kept, compaction, voiceWords)
 }
 
 /**
  * The turns of a chat and the journaled voice calls ([VoiceCallRecord]) between them. A call is never a turn: it becomes a
- * [VoiceCallNote], told as history in the summary. Not the voice's own lines (the small voice model copies its recent lines, so
- * handing them back would let a bad habit reinforce itself call after call), and not the person's either: quoted as turns with
- * no answer after them, the newest would read as a live, unanswered request. The journal itself still records every line; only
- * the next call's context leaves them out.
+ * [VoiceCallNote], told as history in the summary, and neither side's lines are quoted as turns: the person's, with no answer
+ * after them, would read as a live, unanswered request. The voice's own words are left out of the note too unless [voiceWords]
+ * asks for them: the small voice model behind the legacy adapter copies its recent lines, so handing them back would let a bad
+ * habit reinforce itself call after call. The journal itself still records every line.
  */
-private fun readSpeech(rows: List<Pair<Pair<JsonObject, TranscriptPart>, String>>, compaction: String?): LiveTranscript {
+private fun readSpeech(
+    rows: List<Pair<Pair<JsonObject, TranscriptPart>, String>>,
+    compaction: String?,
+    voiceWords: Boolean,
+): LiveTranscript {
     val spans = mutableListOf<TranscriptSpan>()
     val calls = mutableListOf<VoiceCallNote>()
     for ((row, id) in rows) {
         val text = transcriptText(row.first)?.takeIf { it.isNotBlank() } ?: continue
         val call = if (row.second == TranscriptPart.User) VoiceCallRecord.linesIn(text) else null
-        if (call == null) spans += TranscriptSpan(roleOf(row.second), MessageId(id), text) else calls += noteOf(spans.size, call)
+        if (call != null) calls += noteOf(spans.size, call, voiceWords)
+        else spans += TranscriptSpan(roleOf(row.second), MessageId(id), text)
     }
     return LiveTranscript(spans, compaction, calls)
 }
 
-private fun noteOf(after: Int, lines: List<VoiceCallLine>) =
-    VoiceCallNote(after, lines.filter { it.speaker == VoiceSpeaker.USER }.map { it.text })
+private fun noteOf(after: Int, lines: List<VoiceCallLine>, voiceWords: Boolean) = VoiceCallNote(
+    after,
+    raised = lines.filter { it.speaker == VoiceSpeaker.USER }.map { it.text },
+    told = if (voiceWords) lines.filter(::saysSomething).takeLast(TOLD_LINES).map { it.text } else emptyList(),
+)
+
+/** A whole line of the voice with some content: not one that was cut off, and not a greeting, a goodbye or an "of course". */
+private fun saysSomething(line: VoiceCallLine) =
+    line.speaker == VoiceSpeaker.VOICE && !line.interrupted && line.text.split(' ').size >= TOLD_WORDS
+
+/** How many of the voice's last lines a note tells, and the fewest words that make one worth telling. */
+private const val TOLD_LINES = 2
+private const val TOLD_WORDS = 6
 
 private fun roleOf(part: TranscriptPart) = if (part == TranscriptPart.User) TranscriptRole.User else TranscriptRole.Assistant
 

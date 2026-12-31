@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
@@ -94,6 +95,11 @@ class HostTurns(
     private val lock = SynchronizedObject()
     private val turns = LinkedHashMap<VoiceTurnRef, TurnStream>()
 
+    /** Whether the host has sent speech for any turn of this session: a host that never has leaves speaking to the device. */
+    @Volatile
+    internal var hostSpeaks: Boolean = false
+        private set
+
     /**
      * Starts [request] and suspends until the host has decided it, or the turn has ended or failed
      * first. The rest of its text and speech stay available through [sentences] and [speech] until
@@ -108,7 +114,8 @@ class HostTurns(
             old.mapNotNull { turns.remove(it) }
         }
         evicted.forEach { it.release() }
-        stream.job = scope.launch { stream.pump(link.startTurn(request)) }
+        val items = link.startTurn(request).onEach { if (it is HostTurnItem.Speech) hostSpeaks = true }
+        stream.job = scope.launch { stream.pump(items) }
         return stream.triage.await()
     }
 
@@ -160,6 +167,7 @@ class HostTurns(
         @Volatile
         var finished = false
             private set
+        private var audioFailure: HostTurnException? = null
         private val claimed = atomic(false)
         private var binding: TurnBinding? = null
         private var pending: TurnTriage.Decided? = null
@@ -242,19 +250,23 @@ class HostTurns(
         private fun channel(ordinal: Int): Channel<PcmChunk> {
             // overflow: one sentence's audio (its text is bounded by the host), read once by the mouth as it plays.
             val made = synchronized(gate) { audio.getOrPut(ordinal) { Channel(Channel.UNLIMITED) } }
-            if (finished) made.close()
+            if (finished) made.close(audioFailure)
             return made
         }
 
         /** The turn is over (or failed): a decision still open is settled, and every reader is released. */
         fun finish(end: TurnEnd?, failure: VoiceErrorCode?) {
-            val already = synchronized(gate) { finished.also { finished = true } }
-            if (already) return
+            synchronized(gate) {
+                if (finished) return
+                // Only a clean end without audio invites the device to read the sentence.
+                audioFailure = failure?.let { HostTurnException(it) }
+                finished = true
+            }
             val waiting = synchronized(gate) { pending.also { pending = null } }
             triage.complete(waiting ?: TurnTriage.Failed(turn, failure))
             text.trySend(TurnText.End(end, failure))
             text.close()
-            synchronized(gate) { audio.values.toList() }.forEach { it.close() }
+            synchronized(gate) { audio.values.toList() }.forEach { it.close(audioFailure) }
         }
 
         /** The reply text for its one reader; null once it was claimed. */

@@ -233,12 +233,12 @@ internal class VoiceLiveRoutes(
                 ?.takeIf { it.agentId.toAgentId() == call.agent }?.conversationId?.toConversationId()
             val seededConversation = destination.seededConversation
             val conversation = seededConversation ?: appServer.conversations.conversationFor(call.agent, focused)
-            // The chat handoff goes with every call that has a chat to read: the focused conversation, or the one a
-            // seeded call escalated from. The seed is the words that opened the call, the handoff is what came before
-            // them, so a seeded call (a client retries as one when a call fails to start) must not lose it.
-            val chat = seededConversation != null || focused == conversation
             call.mayFile = voiceCallFilingPermission(LiveContextRequest(call.id, call.agent, conversation), context)
-            prepareHandoff(call, conversation, chat, context, appServer)
+            // The chat handoff goes with every call: the focused conversation, the one a seeded call escalated from, or, for a
+            // call opened with no chat (a wake phrase, say), the agent's voice conversation with its earlier calls. The seed is
+            // the words that opened the call, the handoff is what came before them, so a seeded call (a client retries as one
+            // when a call fails to start) must not lose it.
+            prepareHandoff(call, conversation, context, appServer)
             if (!devices.isActive(call.peer, call.epoch)) adminError("voice.v2.standby")
             call.conversation.complete(conversation)
             scope.launch { delay(10_000); if (!call.attached.get()) end(call) }
@@ -257,7 +257,6 @@ internal class VoiceLiveRoutes(
     private fun prepareHandoff(
         call: Call,
         conversation: ConversationId,
-        chat: Boolean,
         context: AdminRpcRequestContext,
         appServer: VoiceLiveAppServer,
     ) {
@@ -266,7 +265,7 @@ internal class VoiceLiveRoutes(
         call.job.invokeOnCompletion { slot.cancel() }
         val conversations = appServer.conversations as? AppServerVoiceConversations ?: return slot.fail()
         val refresh = context.refreshFromConnection ?: return slot.fail()
-        val readsChat = chat && LiveContextRequest(call.id, call.agent, conversation).mayRead(context)
+        val readsChat = LiveContextRequest(call.id, call.agent, conversation).mayRead(context)
         val request = LiveContextRequest(call.id, call.agent, conversation, readsChat)
         // Whether the peer may still address the agent on this call: asked when the call opens, prepared context or not.
         call.authorized = contextReadPermission(call, LiveContextRequest(call.id, call.agent, conversation, chat = false), refresh)
@@ -276,6 +275,8 @@ internal class VoiceLiveRoutes(
             rows = { currentAccess -> conversations.contextRows(call.agent, conversation, currentAccess) },
             meta = { mayRead -> conversations.liveMeta(call.agent, conversation, mayRead) },
             selection = appServer.excerptDecision.evidenceSelection(call.agent),
+            // The small model behind the legacy adapter copies its own recent lines; a contract plugin's does not.
+            voiceWords = !backend.isLegacyRealtime,
         )
         val prepare = scope.launch {
             // The preparation's own duration, from its start to its publication: what `live.context.prepared` reports.
@@ -288,6 +289,7 @@ internal class VoiceLiveRoutes(
             val sized = if (budget == null) LiveContextRequest(call.id, call.agent, conversation, chat = false) else request
             val preparation = LiveContextPreparation(
                 sized, contextReadPermission(call, sized, refresh), budget = budget ?: contextBudget,
+                callAuthorized = checkNotNull(call.authorized),
                 budgetFor = { meta -> manifest?.let { contractBudget(it, meta) } ?: budget ?: contextBudget },
             )
             val releasable = preparation.prepare(sources, seedFollows = call.seed != null)?.takeIf { it.canRelease() }
@@ -469,7 +471,10 @@ internal class VoiceLiveRoutes(
     }
 }
 
-private fun LiveContextSlot.fail() { publish(null) }
+private fun LiveContextSlot.fail() {
+    Telemetry.event(TAG, "live.context.slot_failed")
+    publish(null)
+}
 
 /** A call's follow-ups: only with the App Server's [frames] and a peer that may read the chat ([mayRead], asked per follow-up). */
 private fun followUpsFor(
@@ -606,7 +611,10 @@ internal fun liveFailureFrame(code: String): String = buildJsonObject {
 internal fun LiveContext.enqueue(outgoing: SendChannel<Frame>): Boolean {
     val withChat = canRelease()
     if (!withChat && !stillAuthorized()) return false
-    if (!withChat && !hasIdentity) return true
+    if (!withChat && !hasIdentity) {
+        Telemetry.event(TAG, "live.context.withheld_no_identity")
+        return true
+    }
     if (!outgoing.trySend(Frame.Text(frame(withChat))).isSuccess) return false
     observe(if (withChat) "sent" else "sent_identity_only")
     return true

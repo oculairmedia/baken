@@ -15,9 +15,10 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * A journaled call comes back into the next call's context as one historical line in the summary, never as turns: not what the
- * voice said (the small voice model copies its own recent lines, so feeding them back would make a bad habit reinforce itself
- * call after call), and not the person's own questions on it (quoted as turns, the newest read as a live, unanswered request:
+ * A journaled call comes back into the next call's context as one historical line in the summary, never as turns: not, for the
+ * legacy adapter, what the voice said (the small voice model copies its own recent lines, so feeding them back would make a bad
+ * habit reinforce itself call after call), and not the person's own questions on it (quoted as turns,
+ * the newest read as a live, unanswered request:
  * letta-mobile-sxhpv, call-35549814).
  */
 class LiveTranscriptJournalTest {
@@ -52,6 +53,25 @@ class LiveTranscriptJournalTest {
         assertTrue(handoff.summary.orEmpty().startsWith("Earlier voice call"), "${handoff.summary}")
         assertTrue("dentist" in handoff.summary.orEmpty(), "what it was about survives: ${handoff.summary}")
         assertNull(handoff.evidence, "nothing is quoted: $handoff")
+    }
+
+    /** A voice backend that does not copy its own lines is told what it said, as history and never as a turn. */
+    @Test
+    fun aBackendThatMayHearItsOwnWordsIsToldWhatItSaidOnTheLastCall() {
+        val entry = call(
+            VoiceSpeaker.USER to "Book the dentist for me.",
+            VoiceSpeaker.VOICE to "I will book the dentist for Friday at three.",
+            VoiceSpeaker.USER to "Thanks, bye.",
+            VoiceSpeaker.VOICE to "Bye!",
+        )
+        val rows = rows("a1" to ("assistant" to "Noted."), "u1" to ("user" to entry))
+        val told = composeHandoff(assertNotNull(parseTranscript(rows, voiceWords = true)), null, HandoffBudget(Tokens(2_000)))
+        val summary = told.summary.orEmpty()
+        assertTrue("You told them on that call" in summary && "Friday" in summary, summary)
+        assertFalse("Bye!" in summary, "a goodbye is not worth telling: $summary")
+        assertNull(told.evidence, "still not a turn: $told")
+        val untold = composeHandoff(assertNotNull(parseTranscript(rows)), null, HandoffBudget(Tokens(2_000)))
+        assertFalse("Friday" in untold.summary.orEmpty(), "the legacy adapter is not: ${untold.summary}")
     }
 
     @Test
