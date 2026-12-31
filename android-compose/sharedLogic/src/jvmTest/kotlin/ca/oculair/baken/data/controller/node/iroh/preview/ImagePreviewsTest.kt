@@ -23,6 +23,24 @@ import kotlinx.serialization.json.put
 
 class ImagePreviewsTest {
     @Test
+    fun packingMeasuresJpegsInsteadOfPointerBytes() = runTest {
+        val bytes = png(1, 350)
+        val data = Base64.getEncoder().encodeToString(bytes)
+        val ids = listOf("a", "b")
+        val rows = JsonArray(ids.map { id ->
+            Json.parseToJsonElement(
+                """{"id":"$id","content":[{"type":"image","lcp_image":{"message_id":"$id","part_index":0,"bytes":${bytes.size}}}]}""",
+            )
+        })
+        val originals = ids.associateWith { id ->
+            Json.parseToJsonElement("""{"id":"$id","content":[{"type":"image","data":"$data"}]}""").jsonObject
+        }
+        val previews = restoreHistoryImages(rows, rows, { originals }) { error("unexpected fetch") }
+        assertTrue(previews.toString().length < 1_500_000)
+        assertTrue((previews as JsonArray).all { "original_image" in it.toString() })
+    }
+
+    @Test
     fun nativeToolResultUsesTranscriptIdAndOriginalPartOrder() {
         val dir = Files.createTempDirectory("native-tool").toFile()
         try {
@@ -62,10 +80,10 @@ class ImagePreviewsTest {
         assertTrue(result.all { "too_large" in it.toString() && "keep" in it.toString() })
     }
 
-    private fun png(seed: Int): ByteArray {
+    private fun png(seed: Int, start: Int = 100): ByteArray {
         val image = BufferedImage(1800, 650, BufferedImage.TYPE_INT_ARGB)
         val random = java.util.Random(seed.toLong())
-        for (y in 100 until 650) {
+        for (y in start until 650) {
             for (x in 0 until 1800) image.setRGB(x, y, random.nextInt() or -16777216)
         }
         return ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()
