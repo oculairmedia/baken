@@ -2,6 +2,8 @@ package ca.oculair.baken.data.node.core
 
 import ca.oculair.baken.core.ffi.AddMemberRequest
 import ca.oculair.baken.core.ffi.AgentRuntimeSpec
+import ca.oculair.baken.core.ffi.CarrierEndpoint
+import ca.oculair.baken.core.ffi.CarrierFailure
 import ca.oculair.baken.core.ffi.CoreException
 import ca.oculair.baken.core.ffi.GenesisRequest
 import ca.oculair.baken.core.ffi.HostException
@@ -22,6 +24,7 @@ import ca.oculair.baken.core.ffi.Transport
 import ca.oculair.baken.core.ffi.nodeIdOfSecretKey
 import ca.oculair.baken.core.ffi.signAddMemberOp
 import ca.oculair.baken.core.ffi.signGenesisOp
+import ca.oculair.baken.core.ffi.use
 import ca.oculair.baken.data.controller.node.FakeAppServerController
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcInvocation
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcRequestContext
@@ -73,6 +76,7 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
@@ -91,6 +95,36 @@ import kotlin.test.assertTrue
 class BakenCoreBridgeTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val dir: File = Files.createTempDirectory("baken-core-bridge").toFile()
+
+    @Test
+    fun peerStopsCallWithoutClosingTheLink() = runBlocking {
+        withTimeout(15_000) {
+            val alpn = "/letta/appserver/0".encodeToByteArray()
+            CarrierEndpoint.startServing(ByteArray(32) { 45 }, "127.0.0.1:0", alpn).use { server ->
+                CarrierEndpoint.start(ByteArray(32) { 46 }, "127.0.0.1:0").use { client ->
+                    client.dial(server.address(), alpn).use { link ->
+                        link.sendControl(byteArrayOf(1))
+                        checkNotNull(server.listener()).use { listener ->
+                            listener.accept().use { incoming ->
+                                link.openCall(byteArrayOf(2)).use { call ->
+                                    incoming.acceptCall().use { peer ->
+                                        assertContentEquals(byteArrayOf(2), peer.receive())
+                                        peer.cancel()
+                                        assertFailsWith<CarrierFailure.Canceled> {
+                                            call.send(ByteArray(32 * 1024 * 1024) { 120 })
+                                        }
+                                    }
+                                }
+                                link.sendControl(byteArrayOf(3))
+                                assertContentEquals(byteArrayOf(1), incoming.receiveControl())
+                                assertContentEquals(byteArrayOf(3), incoming.receiveControl())
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     @BeforeTest
     fun requireLibrary() {
