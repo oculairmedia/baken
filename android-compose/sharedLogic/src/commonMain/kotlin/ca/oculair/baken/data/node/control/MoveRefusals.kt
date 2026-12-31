@@ -60,8 +60,8 @@ private val HOLDER_SIDE = setOf("busy", "not_holder", "bad_epoch", "same_node", 
 internal fun refusalText(code: String): String = REFUSAL_TEXT[code] ?: "That device refused the move"
 
 private val REFUSAL_TEXT = mapOf(
-    "not_eligible" to "That device can't run agents in this constellation",
-    "target_ineligible" to "That device can't run agents in this constellation",
+    "not_eligible" to "That device can't run agents",
+    "target_ineligible" to "That device can't run agents",
     "store_format" to "That device stores agents in a different format",
     "runtime_parity" to "That device runs a different letta-code version",
     "holder_offline" to "The device running this agent is not reachable. Reconnect it and try again.",
