@@ -1,5 +1,7 @@
 package ca.oculair.baken.web.chat
 
+import ca.oculair.baken.data.media.OriginalImage
+import ca.oculair.baken.data.media.UiMediaAttachment
 import ca.oculair.baken.data.chat.approval.ChatApprovalAnswerer
 import ca.oculair.baken.data.chat.conversations.TimelineConversationChat
 import ca.oculair.baken.data.chat.conversations.withConversations
@@ -51,11 +53,14 @@ class WebChatBinding(
 
 /** Browser chat host for one conversation and page scope. */
 class WebChatSessionPort private constructor(
-    binding: WebChatBinding,
+    private val binding: WebChatBinding,
     scope: CoroutineScope,
     memory: MutableStateFlow<ChatSessionState>?,
     private val settled: () -> Unit,
 ) : ChatSessionPort {
+    override suspend fun originalImage(conversation: String, ref: OriginalImage): UiMediaAttachment? =
+        binding.transport.originalImage(conversation, ref)
+
     private val loop = TimelineSyncLoop(
         messageApi = binding.transport,
         conversationId = binding.target.conversationId,

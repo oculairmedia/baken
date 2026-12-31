@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.timeline
 
+import ca.oculair.baken.data.media.OriginalImage
+import ca.oculair.baken.data.media.UiMediaAttachment
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaMessage
@@ -8,6 +10,8 @@ import ca.oculair.baken.data.model.MessageCreateRequest
 import kotlinx.coroutines.flow.Flow
 
 interface TimelineTransport {
+    suspend fun originalImage(conversation: String, ref: OriginalImage): UiMediaAttachment? = null
+
     suspend fun sendConversationMessage(
         conversationId: ConversationId,
         request: MessageCreateRequest,

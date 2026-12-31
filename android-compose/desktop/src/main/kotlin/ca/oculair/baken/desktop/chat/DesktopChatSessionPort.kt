@@ -1,5 +1,7 @@
 package ca.oculair.baken.desktop.chat
 
+import ca.oculair.baken.data.media.OriginalImage
+import ca.oculair.baken.data.media.UiMediaAttachment
 import ca.oculair.baken.data.chat.stop.ChatStop
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -65,6 +67,9 @@ internal class DesktopChatSessionPort(
     private val scope: CoroutineScope,
     private val bindings: DesktopChatSessionBindings = DesktopChatSessionBindings(),
 ) : ChatSessionPort {
+    override suspend fun originalImage(conversation: String, ref: OriginalImage): UiMediaAttachment? =
+        controller.activeGateway?.originalImage(conversation, ref)
+
     private val hostInputs = MutableStateFlow(ChatComposerHostInputs())
     private val localTimeline = MutableStateFlow(TimelineLocalState())
     private val surface = controller.workspaceOwner?.let { owner ->

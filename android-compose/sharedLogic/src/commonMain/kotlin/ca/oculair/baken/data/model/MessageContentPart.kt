@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.model
 
+import ca.oculair.baken.data.media.OriginalImage
 import ca.oculair.baken.data.attachment.ImageUnavailableReason
 import ca.oculair.baken.data.media.MediaKind
 import androidx.compose.runtime.Immutable
@@ -67,6 +68,7 @@ sealed class MessageContentPart {
         val unavailableReason: ImageUnavailableReason? = null,
         /** A supported remote source, loaded by the host image loader. */
         val url: String? = null,
+        val original: OriginalImage? = null,
     ) : MessageContentPart() {
         /**
          * Build an `data:<mediaType>;base64,<base64>` URL. NOT used on the

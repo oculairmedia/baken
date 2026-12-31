@@ -1,5 +1,7 @@
 package ca.oculair.baken.feature.chat.screen
 
+import ca.oculair.baken.data.media.OriginalImage
+import ca.oculair.baken.data.media.UiMediaAttachment
 import ca.oculair.baken.data.chat.stop.RunningReplyStop
 import ca.oculair.baken.data.chat.send.kinds.QueuedKind
 import android.content.Context
@@ -163,6 +165,9 @@ internal class AdminChatViewModel @Inject constructor(
     internal val approvalRelay: ca.oculair.baken.feature.chat.coordination.ChatApprovalRelay? = null,
     @param:ApplicationContext applicationContext: Context? = null,
 ) : ViewModel() {
+    suspend fun originalImage(conversation: String, ref: OriginalImage): UiMediaAttachment? =
+        timelineTransport?.originalImage(conversation, ref)
+
     /** Initialize before startup because cached runtime events can arrive during construction. */
     private val runPhases = ca.oculair.baken.data.presence.ConversationRunPhasePublisher(runRegistry)
     /** letta-mobile-bzvro.40: the Iroh host's parked approvals and the mode chip (inert without a relay). */

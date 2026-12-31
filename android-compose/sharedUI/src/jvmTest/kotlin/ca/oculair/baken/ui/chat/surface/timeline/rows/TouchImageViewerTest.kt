@@ -59,6 +59,27 @@ class TouchImageViewerTest {
     }
 
     @Test
+    fun previewActionsReceiveOnlyTheOriginal() = runComposeUiTest {
+        val ref = ca.oculair.baken.data.media.OriginalImage("m1", 2, 3)
+        val original = images.first().copy(base64 = "YWJj")
+        val saved = mutableListOf<UiMediaAttachment>()
+        setContent {
+            MaterialTheme {
+                CompositionLocalProvider(
+                    LocalLettaHost provides LettaHost(input = LettaInput.Touch),
+                    LocalOriginalImage provides { if (it == ref) original else null },
+                    LocalChatImageActions provides ChatImageActions(save = { saved += it }, share = { saved += it }),
+                ) {
+                    ChatImageViewerContent(listOf(images.last().copy(original = ref)), 0) {}
+                }
+            }
+        }
+        onNodeWithContentDescription("Save image").performClick()
+        onNodeWithContentDescription("Share image").performClick()
+        runOnIdle { assertEquals(listOf(original, original), saved) }
+    }
+
+    @Test
     fun theTopBarSharesAndSavesTheImageOnScreen() = runComposeUiTest {
         val shared = mutableListOf<UiMediaAttachment>()
         val saved = mutableListOf<UiMediaAttachment>()

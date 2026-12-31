@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.timeline
 
+import ca.oculair.baken.data.media.OriginalImage
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.MessageId
 import ca.oculair.baken.data.model.AgentId
@@ -36,6 +37,9 @@ class GenerationTimelineTransport(
         owned { delegate.listConversationMessagePage(request, progress) }
     override suspend fun listAgentMessages(agentId: AgentId, limit: Int?, order: String?, conversationId: ConversationId?) =
         owned { delegate.listAgentMessages(agentId, limit, order, conversationId) }
+    override suspend fun originalImage(conversation: String, ref: OriginalImage) =
+        owned { delegate.originalImage(conversation, ref) }
+
     override suspend fun getToolReturn(conversationId: ConversationId, messageId: MessageId) =
         owned { delegate.getToolReturn(conversationId, messageId) }
 
