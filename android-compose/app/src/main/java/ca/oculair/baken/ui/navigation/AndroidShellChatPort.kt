@@ -12,9 +12,7 @@ import ca.oculair.baken.data.shell.CurrentFocusChatMode
 import ca.oculair.baken.data.shell.CurrentFocusRequest
 import ca.oculair.baken.data.shell.ShellChatPort
 import ca.oculair.baken.data.shell.ShellConversationRef
-import ca.oculair.baken.data.shell.ShellDestination
 import ca.oculair.baken.data.shell.ShellWorkspaceState
-import ca.oculair.baken.data.shell.ShellWorkspaceNavigator
 import ca.oculair.baken.data.subagents.SubagentRosterItem
 import ca.oculair.baken.data.subagents.toSubagentView
 
@@ -167,10 +165,4 @@ class AndroidShellChatPort(
         }
     }
 
-}
-
-/** Preserve Android's Home fallback, but return from provider settings to the triggering chat. */
-internal fun ShellWorkspaceNavigator.backFromProvidersOrHome() {
-    if (state.page is ShellDestination.Providers && back()) return
-    navigate(ShellDestination.Home)
 }

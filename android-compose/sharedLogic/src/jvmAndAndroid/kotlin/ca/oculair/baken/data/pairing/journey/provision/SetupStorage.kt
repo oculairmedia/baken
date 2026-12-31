@@ -4,6 +4,9 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 
+/** Connection bootstrap only. The setup journal and provider checkpoint are siblings. */
+class SetupFiles(val provider: File)
+
 /** Unreadable bootstrap data is not grounds for preventing a new first open. */
 internal fun <T> File.readSetup(decode: (String) -> T): T? {
     if (!isFile) return null

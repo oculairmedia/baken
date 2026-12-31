@@ -1,6 +1,7 @@
 package ca.oculair.baken.runtime.local
 
 import ca.oculair.baken.data.model.LettaConfig
+import ca.oculair.baken.data.session.dialWithCurrentModel
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch

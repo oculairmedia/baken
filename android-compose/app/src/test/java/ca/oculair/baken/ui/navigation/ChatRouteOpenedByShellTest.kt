@@ -6,6 +6,7 @@ import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.shell.ShellDestination
 import ca.oculair.baken.data.shell.ShellRoute
 import ca.oculair.baken.data.shell.ShellWorkspaceNavigator
+import ca.oculair.baken.data.shell.backFromProvidersOrHome
 import ca.oculair.baken.data.shell.ShellWorkspaceState
 import ca.oculair.baken.feature.chat.route.AgentChatRoute
 import org.junit.Assert.assertEquals

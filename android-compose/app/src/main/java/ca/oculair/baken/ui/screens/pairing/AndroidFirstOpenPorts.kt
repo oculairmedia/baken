@@ -1,6 +1,6 @@
 package ca.oculair.baken.ui.screens.pairing
 
-import ca.oculair.baken.di.clientstore.SetupFiles
+import ca.oculair.baken.data.pairing.journey.provision.SetupFiles
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaConfig

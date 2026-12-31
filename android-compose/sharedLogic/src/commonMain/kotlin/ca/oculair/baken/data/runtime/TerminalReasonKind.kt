@@ -100,6 +100,11 @@ private fun rejectedProviderLogin(reason: String): Boolean {
     val body = reason.removePrefix("401 ")
     if (!body.startsWith('{')) return false
     val root = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return false
+    return root.hasLoginError()
+}
+
+private fun JsonObject.hasLoginError(): Boolean {
+    val root = this
     val error = root["error"] as? JsonObject ?: root
     val status = root["status"] ?: root["statusCode"] ?: error["status"]
     if (status != null && status != JsonPrimitive(401)) return false

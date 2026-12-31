@@ -23,6 +23,7 @@ import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.shell.ShellDestination
 import ca.oculair.baken.data.shell.ShellWorkspaceNavigator
+import ca.oculair.baken.data.shell.backFromProvidersOrHome
 import ca.oculair.baken.data.shell.ShellWorkspaceState
 import ca.oculair.baken.feature.chat.screen.SharedNavDrawerViewModel
 import ca.oculair.baken.feature.chat.screen.WorkspaceChatStoreOwner
