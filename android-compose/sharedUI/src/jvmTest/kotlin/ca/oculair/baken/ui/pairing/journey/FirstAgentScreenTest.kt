@@ -106,20 +106,44 @@ class FirstAgentScreenTest {
     }
 
     @Test
-    fun systemAndVisibleBackUseTheSameSetupAction() = kotlinx.coroutines.test.runTest {
-        val agent = FirstAgentJourney(Runtime()) {}
-        var exits = 0
-        fun back() = checkNotNull(setupBack(agent, this) { exits++ }).invoke()
-        agent.listProviders()
-        back()
-        back()
-        assertEquals(1, exits)
-        agent.local()
-        agent.select(SetUpModel("device", "Gemma", 0, SetUpModel.State.Ready))
-        back()
-        back()
-        back()
-        assertEquals(2, exits)
+    fun systemAndVisibleBackUseTheSameSetupAction() {
+        for (system in listOf(true, false)) runDesktopComposeUiTest(width = 360, height = 780) {
+            val runtime = Runtime(hasDownload = false)
+            val journey = FirstAgentJourney(runtime) {}
+            val active = mutableStateOf(true)
+            var handler: (() -> Unit)? = null
+            setContent {
+                SharedMaterialTheme(darkTheme = false) {
+                    if (active.value) {
+                        FirstAgentScreen(journey, runtime, null, registerBack = { handler = it }) { active.value = false }
+                    } else {
+                        PrimaryAction(Action(FirstOpenStrings.CONTINUE, FirstOpenTags.CONTINUE) { active.value = true })
+                    }
+                }
+            }
+            waitForIdle()
+            // Deliberately retain the callback registered on SOURCE throughout every page change.
+            val initial = checkNotNull(handler)
+            fun back() {
+                if (system) runOnIdle { initial() } else click(FirstOpenTags.BACK)
+                waitForIdle()
+            }
+            click("setup_provider")
+            awaitTag("setup_openai")
+            back()
+            awaitTag("setup_provider")
+            chooseProviderModel(360)
+            awaitTag("setup_name")
+            back()
+            awaitTag("setup_search")
+            back()
+            awaitTag("setup_openai")
+            back()
+            awaitTag("setup_provider")
+            back()
+            click(FirstOpenTags.CONTINUE)
+            awaitTag("setup_provider")
+        }
     }
 
     @Test fun providerPath() = listOf(360, 1200).forEach { runPath(it, false) }
@@ -141,12 +165,17 @@ class FirstAgentScreenTest {
                 override suspend fun providers(): List<ConnectableProvider> = kotlinx.coroutines.awaitCancellation()
             }
             val journey = FirstAgentJourney(ports) {}
-            setContent { SharedMaterialTheme(darkTheme = false) { FirstAgentScreen(journey, ports, null) {} } }
+            var handler: (() -> Unit)? = null
+            setContent {
+                SharedMaterialTheme(darkTheme = false) {
+                    FirstAgentScreen(journey, ports, null, registerBack = { handler = it }) { error("left while busy") }
+                }
+            }
             click("setup_provider")
             onNodeWithText(FirstOpenStrings.PREPARING).assertExists()
             picture("preparing-$width")
-            click(FirstOpenTags.BACK)
-            onNodeWithTag("setup_provider").assertExists()
+            if (width == 360) runOnIdle { checkNotNull(handler).invoke() } else click(FirstOpenTags.BACK)
+            awaitTag("setup_provider")
         }
     }
 

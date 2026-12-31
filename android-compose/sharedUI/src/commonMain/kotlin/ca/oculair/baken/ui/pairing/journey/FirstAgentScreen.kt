@@ -28,14 +28,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun FirstAgentScreen(agent: FirstAgentJourney, ports: FirstAgentPorts, local: SetUpModels?,
+internal fun FirstAgentScreen(
+    agent: FirstAgentJourney,
+    ports: FirstAgentPorts,
+    local: SetUpModels?,
     scope: CoroutineScope = rememberCoroutineScope(),
+    registerBack: @Composable (() -> Unit) -> Unit = { action -> SystemBackHandler(enabled = true, onBack = action) },
     leave: () -> Unit,
 ) {
     val draft by agent.draft.collectAsState()
     val busy by agent.busy.collectAsState()
-    val back = setupBack(agent, scope, leave)
-    SystemBackHandler(enabled = true) { back?.invoke() }
+    val back: () -> Unit = { setupBack(agent, scope, leave) }
+    registerBack(back)
     FirstOpenPage {
         draft.failure?.let { Hint(if (draft.committing) FirstOpenStrings.UNKNOWN_CREATE else it.message()) }
         when (draft.page) {
@@ -45,20 +49,21 @@ internal fun FirstAgentScreen(agent: FirstAgentJourney, ports: FirstAgentPorts, 
             Page.NAME -> NameAgent(agent, draft, scope)
             Page.CREATING, Page.FINISHED -> Heading(Copy(draft.progressText()))
         }
-        if (back != null) QuietAction(Action(FirstOpenStrings.BACK, FirstOpenTags.BACK, onClick = back))
+        if (draft.canGoBack) QuietAction(Action(FirstOpenStrings.BACK, FirstOpenTags.BACK, onClick = back))
     }
 }
 
-internal fun setupBack(agent: FirstAgentJourney, scope: CoroutineScope, leave: () -> Unit): (() -> Unit)? {
+private val FirstAgentDraft.canGoBack: Boolean get() = !committing && created == null
+
+/** Both the Android callback and the button can outlive the page which registered them. */
+private fun setupBack(agent: FirstAgentJourney, scope: CoroutineScope, leave: () -> Unit) {
     val draft = agent.draft.value
-    if (draft.committing || draft.created != null) return null
-    return {
-        when {
-            draft.page == Page.SOURCE -> leave()
-            agent.busy.value -> agent.back()
-            draft.page == Page.MODELS && draft.provider != null -> scope.launch { agent.listProviders() }
-            else -> agent.back()
-        }
+    if (!draft.canGoBack) return
+    when {
+        draft.page == Page.SOURCE -> leave()
+        agent.busy.value -> agent.back()
+        draft.page == Page.MODELS && draft.provider != null -> scope.launch { agent.listProviders() }
+        else -> agent.back()
     }
 }
 
