@@ -70,7 +70,7 @@ class SharedNavDrawerViewModel @Inject constructor(
     private val settingsRepository: ISettingsRepository,
     private val canvasStore: CanvasDocumentStore,
     private val allConversations: IAllConversationsRepository,
-    secureSettings: SecureSettingsStore,
+    internal val secureSettings: SecureSettingsStore,
     val sources: SharedNavDrawerSources,
     /** catalog-v1 §6.4: each branch's source conversation, from the host's session tree; null in tests. */
     private val lineage: ca.oculair.baken.data.chat.branch.CatalogLineage? = null,

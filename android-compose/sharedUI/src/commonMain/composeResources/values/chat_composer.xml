@@ -62,4 +62,17 @@
     <!-- The "+" sheet's permission-mode row: the mode as the under-card line names it. -->
     <string name="composer_permission_mode_item">Permission mode: %1$s</string>
     <string name="composer_open_chat">Open the chat</string>
+    <string name="composer_compact_action">Compact</string>
+    <string name="composer_compact_cancel">Cancel</string>
+    <string name="composer_compact_wait">Compacts after this reply. Tap to cancel.</string>
+    <string name="composer_compact_running">Compacting…</string>
+    <string name="composer_compact_done">Compacted</string>
+    <string name="composer_compact_percent">Compacted, now %1$s full</string>
+    <string name="composer_compact_already">Already compact.</string>
+    <string name="composer_compact_busy">Another compaction is running.</string>
+    <string name="composer_compact_pending">Still compacting. Check after the next reply.</string>
+    <string name="composer_compact_unsupported">This server can't compact chats.</string>
+    <string name="composer_compact_failed">Could not compact: %1$s</string>
+    <string name="composer_compact_retry">Retry</string>
+    <string name="composer_compact_dismiss">Dismiss</string>
 </resources>

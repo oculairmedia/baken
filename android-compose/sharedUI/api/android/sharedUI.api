@@ -1846,6 +1846,11 @@ public final class ca/oculair/baken/ui/context/AgentContextSession {
 	public final fun getRoutes ()Lca/oculair/baken/data/context/limit/AgentContextRoutes;
 }
 
+public final class ca/oculair/baken/ui/context/BarCompactionKt {
+	public static final fun ProvideChatCompaction (Lca/oculair/baken/ui/context/AgentContextCardDeps;Lca/oculair/baken/ui/context/ContextConversationFocus;Lca/oculair/baken/data/compaction/CompactionDismissals;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+	public static final fun replyActive (ZLca/oculair/baken/data/chat/stop/ChatStop;Z)Z
+}
+
 public final class ca/oculair/baken/ui/context/ContextConversationFocus {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;ZZ)V

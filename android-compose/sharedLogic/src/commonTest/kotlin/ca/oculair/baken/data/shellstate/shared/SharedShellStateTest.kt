@@ -288,7 +288,7 @@ class SharedShellStateTest {
     }
 
     /** A host serving the contract the way ShellStateStore does, in memory. */
-    private class FakeHost(
+    internal class FakeHost(
         var capabilities: Set<String> = setOf(ShellStateWire.CAPABILITY),
         online: Boolean = true,
     ) : ShellStateLink {

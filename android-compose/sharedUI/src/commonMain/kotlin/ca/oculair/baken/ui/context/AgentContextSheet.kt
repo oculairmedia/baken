@@ -17,6 +17,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import ca.oculair.baken.sharedui.resources.Res
+import ca.oculair.baken.sharedui.resources.composer_compact_wait
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -279,7 +282,12 @@ private fun CompactControls(model: AgentContextCardModel, onCompact: () -> Unit)
             LettaSpinner(size = LettaDimens.Control.spinnerSm)
             Spacer(Modifier.width(LettaDimens.Space.sm))
         }
-        Text(text = if (busy) AgentContextStrings.COMPACTING else AgentContextStrings.COMPACT)
+        val label = when {
+            busy -> AgentContextStrings.COMPACTING
+            LocalCompaction.current?.waiting == true -> stringResource(Res.string.composer_compact_wait)
+            else -> AgentContextStrings.COMPACT
+        }
+        Text(text = label)
     }
     AgentContextStrings.notice(model.notice, model.messageCounts, model.noticeDetail)?.let {
         Caption(it, Modifier.testTag(AgentContextTags.NOTICE))

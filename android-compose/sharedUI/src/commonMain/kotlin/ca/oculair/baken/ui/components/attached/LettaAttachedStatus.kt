@@ -5,6 +5,9 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,6 +59,7 @@ internal data class LettaAttachedStatus(
     val notice: LettaNotice,
     val edge: LettaStatusEdge,
     val dismiss: LettaNoticeAction? = null,
+    val action: LettaNoticeAction? = null,
     val lineModifier: Modifier = Modifier,
 )
 
@@ -118,24 +122,18 @@ private fun StatusBands(statuses: List<LettaAttachedStatus>, shape: Shape, inset
 @Composable
 private fun StatusLine(status: LettaAttachedStatus, accent: Color, inset: Dp) {
     CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
+        val action = status.action
+        val click = if (action == null) Modifier else Modifier.clickable(
+            enabled = action.enabled, onClickLabel = action.label, onClick = action.onClick,
+        )
         Row(
-            modifier = status.lineModifier
-                .fillMaxWidth()
-                .heightIn(min = LettaControlTokens.iconButtonSm + LettaSpaceTokens.sm * 2)
-                .padding(start = inset, end = LettaSpaceTokens.xs)
-                .semantics { liveRegion = LiveRegionMode.Polite },
-            horizontalArrangement = Arrangement.spacedBy(LettaSpaceTokens.sm),
+            modifier = status.lineModifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            LettaIcon(status.notice.tone.glyph(), contentDescription = null, style = LettaIconStyle(tint = accent))
-            Text(
-                text = status.notice.message,
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.weight(1f).padding(vertical = LettaSpaceTokens.sm),
-            )
+            StatusBody(status, accent, inset, Modifier.weight(1f).then(click))
             status.dismiss?.let { dismiss ->
                 LettaIconButton(
-                    LettaButtonIcon(dismiss.icon ?: LettaIcons.Close, dismiss.label, size = LettaControlTokens.iconButtonSm),
+                    LettaButtonIcon(dismiss.icon ?: LettaIcons.Close, dismiss.label, size = 48.dp),
                     onClick = dismiss.onClick,
                     modifier = Modifier.testTag(dismiss.tag),
                     enabled = dismiss.enabled,
@@ -143,6 +141,35 @@ private fun StatusLine(status: LettaAttachedStatus, accent: Color, inset: Dp) {
             }
         }
     }
+}
+
+@Composable
+private fun StatusBody(status: LettaAttachedStatus, accent: Color, inset: Dp, modifier: Modifier) {
+        val action = status.action
+        Row(
+            modifier = modifier
+                .heightIn(min = LettaControlTokens.iconButtonSm + LettaSpaceTokens.sm * 2)
+                .padding(start = inset, end = LettaSpaceTokens.xs)
+                .semantics { liveRegion = LiveRegionMode.Polite },
+            horizontalArrangement = Arrangement.spacedBy(LettaSpaceTokens.sm),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            LettaIcon(status.notice.tone.glyph(), contentDescription = null, style = LettaIconStyle(tint = accent))
+            BoxWithConstraints(Modifier.weight(1f).padding(vertical = LettaSpaceTokens.sm)) {
+                val message = status.notice.message
+                when {
+                    action == null -> Text(message, style = MaterialTheme.typography.bodySmall)
+                    maxWidth < 280.dp -> Column {
+                        Text(message, style = MaterialTheme.typography.bodySmall)
+                        Text(action.label, style = MaterialTheme.typography.labelLarge)
+                    }
+                    else -> Row(horizontalArrangement = Arrangement.spacedBy(LettaSpaceTokens.sm)) {
+                        Text(message, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                        Text(action.label, style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
+        }
 }
 
 private fun LettaPanelTone.glyph() = when (this) {

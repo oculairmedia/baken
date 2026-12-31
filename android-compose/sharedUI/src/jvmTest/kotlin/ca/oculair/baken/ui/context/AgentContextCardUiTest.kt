@@ -131,8 +131,27 @@ class AgentContextCardUiTest {
     }
 
     @Test
+    fun androidDrawerAndBarShareOneRequest() = runComposeUiTest {
+        val repo = repository(CompactionOutcome.Pending)
+        val readings = readings(84_000)
+        val deps = AgentContextCardDeps(readings, null, CompactionController(repo, readings))
+        val bar = BarCompaction(deps, CompactionRequest(ca.oculair.baken.data.model.AgentId(focus.agentId), null))
+        setContent {
+            androidx.compose.runtime.CompositionLocalProvider(LocalCompaction provides bar) { PointerCard(deps, focus) }
+        }
+        onNodeWithTag(AgentContextTags.CARD).performClick()
+        onNodeWithTag(AgentContextTags.COMPACT).performClick()
+        waitForIdle()
+        assertEquals(true, bar.waiting)
+        bar.tap()
+        assertEquals(false, bar.waiting)
+        assertEquals(0, repo.calls)
+    }
+
+    @Test
     fun compactingReportsWhatItCameTo() = runComposeUiTest {
-        val result = ConversationCompactResult("execute_command", messagesBefore = 48, messagesAfter = 12, contextTokensBefore = 60_000, contextTokensAfter = 10_000)
+        val result = ConversationCompactResult("execute_command", messagesBefore = 48, messagesAfter = 12,
+            contextTokensBefore = 60_000, contextTokensAfter = 10_000)
         val repository = repository(CompactionOutcome.Compacted(result))
         val readings = readings(84_000)
         val deps = AgentContextCardDeps(readings, breakdown = null, compaction = CompactionController(repository, readings))
