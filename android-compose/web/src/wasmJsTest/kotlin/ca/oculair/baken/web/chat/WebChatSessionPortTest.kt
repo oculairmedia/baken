@@ -133,59 +133,6 @@ class WebChatSessionPortTest {
     }
 
     @Test
-    fun wrapperAcceptsAttachmentWithoutConversationRetrieve() = runTest {
-        val server = FakeAppServer(history = EMPTY_HISTORY, reply = REPLY_DELTA)
-        val port = WebChatSessionPort(
-            WebChatBinding(target, server.transport(), TimelineChatRunControls(), slashCommands = { null }), scope,
-        )
-        awaitState(port) { it.conversationState is ConversationState.Ready }
-        port.actions.attachImage(ca.oculair.baken.data.model.MessageContentPart.Image("YWJj", "image/png"))
-        port.actions.updateComposerText("ping")
-        port.actions.send()
-        awaitState(port) { ui -> ui.messages.any { it.content == "pong" } }
-        assertEquals(1, server.commands.count { it == "input" })
-        assertEquals("agent-1", server.turns.single().agentId?.value)
-        port.close()
-    }
-
-    @Test
-    fun stopDuringStreamAndApprovalUseWrapperControls() = runTest {
-        val release = CompletableDeferred<Unit>()
-        val server = FakeAppServer(EMPTY_HISTORY, REPLY_DELTA, release = release)
-        val approved = CompletableDeferred<Unit>()
-        val controls = TimelineChatRunControls(
-            stopRun = { server.control("abort_message"); release.complete(Unit) },
-            answerApproval = { server.control("admin_rpc"); approved.complete(Unit) },
-        )
-        val port = WebChatSessionPort(WebChatBinding(target, server.transport(), controls, slashCommands = { null }), scope)
-        awaitState(port) { it.conversationState is ConversationState.Ready }
-        port.actions.updateComposerText("ping")
-        port.actions.send()
-        awaitState(port) { ui -> ui.messages.any { it.content == "pong" } }
-        port.actions.submitApproval(ChatApprovalAnswer("request", listOf("tool"), true, null))
-        withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { approved.await() } }
-        port.actions.stopRun()
-        withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { release.await() } }
-        assertEquals(1, server.commands.count { it == "abort_message" })
-        port.close()
-    }
-
-    @Test
-    fun refusedInputKeepsDraftAndShowsPlainRetryMessage() = runTest {
-        val server = FakeAppServer(EMPTY_HISTORY, rejectInput = true)
-        val port = WebChatSessionPort(
-            WebChatBinding(target, server.transport(), TimelineChatRunControls(), slashCommands = { null }), scope,
-        )
-        awaitState(port) { it.conversationState is ConversationState.Ready }
-        port.actions.updateComposerText("keep this")
-        port.actions.send()
-        val state = awaitState(port) { it.error != null }
-        assertEquals("Your message was not sent. Try again.", state.error)
-        withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { port.composer.first { it.text == "keep this" } } }
-        port.close()
-    }
-
-    @Test
     fun theTransportsControlsDecideWhatThePageOffers() = runTest {
         val answers = mutableListOf<ChatApprovalAnswer>()
         val transport = FakeAppServer(history = EMPTY_HISTORY).transport()
@@ -313,5 +260,75 @@ private class FakeAppServer(
                 payload = RuntimeEventPayload.RemoteStreamFrame(frameId = "f-1", messageType = "assistant_message", body = frame),
             ),
         )
+    }
+}
+
+class WebWrapperControlsTest {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val target = TimelineChatTarget(agentId = "agent-1", agentName = "Nora", conversationId = "conv-1")
+
+    @AfterTest
+    fun tearDown() = scope.cancel()
+
+    @Test
+    fun wrapperAcceptsAttachmentWithoutConversationRetrieve() = runTest {
+        val server = FakeAppServer(history = EMPTY_HISTORY, reply = REPLY_DELTA)
+        val port = WebChatSessionPort(
+            WebChatBinding(target, server.transport(), TimelineChatRunControls(), slashCommands = { null }), scope,
+        )
+        awaitState(port) { it.conversationState is ConversationState.Ready }
+        port.actions.attachImage(ca.oculair.baken.data.model.MessageContentPart.Image("YWJj", "image/png"))
+        port.actions.updateComposerText("ping")
+        port.actions.send()
+        awaitState(port) { ui -> ui.messages.any { it.content == "pong" } }
+        assertEquals(1, server.commands.count { it == "input" })
+        assertEquals("agent-1", server.turns.single().agentId?.value)
+        port.close()
+    }
+
+    @Test
+    fun stopDuringStreamAndApprovalUseWrapperControls() = runTest {
+        val release = CompletableDeferred<Unit>()
+        val server = FakeAppServer(EMPTY_HISTORY, REPLY_DELTA, release = release)
+        val approved = CompletableDeferred<Unit>()
+        val controls = TimelineChatRunControls(
+            stopRun = { server.control("abort_message"); release.complete(Unit) },
+            answerApproval = { server.control("admin_rpc"); approved.complete(Unit) },
+        )
+        val port = WebChatSessionPort(WebChatBinding(target, server.transport(), controls, slashCommands = { null }), scope)
+        awaitState(port) { it.conversationState is ConversationState.Ready }
+        port.actions.updateComposerText("ping")
+        port.actions.send()
+        awaitState(port) { ui -> ui.messages.any { it.content == "pong" } }
+        port.actions.submitApproval(ChatApprovalAnswer("request", listOf("tool"), true, null))
+        withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { approved.await() } }
+        port.actions.stopRun()
+        withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { release.await() } }
+        assertEquals(1, server.commands.count { it == "abort_message" })
+        port.close()
+    }
+
+    @Test
+    fun refusedInputKeepsDraftAndShowsPlainRetryMessage() = runTest {
+        val server = FakeAppServer(EMPTY_HISTORY, rejectInput = true)
+        val port = WebChatSessionPort(
+            WebChatBinding(target, server.transport(), TimelineChatRunControls(), slashCommands = { null }), scope,
+        )
+        awaitState(port) { it.conversationState is ConversationState.Ready }
+        port.actions.updateComposerText("keep this")
+        port.actions.send()
+        val state = awaitState(port) { it.error != null }
+        assertEquals("Your message was not sent. Try again.", state.error)
+        withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { port.composer.first { it.text == "keep this" } } }
+        port.close()
+    }
+
+    private suspend fun awaitState(port: WebChatSessionPort, predicate: (ChatUiState) -> Boolean) =
+        withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { port.uiState.first(predicate) } }
+
+    private companion object {
+        const val TIMEOUT_MS = 10_000L
+        val EMPTY_HISTORY: JsonElement = JsonArray(emptyList())
+        const val REPLY_DELTA = """{"message_type":"assistant_message","id":"m-9","content":"pong"}"""
     }
 }

@@ -1,7 +1,6 @@
 package ca.oculair.baken.data.timeline
 
 import ca.oculair.baken.data.model.AssistantMessage
-import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaMessage
 import ca.oculair.baken.data.timeline.memory.memoryTimelineCoordinator
 import ca.oculair.baken.data.timeline.snapshot.TimelineScope
@@ -29,14 +28,13 @@ class MemoryChatPagingTest {
 
     private class History : TimelineTransport by EmptyTimelineTransport {
         val requests = mutableListOf<List<Int>>()
-        override suspend fun listConversationMessages(
-            conversationId: ConversationId, limit: Int?, after: String?, order: String?,
-        ) = page(300, checkNotNull(limit))
 
-        override suspend fun listConversationMessagesBefore(
-            conversationId: ConversationId, limit: Int, before: String, order: String,
-        ) = page(before.removePrefix("row-").toInt() - 1, limit)
-
+        override suspend fun listConversationMessagePage(
+            request: TimelineRemotePageRequest,
+            progress: TimelinePageProgress?,
+        ) = TimelineRemotePageAdapter.load(request) { limit, before, _, _ ->
+            page(before?.removePrefix("row-")?.toInt()?.minus(1) ?: 300, limit)
+        }
         private fun page(last: Int, limit: Int): List<LettaMessage> {
             val numbers = (last downTo 1).take(limit)
             requests.add(numbers)

@@ -164,7 +164,11 @@ class TimelineDraftLifetimeTest {
         val job = kotlinx.coroutines.Job()
         val scope = kotlinx.coroutines.CoroutineScope(backgroundScope.coroutineContext + job)
         val session = object : TimelineChatSession by FakeTimelineChatSession() {
-            override suspend fun send(text: String, attachments: List<MessageContentPart.Image>) = kotlinx.coroutines.awaitCancellation()
+            override suspend fun sendTracked(
+                send: TimelineSend,
+                receipt: kotlinx.coroutines.CompletableDeferred<Unit>,
+                handedOver: () -> Unit,
+            ) = kotlinx.coroutines.awaitCancellation()
         }
         val port = TimelineChatSessionPort(session, target, scope, TimelineChatSessionOptions(memory = memory))
         port.actions.updateComposerText("accepted")
