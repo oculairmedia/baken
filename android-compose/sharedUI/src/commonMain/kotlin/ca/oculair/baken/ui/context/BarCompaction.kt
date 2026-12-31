@@ -44,6 +44,9 @@ internal class BarCompaction(
     private val save: (Boolean?) -> Unit = {},
 ) {
     var dismissed by mutableStateOf(initial)
+    /** Completed requests no longer need warning treatment. */
+    val succeeded: Boolean get() = outcome is CompactionOutcome.Compacted || outcome is CompactionOutcome.AlreadyCompact
+
     var waiting by mutableStateOf(false)
         private set
     var running by mutableStateOf(false)

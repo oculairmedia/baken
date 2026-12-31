@@ -53,14 +53,15 @@ class VoiceNamePickersSnapshotTest {
     @Test
     fun phoneSelectionAndNetworkDisclosure() {
         for (dark in listOf(true, false)) {
-            phonePage(server = false, online = false, platform = false, dark = dark)
-            for (width in listOf(360, 1200)) phonePage(true, true, false, dark, width)
+            phonePage(server = false, platform = false, dark = dark)
+            for (width in listOf(360, 1200)) phonePage(true, false, dark, width)
         }
-        phonePage(server = true, online = false, platform = true)
+        phonePage(server = true, platform = true)
     }
 
-    private fun phonePage(server: Boolean, online: Boolean, platform: Boolean, dark: Boolean = false, width: Int = 360) =
+    private fun phonePage(server: Boolean, platform: Boolean, dark: Boolean = false, width: Int = 360) =
         runDesktopComposeUiTest(width = width, height = 2200) {
+        val online = server && !platform
         val store = VoiceSetupStore(InMemorySecureSettingsStore(), null)
         if (server) store.save(VoiceSetupDraft("https://speech.example.invalid", consent = true))
         val ear = if (platform) LocalSpeechAvailability.PLATFORM_SERVICE else LocalSpeechAvailability.ON_DEVICE
