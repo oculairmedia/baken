@@ -69,7 +69,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
     override val capacity: DeviceCapacity
         get() = DeviceCapacity(totalRam, context.filesDir.usableSpace, entries.associate { it.modelId to it.estimatedPeakMemoryInBytes })
 
-    override fun metered(): Boolean = context.wifiNetwork() == null
+    override fun metered(): Boolean = ModelNetwork.route(context) == null
 
     override suspend fun awaitWifi() = context.awaitModelWifi()
 
@@ -93,7 +93,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
     override suspend fun download(entry: EmbeddedModelCatalogEntry) = transfer(entry, null)
 
     override suspend fun downloadOnWifi(entry: EmbeddedModelCatalogEntry) {
-        val network = checkNotNull(context.wifiNetwork()) { "wifi_lost" }
+        val network = checkNotNull(ModelNetwork.route(context)) { "wifi_lost" }
         transfer(entry, network)
     }
 
@@ -130,7 +130,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
             throw e
         } catch (e: Exception) {
             temp.delete()
-            val lost = network != null && network != context.wifiNetwork()
+            val lost = network != null && network != ModelNetwork.route(context)
             val reason = if (lost) "wifi_lost" else sanitizeEmbeddedModelDownloadFailure(e.message)
             state.value = EmbeddedModelDownloadState.Failed(reason)
         } finally {
@@ -171,7 +171,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
             connection.inputStream.use { input ->
                 copyModelFile(input, target) { downloaded ->
                     if (state.value == EmbeddedModelDownloadState.Cancelled) throw CancellationException()
-                    if (network != null) check(network == context.wifiNetwork()) { "wifi_lost" }
+                    if (network != null) check(network == ModelNetwork.route(context)) { "wifi_lost" }
                     publishProgress(state, downloaded, totalBytes)
                 }
             }
@@ -217,25 +217,19 @@ class AssetEmbeddedModelRepository @Inject constructor(
 
 private const val MODEL_DIRECTORY = "embedded-lettacode/models"
 
-private fun Context.wifiNetwork(): android.net.Network? {
-    val manager = getSystemService(ConnectivityManager::class.java) ?: return null
-    return manager.activeNetwork?.takeIf {
-        val caps = manager.getNetworkCapabilities(it)
-        caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true &&
-            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-    }
-}
-
 private suspend fun Context.awaitModelWifi() {
     val manager = getSystemService(ConnectivityManager::class.java) ?: kotlinx.coroutines.awaitCancellation()
     callbackFlow<Unit> {
-        val callback = object : ConnectivityManager.NetworkCallback() {
-            override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
-                if (wifiNetwork() != null) trySend(Unit)
-            }
+        val check = { if (ModelNetwork.route(this@awaitModelWifi) != null) trySend(Unit); Unit }
+        val active = ModelNetwork(check)
+        val underlying = ModelNetwork(check)
+        manager.registerDefaultNetworkCallback(active)
+        try {
+            manager.registerNetworkCallback(android.net.NetworkRequest.Builder().build(), underlying)
+            check()
+            awaitClose { manager.unregisterNetworkCallback(underlying) }
+        } finally {
+            manager.unregisterNetworkCallback(active)
         }
-        manager.registerDefaultNetworkCallback(callback)
-        if (wifiNetwork() != null) trySend(Unit)
-        awaitClose { manager.unregisterNetworkCallback(callback) }
     }.first()
 }

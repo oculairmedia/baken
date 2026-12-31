@@ -30,6 +30,36 @@ import org.robolectric.annotation.Config
 @Tag("unit")
 class EmbeddedModelRepositoryStateTest {
     @Test
+    fun costUsesVpnUnderlayAndNotTransport() {
+        assertTrue(ModelNetwork.accepts(true, true, listOf(true)))
+        assertTrue(ModelNetwork.accepts(true, false, listOf(true)))
+        assertTrue(!ModelNetwork.accepts(true, false, listOf(false)))
+        assertTrue(!ModelNetwork.accepts(true, true, listOf(false)))
+        assertTrue(ModelNetwork.accepts(false, true, emptyList())) // Ethernet or Wi-Fi
+        assertTrue(!ModelNetwork.accepts(false, false, emptyList())) // metered hotspot
+    }
+
+    @Test
+    fun oddReadsStillRecheckCostOnTheSameRoute() = runTest {
+        val file = File.createTempFile("model", ".tmp")
+        val input = object : java.io.ByteArrayInputStream(ByteArray(2_000_000)) {
+            override fun read(bytes: ByteArray, offset: Int, length: Int) = super.read(bytes, offset, minOf(length, 3001))
+        }
+        val checks = mutableListOf<Long>()
+        try {
+            ca.oculair.baken.data.pairing.journey.device.copyModelFile(input, file) { count ->
+                checks += count
+                check(ModelNetwork.accepts(false, count == 0L, emptyList()))
+            }
+            error("completed on mobile data")
+        } catch (failure: IllegalStateException) {
+            assertTrue(checks.last() in 1_048_577L..1_051_577L)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
     fun removeOnlyAbandonedTransfers() {
         val folder = java.nio.file.Files.createTempDirectory("model").toFile()
         try {
