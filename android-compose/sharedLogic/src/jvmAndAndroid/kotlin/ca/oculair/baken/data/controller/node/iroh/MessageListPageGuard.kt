@@ -101,7 +101,7 @@ object MessageListPageGuard {
             else -> JsonArray(rows)
         }
         val inAnchorOrder = if (anchorAtFront) original else original.reversed()
-        val lengths = IntArray(inAnchorOrder.size) { index -> byteLen(inAnchorOrder[index]) }
+        val lengths = IntArray(inAnchorOrder.size) { index -> byteLen(inAnchorOrder[index]) + inAnchorOrder[index].imagePayloadBytes() }
         val rows = inAnchorOrder.mapIndexed { index, row ->
             if (lengths[index] <= rowBudget) row else stripInlineImages(row).also { lengths[index] = byteLen(it) }
         }.toMutableList()

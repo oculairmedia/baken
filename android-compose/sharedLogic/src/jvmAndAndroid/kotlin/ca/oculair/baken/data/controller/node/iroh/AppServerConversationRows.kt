@@ -72,7 +72,9 @@ internal class AppServerConversationRows(
                     AppServerCommand.ConversationMessagesList(
                         requestId = NativeAdmin.requestId(),
                         conversationId = conversationId,
-                        query = NativeAdmin.queryOf("limit" to size.toString(), "order" to "desc", "before" to before),
+                        query = NativeAdmin.queryOf(
+                            "limit" to size.toString(), "order" to "desc", "before" to before, IMAGE_LIMIT_QUERY,
+                        ),
                     ),
                 )
             } ?: return null

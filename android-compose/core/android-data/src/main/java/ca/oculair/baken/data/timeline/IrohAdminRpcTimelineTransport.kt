@@ -133,7 +133,7 @@ class IrohAdminRpcTimelineTransport(
         val path = "/v1/conversations/${request.scope.conversationId}/messages?${params.joinToString("&")}"
         val response = channelTransport.adminRpc(method = "message.list", path = path, body = null)
         if (!response.success) {
-            throw TimelineRemotePageException.Transport("Iroh message.list page failed")
+            throw TimelineRemotePageException.Transport("Older messages are taking too long to load.")
         }
         val result = response.result ?: return classifyPage(
             request,

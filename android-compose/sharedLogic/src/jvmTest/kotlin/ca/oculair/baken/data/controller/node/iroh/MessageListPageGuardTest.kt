@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.transport.appserver.AppServerCommand
+import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
@@ -67,23 +69,25 @@ class MessageListPageGuardTest {
         val page = JsonArray(listOf(imageCall(), imageReturn(2_000_000)))
         val client = object : ca.oculair.baken.data.transport.appserver.AppServerClient {
             override val events = kotlinx.coroutines.flow.emptyFlow<ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame>()
-            override suspend fun runtimeStart(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.RuntimeStart) = error("unused")
-            override suspend fun input(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.Input) = error("unused")
-            override suspend fun sync(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.Sync) = error("unused")
-            override suspend fun abort(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.AbortMessage) = error("unused")
-            override suspend fun adminRpc(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.AdminRpc) = error("unused")
-            override suspend fun sendExternalToolResponse(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.ExternalToolCallResponse) = error("unused")
-            override suspend fun conversationMessagesList(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.ConversationMessagesList): ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.ConversationMessagesListResponse {
+            override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart) = error("unused")
+            override suspend fun input(command: AppServerCommand.Input) = error("unused")
+            override suspend fun sync(command: AppServerCommand.Sync) = error("unused")
+            override suspend fun abort(command: AppServerCommand.AbortMessage) = error("unused")
+            override suspend fun adminRpc(command: AppServerCommand.AdminRpc) = error("unused")
+            override suspend fun sendExternalToolResponse(command: AppServerCommand.ExternalToolCallResponse) = error("unused")
+            override suspend fun conversationMessagesList(
+                command: AppServerCommand.ConversationMessagesList,
+            ): AppServerInboundFrame.ConversationMessagesListResponse {
                 val owners = mapOf("image-conversation" to "image-agent")
                 val loadedAgents = setOf("image-agent")
                 if (owners[command.conversationId] !in loadedAgents) {
-                    return ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.ConversationMessagesListResponse(
+                    return AppServerInboundFrame.ConversationMessagesListResponse(
                         command.requestId, false, JsonArray(emptyList()), "Conversation or loaded agent not found",
                     )
                 }
                 assertEquals("50", command.query?.get("limit")?.jsonPrimitive?.content)
-                assertTrue(command.query?.keys.orEmpty().all { it == "limit" }, "fixture is a first page in default order")
-                return ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.ConversationMessagesListResponse(
+                assertEquals(setOf("limit", IMAGE_LIMIT_QUERY.first), command.query?.keys, "fixture is a first page in default order")
+                return AppServerInboundFrame.ConversationMessagesListResponse(
                     command.requestId, true, page,
                 )
             }
@@ -209,7 +213,8 @@ class MessageListPageGuardTest {
 
         // The result must be a wrapped object with has_more + a cursor, under the cap.
         val obj = bounded as JsonObject
-        assertTrue(byteLen(obj) <= MessageListPageGuard.MAX_PAGE_BYTES, "bounded page must be under the frame budget (no response_too_large)")
+        assertTrue(byteLen(obj) <= MessageListPageGuard.MAX_PAGE_BYTES,
+            "bounded page must be under the frame budget (no response_too_large)")
         assertEquals(true, obj["has_more"]?.jsonPrimitive?.contentOrNull?.toBoolean())
         val kept = (obj["messages"] as JsonArray)
         assertTrue(kept.isNotEmpty() && kept.size < 500, "must trim to a bounded newest window")
@@ -246,14 +251,14 @@ class MessageListPageGuardTest {
         }
         val client = object : ca.oculair.baken.data.transport.appserver.AppServerClient {
             override val events = kotlinx.coroutines.flow.emptyFlow<ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame>()
-            override suspend fun runtimeStart(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.RuntimeStart) = error("unused")
-            override suspend fun input(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.Input) = error("unused")
-            override suspend fun sync(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.Sync) = error("unused")
-            override suspend fun abort(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.AbortMessage) = error("unused")
-            override suspend fun adminRpc(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.AdminRpc) = error("unused")
-            override suspend fun sendExternalToolResponse(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.ExternalToolCallResponse) = error("unused")
-            override suspend fun conversationMessagesList(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.ConversationMessagesList) =
-                ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.ConversationMessagesListResponse(
+            override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart) = error("unused")
+            override suspend fun input(command: AppServerCommand.Input) = error("unused")
+            override suspend fun sync(command: AppServerCommand.Sync) = error("unused")
+            override suspend fun abort(command: AppServerCommand.AbortMessage) = error("unused")
+            override suspend fun adminRpc(command: AppServerCommand.AdminRpc) = error("unused")
+            override suspend fun sendExternalToolResponse(command: AppServerCommand.ExternalToolCallResponse) = error("unused")
+            override suspend fun conversationMessagesList(command: AppServerCommand.ConversationMessagesList) =
+                AppServerInboundFrame.ConversationMessagesListResponse(
                     command.requestId,
                     true,
                     page,

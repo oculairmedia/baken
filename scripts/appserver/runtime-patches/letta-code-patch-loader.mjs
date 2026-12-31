@@ -4619,6 +4619,30 @@ function isRetryableLocalProviderError(error65) {
 ], "invalid provider keys may be retried");
 
 // Preserve the original doubling windows, including the discarded partial first row.
+function __lcpListImages(messages, query) {
+  const limit = Number(query?.lcp_inline_image_limit ?? -1);
+  if (!Number.isSafeInteger(limit) || limit < 0) return messages;
+  return messages.map(message => {
+    function part(value, index) {
+      const source = value?.source ?? value;
+      if (value?.type !== 'image' || typeof source.data !== 'string' || source.data.length <= limit) return value;
+      const {data, ...metadata} = source;
+      const pointer = {message_id: message.id, part_index: index, bytes: Buffer.byteLength(data, 'base64')};
+      return {...(value.source ? {...value, source: metadata} : metadata), lcp_image: pointer};
+    }
+    const row = {...message};
+    for (const key of ['content', 'tool_return', 'tool_returns']) {
+      if (Array.isArray(row[key])) row[key] = row[key].map(part);
+    }
+    return row;
+  });
+}
+
+const listImagePointers = exactOncePatch('lcp-list-image-pointers', [{
+  token: 'messages: page.messages,',
+  replacement: `messages: (${__lcpListImages.toString()})(page.messages, parsed.query),`,
+}], 'Image-heavy history pages may exceed the socket limit.');
+
 const messagePaging = exactOncePatch("lcp-message-paging", [{
   token: "function readJsonlFileSuffix(path33, maxBytes) {",
   replacement: `const __lcpPaging = Symbol("local paging");
@@ -4945,6 +4969,7 @@ function __lcpStockContextCount(path33, messageFormat, inContextMessageIds) {`,
 // Patch order is significant: each step receives the previous step's output. Each key is the
 // step's patch id, the name its applied units are reported under in the boot summary digest.
 const PATCH_STEPS = {
+  listImagePointers,
   messagePaging,
   unreadTranscriptCheckpoint,
   missingTranscriptCursor,

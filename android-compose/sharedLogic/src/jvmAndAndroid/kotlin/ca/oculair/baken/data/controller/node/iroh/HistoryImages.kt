@@ -1,0 +1,98 @@
+package ca.oculair.baken.data.controller.node.iroh
+
+import ca.oculair.baken.util.Telemetry
+import kotlinx.coroutines.CancellationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+internal val IMAGE_LIMIT_QUERY = "lcp_inline_image_limit" to "16384"
+private val imageFields = setOf("content", "tool_return", "tool_returns")
+
+private fun JsonElement.isPointer() = this is JsonObject && containsKey("lcp_image")
+
+internal fun JsonElement.hasImagePointer(): Boolean = this is JsonObject && imageFields.any { field ->
+    (this[field] as? JsonArray)?.any { it.isPointer() } == true
+}
+
+private fun JsonElement.pointer() = (this as? JsonObject)?.get("lcp_image") as? JsonObject
+
+private fun JsonObject.payloadLength(): Int = get("bytes")?.longOrNull()?.toInt() ?: 0
+
+internal fun JsonElement.imagePayloadBytes(): Int {
+    if (this !is JsonObject) return 0
+    return imageFields.sumOf { field ->
+        (this[field] as? JsonArray).orEmpty().sumOf { part ->
+            val bytes = part.pointer()?.payloadLength() ?: 0
+            (bytes + 2) / 3 * 4
+        }
+    }
+}
+
+/** Puts the pictures back into [page]: from [local] rows by id, read once for all of them, else by [fetch] of the row in [source]. */
+internal suspend fun restoreHistoryImages(
+    page: JsonElement,
+    source: JsonArray,
+    local: (Set<String>) -> Map<String, JsonObject>,
+    fetch: suspend (Int) -> JsonObject?,
+): JsonElement {
+    val rows = page as? JsonArray ?: (page as? JsonObject)?.get("messages") as? JsonArray ?: return page
+    if (rows.none { it.hasImagePointer() }) return page
+    val ids = rows.filter { it.hasImagePointer() }.mapNotNull { (it as JsonObject)["id"]?.stringOrNull() }.toSet()
+    val pictures = local(ids)
+    val restored = JsonArray(rows.map { row ->
+        if (row !is JsonObject || !row.hasImagePointer()) return@map row
+        val index = source.indexOfFirst { (it as? JsonObject)?.get("id") == row["id"] }
+        row.restoreParts(pictures[row["id"]?.stringOrNull()] ?: rowOrNull { fetch(index) })
+    })
+    return if (page is JsonObject) JsonObject(page + ("messages" to restored)) else restored
+}
+
+private suspend fun rowOrNull(fetch: suspend () -> JsonObject?): JsonObject? = try {
+    fetch()
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    null
+}
+
+private fun JsonObject.matchesPointer(row: JsonObject, index: Int) =
+    get("message_id") == row["id"] && get("part_index")?.longOrNull() == index.toLong()
+
+private fun JsonObject.restoreParts(full: JsonObject?): JsonObject = JsonObject(mapValues { (field, body) ->
+    if (field !in imageFields || body !is JsonArray) return@mapValues body
+    val candidates = full?.takeIf { it["id"] == get("id") }?.get(field) as? JsonArray
+    JsonArray(body.mapIndexed { index, part ->
+        if (!part.isPointer()) return@mapIndexed part
+        val candidate = candidates?.getOrNull(index) as? JsonObject
+        val pointer = part.pointer()
+        if (pointer == null || !pointer.matchesPointer(this, index)) return@mapIndexed unavailableImage()
+        candidate?.takeIf { it.matchesImage(pointer.payloadLength()) } ?: unavailableImage()
+    })
+})
+
+private fun JsonObject.matchesImage(bytes: Int): Boolean {
+    val data = ((get("source") as? JsonObject ?: this)["data"])?.stringOrNull() ?: return false
+    return get("type")?.stringOrNull() == "image" && data.trimEnd('=').length * 3 / 4 == bytes
+}
+
+private fun unavailableImage(): JsonObject {
+    Telemetry.event("History", "image.unavailable")
+    return buildJsonObject {
+        put("type", "image")
+        put("unavailable_reason", "too_large")
+    }
+}
+
+// Only native read errors arise after the handler has confirmed conversation access.
+internal fun authorizedPageFailure(invocation: AdminRpcInvocation, response: String): Boolean {
+    if (invocation.method != "message.list") return false
+    val error = Json.parseToJsonElement(response).jsonObject["error"]?.jsonPrimitive?.content.orEmpty()
+    return error.startsWith("capability_unavailable: message.list App Server v2 ") ||
+        error.startsWith("app_server_error: message.list native command ")
+}
