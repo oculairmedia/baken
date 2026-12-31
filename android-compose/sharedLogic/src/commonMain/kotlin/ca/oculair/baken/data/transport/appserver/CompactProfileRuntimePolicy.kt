@@ -22,23 +22,26 @@ internal class CompactProfileRuntimePolicy {
     private val profiles = mutableMapOf<AgentId, Boolean>()
 
     /** Records whether [agent] (an agent record from the server) is compact; a record without tags says nothing. */
-    fun learn(agent: JsonObject?) {
+    fun learn(agent: JsonObject?, unknownOnly: Boolean = false) {
         val id = (agent?.get("id") as? JsonPrimitive)?.contentOrNull ?: return
         val tags = (agent["tags"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } ?: return
         val compact = CompactAgentProfile.isCompact(tags)
         val agentId = AgentId(id)
-        synchronized(lock) { profiles[agentId] = compact }
+        synchronized(lock) {
+            if (!unknownOnly || agentId !in profiles) profiles[agentId] = compact
+        }
     }
 
     fun isCompact(agentId: AgentId?): Boolean = agentId != null && synchronized(lock) { profiles[agentId] == true }
 
     /** A fresh local connection may not have seen the creating or recovering client’s records. */
-    suspend fun prepareLocal(command: AppServerCommand.RuntimeStart, client: AppServerClient) {
+    suspend fun prepareLocal(command: AppServerCommand.RuntimeStart, retrieve: suspend (AppServerCommand.AgentRetrieve) -> AppServerInboundFrame.AgentRetrieveResponse) {
         val id = command.agentId ?: return
         if (synchronized(lock) { AgentId(id) in profiles }) return
         try {
             kotlinx.coroutines.withTimeoutOrNull(5_000L) {
-                client.agentRetrieve(AppServerCommand.AgentRetrieve("${command.requestId}-profile", id))
+                val response = retrieve(AppServerCommand.AgentRetrieve("${command.requestId}-profile", id))
+                learn(response.agent, unknownOnly = true)
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled

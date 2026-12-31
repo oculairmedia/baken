@@ -394,7 +394,7 @@ class DefaultAppServerClient(
     override suspend fun runtimeStart(
         command: AppServerCommand.RuntimeStart,
     ): AppServerInboundFrame.RuntimeStartResponse {
-        if (vouchesForRuntimeScope) compactProfile.prepareLocal(command, this)
+        if (vouchesForRuntimeScope) compactProfile.prepareLocal(command, ::retrieveRecord)
         val sent = compactProfile.runtimeStart(command)
         val response = sendRuntimeStart(sent)
         // A compact agent first seen in this response: its run must drop the skills catalog too. Best
@@ -499,8 +499,10 @@ class DefaultAppServerClient(
             .also { response -> response.agents?.forEach { compactProfile.learn(it as? JsonObject) } }
 
     override suspend fun agentRetrieve(command: AppServerCommand.AgentRetrieve): AppServerInboundFrame.AgentRetrieveResponse =
+        retrieveRecord(command).also { compactProfile.learn(it.agent) }
+
+    private suspend fun retrieveRecord(command: AppServerCommand.AgentRetrieve): AppServerInboundFrame.AgentRetrieveResponse =
         registry.request(command.requestId, { it as? AppServerInboundFrame.AgentRetrieveResponse }) { transport.sendControl(command) }
-            .also { compactProfile.learn(it.agent) }
 
     override suspend fun agentCreate(command: AppServerCommand.AgentCreate): AppServerInboundFrame.AgentCreateResponse =
         registry.request(command.requestId, { it as? AppServerInboundFrame.AgentCreateResponse }) { transport.sendControl(command) }
