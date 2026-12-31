@@ -23,6 +23,98 @@ import kotlinx.serialization.json.put
 
 class ImagePreviewsTest {
     @Test
+    fun boundedHistoryOriginals() {
+        val bytes = png(1, 350).copyOf(3_500_000)
+        val ids = (1..64).map(Int::toString)
+        val rows = JsonArray(ids.map { id ->
+            Json.parseToJsonElement(
+                """{"id":"$id","content":[{"type":"image","lcp_image":{"message_id":"$id","part_index":0,"bytes":${bytes.size}}}]}""",
+            )
+        })
+        fun request(): Int = kotlinx.coroutines.runBlocking {
+            val refs = mutableListOf<java.lang.ref.WeakReference<String>>()
+            var peak = 0
+            val previews = restoreHistoryImages(rows, rows, { keys, project, full ->
+                keys.asSequence().takeWhile { !full() }.associateWith { id ->
+                    val data = Base64.getEncoder().encodeToString(bytes)
+                    refs.add(java.lang.ref.WeakReference(data))
+                    System.gc()
+                    peak = maxOf(peak, refs.count { it.get() != null })
+                    project(buildJsonObject {
+                        put("id", id)
+                        put("content", JsonArray(listOf(buildJsonObject {
+                            put("type", "image")
+                            put("data", data)
+                        })))
+                    })
+                }
+            }) { error("unexpected fetch") } as JsonArray
+            assertEquals(ids, previews.map { it.jsonObject.getValue("id").jsonPrimitive.content })
+            assertTrue("original_image" in previews.first().toString())
+            peak
+        }
+        val peaks = listOf(1, 3).map { n ->
+            val pools = java.lang.management.ManagementFactory.getMemoryPoolMXBeans().filter {
+                it.type == java.lang.management.MemoryType.HEAP
+            }
+            System.gc()
+            pools.forEach { it.resetPeakUsage() }
+            val jobs = List(n) { java.util.concurrent.CompletableFuture.supplyAsync { request() } }
+            val peak = jobs.maxOf { it.join() }
+            println("requests=$n originals=$peak heap=${pools.sumOf { it.peakUsage.used }}")
+            peak
+        }
+        assertTrue(peaks.all { it <= 4 }, peaks.toString())
+    }
+
+    @Test
+    fun rendersTwoDistinctPicturesConcurrentlyButNeverThree() {
+        val dir = Files.createTempDirectory("renders").toFile()
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+        val entered = java.util.concurrent.CountDownLatch(2)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        try {
+            val cache = PreviewCache(dir) { _, _ ->
+                calls.incrementAndGet()
+                entered.countDown()
+                release.await()
+                Preview(1, 1, byteArrayOf(1))
+            }
+            val jobs = listOf(1, 1, 2, 3).map { id -> pool.submit { cache.get(byteArrayOf(id.toByte()), 800) } }
+            assertTrue(entered.await(3, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals(2, calls.get())
+            release.countDown()
+            jobs.forEach { it.get(3, java.util.concurrent.TimeUnit.SECONDS) }
+            assertEquals(3, calls.get())
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun packingMeasuresJpegsInsteadOfPointerBytes() = runTest {
+        val bytes = png(1, 350)
+        val data = Base64.getEncoder().encodeToString(bytes)
+        val ids = listOf("a", "b")
+        val rows = JsonArray(ids.map { id ->
+            Json.parseToJsonElement(
+                """{"id":"$id","content":[{"type":"image","lcp_image":{"message_id":"$id","part_index":0,"bytes":${bytes.size}}}]}""",
+            )
+        })
+        val originals = ids.associateWith { id ->
+            Json.parseToJsonElement("""{"id":"$id","content":[{"type":"image","data":"$data"}]}""").jsonObject
+        }
+        val previews = restoreHistoryImages(rows, rows, { _, project, _ ->
+            originals.mapValues { project(it.value) }
+        }) { error("unexpected fetch") }
+        assertTrue(previews.toString().length < 1_500_000)
+        assertTrue((previews as JsonArray).all { "original_image" in it.toString() })
+    }
+
+    @Test
     fun nativeToolResultUsesTranscriptIdAndOriginalPartOrder() {
         val dir = Files.createTempDirectory("native-tool").toFile()
         try {
@@ -51,7 +143,7 @@ class ImagePreviewsTest {
             )
         })
         val calls = mutableListOf<Int>()
-        val result = restoreHistoryImages(rows, rows, { emptyMap() }) {
+        val result = restoreHistoryImages(rows, rows, { _, _, _ -> emptyMap() }) {
             calls += it
             delay(5.seconds)
             null
@@ -62,10 +154,10 @@ class ImagePreviewsTest {
         assertTrue(result.all { "too_large" in it.toString() && "keep" in it.toString() })
     }
 
-    private fun png(seed: Int): ByteArray {
+    private fun png(seed: Int, start: Int = 100): ByteArray {
         val image = BufferedImage(1800, 650, BufferedImage.TYPE_INT_ARGB)
         val random = java.util.Random(seed.toLong())
-        for (y in 100 until 650) {
+        for (y in start until 650) {
             for (x in 0 until 1800) image.setRGB(x, y, random.nextInt() or -16777216)
         }
         return ByteArrayOutputStream().also { ImageIO.write(image, "png", it) }.toByteArray()

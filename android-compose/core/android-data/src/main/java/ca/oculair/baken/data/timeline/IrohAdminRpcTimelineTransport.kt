@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.timeline
 
+import ca.oculair.baken.data.media.OriginalImage
+import ca.oculair.baken.data.media.UiMediaAttachment
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.model.MessageId
 import ca.oculair.baken.data.model.ConversationId
@@ -121,6 +123,13 @@ class IrohAdminRpcTimelineTransport(
         request: TimelineRemotePageRequest,
         progress: TimelinePageProgress?,
     ): TimelineRemotePageResult {
+        return request.retrySmallerPages { readWindow(it, progress) }
+    }
+
+    private suspend fun readWindow(
+        request: TimelineRemotePageRequest,
+        progress: TimelinePageProgress?,
+    ): TimelineRemotePageResult {
         val params = buildList {
             add("limit=${request.budget.maxMetadataRows}")
             when (val continuation = request.continuation) {
@@ -188,6 +197,15 @@ class IrohAdminRpcTimelineTransport(
      * letta-mobile-fe51r: on-demand full-body fetch for a tool-return message
      * that `message.list` projected down to a preview (pointer diet).
      */
+    override suspend fun originalImage(conversation: String, ref: OriginalImage): UiMediaAttachment? {
+        val path = "/v1/conversations/${conversation.encodeURLParameter()}/messages/" +
+            "${ref.messageId.encodeURLParameter()}?part_index=${ref.partIndex}"
+        val response = channelTransport.adminRpc("message.get", path, null)
+        if (!response.success) return null
+        val result = response.result as? JsonObject ?: return null
+        return ca.oculair.baken.data.model.originalAttachment(result, ref)
+    }
+
     override suspend fun getToolReturn(
         conversationId: ConversationId,
         messageId: MessageId,

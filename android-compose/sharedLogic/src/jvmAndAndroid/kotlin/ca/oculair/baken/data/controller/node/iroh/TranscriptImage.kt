@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.preview.ImageProjection
+
 import ca.oculair.baken.data.model.ConversationId
 import java.io.File
 import java.io.RandomAccessFile
@@ -14,6 +16,7 @@ internal fun LocalBackendMessageReader.findImageRows(
     conversation: ConversationId,
     ids: Set<String>,
     countBytes: (Int) -> Unit,
+    output: ImageProjection,
 ): Map<String, JsonObject> = runCatching {
     val (internalId, agent) = resolveConversation(conversation.value, null) ?: return emptyMap()
     val key = support.b64UrlEncode(support.conversationKey(internalId, agent))
@@ -23,9 +26,9 @@ internal fun LocalBackendMessageReader.findImageRows(
         for (line in input.matchingLines(ids, countBytes)) {
             projectedImage(line, ids)?.let { row ->
                 val id = checkNotNull(row["id"]?.stringOrNull())
-                found.putIfAbsent(id, row)
+                if (id !in found) found[id] = output.project(row)
             }
-            if (found.size == ids.size) break
+            if (output.full() || found.size == ids.size) break
         }
     }
     found

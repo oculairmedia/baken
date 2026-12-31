@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.timeline
 
+import ca.oculair.baken.data.media.OriginalImage
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.MessageId
 import ca.oculair.baken.data.model.AgentId
@@ -36,12 +37,16 @@ class GenerationTimelineTransport(
         owned { delegate.listConversationMessagePage(request, progress) }
     override suspend fun listAgentMessages(agentId: AgentId, limit: Int?, order: String?, conversationId: ConversationId?) =
         owned { delegate.listAgentMessages(agentId, limit, order, conversationId) }
+    override suspend fun originalImage(conversation: String, ref: OriginalImage) =
+        owned { delegate.originalImage(conversation, ref) }
+
     override suspend fun getToolReturn(conversationId: ConversationId, messageId: MessageId) =
         owned { delegate.getToolReturn(conversationId, messageId) }
 
     // Iroh sends and live frames belong to ChatSendCoordinator. Do not return a flow which
     // could outlive this RPC generation and silently bypass retirement.
-    override suspend fun sendConversationMessage(conversationId: ConversationId, request: MessageCreateRequest): kotlinx.coroutines.flow.Flow<ca.oculair.baken.data.model.LettaMessage> =
+    override suspend fun sendConversationMessage(conversationId: ConversationId, request: MessageCreateRequest):
+        kotlinx.coroutines.flow.Flow<ca.oculair.baken.data.model.LettaMessage> =
         error("Use the captured external send owner")
     override suspend fun streamConversation(conversationId: ConversationId): kotlinx.coroutines.flow.Flow<TimelineStreamFrame> =
         error("Use the captured external frame owner")

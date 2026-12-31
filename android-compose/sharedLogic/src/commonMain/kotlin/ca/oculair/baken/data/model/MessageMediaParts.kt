@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.model
 
+import ca.oculair.baken.data.media.OriginalImage
 import ca.oculair.baken.data.attachment.ImageUnavailableReason
 import ca.oculair.baken.data.media.MediaKind
 import kotlinx.serialization.json.JsonObject
@@ -11,7 +12,7 @@ import kotlinx.serialization.json.JsonObject
  */
 internal fun parseMediaPart(obj: JsonObject): MessageContentPart.Image? = when (val type = obj.fieldContent("type")) {
     // Letta's native shape: { type:"image", source:{ type:"base64", media_type, data } | { type:"url", url } }
-    "image" -> parseLettaImagePart(obj)
+    "image" -> parseLettaImagePart(obj).copy(original = (obj["original_image"] as? JsonObject)?.originalAddress())
     // Legacy / OpenAI-style shape kept for backward compatibility with
     // anything previously persisted or echoed by older server builds.
     "image_url" -> (obj["image_url"] as? JsonObject)?.fieldContent("url")?.let { parseImageDataUrl(it) }
@@ -167,3 +168,16 @@ private fun parseEmbeddedResourceBlob(resource: JsonObject): MessageContentPart.
  */
 private fun typeKeepingKind(mimeType: String?, kind: MediaKind): String =
     mimeType?.takeUnless { MediaKind.isUninformative(it) } ?: kind.unknownMimeType
+
+private fun JsonObject.originalAddress(): OriginalImage? {
+    val id = fieldContent("message_id")?.takeIf { it.isNotBlank() && it != "." && it != ".." } ?: return null
+    val index = fieldContent("part_index")?.toIntOrNull()?.takeIf { it >= 0 } ?: return null
+    val bytes = fieldContent("bytes")?.toLongOrNull()?.takeIf { it > 0 } ?: return null
+    return OriginalImage(id, index, bytes)
+}
+
+fun originalAttachment(part: JsonObject, ref: OriginalImage): ca.oculair.baken.data.media.UiMediaAttachment? {
+    val image = parseMediaPart(part) ?: return null
+    val length = image.base64.trimEnd('=').length.toLong() * 3 / 4
+    return image.takeIf { length == ref.bytes && it.original == null }?.toUiMediaAttachment()
+}

@@ -528,8 +528,19 @@ object ConversationAdminHandlers {
             val response = fetchMessagePage(nativeClient, params, conversation)
             val projected = withLocalImages(MessageListWireProjection.projectMessageList(response, convId), localStore, conversation)
             // The App Server reads only "asc" as ascending; no order (or any other) is newest first.
-            val bounded = MessageListPageGuard.boundPage(
-                timedPhase(AdminRpcPhase.Identity) { MessageListIdentity.enrich(turnIdentity, convId, projected) },
+            val identified = timedPhase(AdminRpcPhase.Identity) { MessageListIdentity.enrich(turnIdentity, convId, projected) }
+            val restored = restoreHistoryImages(identified, response, { ids, project, full ->
+                localStore?.imageRows(conversation, ids, project, full).orEmpty()
+            }) { index ->
+                val direction = param(params, AdminParamKey("order"))
+                val edge = if (direction == ASCENDING_ORDER) "after" else "before"
+                val anchor = if (index == 0) param(params, AdminParamKey(edge)) else messageIdOf(response[index - 1])
+                val request = nativeMessageList(conversation, "limit" to "1", "order" to direction, edge to anchor)
+                nativeClient?.conversationMessagesList(request)?.messages?.singleOrNull() as? JsonObject
+            }
+            MessageListPageGuard.boundPage(
+                restored,
+                maxPageBytes = if (context.supportsFrameParts) PREVIEW_PAGE_BYTES else MessageListPageGuard.MAX_PAGE_BYTES,
                 ascending = param(params, AdminParamKey("order")) == ASCENDING_ORDER,
                 maxResponseBytes = if (context.supportsFrameParts) {
                     ca.oculair.baken.data.transport.iroh.IrohFrameCodec.DEFAULT_MAX_REASSEMBLED_BYTES - MessageListPageGuard.MAX_PAGE_BYTES
@@ -537,14 +548,6 @@ object ConversationAdminHandlers {
                     MessageListPageGuard.MAX_PAGE_BYTES
                 },
             )
-            val restored = restoreHistoryImages(bounded, response, { ids -> localStore?.imageRows(conversation, ids).orEmpty() }) { index ->
-                val direction = param(params, AdminParamKey("order"))
-                val edge = if (direction == ASCENDING_ORDER) "after" else "before"
-                val anchor = if (index == 0) param(params, AdminParamKey(edge)) else messageIdOf(response[index - 1])
-                val request = nativeMessageList(conversation, "limit" to "1", "order" to direction, edge to anchor)
-                nativeClient?.conversationMessagesList(request)?.messages?.singleOrNull() as? JsonObject
-            }
-            ImagePreviews.page(restored)
         }
         for ((method, op) in listOf("message.get" to NativeAdminOp.MessageGet, "tool_return.get" to NativeAdminOp.ToolReturnGet)) {
             router.registerScoped(method) { params, context ->

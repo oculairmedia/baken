@@ -9,15 +9,36 @@ internal data class Preview(val width: Int, val height: Int, val jpeg: ByteArray
 
 internal expect fun renderPreview(bytes: ByteArray, edge: Int): Preview?
 
-internal class PreviewCache(private val directory: File, private val budget: Long = 200L * 1024 * 1024) {
-    @Synchronized
+internal class PreviewCache(
+    private val directory: File,
+    private val budget: Long = 200L * 1024 * 1024,
+    private val render: (ByteArray, Int) -> Preview? = ::renderPreview,
+) {
+    private val renders = java.util.concurrent.Semaphore(2)
+    private val locks = mutableMapOf<String, Lock>()
+    private class Lock(var users: Int = 0)
+
     fun get(bytes: ByteArray, edge: Int): Preview? {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
         val name = digest.joinToString("") { "%02x".format(it) }
         val file = File(directory, "$name-$edge-jpeg80-v1.preview")
+        val lock = synchronized(locks) { locks.getOrPut(file.name) { Lock() }.also { it.users++ } }
+        return try {
+            synchronized(lock) { load(file, bytes, edge) }
+        } finally {
+            synchronized(locks) { if (--lock.users == 0) locks.remove(file.name) }
+        }
+    }
+
+    private fun load(file: File, bytes: ByteArray, edge: Int): Preview? {
         val cached = runCatching { read(file) }.getOrNull()
         if (cached != null) return cached
-        val preview = renderPreview(bytes, edge) ?: return null
+        renders.acquire()
+        val preview = try {
+            render(bytes, edge)
+        } finally {
+            renders.release()
+        } ?: return null
         runCatching { write(file, preview) }
         return preview
     }
@@ -35,6 +56,7 @@ internal class PreviewCache(private val directory: File, private val budget: Lon
         return result
     }
 
+    @Synchronized
     private fun write(file: File, preview: Preview) {
         directory.mkdirs()
         val temp = File.createTempFile("jpeg", ".tmp", directory)

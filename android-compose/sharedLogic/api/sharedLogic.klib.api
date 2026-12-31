@@ -7958,6 +7958,7 @@ abstract interface ca.oculair.baken.data.timeline/TimelineTransport { // ca.ocul
     open suspend fun getToolReturn(ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.model/MessageId): ca.oculair.baken.data.model/LettaMessage? // ca.oculair.baken.data.timeline/TimelineTransport.getToolReturn|getToolReturn(ca.oculair.baken.data.model.ConversationId;ca.oculair.baken.data.model.MessageId){}[0]
     open suspend fun listConversationMessagePage(ca.oculair.baken.data.timeline/TimelineRemotePageRequest, ca.oculair.baken.data.timeline/TimelinePageProgress? = ...): ca.oculair.baken.data.timeline/TimelineRemotePageResult // ca.oculair.baken.data.timeline/TimelineTransport.listConversationMessagePage|listConversationMessagePage(ca.oculair.baken.data.timeline.TimelineRemotePageRequest;ca.oculair.baken.data.timeline.TimelinePageProgress?){}[0]
     open suspend fun listConversationMessagesBefore(ca.oculair.baken.data.model/ConversationId, kotlin/Int, kotlin/String, kotlin/String): kotlin.collections/List<ca.oculair.baken.data.model/LettaMessage>? // ca.oculair.baken.data.timeline/TimelineTransport.listConversationMessagesBefore|listConversationMessagesBefore(ca.oculair.baken.data.model.ConversationId;kotlin.Int;kotlin.String;kotlin.String){}[0]
+    open suspend fun originalImage(kotlin/String, ca.oculair.baken.data.media/OriginalImage): ca.oculair.baken.data.media/UiMediaAttachment? // ca.oculair.baken.data.timeline/TimelineTransport.originalImage|originalImage(kotlin.String;ca.oculair.baken.data.media.OriginalImage){}[0]
 }
 
 abstract interface ca.oculair.baken.data.transport.api/CronControlTransport { // ca.oculair.baken.data.transport.api/CronControlTransport|null[0]
@@ -8589,6 +8590,8 @@ abstract interface ca.oculair.baken.ui.chat.session/ChatSessionPort { // ca.ocul
         open fun <get-recompileStatus>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.chat.recompile/RecompileStatus> // ca.oculair.baken.ui.chat.session/ChatSessionPort.recompileStatus.<get-recompileStatus>|<get-recompileStatus>(){}[0]
     open val stop // ca.oculair.baken.ui.chat.session/ChatSessionPort.stop|{}stop[0]
         open fun <get-stop>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.chat.stop/ChatStop>? // ca.oculair.baken.ui.chat.session/ChatSessionPort.stop.<get-stop>|<get-stop>(){}[0]
+
+    open suspend fun originalImage(kotlin/String, ca.oculair.baken.data.media/OriginalImage): ca.oculair.baken.data.media/UiMediaAttachment? // ca.oculair.baken.ui.chat.session/ChatSessionPort.originalImage|originalImage(kotlin.String;ca.oculair.baken.data.media.OriginalImage){}[0]
 }
 
 abstract interface ca.oculair.baken.ui.chat.session/ChatTimelineViewActions { // ca.oculair.baken.ui.chat.session/ChatTimelineViewActions|null[0]
@@ -34671,6 +34674,8 @@ final class ca.oculair.baken.data.chat.routing/SlashCommandSessionPort : ca.ocul
         final fun <get-stop>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.chat.stop/ChatStop>? // ca.oculair.baken.data.chat.routing/SlashCommandSessionPort.stop.<get-stop>|<get-stop>(){}[0]
     final val uiState // ca.oculair.baken.data.chat.routing/SlashCommandSessionPort.uiState|{}uiState[0]
         final fun <get-uiState>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.ui.chat.render/ChatUiState> // ca.oculair.baken.data.chat.routing/SlashCommandSessionPort.uiState.<get-uiState>|<get-uiState>(){}[0]
+
+    final suspend fun originalImage(kotlin/String, ca.oculair.baken.data.media/OriginalImage): ca.oculair.baken.data.media/UiMediaAttachment? // ca.oculair.baken.data.chat.routing/SlashCommandSessionPort.originalImage|originalImage(kotlin.String;ca.oculair.baken.data.media.OriginalImage){}[0]
 }
 
 final class ca.oculair.baken.data.chat.runtime/AgentConversationPage { // ca.oculair.baken.data.chat.runtime/AgentConversationPage|null[0]
@@ -39547,8 +39552,27 @@ final class ca.oculair.baken.data.media/MediaPlaybackState { // ca.oculair.baken
     final fun toString(): kotlin/String // ca.oculair.baken.data.media/MediaPlaybackState.toString|toString(){}[0]
 }
 
+final class ca.oculair.baken.data.media/OriginalImage { // ca.oculair.baken.data.media/OriginalImage|null[0]
+    constructor <init>(kotlin/String, kotlin/Int, kotlin/Long) // ca.oculair.baken.data.media/OriginalImage.<init>|<init>(kotlin.String;kotlin.Int;kotlin.Long){}[0]
+
+    final val bytes // ca.oculair.baken.data.media/OriginalImage.bytes|{}bytes[0]
+        final fun <get-bytes>(): kotlin/Long // ca.oculair.baken.data.media/OriginalImage.bytes.<get-bytes>|<get-bytes>(){}[0]
+    final val messageId // ca.oculair.baken.data.media/OriginalImage.messageId|{}messageId[0]
+        final fun <get-messageId>(): kotlin/String // ca.oculair.baken.data.media/OriginalImage.messageId.<get-messageId>|<get-messageId>(){}[0]
+    final val partIndex // ca.oculair.baken.data.media/OriginalImage.partIndex|{}partIndex[0]
+        final fun <get-partIndex>(): kotlin/Int // ca.oculair.baken.data.media/OriginalImage.partIndex.<get-partIndex>|<get-partIndex>(){}[0]
+
+    final fun component1(): kotlin/String // ca.oculair.baken.data.media/OriginalImage.component1|component1(){}[0]
+    final fun component2(): kotlin/Int // ca.oculair.baken.data.media/OriginalImage.component2|component2(){}[0]
+    final fun component3(): kotlin/Long // ca.oculair.baken.data.media/OriginalImage.component3|component3(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/Int = ..., kotlin/Long = ...): ca.oculair.baken.data.media/OriginalImage // ca.oculair.baken.data.media/OriginalImage.copy|copy(kotlin.String;kotlin.Int;kotlin.Long){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.media/OriginalImage.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ca.oculair.baken.data.media/OriginalImage.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ca.oculair.baken.data.media/OriginalImage.toString|toString(){}[0]
+}
+
 final class ca.oculair.baken.data.media/UiMediaAttachment { // ca.oculair.baken.data.media/UiMediaAttachment|null[0]
-    constructor <init>(kotlin/String, kotlin/String, kotlin/Long? = ..., ca.oculair.baken.data.attachment/ImageUnavailableReason? = ..., kotlin/String? = ...) // ca.oculair.baken.data.media/UiMediaAttachment.<init>|<init>(kotlin.String;kotlin.String;kotlin.Long?;ca.oculair.baken.data.attachment.ImageUnavailableReason?;kotlin.String?){}[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/Long? = ..., ca.oculair.baken.data.attachment/ImageUnavailableReason? = ..., kotlin/String? = ..., ca.oculair.baken.data.media/OriginalImage? = ...) // ca.oculair.baken.data.media/UiMediaAttachment.<init>|<init>(kotlin.String;kotlin.String;kotlin.Long?;ca.oculair.baken.data.attachment.ImageUnavailableReason?;kotlin.String?;ca.oculair.baken.data.media.OriginalImage?){}[0]
 
     final val base64 // ca.oculair.baken.data.media/UiMediaAttachment.base64|{}base64[0]
         final fun <get-base64>(): kotlin/String // ca.oculair.baken.data.media/UiMediaAttachment.base64.<get-base64>|<get-base64>(){}[0]
@@ -39560,6 +39584,8 @@ final class ca.oculair.baken.data.media/UiMediaAttachment { // ca.oculair.baken.
         final fun <get-kind>(): ca.oculair.baken.data.media/MediaKind // ca.oculair.baken.data.media/UiMediaAttachment.kind.<get-kind>|<get-kind>(){}[0]
     final val mediaType // ca.oculair.baken.data.media/UiMediaAttachment.mediaType|{}mediaType[0]
         final fun <get-mediaType>(): kotlin/String // ca.oculair.baken.data.media/UiMediaAttachment.mediaType.<get-mediaType>|<get-mediaType>(){}[0]
+    final val original // ca.oculair.baken.data.media/UiMediaAttachment.original|{}original[0]
+        final fun <get-original>(): ca.oculair.baken.data.media/OriginalImage? // ca.oculair.baken.data.media/UiMediaAttachment.original.<get-original>|<get-original>(){}[0]
     final val storedByteSize // ca.oculair.baken.data.media/UiMediaAttachment.storedByteSize|{}storedByteSize[0]
         final fun <get-storedByteSize>(): kotlin/Long? // ca.oculair.baken.data.media/UiMediaAttachment.storedByteSize.<get-storedByteSize>|<get-storedByteSize>(){}[0]
     final val unavailableReason // ca.oculair.baken.data.media/UiMediaAttachment.unavailableReason|{}unavailableReason[0]
@@ -39572,7 +39598,8 @@ final class ca.oculair.baken.data.media/UiMediaAttachment { // ca.oculair.baken.
     final fun component3(): kotlin/Long? // ca.oculair.baken.data.media/UiMediaAttachment.component3|component3(){}[0]
     final fun component4(): ca.oculair.baken.data.attachment/ImageUnavailableReason? // ca.oculair.baken.data.media/UiMediaAttachment.component4|component4(){}[0]
     final fun component5(): kotlin/String? // ca.oculair.baken.data.media/UiMediaAttachment.component5|component5(){}[0]
-    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/Long? = ..., ca.oculair.baken.data.attachment/ImageUnavailableReason? = ..., kotlin/String? = ...): ca.oculair.baken.data.media/UiMediaAttachment // ca.oculair.baken.data.media/UiMediaAttachment.copy|copy(kotlin.String;kotlin.String;kotlin.Long?;ca.oculair.baken.data.attachment.ImageUnavailableReason?;kotlin.String?){}[0]
+    final fun component6(): ca.oculair.baken.data.media/OriginalImage? // ca.oculair.baken.data.media/UiMediaAttachment.component6|component6(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/Long? = ..., ca.oculair.baken.data.attachment/ImageUnavailableReason? = ..., kotlin/String? = ..., ca.oculair.baken.data.media/OriginalImage? = ...): ca.oculair.baken.data.media/UiMediaAttachment // ca.oculair.baken.data.media/UiMediaAttachment.copy|copy(kotlin.String;kotlin.String;kotlin.Long?;ca.oculair.baken.data.attachment.ImageUnavailableReason?;kotlin.String?;ca.oculair.baken.data.media.OriginalImage?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.media/UiMediaAttachment.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.media/UiMediaAttachment.hashCode|hashCode(){}[0]
     final fun playbackSource(): ca.oculair.baken.data.media/MediaSource? // ca.oculair.baken.data.media/UiMediaAttachment.playbackSource|playbackSource(){}[0]
@@ -52546,6 +52573,7 @@ final class ca.oculair.baken.data.repository.iroh/IrohAdminRpcChatGateway : ca.o
     final suspend fun listConversationMessagesBefore(ca.oculair.baken.data.model/ConversationId, kotlin/Int, kotlin/String, kotlin/String): kotlin.collections/List<ca.oculair.baken.data.model/LettaMessage> // ca.oculair.baken.data.repository.iroh/IrohAdminRpcChatGateway.listConversationMessagesBefore|listConversationMessagesBefore(ca.oculair.baken.data.model.ConversationId;kotlin.Int;kotlin.String;kotlin.String){}[0]
     final suspend fun listLlmModels(): kotlin.collections/List<ca.oculair.baken.data.model/LlmModel> // ca.oculair.baken.data.repository.iroh/IrohAdminRpcChatGateway.listLlmModels|listLlmModels(){}[0]
     final suspend fun listRecentConversations(kotlin/Int, ca.oculair.baken.data.model/ConversationId?): kotlin.collections/List<ca.oculair.baken.data.model/Conversation> // ca.oculair.baken.data.repository.iroh/IrohAdminRpcChatGateway.listRecentConversations|listRecentConversations(kotlin.Int;ca.oculair.baken.data.model.ConversationId?){}[0]
+    final suspend fun originalImage(kotlin/String, ca.oculair.baken.data.media/OriginalImage): ca.oculair.baken.data.media/UiMediaAttachment? // ca.oculair.baken.data.repository.iroh/IrohAdminRpcChatGateway.originalImage|originalImage(kotlin.String;ca.oculair.baken.data.media.OriginalImage){}[0]
     final suspend fun recompileConversation(ca.oculair.baken.data.chat.recompile/ConversationRecompileRequest) // ca.oculair.baken.data.repository.iroh/IrohAdminRpcChatGateway.recompileConversation|recompileConversation(ca.oculair.baken.data.chat.recompile.ConversationRecompileRequest){}[0]
     final suspend fun restoreDeletedConversation(kotlin/String, kotlin/Boolean) // ca.oculair.baken.data.repository.iroh/IrohAdminRpcChatGateway.restoreDeletedConversation|restoreDeletedConversation(kotlin.String;kotlin.Boolean){}[0]
     final suspend fun sendConversationMessage(ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.model/MessageCreateRequest): kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.model/LettaMessage> // ca.oculair.baken.data.repository.iroh/IrohAdminRpcChatGateway.sendConversationMessage|sendConversationMessage(ca.oculair.baken.data.model.ConversationId;ca.oculair.baken.data.model.MessageCreateRequest){}[0]
@@ -60105,6 +60133,7 @@ final class ca.oculair.baken.data.timeline/GenerationTimelineTransport : ca.ocul
     final suspend fun listConversationMessagePage(ca.oculair.baken.data.timeline/TimelineRemotePageRequest, ca.oculair.baken.data.timeline/TimelinePageProgress?): ca.oculair.baken.data.timeline/TimelineRemotePageResult // ca.oculair.baken.data.timeline/GenerationTimelineTransport.listConversationMessagePage|listConversationMessagePage(ca.oculair.baken.data.timeline.TimelineRemotePageRequest;ca.oculair.baken.data.timeline.TimelinePageProgress?){}[0]
     final suspend fun listConversationMessages(ca.oculair.baken.data.model/ConversationId, kotlin/Int?, kotlin/String?, kotlin/String?): kotlin.collections/List<ca.oculair.baken.data.model/LettaMessage> // ca.oculair.baken.data.timeline/GenerationTimelineTransport.listConversationMessages|listConversationMessages(ca.oculair.baken.data.model.ConversationId;kotlin.Int?;kotlin.String?;kotlin.String?){}[0]
     final suspend fun listConversationMessagesBefore(ca.oculair.baken.data.model/ConversationId, kotlin/Int, kotlin/String, kotlin/String): kotlin.collections/List<ca.oculair.baken.data.model/LettaMessage>? // ca.oculair.baken.data.timeline/GenerationTimelineTransport.listConversationMessagesBefore|listConversationMessagesBefore(ca.oculair.baken.data.model.ConversationId;kotlin.Int;kotlin.String;kotlin.String){}[0]
+    final suspend fun originalImage(kotlin/String, ca.oculair.baken.data.media/OriginalImage): ca.oculair.baken.data.media/UiMediaAttachment? // ca.oculair.baken.data.timeline/GenerationTimelineTransport.originalImage|originalImage(kotlin.String;ca.oculair.baken.data.media.OriginalImage){}[0]
     final suspend fun retire() // ca.oculair.baken.data.timeline/GenerationTimelineTransport.retire|retire(){}[0]
     final suspend fun sendConversationMessage(ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.model/MessageCreateRequest): kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.model/LettaMessage> // ca.oculair.baken.data.timeline/GenerationTimelineTransport.sendConversationMessage|sendConversationMessage(ca.oculair.baken.data.model.ConversationId;ca.oculair.baken.data.model.MessageCreateRequest){}[0]
     final suspend fun streamConversation(ca.oculair.baken.data.model/ConversationId): kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.timeline/TimelineStreamFrame> // ca.oculair.baken.data.timeline/GenerationTimelineTransport.streamConversation|streamConversation(ca.oculair.baken.data.model.ConversationId){}[0]
@@ -68038,6 +68067,8 @@ final class ca.oculair.baken.ui.chat.session/ClientCommandSessionPort : ca.ocula
         final fun <get-stop>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.chat.stop/ChatStop>? // ca.oculair.baken.ui.chat.session/ClientCommandSessionPort.stop.<get-stop>|<get-stop>(){}[0]
     final val uiState // ca.oculair.baken.ui.chat.session/ClientCommandSessionPort.uiState|{}uiState[0]
         final fun <get-uiState>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.ui.chat.render/ChatUiState> // ca.oculair.baken.ui.chat.session/ClientCommandSessionPort.uiState.<get-uiState>|<get-uiState>(){}[0]
+
+    final suspend fun originalImage(kotlin/String, ca.oculair.baken.data.media/OriginalImage): ca.oculair.baken.data.media/UiMediaAttachment? // ca.oculair.baken.ui.chat.session/ClientCommandSessionPort.originalImage|originalImage(kotlin.String;ca.oculair.baken.data.media.OriginalImage){}[0]
 }
 
 final class ca.oculair.baken.ui.chat.session/ConversationModelBackend { // ca.oculair.baken.ui.chat.session/ConversationModelBackend|null[0]
@@ -68165,6 +68196,8 @@ final class ca.oculair.baken.ui.chat.session/ReadOnlySubagentSessionPort : ca.oc
         final fun <get-stop>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.chat.stop/ChatStop>? // ca.oculair.baken.ui.chat.session/ReadOnlySubagentSessionPort.stop.<get-stop>|<get-stop>(){}[0]
     final val uiState // ca.oculair.baken.ui.chat.session/ReadOnlySubagentSessionPort.uiState|{}uiState[0]
         final fun <get-uiState>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.ui.chat.render/ChatUiState> // ca.oculair.baken.ui.chat.session/ReadOnlySubagentSessionPort.uiState.<get-uiState>|<get-uiState>(){}[0]
+
+    final suspend fun originalImage(kotlin/String, ca.oculair.baken.data.media/OriginalImage): ca.oculair.baken.data.media/UiMediaAttachment? // ca.oculair.baken.ui.chat.session/ReadOnlySubagentSessionPort.originalImage|originalImage(kotlin.String;ca.oculair.baken.data.media.OriginalImage){}[0]
 }
 
 final class ca.oculair.baken.ui.chat.session/RequiredCatalogModel { // ca.oculair.baken.ui.chat.session/RequiredCatalogModel|null[0]
@@ -71165,7 +71198,7 @@ sealed class ca.oculair.baken.data.controller.node/IrohRelayConfig { // ca.ocula
 
 sealed class ca.oculair.baken.data.model/MessageContentPart { // ca.oculair.baken.data.model/MessageContentPart|null[0]
     final class Image : ca.oculair.baken.data.model/MessageContentPart { // ca.oculair.baken.data.model/MessageContentPart.Image|null[0]
-        constructor <init>(kotlin/String, kotlin/String, kotlin/Long? = ..., kotlin/String? = ..., ca.oculair.baken.data.attachment/ImageUnavailableReason? = ..., kotlin/String? = ...) // ca.oculair.baken.data.model/MessageContentPart.Image.<init>|<init>(kotlin.String;kotlin.String;kotlin.Long?;kotlin.String?;ca.oculair.baken.data.attachment.ImageUnavailableReason?;kotlin.String?){}[0]
+        constructor <init>(kotlin/String, kotlin/String, kotlin/Long? = ..., kotlin/String? = ..., ca.oculair.baken.data.attachment/ImageUnavailableReason? = ..., kotlin/String? = ..., ca.oculair.baken.data.media/OriginalImage? = ...) // ca.oculair.baken.data.model/MessageContentPart.Image.<init>|<init>(kotlin.String;kotlin.String;kotlin.Long?;kotlin.String?;ca.oculair.baken.data.attachment.ImageUnavailableReason?;kotlin.String?;ca.oculair.baken.data.media.OriginalImage?){}[0]
 
         final val base64 // ca.oculair.baken.data.model/MessageContentPart.Image.base64|{}base64[0]
             final fun <get-base64>(): kotlin/String // ca.oculair.baken.data.model/MessageContentPart.Image.base64.<get-base64>|<get-base64>(){}[0]
@@ -71173,6 +71206,8 @@ sealed class ca.oculair.baken.data.model/MessageContentPart { // ca.oculair.bake
             final fun <get-kind>(): ca.oculair.baken.data.media/MediaKind // ca.oculair.baken.data.model/MessageContentPart.Image.kind.<get-kind>|<get-kind>(){}[0]
         final val mediaType // ca.oculair.baken.data.model/MessageContentPart.Image.mediaType|{}mediaType[0]
             final fun <get-mediaType>(): kotlin/String // ca.oculair.baken.data.model/MessageContentPart.Image.mediaType.<get-mediaType>|<get-mediaType>(){}[0]
+        final val original // ca.oculair.baken.data.model/MessageContentPart.Image.original|{}original[0]
+            final fun <get-original>(): ca.oculair.baken.data.media/OriginalImage? // ca.oculair.baken.data.model/MessageContentPart.Image.original.<get-original>|<get-original>(){}[0]
         final val storedByteSize // ca.oculair.baken.data.model/MessageContentPart.Image.storedByteSize|{}storedByteSize[0]
             final fun <get-storedByteSize>(): kotlin/Long? // ca.oculair.baken.data.model/MessageContentPart.Image.storedByteSize.<get-storedByteSize>|<get-storedByteSize>(){}[0]
         final val toolCallId // ca.oculair.baken.data.model/MessageContentPart.Image.toolCallId|{}toolCallId[0]
@@ -71188,7 +71223,8 @@ sealed class ca.oculair.baken.data.model/MessageContentPart { // ca.oculair.bake
         final fun component4(): kotlin/String? // ca.oculair.baken.data.model/MessageContentPart.Image.component4|component4(){}[0]
         final fun component5(): ca.oculair.baken.data.attachment/ImageUnavailableReason? // ca.oculair.baken.data.model/MessageContentPart.Image.component5|component5(){}[0]
         final fun component6(): kotlin/String? // ca.oculair.baken.data.model/MessageContentPart.Image.component6|component6(){}[0]
-        final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/Long? = ..., kotlin/String? = ..., ca.oculair.baken.data.attachment/ImageUnavailableReason? = ..., kotlin/String? = ...): ca.oculair.baken.data.model/MessageContentPart.Image // ca.oculair.baken.data.model/MessageContentPart.Image.copy|copy(kotlin.String;kotlin.String;kotlin.Long?;kotlin.String?;ca.oculair.baken.data.attachment.ImageUnavailableReason?;kotlin.String?){}[0]
+        final fun component7(): ca.oculair.baken.data.media/OriginalImage? // ca.oculair.baken.data.model/MessageContentPart.Image.component7|component7(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/Long? = ..., kotlin/String? = ..., ca.oculair.baken.data.attachment/ImageUnavailableReason? = ..., kotlin/String? = ..., ca.oculair.baken.data.media/OriginalImage? = ...): ca.oculair.baken.data.model/MessageContentPart.Image // ca.oculair.baken.data.model/MessageContentPart.Image.copy|copy(kotlin.String;kotlin.String;kotlin.Long?;kotlin.String?;ca.oculair.baken.data.attachment.ImageUnavailableReason?;kotlin.String?;ca.oculair.baken.data.media.OriginalImage?){}[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.model/MessageContentPart.Image.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.model/MessageContentPart.Image.hashCode|hashCode(){}[0]
         final fun toDataUrl(): kotlin/String // ca.oculair.baken.data.model/MessageContentPart.Image.toDataUrl|toDataUrl(){}[0]
@@ -75599,6 +75635,7 @@ final fun ca.oculair.baken.data.model/buildContentParts(kotlin/String, kotlin.co
 final fun ca.oculair.baken.data.model/extractSubagentDispatch(kotlin/String?, kotlin/String, kotlin/String?): ca.oculair.baken.data.model/UiSubagentDispatch? // ca.oculair.baken.data.model/extractSubagentDispatch|extractSubagentDispatch(kotlin.String?;kotlin.String;kotlin.String?){}[0]
 final fun ca.oculair.baken.data.model/extractSubagentNotification(kotlin/String): ca.oculair.baken.data.model/UiSubagentNotification? // ca.oculair.baken.data.model/extractSubagentNotification|extractSubagentNotification(kotlin.String){}[0]
 final fun ca.oculair.baken.data.model/isIrohBackendUrl(kotlin/String?): kotlin/Boolean // ca.oculair.baken.data.model/isIrohBackendUrl|isIrohBackendUrl(kotlin.String?){}[0]
+final fun ca.oculair.baken.data.model/originalAttachment(kotlinx.serialization.json/JsonObject, ca.oculair.baken.data.media/OriginalImage): ca.oculair.baken.data.media/UiMediaAttachment? // ca.oculair.baken.data.model/originalAttachment|originalAttachment(kotlinx.serialization.json.JsonObject;ca.oculair.baken.data.media.OriginalImage){}[0]
 final fun ca.oculair.baken.data.model/themePresetNamed(kotlin/String?): ca.oculair.baken.data.model/ThemePreset // ca.oculair.baken.data.model/themePresetNamed|themePresetNamed(kotlin.String?){}[0]
 final fun ca.oculair.baken.data.node.core/coreNodeOptInSetting(ca.oculair.baken.data.repository.api/ISettingsRepository, kotlinx.coroutines/CoroutineScope): ca.oculair.baken.data.settings/SettingValue<kotlin/Boolean> // ca.oculair.baken.data.node.core/coreNodeOptInSetting|coreNodeOptInSetting(ca.oculair.baken.data.repository.api.ISettingsRepository;kotlinx.coroutines.CoroutineScope){}[0]
 final fun ca.oculair.baken.data.notify/notificationKeyOnHost(kotlin/String, ca.oculair.baken.data.notify/NotificationHost?): kotlin/String // ca.oculair.baken.data.notify/notificationKeyOnHost|notificationKeyOnHost(kotlin.String;ca.oculair.baken.data.notify.NotificationHost?){}[0]
@@ -75673,6 +75710,7 @@ final suspend fun (ca.oculair.baken.data.repository.modelcontrol/ConversationMod
 final suspend fun (ca.oculair.baken.data.runtime/AppServerTurnEngine).ca.oculair.baken.data.runtime/setPermissionMode(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, ca.oculair.baken.data.transport.appserver/AppServerPermissionMode): ca.oculair.baken.data.runtime/ModeChangeResult // ca.oculair.baken.data.runtime/setPermissionMode|setPermissionMode@ca.oculair.baken.data.runtime.AppServerTurnEngine(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;ca.oculair.baken.data.transport.appserver.AppServerPermissionMode){}[0]
 final suspend fun (ca.oculair.baken.data.search/MessageSearchQuery).ca.oculair.baken.data.search/searchBackend(kotlin/Int = ..., kotlin.coroutines/SuspendFunction1<ca.oculair.baken.data.model/MessageSearchRequest, kotlin.collections/List<ca.oculair.baken.data.model/ParsedSearchMessage>>): kotlin.collections/List<ca.oculair.baken.data.model/ParsedSearchMessage> // ca.oculair.baken.data.search/searchBackend|searchBackend@ca.oculair.baken.data.search.MessageSearchQuery(kotlin.Int;kotlin.coroutines.SuspendFunction1<ca.oculair.baken.data.model.MessageSearchRequest,kotlin.collections.List<ca.oculair.baken.data.model.ParsedSearchMessage>>){}[0]
 final suspend fun (ca.oculair.baken.data.timeline.snapshot/StoredTimelineEvent).ca.oculair.baken.data.timeline.snapshot/toConfirmedTimelineEventWithImageBodies(ca.oculair.baken.data.timeline.snapshot/TimelineImageBodyReader?): ca.oculair.baken.data.timeline/TimelineEvent.Confirmed // ca.oculair.baken.data.timeline.snapshot/toConfirmedTimelineEventWithImageBodies|toConfirmedTimelineEventWithImageBodies@ca.oculair.baken.data.timeline.snapshot.StoredTimelineEvent(ca.oculair.baken.data.timeline.snapshot.TimelineImageBodyReader?){}[0]
+final suspend fun (ca.oculair.baken.data.timeline/TimelineRemotePageRequest).ca.oculair.baken.data.timeline/retrySmallerPages(kotlin.coroutines/SuspendFunction1<ca.oculair.baken.data.timeline/TimelineRemotePageRequest, ca.oculair.baken.data.timeline/TimelineRemotePageResult>): ca.oculair.baken.data.timeline/TimelineRemotePageResult // ca.oculair.baken.data.timeline/retrySmallerPages|retrySmallerPages@ca.oculair.baken.data.timeline.TimelineRemotePageRequest(kotlin.coroutines.SuspendFunction1<ca.oculair.baken.data.timeline.TimelineRemotePageRequest,ca.oculair.baken.data.timeline.TimelineRemotePageResult>){}[0]
 final suspend fun (ca.oculair.baken.data.timeline/TimelineTransport).ca.oculair.baken.data.chat.branch/branchHistory(kotlin/String): ca.oculair.baken.data.chat.branch/BranchHistory // ca.oculair.baken.data.chat.branch/branchHistory|branchHistory@ca.oculair.baken.data.timeline.TimelineTransport(kotlin.String){}[0]
 final suspend fun (ca.oculair.baken.data.transport.api/IChannelTransport).ca.oculair.baken.data.transport.api/sendSubagentListFor(ca.oculair.baken.data.repository.api/SubagentParentScope, kotlin/Boolean, kotlin/Long = ...): ca.oculair.baken.data.transport/ServerFrame.SubagentListResponse // ca.oculair.baken.data.transport.api/sendSubagentListFor|sendSubagentListFor@ca.oculair.baken.data.transport.api.IChannelTransport(ca.oculair.baken.data.repository.api.SubagentParentScope;kotlin.Boolean;kotlin.Long){}[0]
 final suspend fun (ca.oculair.baken.data.transport.api/IChannelTransport).ca.oculair.baken.data.transport.api/stopBackgroundProcess(ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, ca.oculair.baken.data.model.process/ProcessId, kotlin/Function2<ca.oculair.baken.data.transport.appserver/AppServerRuntimeScope, ca.oculair.baken.data.model.process/ProcessId, ca.oculair.baken.data.model/AgentId?>? = ...) // ca.oculair.baken.data.transport.api/stopBackgroundProcess|stopBackgroundProcess@ca.oculair.baken.data.transport.api.IChannelTransport(ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope;ca.oculair.baken.data.model.process.ProcessId;kotlin.Function2<ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope,ca.oculair.baken.data.model.process.ProcessId,ca.oculair.baken.data.model.AgentId?>?){}[0]

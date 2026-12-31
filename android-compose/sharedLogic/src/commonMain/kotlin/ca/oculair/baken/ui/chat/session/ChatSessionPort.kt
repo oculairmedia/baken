@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.chat.session
 
+import ca.oculair.baken.data.media.OriginalImage
+import ca.oculair.baken.data.media.UiMediaAttachment
 import ca.oculair.baken.data.chat.recompile.RecompileStatus
 import ca.oculair.baken.data.chat.stop.ChatStop
 import ca.oculair.baken.data.runtime.RuntimeLiveStatus
@@ -20,6 +22,8 @@ import kotlinx.coroutines.flow.asStateFlow
  * modes rather than copied between them.
  */
 interface ChatSessionPort {
+    suspend fun originalImage(conversation: String, ref: OriginalImage): UiMediaAttachment? = null
+
     /** The conversation timeline and run state. */
     val uiState: StateFlow<ChatUiState>
 

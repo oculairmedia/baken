@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.repository.iroh
 
+import ca.oculair.baken.data.media.OriginalImage
+import ca.oculair.baken.data.media.UiMediaAttachment
 import ca.oculair.baken.data.model.process.ProcessId
 
 import ca.oculair.baken.util.attr
@@ -193,7 +195,8 @@ class IrohAdminRpcChatGateway(
     private val noPendingApprovals: kotlinx.coroutines.flow.StateFlow<Map<String, ca.oculair.baken.data.runtime.PendingApprovalDetails>> =
         kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
 
-    override val pendingApprovalDetails: kotlinx.coroutines.flow.StateFlow<Map<String, ca.oculair.baken.data.runtime.PendingApprovalDetails>>
+    override val pendingApprovalDetails:
+        kotlinx.coroutines.flow.StateFlow<Map<String, ca.oculair.baken.data.runtime.PendingApprovalDetails>>
         get() = approvalControls?.relay?.pending ?: noPendingApprovals
 
     override val deviceStatuses get() = transport.deviceStatuses
@@ -357,6 +360,14 @@ class IrohAdminRpcChatGateway(
             "conversationId?.value" attr (conversationId?.value ?: "<null>"),
         )
         return emptyList()
+    }
+
+    override suspend fun originalImage(conversation: String, ref: OriginalImage): UiMediaAttachment? {
+        val path = "/v1/conversations/${conversation.encodeURLParameter()}/messages/" +
+            "${ref.messageId.encodeURLParameter()}?part_index=${ref.partIndex}"
+        val result = rpc(AdminRpcCall.of(method = AdminRpcMethod("message.get"), path = AdminRpcPath(path))) as? JsonObject
+            ?: return null
+        return ca.oculair.baken.data.model.originalAttachment(result, ref)
     }
 
     override suspend fun getToolReturn(conversationId: ConversationId, messageId: MessageId): LettaMessage? {

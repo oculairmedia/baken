@@ -1,5 +1,7 @@
 package ca.oculair.baken.feature.chat.screen.shared
 
+import ca.oculair.baken.data.media.OriginalImage
+import ca.oculair.baken.data.media.UiMediaAttachment
 import ca.oculair.baken.data.composer.Mentionable
 import ca.oculair.baken.data.context.ContextWindowUsagePolicy
 import ca.oculair.baken.data.model.Agent
@@ -59,6 +61,9 @@ internal class AdminChatSessionPort(
     /** letta-mobile-bzvro.37: workspace files for the composer's `@` suggestions. */
     fileMentions: Flow<List<Mentionable>> = flowOf(emptyList()),
 ) : ChatSessionPort {
+    override suspend fun originalImage(conversation: String, ref: OriginalImage): UiMediaAttachment? =
+        viewModel.originalImage(conversation, ref)
+
     /** letta-mobile-7mys7: the page can open a fork and the backend can make one. */
     private val branching = onOpenConversation?.let(viewModel::branching)
 

@@ -23,6 +23,7 @@ data class UiMediaAttachment(
     val unavailableReason: ImageUnavailableReason? = null,
     /** Remote source supported by the host image loader or media player. */
     val url: String? = null,
+    val original: OriginalImage? = null,
 ) {
     /** What this attachment is, from [mediaType] and then the extension of [url]. */
     val kind: MediaKind get() = MediaKind.of(mediaType, url)
@@ -40,3 +41,6 @@ data class UiMediaAttachment(
         else -> null
     }
 }
+
+@Immutable
+data class OriginalImage(val messageId: String, val partIndex: Int, val bytes: Long)
