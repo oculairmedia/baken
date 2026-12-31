@@ -8631,6 +8631,7 @@ abstract interface ca.oculair.baken.ui.chat.session/TimelineChatSession { // ca.
 
     abstract suspend fun hydrate() // ca.oculair.baken.ui.chat.session/TimelineChatSession.hydrate|hydrate(){}[0]
     abstract suspend fun send(kotlin/String, kotlin.collections/List<ca.oculair.baken.data.model/MessageContentPart.Image>) // ca.oculair.baken.ui.chat.session/TimelineChatSession.send|send(kotlin.String;kotlin.collections.List<ca.oculair.baken.data.model.MessageContentPart.Image>){}[0]
+    open suspend fun sendTracked(ca.oculair.baken.ui.chat.session/TimelineSend, kotlinx.coroutines/CompletableDeferred<kotlin/Unit>, kotlin/Function0<kotlin/Unit>) // ca.oculair.baken.ui.chat.session/TimelineChatSession.sendTracked|sendTracked(ca.oculair.baken.ui.chat.session.TimelineSend;kotlinx.coroutines.CompletableDeferred<kotlin.Unit>;kotlin.Function0<kotlin.Unit>){}[0]
 }
 
 abstract interface ca.oculair.baken.util/TelemetryDelegate { // ca.oculair.baken.util/TelemetryDelegate|null[0]
@@ -68402,6 +68403,15 @@ final class ca.oculair.baken.ui.chat.session/TimelineModelSource { // ca.oculair
         final fun <get-recents>(): ca.oculair.baken.data.model/RecentModelsStore? // ca.oculair.baken.ui.chat.session/TimelineModelSource.recents.<get-recents>|<get-recents>(){}[0]
 }
 
+final class ca.oculair.baken.ui.chat.session/TimelineSend { // ca.oculair.baken.ui.chat.session/TimelineSend|null[0]
+    constructor <init>(kotlin/String, kotlin.collections/List<ca.oculair.baken.data.model/MessageContentPart.Image>) // ca.oculair.baken.ui.chat.session/TimelineSend.<init>|<init>(kotlin.String;kotlin.collections.List<ca.oculair.baken.data.model.MessageContentPart.Image>){}[0]
+
+    final val attachments // ca.oculair.baken.ui.chat.session/TimelineSend.attachments|{}attachments[0]
+        final fun <get-attachments>(): kotlin.collections/List<ca.oculair.baken.data.model/MessageContentPart.Image> // ca.oculair.baken.ui.chat.session/TimelineSend.attachments.<get-attachments>|<get-attachments>(){}[0]
+    final val text // ca.oculair.baken.ui.chat.session/TimelineSend.text|{}text[0]
+        final fun <get-text>(): kotlin/String // ca.oculair.baken.ui.chat.session/TimelineSend.text.<get-text>|<get-text>(){}[0]
+}
+
 final class ca.oculair.baken.ui.chat.session/TimelineSendGate { // ca.oculair.baken.ui.chat.session/TimelineSendGate|null[0]
     constructor <init>(kotlin/Boolean, kotlin/Boolean) // ca.oculair.baken.ui.chat.session/TimelineSendGate.<init>|<init>(kotlin.Boolean;kotlin.Boolean){}[0]
 
@@ -68436,6 +68446,7 @@ final class ca.oculair.baken.ui.chat.session/TimelineSyncLoopSession : ca.oculai
 
     final suspend fun hydrate() // ca.oculair.baken.ui.chat.session/TimelineSyncLoopSession.hydrate|hydrate(){}[0]
     final suspend fun send(kotlin/String, kotlin.collections/List<ca.oculair.baken.data.model/MessageContentPart.Image>) // ca.oculair.baken.ui.chat.session/TimelineSyncLoopSession.send|send(kotlin.String;kotlin.collections.List<ca.oculair.baken.data.model.MessageContentPart.Image>){}[0]
+    final suspend fun sendTracked(ca.oculair.baken.ui.chat.session/TimelineSend, kotlinx.coroutines/CompletableDeferred<kotlin/Unit>, kotlin/Function0<kotlin/Unit>) // ca.oculair.baken.ui.chat.session/TimelineSyncLoopSession.sendTracked|sendTracked(ca.oculair.baken.ui.chat.session.TimelineSend;kotlinx.coroutines.CompletableDeferred<kotlin.Unit>;kotlin.Function0<kotlin.Unit>){}[0]
 }
 
 final class ca.oculair.baken.ui.haptics/HapticGates { // ca.oculair.baken.ui.haptics/HapticGates|null[0]

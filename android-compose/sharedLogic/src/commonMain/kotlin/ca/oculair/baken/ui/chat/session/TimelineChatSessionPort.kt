@@ -79,6 +79,13 @@ interface TimelineChatSession {
     suspend fun hydrate()
 
     suspend fun send(text: String, attachments: List<MessageContentPart.Image>)
+
+    /** A draft may be cleared only on handover. The receipt tracks the end of delivery. */
+    suspend fun sendTracked(send: TimelineSend, receipt: CompletableDeferred<Unit>, handedOver: () -> Unit) {
+        this.send(send.text, send.attachments)
+        handedOver()
+        receipt.complete(Unit)
+    }
 }
 
 /**
@@ -406,7 +413,7 @@ class TimelineChatSessionPort(
         if (id != null) receipt.invokeOnCompletion { cause ->
             finishDraft(id, cause?.takeUnless { it is CancellationException }?.message)
         }
-        val tracked = (session as? TimelineSyncLoopSession)?.takeIf { id != null }
+        val tracked = session.takeIf { id != null }
         val job = scope.launch {
             deliver(send, tracked, receipt) {
                 if (id != null) memory.update(id::handOver)
@@ -423,7 +430,7 @@ class TimelineChatSessionPort(
 
     private suspend fun deliver(
         send: TimelineSend,
-        tracked: TimelineSyncLoopSession?,
+        tracked: TimelineChatSession?,
         receipt: CompletableDeferred<Unit>,
         delivered: () -> Unit,
     ) {

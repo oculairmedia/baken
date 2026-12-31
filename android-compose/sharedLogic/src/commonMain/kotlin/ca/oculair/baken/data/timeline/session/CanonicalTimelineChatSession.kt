@@ -21,6 +21,7 @@ import kotlinx.atomicfu.AtomicRef
 import kotlinx.atomicfu.atomic
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -136,18 +137,38 @@ internal class CanonicalTimelineChatSession(
      * send path.
      */
     override suspend fun send(text: String, attachments: List<MessageContentPart.Image>) {
+        dispatch(TimelineSend(text, attachments))
+    }
+
+    override suspend fun sendTracked(send: TimelineSend, receipt: CompletableDeferred<Unit>, handedOver: () -> Unit) {
+        val failure = try {
+            dispatch(send)
+        } catch (cancelled: CancellationException) {
+            receipt.cancel(cancelled)
+            throw cancelled
+        }
+        if (failure != null) {
+            receipt.completeExceptionally(IllegalStateException(failure))
+            return
+        }
+        handedOver()
+        receipt.complete(Unit)
+    }
+
+    private suspend fun dispatch(send: TimelineSend): String? {
         check(job.isActive) { "Session closed" }
         val otid = newOtid()
         mintedOtid.value = otid
         writer.appendExternalTransportLocal(
             agentId = conversationScope.agentId,
             conversationId = conversationId,
-            content = text,
+            content = send.text,
             otid = otid,
-            attachments = attachments,
+            attachments = send.attachments,
         )
         try {
-            transport.send(otid, TimelineSend(text, attachments))
+            transport.send(otid, send)
+            return null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (expectedFailure: Exception) {
@@ -156,9 +177,9 @@ internal class CanonicalTimelineChatSession(
                 conversationId = conversationId,
                 otid = otid,
             )
-            mutableEvents.emit(
-                TimelineSyncEvent.StreamError(SEND_ERROR_TYPE, expectedFailure.message ?: SEND_ERROR_MESSAGE),
-            )
+            val message = expectedFailure.message ?: SEND_ERROR_MESSAGE
+            mutableEvents.emit(TimelineSyncEvent.StreamError(SEND_ERROR_TYPE, message))
+            return message
         }
     }
 

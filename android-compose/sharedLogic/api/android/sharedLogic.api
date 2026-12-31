@@ -74383,6 +74383,11 @@ public abstract interface class ca/oculair/baken/ui/chat/session/TimelineChatSes
 	public abstract fun getTimeline ()Lkotlinx/coroutines/flow/StateFlow;
 	public abstract fun hydrate (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun send (Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun sendTracked (Lca/oculair/baken/ui/chat/session/TimelineSend;Lkotlinx/coroutines/CompletableDeferred;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ca/oculair/baken/ui/chat/session/TimelineChatSession$DefaultImpls {
+	public static fun sendTracked (Lca/oculair/baken/ui/chat/session/TimelineChatSession;Lca/oculair/baken/ui/chat/session/TimelineSend;Lkotlinx/coroutines/CompletableDeferred;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/ui/chat/session/TimelineChatSessionMappingKt {
@@ -74538,6 +74543,12 @@ public final class ca/oculair/baken/ui/chat/session/TimelineModelSource {
 	public final fun getRecents ()Lca/oculair/baken/data/model/RecentModelsStore;
 }
 
+public final class ca/oculair/baken/ui/chat/session/TimelineSend {
+	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
+	public final fun getAttachments ()Ljava/util/List;
+	public final fun getText ()Ljava/lang/String;
+}
+
 public final class ca/oculair/baken/ui/chat/session/TimelineSendGate {
 	public fun <init> (ZZ)V
 	public final fun component1 ()Z
@@ -74564,6 +74575,7 @@ public final class ca/oculair/baken/ui/chat/session/TimelineSyncLoopSession : ca
 	public fun getTimeline ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun hydrate (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun send (Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun sendTracked (Lca/oculair/baken/ui/chat/session/TimelineSend;Lkotlinx/coroutines/CompletableDeferred;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/ui/chat/session/VoiceModeTelemetryKt {

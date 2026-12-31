@@ -42,7 +42,7 @@ data class TimelineComposerDraft(
 }
 
 /** One message to send: its text and staged images. */
-internal data class TimelineSend(
+class TimelineSend(
     val text: String,
     val attachments: List<MessageContentPart.Image>,
 )
@@ -214,8 +214,12 @@ class TimelineSyncLoopSession(
 
     override suspend fun hydrate() = loop.hydrate(limit = hydrateLimit)
 
-    internal suspend fun sendTracked(send: TimelineSend, receipt: kotlinx.coroutines.CompletableDeferred<Unit>, visible: () -> Unit) =
-        loop.sendTracked(send.text, send.attachments, receipt, visible)
+    override suspend fun sendTracked(
+        send: TimelineSend,
+        receipt: kotlinx.coroutines.CompletableDeferred<Unit>,
+        handedOver: () -> Unit,
+    ) =
+        loop.sendTracked(send.text, send.attachments, receipt, handedOver)
 
     override suspend fun send(text: String, attachments: List<MessageContentPart.Image>) {
         loop.send(text, attachments)

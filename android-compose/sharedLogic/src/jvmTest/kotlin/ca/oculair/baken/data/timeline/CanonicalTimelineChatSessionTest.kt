@@ -9,6 +9,8 @@ import ca.oculair.baken.data.timeline.api.TimelineExternalTransportWriter
 import ca.oculair.baken.data.timeline.snapshot.TimelineScope
 import ca.oculair.baken.data.timeline.session.CanonicalTimelineChatSession
 import ca.oculair.baken.data.timeline.session.CanonicalTimelineSend
+import ca.oculair.baken.ui.chat.session.TimelineSend
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -193,6 +195,37 @@ class CanonicalTimelineChatSessionTest {
             awaitCondition({ "the session must relay the transport failure on the shared event contract" }) {
                 relayed.any { it is TimelineSyncEvent.StreamError }
             }
+        } finally {
+            surfaces.close()
+            harness.close()
+        }
+    }
+
+    @Test fun trackedFailureKeepsDraftAndReportsOnce() = trackedDispatch(IllegalStateException("refused"))
+
+    @Test fun trackedDeliveryClearsDraftOnce() = trackedDispatch(null)
+
+    @Test fun trackedCancellationKeepsDraftWithoutError() = trackedDispatch(CancellationException("closed"))
+
+    private fun trackedDispatch(failure: Exception?) = runBlocking {
+        val harness = CanonicalTurnHarness.open(scope, durable = emptyList())
+        val surfaces = harness.openSurfaces(transport = CanonicalTimelineSend { _, _ -> failure?.let { throw it } })
+        val receipt = CompletableDeferred<Unit>()
+        val relayed = mutableListOf<TimelineSyncEvent>()
+        var clears = 0
+        try {
+            surfaces.relayEventsInto(relayed)
+            val outcome = runCatching {
+                surfaces.session.sendTracked(TimelineSend(USER_PROMPT_TEXT, emptyList()), receipt) { clears++ }
+                receipt.await()
+            }
+            assertEquals(failure?.message, outcome.exceptionOrNull()?.message)
+            assertEquals(if (failure == null) 1 else 0, clears)
+            if (failure != null && failure !is CancellationException) {
+                awaitCondition({ "missing dispatch error" }) { relayed.any { it is TimelineSyncEvent.StreamError } }
+            }
+            assertEquals(if (failure is IllegalStateException && failure !is CancellationException) 1 else 0,
+                relayed.count { it is TimelineSyncEvent.StreamError })
         } finally {
             surfaces.close()
             harness.close()
