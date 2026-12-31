@@ -16,6 +16,35 @@ class DiskHolderRecordsTest {
     private val turn = RequestId("turn")
 
     @Test
+    fun fullArchiveDoesNotPreventDeliveryOrEraseDamagedBytes() = fixture { file ->
+        val source = DiskHolderRecords(file)
+        val first = source.append(key, turn, "a".repeat(2048))
+        val last = source.close(key, turn, true)
+        val rows = Files.readAllLines(file)
+        val damage = byteArrayOf(-1, 10)
+        Files.write(file, rows.dropLast(1))
+        Files.write(file, damage, APPEND)
+        Files.write(file, rows.takeLast(1), APPEND)
+        val full = file.resolveSibling("${file.fileName}.rejected-full")
+        java.io.RandomAccessFile(full.toFile(), "rw").use { it.setLength(32L * 1024 * 1024) }
+        val recovered = DiskHolderRecords(file)
+        assertEquals(listOf(first, last), recovered.after(key, 0, 3))
+        recovered.acknowledged(key, 2)
+        assertEquals(true, recovered.compactions > 0)
+        val retained = readHistory(Files.readAllBytes(file)).filterIsInstance<RecoveryEntry.Damaged>().single()
+        assertEquals(true, retained.bytes.contentEquals(damage))
+        val reopened = DiskHolderRecords(file)
+        assertEquals(emptyList(), reopened.pendingKeys())
+        kotlinx.coroutines.runBlocking {
+            assertEquals(false, reopened.awaitCommitted(key.agent, 10))
+            assertEquals(true, reopened.checkpointFailure(key.agent).contains(file.parent.toString()))
+            Files.delete(full)
+            assertEquals(true, reopened.awaitCommitted(key.agent, 100))
+        }
+        assertEquals("/wo=", Files.readString(reopened.archive.list().single()))
+    }
+
+    @Test
     fun retirementKeepsUnacknowledgedAndBoundsClosedHistory() = fixture { file ->
         val source = DiskHolderRecords(file, closedLimit = 2)
         val ids = (1..3).map { RequestId("turn-$it") }

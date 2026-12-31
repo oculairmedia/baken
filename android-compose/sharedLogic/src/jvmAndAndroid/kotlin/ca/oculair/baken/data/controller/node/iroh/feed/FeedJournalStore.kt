@@ -108,14 +108,24 @@ class FeedJournalStore internal constructor(
 
         private val importEditor = FeedLogEditor(FeedLogFiles(null, 0), retention, FeedEpoch(epoch))
 
-        override fun notice(agent: AgentId, id: String, device: String): Boolean {
-            val feed = JournalKey.of(agent, ConversationId(IdFormats.DEFAULT_CONVERSATION_ID))
-            val turn = journalTurn("notice-$id")
+        override fun notice(key: HolderRecordKey, peer: String, device: String): Boolean {
+            val agent = key.agent
+            val requested = key.feedKey()
+            val fallback = JournalKey.of(agent, ConversationId(IdFormats.DEFAULT_CONVERSATION_ID))
+            val feed = synchronized(lock) {
+                requested.takeIf { it.agentId == agent && existingLog(it) != null }
+                    ?: fallback
+            }
+            val turn = requested.noticeTurn(peer)
+            val previous = requested.previousNotices(key, peer)
             val head = try {
                 synchronized(lock) {
-                    val live = logFor(feed)
+                    val saved = listOfNotNull(existingLog(fallback), existingLog(feed)).firstOrNull { log ->
+                        previous.any { log.turns[it]?.closed == true }
+                    }
+                    val live = saved ?: logFor(feed)
                     if (live.file == null || live.degraded) return false
-                    if (live.turns[turn]?.closed == true) {
+                    if (saved != null) {
                         files.checkedImports.syncImport(live)
                         return true
                     }

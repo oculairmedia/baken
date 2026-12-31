@@ -3,6 +3,9 @@ package ca.oculair.baken.data.controller.node.iroh.feed
 
 import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycleTurn
 import ca.oculair.baken.data.node.carrier.turn.RecordRefusal
+import ca.oculair.baken.data.model.IdFormats
+import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.node.carrier.turn.HolderRecordKey
 import ca.oculair.baken.data.node.carrier.turn.HolderImport
 import ca.oculair.baken.data.node.carrier.turn.HolderRecord
 import ca.oculair.baken.data.runtime.admitsParentStreamDelta
@@ -94,4 +97,16 @@ internal fun FeedLog.rejectStale(epoch: ULong, records: List<HolderRecord>): Hol
     val newest = newestHolderEpoch() ?: return null
     if (epoch >= newest) return null
     return HolderImport.Rejected(records.firstOrNull()?.seq ?: 0, RecordRefusal.STALE)
+}
+
+internal fun JournalKey.noticeTurn(peer: String): JournalTurn {
+    val identity = "${agentId.value}:${conversationId.value}:$peer"
+    return journalTurn("notice-${java.util.UUID.nameUUIDFromBytes(identity.encodeToByteArray())}")
+}
+
+internal fun JournalKey.previousNotices(key: HolderRecordKey, peer: String): Set<JournalTurn> {
+    val legacy = JournalKey(key.agent, key.conversation)
+    val alias = JournalKey(agentId, ConversationId(IdFormats.defaultConversationIdFor(agentId.value)))
+    val spellings = if (conversationId.value == IdFormats.DEFAULT_CONVERSATION_ID) setOf(this, legacy, alias) else setOf(this, legacy)
+    return spellings.mapTo(mutableSetOf()) { it.noticeTurn(peer) }
 }

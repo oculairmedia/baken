@@ -15,7 +15,9 @@ internal sealed interface HolderTurnResult {
     data class Refused(val reason: String) : HolderTurnResult
 }
 
-internal class HolderTurns(private val timeoutMillis: Long = 120_000) {
+internal class HolderTurns(
+    private val timeoutMillis: Long = 120_000, private val placements: NoticePlacements? = null,
+) {
     private class Channel(val link: HolderLink) {
         val turn = Mutex()
     }
@@ -57,13 +59,21 @@ internal class HolderTurns(private val timeoutMillis: Long = 120_000) {
         }
     }
 
+    private suspend fun permission(
+        peer: String, request: HolderTurnFrame.Request, current: suspend () -> Boolean,
+    ): HolderTurnResult.Refused? {
+        if (!current()) return refused("moving; not sent")
+        val key = ca.oculair.baken.data.node.carrier.turn.HolderRecordKey(request.agent, request.conversation, request.epoch)
+        return if (placements?.grant(peer, key) != false) null else refused("server storage; not sent")
+    }
+
     private suspend fun exchange(
         link: HolderLink, request: HolderTurnFrame.Request, current: suspend () -> Boolean, accepted: () -> Unit,
     ): HolderTurnResult {
         var sending = false
         return try {
             link.turn { stream ->
-                if (!current()) return@turn refused("moving; not sent")
+                permission(link.peer, request, current)?.let { return@turn it }
                 sending = true
                 stream.writeHolderFrame(request)
                 stream.finish()
@@ -80,6 +90,7 @@ internal class HolderTurns(private val timeoutMillis: Long = 120_000) {
             if (request.clientMessageId == null) link.close()
             if (failure.oversized || failure.malformed) refused("invalid holder answer") else lost(sending)
         } catch (_: Exception) {
+            ca.oculair.baken.util.Telemetry.event("HolderTurns", "exchange.failed", level = ca.oculair.baken.util.Telemetry.Level.WARN)
             if (request.clientMessageId == null) link.close()
             lost(sending)
         }

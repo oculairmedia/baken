@@ -25,10 +25,10 @@ internal class JoinedTurnConnection(
     ): List<HolderTurnFrame> {
         val input = request.input()
         val recording = JoinedRecordTurn(source, request, redact)
+        if (!recording.reserve()) return listOf(HolderTurnFrame.Refused(request.id, "holder storage; not sent"))
         val inbox = JoinedTurnInbox(input.runtime)
         val socket = inbox.socket
         return try {
-            recording.begin()
             val ws = connect(socket).also { socket.handshake = it }.await()
             ws.sendText(AppServerProtocol.encodeCommand(input), true).await()
             val result = collectOrAbort(ws, inbox, input.runtime) {
@@ -89,3 +89,12 @@ private fun HolderTurnFrame.Request.needsAbort(result: List<HolderTurnFrame>?) =
 
 private fun HolderTurnFrame.Request.completedOrTimeout(result: List<HolderTurnFrame>?) =
     result ?: failed("child turn timed out")
+
+private fun JoinedRecordTurn.reserve(): Boolean = try {
+    begin()
+    true
+} catch (_: HolderRecordCapacity) {
+    false
+} catch (_: java.io.IOException) {
+    false
+}

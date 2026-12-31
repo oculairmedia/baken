@@ -1,11 +1,6 @@
 package ca.oculair.baken.ui.settings
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -21,7 +16,6 @@ import ca.oculair.baken.ui.components.foundation.LettaRowLabel
 import ca.oculair.baken.ui.components.foundation.LettaRowWords
 import ca.oculair.baken.ui.components.foundation.LettaStatusLabel
 import ca.oculair.baken.ui.icons.LettaIcons
-import ca.oculair.baken.ui.theme.LettaDimens
 
 /*
  * letta-mobile-ckmub.3.12.1: the one row anatomy every settings row shares. A label, a one-line
@@ -79,18 +73,6 @@ internal fun SettingsStatusBadge(status: SettingsStatus, modifier: Modifier = Mo
         color = status.tone.color(MaterialTheme.colorScheme.onSurfaceVariant),
         modifier = modifier,
         icon = status.tone.glyph,
-    )
-}
-
-/** A fixed-height placeholder row, so the page does not jump when the real rows arrive. */
-@Composable
-internal fun SettingsSkeletonRow(modifier: Modifier = Modifier) {
-    Box(
-        modifier
-            .fillMaxWidth()
-            .padding(vertical = LettaDimens.Space.xs)
-            .height(LettaDimens.Control.minTouchTarget - LettaDimens.Space.sm)
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.shapes.small),
     )
 }
 
