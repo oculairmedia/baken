@@ -63,6 +63,11 @@ await new Promise((resolve,reject)=>{
    worker.stdin.end();
    assert.equal((await once(worker,'exit'))[0],0);
    assert.match(answer,/DONE/,format+': '+answer);
+   if (format === "json") assert.match(JSON.parse(answer).result, /DONE/);
+   if (format === "stream-json") {
+     const frames = answer.trim().split("\n").map(line => JSON.parse(line));
+     assert.match(frames.find(frame => frame.type === "result")?.result, /DONE/);
+   }
  }
  resolve();
  } catch(error){reject(error);}
