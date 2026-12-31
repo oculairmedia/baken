@@ -1,0 +1,50 @@
+package ca.oculair.baken.data.timeline.session
+
+import ca.oculair.baken.data.timeline.CanonicalTimelineCoordinator
+import ca.oculair.baken.data.timeline.api.TimelineExternalTransportWriter
+import ca.oculair.baken.data.timeline.signals.TimelineTurnSignal
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** One live fence per conversation, even if a local and a remote turn overlap. */
+internal class CanonicalTurnReceiver(
+    private val coordinator: CanonicalTimelineCoordinator,
+    private val owner: CanonicalTimelineCoordinator.Owner,
+    private val writer: TimelineExternalTransportWriter,
+) {
+    private val scope = owner.selection.scope
+    private val active = mutableSetOf<String>()
+    private val lock = Mutex()
+
+    suspend fun accept(signal: TimelineTurnSignal) = lock.withLock {
+        when (signal) {
+            is TimelineTurnSignal.Started -> start(signal.key)
+            is TimelineTurnSignal.Delta -> {
+                start(signal.key)
+                writer.ingestExternalTransportMessage(scope.agentId, scope.conversationId, signal.message)
+            }
+            is TimelineTurnSignal.Finished -> finish(signal)
+            TimelineTurnSignal.Reconnected -> reconnect()
+        }
+    }
+
+    private suspend fun start(key: String) {
+        if (active.isEmpty()) writer.turnStarted(scope.agentId, scope.conversationId, key, null)
+        active.add(key)
+    }
+
+    private suspend fun finish(signal: TimelineTurnSignal.Finished) {
+        if (active.remove(signal.key) && active.isEmpty()) {
+            writer.turnEnded(scope.agentId, scope.conversationId, signal.clean)
+            coordinator.reconcileRecent(owner)
+        }
+    }
+
+    private suspend fun reconnect() {
+        if (active.isNotEmpty()) {
+            writer.turnEnded(scope.agentId, scope.conversationId, false)
+            active.clear()
+        }
+        coordinator.reconcileRecent(owner)
+    }
+}

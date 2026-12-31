@@ -9,6 +9,8 @@ import ca.oculair.baken.data.timeline.api.TimelineExternalTransportWriter
 import ca.oculair.baken.data.timeline.snapshot.TimelineScope
 import ca.oculair.baken.data.timeline.session.CanonicalTimelineChatSession
 import ca.oculair.baken.data.timeline.session.CanonicalTimelineSend
+import ca.oculair.baken.data.timeline.session.CanonicalTurnReceiver
+import ca.oculair.baken.data.timeline.signals.TimelineTurnSignal
 import ca.oculair.baken.ui.chat.session.TimelineSend
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -226,6 +228,22 @@ class CanonicalTimelineChatSessionTest {
             }
             assertEquals(if (failure is IllegalStateException && failure !is CancellationException) 1 else 0,
                 relayed.count { it is TimelineSyncEvent.StreamError })
+        } finally {
+            surfaces.close()
+            harness.close()
+        }
+    }
+
+    @Test fun reconnectSettlesForeignTurnWithMissingTerminal() = runBlocking {
+        val harness = CanonicalTurnHarness.open(scope, durable = settledHistory + newestReply())
+        val surfaces = harness.openSurfaces()
+        try {
+            val receiver = CanonicalTurnReceiver(harness.coordinator, harness.owner, harness.externalWriter())
+            receiver.accept(TimelineTurnSignal.Started("device"))
+            receiver.accept(TimelineTurnSignal.Delta(streamedReply(), "device"))
+            receiver.accept(TimelineTurnSignal.Reconnected)
+            val timeline = surfaces.session.awaitTimeline { SECOND_REPLY_TEXT in it.events.confirmedContents() }
+            assertEquals(1, timeline.events.confirmedContents().count { it == SECOND_REPLY_TEXT })
         } finally {
             surfaces.close()
             harness.close()
