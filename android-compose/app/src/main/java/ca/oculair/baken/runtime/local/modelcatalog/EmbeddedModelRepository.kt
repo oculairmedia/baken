@@ -1,5 +1,6 @@
 package ca.oculair.baken.runtime.local.modelcatalog
 
+import android.app.ActivityManager
 import android.content.Context
 import ca.oculair.baken.data.repository.api.ISettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -96,8 +97,8 @@ class AssetEmbeddedModelRepository @Inject constructor(
         val targetDirectory = File(context.filesDir, MODEL_DIRECTORY).apply { mkdirs() }
         val target = File(targetDirectory, entry.modelFile)
         val temp = File(targetDirectory, "${entry.modelFile}.${System.nanoTime()}.tmp")
-        if (entry.sizeInBytes > context.availableStorageBytes()) {
-            throw IllegalStateException("Not enough storage is available for ${entry.name}.")
+        if (!entry.fitsDevice(totalRam, context.filesDir.usableSpace)) {
+            throw IllegalStateException("Not enough RAM or storage is available for ${entry.name}.")
         }
         val state = stateFor(entry)
         state.value = EmbeddedModelDownloadState.Downloading(bytesDownloaded = 0L, totalBytes = entry.sizeInBytes)
@@ -182,14 +183,19 @@ class AssetEmbeddedModelRepository @Inject constructor(
         }
     }
 
+    private val totalRam by lazy { ActivityManager.MemoryInfo().apply {
+        context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(this)
+    }.totalMem }
     private fun publishCatalog() {
-        _catalog.value = entries.map { entry ->
+        _catalog.value = entries.mapNotNull { entry ->
             val downloadedPath = localPathFor(entry)
             val state = if (downloadedPath != null) {
                 EmbeddedModelDownloadState.Downloaded(downloadedPath)
             } else {
                 stateFor(entry).value
             }
+            val fits = entry.fitsDevice(totalRam, context.filesDir.usableSpace)
+            if (state == EmbeddedModelDownloadState.Idle && !fits) return@mapNotNull null
             EmbeddedModelCatalogItem(entry = entry, state = state)
         }
     }
@@ -214,10 +220,6 @@ class AssetEmbeddedModelRepository @Inject constructor(
     private fun huggingFaceTokenFor(url: String): String? =
         settingsRepository.huggingFaceToken.value?.takeIf { it.isNotBlank() && url.isHuggingFaceUrl() }
 
-    @Suppress("UnusedReceiverParameter")
-    private fun Context.availableStorageBytes(): Long = filesDir.usableSpace
-
-    @Suppress("UnusedReceiverParameter")
     private fun File.sha256(): String {
         val digest = MessageDigest.getInstance("SHA-256")
         inputStream().use { input ->

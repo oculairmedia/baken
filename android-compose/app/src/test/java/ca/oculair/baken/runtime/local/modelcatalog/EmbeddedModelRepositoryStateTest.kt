@@ -1,6 +1,8 @@
 package ca.oculair.baken.runtime.local.modelcatalog
 
+import android.app.ActivityManager
 import android.content.Context
+import org.robolectric.Shadows.shadowOf
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
 import ca.oculair.baken.testutil.FakeSettingsRepository
@@ -65,6 +67,9 @@ class EmbeddedModelRepositoryStateTest {
         server.start()
         try {
             val context = ApplicationProvider.getApplicationContext<Context>()
+            shadowOf(context.getSystemService(ActivityManager::class.java)!!).setMemoryInfo(
+                ActivityManager.MemoryInfo().apply { totalMem = 16L shl 30 },
+            )
             val repository = AssetEmbeddedModelRepository(
                 context = context,
                 settingsRepository = FakeSettingsRepository(),
@@ -72,6 +77,7 @@ class EmbeddedModelRepositoryStateTest {
             repository.refresh()
             val entry = repository.catalog.value.first().entry.copy(
                 sizeInBytes = totalBytes,
+                checksumSha256 = null,
                 downloadUrl = "http://127.0.0.1:${server.address.port}/model.litertlm",
                 requiresAuth = false,
             )
@@ -95,6 +101,23 @@ class EmbeddedModelRepositoryStateTest {
             }
         } finally {
             server.stop(0)
+        }
+    }
+
+    @Test
+    fun downloadedModelRemainsVisibleWithoutEnoughRam() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        shadowOf(context.getSystemService(ActivityManager::class.java)!!).setMemoryInfo(ActivityManager.MemoryInfo())
+        val repository = AssetEmbeddedModelRepository(context, FakeSettingsRepository())
+        val file = File(context.filesDir, "embedded-lettacode/models/gemma-4-E2B-it.litertlm")
+        file.parentFile!!.mkdirs()
+        try {
+            file.writeText("downloaded")
+            repository.refresh()
+            val item = repository.catalog.value.single { it.entry.modelFile == file.name }
+            assertTrue(item.state is EmbeddedModelDownloadState.Downloaded)
+        } finally {
+            file.delete()
         }
     }
 

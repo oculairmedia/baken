@@ -579,6 +579,10 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 }
 
+// LiteRT-LM 0.21 ships Java 25 classes; keep the Android bytecode target unchanged.
+val appTestLauncher = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(26)) }
+tasks.withType<Test>().configureEach { javaLauncher.set(appTestLauncher) }
+
 // Test tier tasks use Root debug as the full-featured local default.
 // assembleDebug still builds every distribution debug APK, but these filtered
 // test aliases should exercise the artifact with all compile-time feature gates
