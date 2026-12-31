@@ -168,7 +168,7 @@ class DesktopAppServerChatGatewayBuilderTest {
 
         val recorded = client.recordedAuth ?: error("auth() was not invoked")
         assertEquals("tok-123", recorded.token)
-        assertEquals(listOf(IrohFrameCodec.FRAME_PART_CAPABILITY), recorded.capabilities)
+        assertEquals(listOf(IrohFrameCodec.FRAME_PART_CAPABILITY, IrohFrameCodec.GZIP_CAPABILITY), recorded.capabilities)
         assertTrue(recorded.requestId.startsWith("desktop-auth-"), "requestId was: ${recorded.requestId}")
     }
 

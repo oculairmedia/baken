@@ -219,6 +219,43 @@ class IrohFrameCodecTest {
         }
     }
 
+    @Test
+    fun gzipRoundTripAcrossParts() {
+        val text = "chat!".repeat(5000)
+        val parts = IrohFrameCodec.encodeFrameParts(IrohFrameCodec.pack(text, true), 24)
+        assertTrue(parts.size in 2..10)
+        val decoder = gzipDecoder()
+        assertEquals(listOf(text), parts.flatMap(decoder::feed))
+        decoder.finish()
+    }
+
+    @Test
+    fun oldPeerAndThresholdStayPlain() {
+        val text = "a".repeat(8192)
+        assertEquals(text, IrohFrameCodec.pack(text, true).decodeToString())
+        val large = text + "b"
+        assertEquals(large, IrohFrameCodec.pack(large, false).decodeToString())
+        val packed = IrohFrameCodec.pack(large, true)
+        assertTrue(packed.size < 8192)
+        assertFailsWith<IrohFrameCodec.ProtocolException> {
+            IrohFrameCodec.Decoder().feed(IrohFrameCodec.encodeFrame(packed))
+        }
+    }
+
+    @Test
+    fun gzipBombAndCutoffRejected() {
+        val packed = IrohFrameCodec.pack("a".repeat(1_000_000), true)
+        assertFailsWith<IrohFrameCodec.FrameTooLargeException> {
+            gzipDecoder(32_768).feed(IrohFrameCodec.encodeFrame(packed))
+        }
+        assertFailsWith<IrohFrameCodec.ProtocolException> {
+            gzipDecoder().feed(IrohFrameCodec.encodeFrame(packed.copyOf(packed.size - 4)))
+        }
+    }
+
+    private fun gzipDecoder(limit: Int = IrohFrameCodec.DEFAULT_MAX_REASSEMBLED_BYTES) =
+        IrohFrameCodec.Decoder(maxReassembledBytes = limit).apply { gzipAllowed = { true } }
+
     private fun asciiFrame(sizeBytes: Int): String =
         String(CharArray(sizeBytes) { index -> 'a' + (index % 26) })
 }
