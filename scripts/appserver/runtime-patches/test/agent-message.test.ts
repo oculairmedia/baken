@@ -12,6 +12,7 @@ for (const delivery of [false,true]) test(delivery ? 'delivery' : 'plain headles
 const marker = randomUUID();
 const home = mkdtempSync(join(tmpdir(), 'agent-message-'));
 let decisions = 0, socket;
+const busy=Promise.withResolvers(), release=Promise.withResolvers();
 const provider = createServer(async (req, res) => {
   let body = '';
   for await (const chunk of req) body += chunk;
@@ -20,6 +21,7 @@ const provider = createServer(async (req, res) => {
   if (req.url.startsWith('/api/')) return json({models:[{name:'bench-model',context_length:128000}]});
   const {messages = [], stream} = JSON.parse(body || '{}');
   const n = ++decisions;
+  if(JSON.stringify(messages.at(-1)).includes('probe-busy')) {busy.resolve();await release.promise;}
   const message = {role:'assistant',content:'DONE'};
   const finish_reason = 'stop';
   const base = {id:`chatcmpl-${n}`,model:'bench-model',created:1};
@@ -57,7 +59,7 @@ await new Promise((resolve,reject)=>{
  if(m.type==='runtime_start_response'){
  if(!m.success)return reject(Error(data));
  try {
- if(delivery){await exercise(context,home,child,m.runtime,frames,url[1]);resolve();return;}
+ if(delivery){await exercise(context,home,child,m.runtime,frames,url[1],busy,release);resolve();return;}
  for (const format of ['text','json','stream-json']) {
    worker=spawn(process.execPath,[bundle,'--backend','local','-p','--conv',m.runtime.conversation_id,'--output-format',format,marker],opts);
    let answer='';
@@ -140,9 +142,9 @@ test('malformed frames ignored', () => {
   assert.equal(routing.lcpReadFrame('{}').type, undefined);
 });
 
-import {readdirSync,writeFileSync} from 'node:fs';
+import {writeFileSync} from 'node:fs';
 import {setTimeout as pause} from 'node:timers/promises';
-async function exercise(context,home,child,runtime,frames,url) {
+async function exercise(context,home,child,runtime,frames,url,busy,release) {
   const attempts=[];
   child.on('message',m=>{if(m.attempt)attempts.push(m);});
   const send = (message, args={}) => new Promise(resolve=>{
@@ -156,11 +158,11 @@ async function exercise(context,home,child,runtime,frames,url) {
     if(!existsSync(join(home,path)))return [];
     return readFileSync(join(home,path),'utf8').trim().split('\n').filter(Boolean).map(line=>JSON.parse(line).message).filter(Boolean);
   };
-  const check=async n=>{
-    for(let i=0;i<100 && transcript().filter(m=>m.role==='assistant').length<n;i++)await pause(50);
+  const check=async (n,turns=n)=>{
+    for(let i=0;i<100 && frames.filter(m=>m.type==='turn_finished').length<turns;i++)await pause(50);
     const rows=transcript();
     assert.equal(rows.filter(m=>m.role==='user').length,n);
-    assert.equal(rows.filter(m=>m.role==='assistant').length,n);
+    assert.equal(rows.filter(m=>m.role==='assistant').length,turns);
     return JSON.stringify(rows);
   };
   const file=join(home,'attached.txt');writeFileSync(file,'test attachment');
@@ -193,5 +195,33 @@ async function exercise(context,home,child,runtime,frames,url) {
     assert.deepEqual(both.map(r=>r.status),['queued','queued']);
     const rows=await check(count+=2);
     for(const token of ['probe-left','probe-right'])assert.equal(rows.split(token).length,2);
+  });
+  await context.test('busy order', async()=>{
+    assert.equal((await send('probe-busy')).status,'queued');
+    await busy.promise;
+    try {
+      for(const marker of ['probe-next','probe-last'])assert.equal((await send(marker)).status,'queued');
+    } finally {release.resolve();}
+    // The queue groups both waiting user messages into one follow-up turn.
+    count+=3;
+    const rows=await check(count,count-1);
+    assert(rows.indexOf('probe-busy')<rows.indexOf('probe-next'));
+    assert(rows.indexOf('probe-next')<rows.indexOf('probe-last'));
+  });
+  await context.test('late client', async()=>{
+    await check(count,count-1);
+    const late=new WebSocket(url+'/ws');
+    try {
+      await once(late,'open');
+      const page=new Promise(resolve=>{late.onmessage=({data})=>{
+        const frame=JSON.parse(data);
+        if(frame.request_id==='late')resolve(frame);
+      };});
+      late.send(JSON.stringify({type:'conversation_messages_list',request_id:'late',conversation_id:runtime.conversation_id}));
+      const result=await page;
+      assert.equal(result.success,true);
+      assert.equal(result.messages.filter(m=>m.message_type==='user_message').length,count);
+      assert.equal(result.messages.filter(m=>m.message_type==='assistant_message').length,count-1);
+    }finally{late.close();}
   });
 }
