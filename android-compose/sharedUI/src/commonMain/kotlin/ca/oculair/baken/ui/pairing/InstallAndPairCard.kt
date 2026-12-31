@@ -52,6 +52,8 @@ class InstallAndPairBindings(
     /** Optional, native bounded discovery, and whether the connected host takes nearby joins. */
     val nearby: Nearby = Nearby(),
 ) {
+    internal var watchJoins: (suspend (ca.oculair.baken.data.pairing.journey.approve.JoinRequestWatcher) -> Unit)? = null
+
     /** Native bounded discovery; absent on platforms without the binding. */
     val nearbyHosts: NearbyPairing? get() = nearby.hosts
 

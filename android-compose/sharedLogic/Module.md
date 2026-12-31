@@ -1649,3 +1649,7 @@ The server writes a notice into the normal conversation feed after the holder ar
 
 Tracks a model selection during first setup, including consent for metered downloads.
 Only a verified model matching the pending selection can advance the setup journey.
+
+# Package ca.oculair.baken.data.transport.iroh.framing
+
+IrohClientFraming tracks inbound and outbound compression permissions separately for each connection. An offer enables readers immediately, even before the control lane consumes the authentication response. Writers wait for a matching capability in a successful reply.

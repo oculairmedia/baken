@@ -1319,6 +1319,7 @@ class IrohNodeConnection internal constructor(
             // letta-mobile-by4vm.50: ordered event_seq is a property of the connection's write path,
             // not of any admin handler, so every host advertises it.
             add(ca.oculair.baken.data.transport.ServerFrame.ConversationActivity.CAPABILITY)
+            add(IrohFrameCodec.GZIP_CAPABILITY)
             addAll(listOf(IrohFrameCodec.FRAME_PART_CAPABILITY, ORDERED_EVENT_SEQ_CAPABILITY) + router.featureCapabilities)
             addAll(SubagentAdminHandlers.advertisedCapabilities(router.registeredMethods))
         }

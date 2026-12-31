@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.pairing.join.NearbyJoinAdminWire
 import ca.oculair.baken.data.controller.node.iroh.holder.HolderLifecycleTurn
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.data.transport.identity.TransportPeerId
@@ -93,6 +94,17 @@ class IrohNodeEndpoint(
     private val alpn = binding.alpn
     internal val nearbyJoins = protocolHandlers.filterIsInstance<ca.oculair.baken.data.controller.node.iroh.join.NearbyJoinProtocol>()
         .singleOrNull()?.coordinator
+    init {
+        nearbyJoins?.notifyApprovers = {
+            val frame = """{"type":"${NearbyJoinAdminWire.PUSH_FRAME}"}"""
+            connectionRegistry.broadcast(frame) { viewer ->
+                val live = viewer.adminContext()
+                live != null && live.authenticated && live.pairedDevice && !live.authenticatedEndpointId.isNullOrBlank() &&
+                    IrohPeerCapabilities.DEVICES_APPROVE in live.grantedCapabilities
+            }
+        }
+    }
+
     private val relayConfig = binding.relayConfig
     private val announce = binding.announce
     private val bindAddr = binding.bindAddr
