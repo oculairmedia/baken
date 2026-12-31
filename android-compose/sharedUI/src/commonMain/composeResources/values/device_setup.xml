@@ -18,4 +18,5 @@
     <string name="device_broken">The file was damaged. Download it again.</string>
     <string name="device_storage">Not enough space. Free up storage and try again.</string>
     <string name="device_failed">Download failed. Check your connection and try again.</string>
+    <string name="device_download_memory">The download ran out of memory. Close other apps and try again.</string>
 </resources>

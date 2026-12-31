@@ -8,6 +8,7 @@ import ca.oculair.baken.sharedui.resources.device_cancel
 import ca.oculair.baken.sharedui.resources.device_checking
 import ca.oculair.baken.sharedui.resources.device_choose
 import ca.oculair.baken.sharedui.resources.device_download
+import ca.oculair.baken.sharedui.resources.device_download_memory
 import ca.oculair.baken.sharedui.resources.device_failed
 import ca.oculair.baken.sharedui.resources.device_free
 import ca.oculair.baken.sharedui.resources.device_help
@@ -170,6 +171,7 @@ private fun gb(bytes: Long, roundUp: Boolean = false): String {
 
 private fun failure(reason: String) = when {
     reason.contains("checksum", true) || reason.contains("empty", true) -> Res.string.device_broken
+    reason.contains("out of memory", true) -> Res.string.device_download_memory
     reason.contains("storage", true) || reason.contains("space", true) -> Res.string.device_storage
     else -> Res.string.device_failed
 }
