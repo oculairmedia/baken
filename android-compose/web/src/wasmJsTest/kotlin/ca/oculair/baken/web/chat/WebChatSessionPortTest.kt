@@ -22,7 +22,9 @@ import ca.oculair.baken.ui.chat.session.TimelineChatRunControls
 import ca.oculair.baken.ui.chat.session.TimelineChatTarget
 import ca.oculair.baken.ui.chat.session.TimelineChipSources
 import ca.oculair.baken.ui.chat.session.TimelineModelSource
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
@@ -147,6 +149,28 @@ class WebChatSessionPortTest {
     }
 
     @Test
+    fun stopDuringStreamAndApprovalUseWrapperControls() = runTest {
+        val release = CompletableDeferred<Unit>()
+        val server = FakeAppServer(EMPTY_HISTORY, REPLY_DELTA, release = release)
+        val approved = CompletableDeferred<Unit>()
+        val controls = TimelineChatRunControls(
+            stopRun = { server.control("abort_message"); release.complete(Unit) },
+            answerApproval = { server.control("admin_rpc"); approved.complete(Unit) },
+        )
+        val port = WebChatSessionPort(WebChatBinding(target, server.transport(), controls, slashCommands = { null }), scope)
+        awaitState(port) { it.conversationState is ConversationState.Ready }
+        port.actions.updateComposerText("ping")
+        port.actions.send()
+        awaitState(port) { ui -> ui.messages.any { it.content == "pong" } }
+        port.actions.submitApproval(ChatApprovalAnswer("request", listOf("tool"), true, null))
+        withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { approved.await() } }
+        port.actions.stopRun()
+        withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { release.await() } }
+        assertEquals(1, server.commands.count { it == "abort_message" })
+        port.close()
+    }
+
+    @Test
     fun theTransportsControlsDecideWhatThePageOffers() = runTest {
         val answers = mutableListOf<ChatApprovalAnswer>()
         val transport = FakeAppServer(history = EMPTY_HISTORY).transport()
@@ -226,6 +250,7 @@ private class FakeAppServer(
     private val history: JsonElement,
     private val reply: String? = null,
     private val fail: Boolean = false,
+    private val release: CompletableDeferred<Unit>? = null,
 ) {
     val turns = mutableListOf<TurnCommand>()
     val commands = mutableListOf<String>()
@@ -239,7 +264,7 @@ private class FakeAppServer(
 
     fun transport() = AppServerTimelineTransport(
         AppServerTimelineConnection(
-            turnEngine = { command -> runTurn(command) },
+            turnEngine = { command -> runTurn(command).onCompletion { if (it == null) release?.await() } },
             events = MutableSharedFlow<AppServerReceivedFrame>(),
             isConnected = flowOf(true),
             admin = { method, _ -> listing(method) },
