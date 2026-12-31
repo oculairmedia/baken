@@ -15,7 +15,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
-import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onAllNodesWithTag
@@ -93,8 +92,7 @@ private const val LongName = "A phone with a rather long device name to wrap"
 
 /**
  * The execution picker is one shared module, placed like the members and pairing modules. At every checked width it
- * takes its place, every target card and every action stays inside it, the two actions are two separate buttons that
- * never overlap, an unavailable target says why, and a browser is not listed.
+ * takes its place, every card and its action stay inside it, and a browser is not listed.
  */
 class ShellExecutionModuleTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -119,7 +117,6 @@ class ShellExecutionModuleTest {
         placement = AgentPlacement(Agent, Phone.hex, 1, Phone.hex, "active", null),
         moveTargets = MoveTargets(1, Phone.hex, emptySet(), mapOf(Server to true)),
         canMove = true,
-        canRunNextTurn = false,
     )
 
     @Test
@@ -148,13 +145,9 @@ class ShellExecutionModuleTest {
     }
 
     private class RecordingHost : ExecutionPickerActions {
-        val turns = mutableListOf<CoreNodeId>()
         val moves = mutableListOf<CoreNodeId>()
 
-        override suspend fun runNextTurn(agent: AgentId, target: CoreNodeId): Result<Unit> {
-            turns += target
-            return Result.success(Unit)
-        }
+        override suspend fun runNextTurn(agent: AgentId, target: CoreNodeId): Result<Unit> = error("Unexpected turn")
 
         override suspend fun moveNow(agent: AgentId, target: CoreNodeId): Result<Unit> {
             moves += target
@@ -163,11 +156,40 @@ class ShellExecutionModuleTest {
     }
 
     @Composable
-    private fun Frame(width: Dp, content: @Composable () -> Unit) {
+    private fun Frame(width: Dp, dark: Boolean = true, content: @Composable () -> Unit) {
         val host = if (width < TouchBelow) LettaHost(input = LettaInput.Touch) else LettaHost.Pointer
         ProvideLettaHost(host) {
-            SharedMaterialTheme(darkTheme = true) {
-                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) { content() }
+            SharedMaterialTheme(darkTheme = dark) {
+                Box(Modifier.fillMaxSize().testTag("picture").background(MaterialTheme.colorScheme.background)) { content() }
+            }
+        }
+    }
+
+    @Test
+    fun executionPictures() {
+        listOf(360, 1000).forEach { width ->
+            val normal = input()
+            val moving = normal.copy(placement = normal.placement?.copy(state = "moving"))
+            val cases = listOf(
+                normal to "Available",
+                moving to "Moving…",
+                normal.copy(placement = null, placementUnknown = true) to ExecutionBlock.PLACEMENT_UNKNOWN.text,
+                normal.copy(placement = null) to ExecutionBlock.NO_HOLDER.text,
+                normal.copy(canMove = false) to ExecutionBlock.MOVE_NOT_BOUND.text,
+                normal.copy(moveTargets = null) to ExecutionBlock.OFFLINE.text,
+            )
+            cases.forEachIndexed { index, (data, status) ->
+                runDesktopComposeUiTest(width = width, height = 720) {
+                    setContent { Frame(width.dp, width == 360) {
+                        ExecutionPickerContent(data.toState(), ExecutionPickerControls({ _, _ -> }))
+                    } }
+                    val count = if (index in 1..3) 2 else 1
+                    onAllNodesWithText(status, useUnmergedTree = true).assertCountEquals(count)
+                    onAllNodesWithText("Removed from your Baken", useUnmergedTree = true).assertCountEquals(1)
+                    val image = onNodeWithTag("picture").captureToImage().toAwtImage()
+                    val dir = File("build/reports/execution").apply { mkdirs() }
+                    ImageIO.write(image, "png", File(dir, "$width-$index.png"))
+                }
             }
         }
     }
@@ -191,9 +213,6 @@ class ShellExecutionModuleTest {
 
     private fun DpRect.contains(inner: DpRect) = inner.left >= left - Edge && inner.right <= right + Edge && inner.top >= top - Edge
 
-    private fun DpRect.overlaps(other: DpRect) =
-        left < other.right - Edge && other.left < right - Edge && top < other.bottom - Edge && other.top < bottom - Edge
-
     private fun fitsAt(width: Dp) = module(width, picker) {
         val place = bounds(PlaceTag)
         val module = bounds(ExecutionPickerTags.MODULE)
@@ -204,14 +223,10 @@ class ShellExecutionModuleTest {
             assertTrue(module.contains(card), "the card of ${node.hex.take(1)} stays in the module at $width: $card in $module")
         }
         val serverCard = bounds(ExecutionPickerTags.TARGET_PREFIX + Server.hex)
-        val run = bounds(ExecutionPickerTags.action(Server, ExecutionAction.RUN_NEXT_TURN))
         val move = bounds(ExecutionPickerTags.action(Server, ExecutionAction.MOVE_NOW))
-        assertTrue(serverCard.contains(run) && serverCard.contains(move), "both actions stay in the card at $width")
-        assertTrue(!run.overlaps(move), "the two actions are two separate buttons at $width: $run and $move")
-        assertTrue(run.width > 0.dp && move.width > 0.dp && run.right <= module.right + Edge && move.right <= module.right + Edge)
-        val reason = bounds(ExecutionPickerTags.REASON_PREFIX + ExecutionAction.RUN_NEXT_TURN.name + "-" + Server.hex)
-        val reasonInside = serverCard.contains(reason) && reason.top >= move.bottom - Edge
-        assertTrue(reasonInside, "the reason sits under the actions inside the card at $width")
+        assertTrue(serverCard.contains(move))
+        onAllNodesWithText("Runs here now", useUnmergedTree = true).assertCountEquals(1)
+        onAllNodesWithText("Move here", useUnmergedTree = true).assertCountEquals(1)
         assertTrue(bounds(ExecutionPickerTags.REASON_PREFIX + Old.hex).let { module.contains(it) })
     }
 
@@ -232,24 +247,15 @@ class ShellExecutionModuleTest {
         onNodeWithTag(ExecutionPickerTags.REASON_PREFIX + Old.hex, useUnmergedTree = true).assertExists()
         assertTrue(!exists(ExecutionPickerTags.action(Old, ExecutionAction.MOVE_NOW)), "a revoked target has no action")
         assertTrue(!exists(ExecutionPickerTags.TARGET_PREFIX + Browser.hex), "a browser is never a target")
-        assertTrue(exists(ExecutionPickerTags.action(Phone, ExecutionAction.MOVE_NOW)), "the executor still shows its buttons, disabled")
-        onNodeWithTag(ExecutionPickerTags.action(Phone, ExecutionAction.MOVE_NOW)).assertIsNotEnabled()
+        onNodeWithTag(ExecutionPickerTags.action(Phone, ExecutionAction.MOVE_NOW)).assertDoesNotExist()
     }
 
     @Test
-    fun moveNowRunsOnlyTheMoveAndTheMissingTurnSeamLeavesTheOtherActionDisabledWithItsReason() = module(1200.dp, picker) {
-        onNodeWithTag(ExecutionPickerTags.action(Server, ExecutionAction.RUN_NEXT_TURN)).assertIsNotEnabled()
+    fun onlyTheDestinationOffersAMove() = module(1200.dp, picker) {
         onNodeWithTag(ExecutionPickerTags.action(Server, ExecutionAction.MOVE_NOW)).assertIsEnabled()
-        assertTrue(ExecutionBlock.TURN_ROUTING_MISSING.text.isNotBlank())
-
-        onNodeWithTag(ExecutionPickerTags.action(Server, ExecutionAction.RUN_NEXT_TURN)).performClick()
-        waitForIdle()
-        assertTrue(host.turns.isEmpty() && host.moves.isEmpty(), "a disabled action sends nothing")
-
         onNodeWithTag(ExecutionPickerTags.action(Server, ExecutionAction.MOVE_NOW)).performClick()
         waitForIdle()
         assertEquals(listOf(Server), host.moves)
-        assertTrue(host.turns.isEmpty(), "Move now is not a one-turn run")
     }
 
     @Test
@@ -266,7 +272,7 @@ class ShellExecutionModuleTest {
             waitForIdle()
             onNodeWithTag(ExecutionPickerTags.RETRY, useUnmergedTree = true).performClick()
             assertEquals(1, retries)
-            onNodeWithTag(ExecutionPickerTags.action(Server, ExecutionAction.MOVE_NOW)).assertIsNotEnabled()
+            onNodeWithTag(ExecutionPickerTags.action(Server, ExecutionAction.MOVE_NOW)).assertDoesNotExist()
         }
     }
 
@@ -284,7 +290,7 @@ class ShellExecutionModuleTest {
             onAllNodesWithTag(ExecutionPickerTags.NOTICE, useUnmergedTree = true).assertCountEquals(1)
             onAllNodesWithTag(ExecutionPickerTags.RETRY, useUnmergedTree = true).assertCountEquals(1)
             onAllNodesWithText(ExecutionCopy.RETRY, substring = true, useUnmergedTree = true).assertCountEquals(1)
-            onAllNodesWithText(ExecutionCopy.EMPTY, useUnmergedTree = true).assertCountEquals(0)
+            onAllNodesWithText("None of your devices can run agents yet.", useUnmergedTree = true).assertCountEquals(0)
             onNodeWithTag(ExecutionPickerTags.RETRY, useUnmergedTree = true).performClick()
             assertEquals(1, retries)
         }
@@ -306,9 +312,9 @@ class ShellExecutionModuleTest {
             val out = File("build/shell-execution-renders").apply { mkdirs() }.resolve("execution-unavailable.png")
             ImageIO.write(onNodeWithTag(ExecutionPickerTags.MODULE).captureToImage().toAwtImage(), "png", out)
             assertTrue(out.length() > 0)
-            onAllNodesWithText(ExecutionCopy.EXECUTION_UNAVAILABLE, useUnmergedTree = true).assertCountEquals(1)
+            onAllNodesWithText("This device does not support moving agents.", useUnmergedTree = true).assertCountEquals(1)
             onAllNodesWithTag(ExecutionPickerTags.RETRY, useUnmergedTree = true).assertCountEquals(0)
-            onAllNodesWithText(ExecutionCopy.EMPTY, useUnmergedTree = true).assertCountEquals(0)
+            onAllNodesWithText("None of your devices can run agents yet.", useUnmergedTree = true).assertCountEquals(0)
         }
     }
 
@@ -319,7 +325,7 @@ class ShellExecutionModuleTest {
             setContent { Frame(700.dp) { ExecutionPickerContent(empty, ExecutionPickerControls(choose = { _, _ -> })) } }
             waitForIdle()
             onAllNodesWithTag(ExecutionPickerTags.NOTICE, useUnmergedTree = true).assertCountEquals(1)
-            onAllNodesWithText(ExecutionCopy.EMPTY, useUnmergedTree = true).assertCountEquals(1)
+            onAllNodesWithText("None of your devices can run agents yet.", useUnmergedTree = true).assertCountEquals(1)
             onAllNodesWithTag(ExecutionPickerTags.RETRY, useUnmergedTree = true).assertCountEquals(0)
         }
     }
@@ -333,7 +339,7 @@ class ShellExecutionModuleTest {
             runDesktopComposeUiTest(width = 700, height = WindowHeight.value.toInt()) {
                 setContent { Frame(700.dp) { ExecutionPickerContent(state, ExecutionPickerControls(choose = { _, _ -> })) } }
                 waitForIdle()
-                onAllNodesWithText(ExecutionCopy.EMPTY, useUnmergedTree = true).assertCountEquals(0)
+                onAllNodesWithText("None of your devices can run agents yet.", useUnmergedTree = true).assertCountEquals(0)
             }
         }
     }
