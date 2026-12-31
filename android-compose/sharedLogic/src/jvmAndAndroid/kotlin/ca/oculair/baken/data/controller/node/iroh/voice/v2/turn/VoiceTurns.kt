@@ -16,9 +16,9 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
@@ -74,46 +74,61 @@ internal class AppServerVoiceTurns(
         val request = requestId()
         val steering = kotlin.coroutines.coroutineContext[VoiceSteering]
         val chain = VoiceTurnChain(OwnTurn(request, id.value))
-        val replies = Channel<VoiceReply>(Channel.UNLIMITED)
         coroutineScope {
-            val listening = launch(start = CoroutineStart.UNDISPATCHED) {
-                frames.filter { it.frame.runtime?.isSameConversation(runtime) == true }
-                    .collect { received ->
-                        if (chain.advance(received.frame)) replies.trySend(VoiceReply.Text("", reset = true))
-                        val own = chain.current
-                        if (own.wasCancelledBy(received.frame)) {
-                            steering?.close()
-                            replies.trySend(VoiceReply.Finished(failed = true)); replies.close(); return@collect
-                        }
-                        val claimed = own.claims(received.frame)
-                        if (own.started) steering?.start { update ->
-                            val next = requestId()
-                            val message = VoiceTurnId("voice-update-${UUID.randomUUID()}")
-                            chain.expect(next, message.value)
-                            send(runtime, next, message, update)
-                            true
-                        }
-                        if (!claimed) return@collect
-                        when (val reply = read(received.frame)) {
-                            null -> Unit
-                            is VoiceReply.Finished -> { steering?.close(); replies.trySend(reply); replies.close(); return@collect }
-                            else -> replies.trySend(reply)
-                        }
-                    }
+            // Keep listening for a late queue item during bounded cancellation cleanup.
+            val listening = launch(NonCancellable, start = CoroutineStart.UNDISPATCHED) {
+                frames.filter { it.frame.runtime?.isSameConversation(runtime) == true }.collect { received ->
+                    if (chain.receive(received.frame, ::read)) steering?.start { update -> steer(runtime, chain, update) }
+                }
             }
+            var withdrawing = false
             try {
                 send(runtime, request, id, text)
-                for (reply in replies) {
+                for (reply in chain.replies) {
                     emit(reply)
                     if (reply is VoiceReply.Finished) break
                 }
             } catch (cancelled: CancellationException) {
-                withContext(NonCancellable) { withTimeoutOrNull(150) { runCatching { stop(runtime, chain.current) } } }
+                steering?.completedBeforeAck = chain.hasAnswer()
+                withdrawing = true
+                launch(NonCancellable, start = CoroutineStart.UNDISPATCHED) {
+                    try {
+                        withdraw(runtime, chain, steering?.explicitStop == true)
+                    } finally {
+                        listening.cancel()
+                    }
+                }
                 throw cancelled
             } finally {
                 steering?.close()
-                listening.cancel()
+                if (!withdrawing) listening.cancel()
             }
+        }
+    }
+
+    private suspend fun steer(runtime: AppServerRuntimeScope, chain: VoiceTurnChain, text: String): Boolean {
+        val request = requestId()
+        val message = VoiceTurnId("voice-update-${UUID.randomUUID()}")
+        if (!chain.expect(request, message.value)) return false
+        try {
+            send(runtime, request, message, text)
+            return true
+        } catch (failure: Exception) {
+            if (currentCoroutineContext().isActive) chain.failed(request)
+            throw failure
+        }
+    }
+
+    private suspend fun withdraw(runtime: AppServerRuntimeScope, chain: VoiceTurnChain, explicit: Boolean) {
+        val handled = mutableSetOf<OwnTurn>()
+        withTimeoutOrNull(60_000) {
+            do {
+                chain.stops(explicit).filter { handled.add(it) }.forEach { own ->
+                    launch(start = CoroutineStart.UNDISPATCHED) { runCatching { stop(runtime, own) } }
+                }
+                if (!chain.withdrawing()) break
+                chain.changes.receive()
+            } while (true)
         }
     }
 

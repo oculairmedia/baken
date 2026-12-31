@@ -21,9 +21,12 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 
-private fun liveRequest(text: String) =
-    "$text\n\n<system-reminder>You are on a live voice call right now. The caller hears your reply. " +
+internal const val REQUEST_LIMIT = 8_192
+internal const val REMINDER =
+    "\n\n<system-reminder>You are on a live voice call right now. The caller hears your reply. " +
         "Keep it short. Do not start a call.</system-reminder>"
+
+private fun liveRequest(text: String) = if (text.length + REMINDER.length <= REQUEST_LIMIT) text + REMINDER else text
 
 /** The phases of the timeline row a delegation shows the person: checking, then ready or failed. */
 internal enum class DelegationPhase(val wire: String) { CHECKING("checking"), READY("ready"), FAILED("failed") }
@@ -89,10 +92,18 @@ internal class Delegations(
     /** Cancels the running turn, if any. */
     fun cancel() { steering.close(); running?.cancel() }
 
+    fun stop(id: ToolCallId) {
+        if (active != id) return
+        steering.explicitStop = true
+        cancel()
+        active = null
+        running = null
+    }
+
     private suspend fun accept(id: ToolCallId, request: String?) {
         when {
             running?.isCompleted == false -> deliver(id, DelegationResult.Failed(BUSY))
-            request.isNullOrBlank() || request.length > MAX_REQUEST -> deliver(id, DelegationResult.Failed(INVALID_REQUEST))
+            request.isNullOrBlank() || request.length > REQUEST_LIMIT -> deliver(id, DelegationResult.Failed(INVALID_REQUEST))
             else -> start(id, request)
         }
     }
@@ -106,31 +117,32 @@ internal class Delegations(
                 status(id, DelegationPhase.CHECKING)
                 val result = run(id, request)
                 session.close()
-                active = null
+                if (session === steering) active = null
                 deliver(id, result)
                 status(id, if (result is DelegationResult.Failed) DelegationPhase.FAILED else DelegationPhase.READY)
             } finally {
                 session.close()
-                active = null
+                if (session === steering) active = null
             }
         }
     }
 
     private suspend fun run(id: ToolCallId, text: String): DelegationResult = try {
-        withTimeoutOrNull(TIMEOUT_MS) { collectReply(id, text) } ?: DelegationResult.Failed("voice.delegation_timeout")
+        val session = steering
+        val reply = StreamedReply(MAX_REPLY, chunk?.let { send -> { piece: String -> send(id, piece) } })
+        withTimeoutOrNull(TIMEOUT_MS) { collectReply(text, reply) }
+            ?: if (session.completedBeforeAck) reply.result() else DelegationResult.Failed("voice.delegation_timeout")
     } catch (refusal: VoiceV2Refusal) {
         DelegationResult.Failed(refusal.wire)
     }
 
-    private suspend fun collectReply(id: ToolCallId, text: String): DelegationResult {
+    private suspend fun collectReply(text: String, reply: StreamedReply): DelegationResult {
         val submitter = turns ?: return DelegationResult.Failed("voice.upstream_unreachable")
-        fun fresh() = StreamedReply(MAX_REPLY, chunk?.let { send -> { piece: String -> send(id, piece) } })
-        var reply = fresh()
         var finished: VoiceReply.Finished? = null
         submitter.submit(agent, conversation, VoiceTurnId("voice-delegation-${UUID.randomUUID()}"), liveRequest(text))
             .collect { event ->
                 when (event) {
-                    is VoiceReply.Text -> if (event.reset) reply = fresh() else reply.append(event.text)
+                    is VoiceReply.Text -> if (event.reset) reply.reset() else reply.append(event.text)
                     is VoiceReply.Finished -> finished = event
                 }
             }
@@ -142,7 +154,6 @@ internal class Delegations(
         const val BUSY = "voice.busy"
         const val INVALID_REQUEST = "voice.invalid_request"
         const val MAX_CALL_IDS = 256
-        const val MAX_REQUEST = 8_192
         const val MAX_REPLY = 16_384
         // One wall-clock budget for the entire delegation, including any queued corrections.
         const val TIMEOUT_MS = 60_000L
@@ -157,6 +168,8 @@ internal class StreamedReply(private val max: Int, private val send: (suspend (S
     private val reply = StringBuilder()
     private var sent = 0
     private var streaming = send != null
+
+    fun reset() { reply.setLength(sent) }
 
     suspend fun append(text: String) {
         reply.append(text, 0, minOf(text.length, max - reply.length))

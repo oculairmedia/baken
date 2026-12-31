@@ -70,7 +70,8 @@ class BackendCallRelayJevGateTest {
             val (lookup, agent) = scores[request.utterance.value] ?: return VoiceJudgement.Unavailable
             val known = mapOf(
                 "update_task" to lookup, "cancel_task" to agent,
-                HostVoiceQuestions.NEEDS_LOOKUP.id to lookup, HostVoiceQuestions.NEEDS_AGENT.id to agent,
+                HostVoiceQuestions.NEEDS_LOOKUP.id to if (request.utterance.value == "lookup") 1.0 else lookup,
+                HostVoiceQuestions.NEEDS_AGENT.id to agent,
             )
             if (request.questions.any { it.id !in known }) return VoiceJudgement.Unavailable
             return VoiceJudgement.Answered(request.questions.associate { it.id to VoiceProbability(known.getValue(it.id)) })
@@ -79,11 +80,12 @@ class BackendCallRelayJevGateTest {
 
     private val corrections = mutableListOf<String>()
     private var accepted = true
+    private var acknowledgementMs = 0L
     private val turns = VoiceTurns { _, _, _, request ->
-        assertTrue("live voice call right now" in request)
+        if (request.length != 8192) assertTrue("live voice call right now" in request)
         requests += request.stripEnvelopeReminders()
         flow {
-            kotlin.coroutines.coroutineContext[VoiceSteering]?.start { corrections += it; accepted }
+            kotlin.coroutines.coroutineContext[VoiceSteering]?.start { corrections += it; delay(acknowledgementMs); accepted }
             delay(AGENT_MS)
             emit(VoiceReply.Text("Jazz festival downtown."))
             emit(VoiceReply.Finished(false))
@@ -184,6 +186,45 @@ class BackendCallRelayJevGateTest {
         settle()
         assertTrue(corrections.isEmpty())
         assertEquals(BackendEventType.TOOL_RESULT, backend.sent.single().type)
+    }
+
+    @Test fun stopReleasesSlotImmediately() = runTest {
+        val relay = relay(FakeJev(mapOf("stop" to (0.0 to 1.0))))
+        relay.fromBackend(toolCall("old", "check"))
+        relay.fromBackend(final("stop", "stop"))
+        runCurrent()
+        relay.fromBackend(toolCall("new", "new task"))
+        settle()
+        assertEquals(listOf("old", "new"), backend.sent.map { it.callId })
+        assertEquals("Jazz festival downtown.", backend.sent.last().text)
+    }
+
+    @Test fun unrelatedLookupUsesGracePeriod() = runTest {
+        val relay = relay(FakeJev(mapOf("lookup" to (0.0 to 0.0))))
+        relay.fromBackend(toolCall("old", "check"))
+        advanceTimeBy(AGENT_MS - 500)
+        relay.fromBackend(final("next", "lookup"))
+        settle()
+        assertEquals(2, requests.size)
+    }
+
+    @Test fun stalledSteerCannotHoldResultPastDeadline() = runTest {
+        acknowledgementMs = 90_000
+        val relay = relay(FakeJev(mapOf("change" to (1.0 to 0.0))))
+        relay.fromBackend(toolCall("old", "check"))
+        relay.fromBackend(final("change", "change"))
+        advanceTimeBy(60_001)
+        assertEquals(1, backend.sent.size)
+    }
+
+    @Test fun contextCannotRejectValidRequest() = runTest {
+        val relay = relay(FakeJev(emptyMap()))
+        relay.fromBackend(final("first", "earlier words"))
+        relay.fromBackend(final("next", "check"))
+        val request = "a".repeat(8192)
+        relay.fromBackend(toolCall("old", request))
+        settle()
+        assertEquals(request, requests.single())
     }
 
     private fun TestScope.relay(jev: VoiceDecisionModel, mayRead: () -> Boolean = { true }) = BackendCallRelay(

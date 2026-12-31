@@ -59,6 +59,7 @@ class AppServerVoiceTurnsTest {
         private val script: (String) -> List<AppServerInboundFrame>,
     ) : AppServerClient {
         override val events = MutableSharedFlow<AppServerReceivedFrame>(extraBufferCapacity = 64)
+        var beforeAck: suspend (String) -> Unit = {}
         val inputs = CopyOnWriteArrayList<String>()
         val aborts = CopyOnWriteArrayList<AppServerCommand.AbortMessage>()
         val removed = CopyOnWriteArrayList<String>()
@@ -67,9 +68,10 @@ class AppServerVoiceTurnsTest {
             val requestId = requireNotNull(command.requestId)
             val ack = AppServerInboundFrame.InputAccepted(requestId, command.runtime, true, disposition)
             ahead.forEach { emit(it) }
-            emit(ack)
             val message = (command.payload as AppServerInputPayload.CreateMessage).messages.single()
             inputs += requireNotNull(message.clientMessageId)
+            beforeAck(requestId)
+            emit(ack)
             script(requireNotNull(message.clientMessageId)).forEach { emit(it) }
             return ack
         }
@@ -174,6 +176,71 @@ class AppServerVoiceTurnsTest {
         server.emit(finished(second))
         collecting.join()
         assertEquals(listOf("corrected", "finished(failed=false)"), replies.described().filter(String::isNotEmpty))
+    }
+
+    @Test fun finishBeforeCorrectionAck() = runTest { finishRace(early = true) }
+    @Test fun correctionAckBeforeFinish() = runTest { finishRace(early = false) }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.finishRace(early: Boolean) {
+        val server = Server("started") { emptyList() }
+        val steering = VoiceSteering()
+        val replies = mutableListOf<VoiceReply>()
+        val collecting = launch(steering) { replies += ask(server) }
+        runCurrent()
+        server.emit(runs(OWN_RUN to DELEGATION))
+        server.emit(said(OWN_RUN, "old"))
+        if (early) server.beforeAck = { server.emit(finished(OWN_RUN)) }
+        steering.steer("change")
+        if (!early) server.emit(finished(OWN_RUN))
+        server.emit(runs("next" to server.inputs.last()))
+        server.emit(said("next", "new"))
+        server.emit(finished("next"))
+        collecting.join()
+        assertEquals("new", replies.filterIsInstance<VoiceReply.Text>().last().text)
+    }
+
+    @Test fun hangupWithdrawsTwoUpdates() = runTest {
+        val server = Server("queued") { emptyList() }
+        val steering = VoiceSteering()
+        val collecting = launch(steering) { ask(server) }
+        runCurrent()
+        server.emit(runs(OWN_RUN to DELEGATION))
+        repeat(2) {
+            steering.steer("change")
+            server.emit(waiting(server.inputs.last(), "item-$it"))
+        }
+        runCurrent()
+        collecting.cancel()
+        collecting.join()
+        assertEquals(setOf("item-0", "item-1"), server.removed.toSet())
+    }
+
+    @Test fun sharedRunSurvivesStop() = runTest {
+        val server = Server("started") { own -> listOf(runs(OWN_RUN to own, OWN_RUN to "chat")) }
+        val steering = VoiceSteering().also { it.explicitStop = true }
+        val collecting = launch(steering) { ask(server) }
+        runCurrent()
+        collecting.cancel()
+        collecting.join()
+        assertEquals(emptyList(), server.aborts.toList())
+    }
+
+    @Test fun lateAcceptanceIsWithdrawn() = runTest {
+        val server = Server("queued") { emptyList() }
+        val steering = VoiceSteering()
+        val collecting = launch(steering) { ask(server) }
+        runCurrent()
+        server.emit(runs(OWN_RUN to DELEGATION))
+        var delayed = ""
+        server.beforeAck = { request -> delayed = request; kotlinx.coroutines.awaitCancellation() }
+        launch { steering.steer("change") }
+        runCurrent()
+        collecting.cancel()
+        collecting.join()
+        server.emit(AppServerInboundFrame.InputAccepted(delayed, runtime, true, "queued"))
+        server.emit(waiting(server.inputs.last(), "late"))
+        runCurrent()
+        assertEquals(listOf("late"), server.removed.toList())
     }
 
     private suspend fun ask(server: Server): List<VoiceReply> =

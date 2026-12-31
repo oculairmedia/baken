@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.controller.node.iroh.voice.v2.decision
 
+import ca.oculair.baken.data.controller.node.iroh.voice.v2.live.REMINDER
+import ca.oculair.baken.data.controller.node.iroh.voice.v2.live.REQUEST_LIMIT
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.live.DelegationPhase
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.live.DelegationResult
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.live.Delegations
@@ -178,6 +180,10 @@ internal class LiveDelegationGate(
                 judging.removeAll { it.isCompleted }
                 updates[active] = scope.launch {
                     val outcome = judge.judge(text, context, running = true).outcome
+                    if (outcome == LiveLineOutcome.PASS) {
+                        val lookup = scope.launch { judgeAndMaybeDelegate(judge, line, text, context) }
+                        synchronized(lines) { judging += lookup }
+                    }
                     previous?.join()
                     update(active, outcome, text)
                 }.also { judging += it }
@@ -201,6 +207,7 @@ internal class LiveDelegationGate(
                 stopped += id
                 quiet += id
             }
+            starts.withLock { delegations.stop(id) }
             closeCalls(id, DelegationResult.Text("I've passed on your request to stop."))
             return
         }
@@ -274,7 +281,9 @@ internal class LiveDelegationGate(
     }
 
     private suspend fun deliver(id: ToolCallId, result: DelegationResult) {
-        synchronized(lines) { updates.remove(id) }?.join()
+        val pending = synchronized(lines) { updates.remove(id) }
+        if (result is DelegationResult.Failed && result.code == "voice.delegation_timeout") pending?.cancel()
+        pending?.join()
         synchronized(lines) {
             running -= id
             quiet -= id
@@ -364,8 +373,12 @@ internal class LiveDelegationGate(
         private const val ASSISTANT = "Assistant: "
 
         /** The delegated request: the newest words first, followed by any earlier turns. */
-        fun request(line: String, context: String?): String =
-            if (context == null) line else "$line\n\nEarlier in this voice call:\n$context"
+        fun request(line: String, context: String?): String {
+            val header = "\n\nEarlier in this voice call:\n"
+            val room = REQUEST_LIMIT - line.length - REMINDER.length - header.length
+            if (context == null || room <= 0) return line
+            return line + header + context.takeLast(room).dropWhile { it.isLowSurrogate() }
+        }
 
         private fun toolError(code: String): ToolErrorCode =
             ToolErrorCode.entries.firstOrNull { "voice.${it.wire}" == code } ?: ToolErrorCode.DELEGATION_FAILED
