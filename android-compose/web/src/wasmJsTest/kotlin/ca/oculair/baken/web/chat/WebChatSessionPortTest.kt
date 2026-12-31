@@ -287,6 +287,17 @@ class WebWrapperControlsTest {
     }
 
     @Test
+    fun olderPageUsesWrapperAdminRpc() = runTest {
+        val server = FakeAppServer(EMPTY_HISTORY)
+        val binding = WebChatBinding(target, server.transport(), TimelineChatRunControls(), slashCommands = { null })
+        val messages = binding.transport.listConversationMessagesBefore(
+            ca.oculair.baken.data.model.ConversationId(target.conversationId), 64, "oldest", "desc",
+        )
+        assertEquals(0, messages?.size)
+        assertEquals(listOf("admin_rpc"), server.commands)
+    }
+
+    @Test
     fun stopDuringStreamAndApprovalUseWrapperControls() = runTest {
         val release = CompletableDeferred<Unit>()
         val server = FakeAppServer(EMPTY_HISTORY, REPLY_DELTA, release = release)
