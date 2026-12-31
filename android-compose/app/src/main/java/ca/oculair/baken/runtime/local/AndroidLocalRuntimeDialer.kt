@@ -1,6 +1,9 @@
 package ca.oculair.baken.runtime.local
 
 import android.util.Log
+import ca.oculair.baken.data.model.LettaConfig
+import java.io.File
+import kotlinx.coroutines.flow.StateFlow
 import ca.oculair.baken.data.controller.node.iroh.pins.AgentPinsRoutes
 import ca.oculair.baken.data.controller.node.iroh.shellstate.ShellStateRoutes
 import ca.oculair.baken.data.repository.api.ISettingsRepository
@@ -36,12 +39,19 @@ class AndroidLocalRuntimeDialer @Inject constructor(
     private val settingsRepository: ISettingsRepository,
     @param:ProcessScope private val scope: CoroutineScope,
 ) : LocalRuntimeDialer {
-    override suspend fun dial(config: IrohConnectConfig): DirectAppServerDial {
-        // The first dial seeds the store before Node owns it.
-        val config = settingsRepository.activeConfig.value
-        val backendDir = launchSource.prepareModel(config)
+    override suspend fun dial(config: IrohConnectConfig): DirectAppServerDial = dialWithCurrentModel(
+        settingsRepository.activeConfig,
+        connect = { open(launchSource.prepareModel(it)) },
+    ) { dial, current ->
+        runCatching { launchSource.prepareModel(current, dial.client) }
+            .onFailure { dial.close("Model setup failed") }
+            .getOrThrow()
+        current?.let(EmbeddedLettaCodeModelSelection::from)?.let { followDeviceModel(dial, it) }
+    }
+
+    private suspend fun open(backendDir: File): DirectAppServerDial {
         val lease = host.acquire()
-        val dial = openDirectAppServerDial(
+        return openDirectAppServerDial(
             target = AppServerWebSocketDial(
                 serverUrl = lease.serverUrl,
                 bearerToken = lease.bearerToken,
@@ -54,11 +64,6 @@ class AndroidLocalRuntimeDialer @Inject constructor(
             }),
             release = lease::close,
         )
-        runCatching { launchSource.prepareModel(config, dial.client) }
-            .onFailure { dial.close("Model setup failed") }
-            .getOrThrow()
-        config?.let(EmbeddedLettaCodeModelSelection::from)?.let { followDeviceModel(dial, it) }
-        return dial
     }
 
     /**
@@ -84,4 +89,15 @@ class AndroidLocalRuntimeDialer @Inject constructor(
         /** agent_create runs memfs git on the phone: ~30–40 s on a Pixel 9 Pro. */
         const val LOCAL_REQUEST_TIMEOUT_MS = 90_000L
     }
+}
+
+/** Startup can outlive a Settings change. Only the current selection may configure the live channel. */
+internal suspend fun <T> dialWithCurrentModel(
+    active: StateFlow<LettaConfig?>,
+    connect: suspend (LettaConfig?) -> T,
+    configure: suspend (T, LettaConfig?) -> Unit,
+): T {
+    val connection = connect(active.value)
+    configure(connection, active.value)
+    return connection
 }
