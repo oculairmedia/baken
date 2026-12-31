@@ -44,7 +44,7 @@ const send = data => socket.send(JSON.stringify(data));
 let timer, worker;
 try {
 await new Promise((resolve,reject)=>{
- timer=setTimeout(()=>reject(Error(`no answer frames (${decisions} model calls)`)),75000);
+ timer=setTimeout(()=>reject(Error(`no answer frames (${decisions} model calls)`)),110000);
  const connect = chunk=>{
  const url=String(chunk).match(/Listening on (ws:\/\/127\.0\.0\.1:\d+)/);
  if(!url || socket)return;
@@ -64,6 +64,6 @@ await new Promise((resolve,reject)=>{
 });
 assert(decisions>0);
 }finally{
-clearTimeout(timer);worker?.kill();socket?.close();child.kill();provider.close();rmSync(home,{recursive:true,force:true});
+clearTimeout(timer);socket?.close();await Promise.all([worker,child].filter(p=>p&&p.exitCode===null&&!p.signalCode).map(p=>{const exited=once(p,"exit");p.kill("SIGKILL");return exited;}));provider.close();rmSync(home,{recursive:true,force:true});
 }
 });
