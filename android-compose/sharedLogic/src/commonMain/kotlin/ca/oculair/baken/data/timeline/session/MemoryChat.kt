@@ -101,7 +101,7 @@ private suspend fun CanonicalTurnReceiver.deliver(
     } catch (failure: Exception) {
         throw IllegalStateException("Your message was not sent. Try again.", failure)
     } finally {
-        if (ownsTurn) accept(TimelineTurnSignal.Finished(key, clean))
+        if (ownsTurn) endInput(key, clean)
     }
 }
 

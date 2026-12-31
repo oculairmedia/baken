@@ -252,6 +252,22 @@ class CanonicalTimelineChatSessionTest {
         }
     }
 
+    @Test fun cancelledLocalTurnReleasesItsFence() = runBlocking {
+        val harness = CanonicalTurnHarness.open(scope, durable = emptyList())
+        try {
+            val receiver = CanonicalTurnReceiver(harness.coordinator, harness.owner, harness.externalWriter())
+            assertEquals(true, receiver.beginInput("local"))
+            val job = launch {
+                coroutineContext[kotlinx.coroutines.Job]?.cancel()
+                receiver.endInput("local", false)
+            }
+            job.join()
+            assertEquals(true, receiver.beginInput("successor"))
+        } finally {
+            harness.close()
+        }
+    }
+
     @Test fun reconnectSettlesForeignTurnWithMissingTerminal() = runBlocking {
         val harness = CanonicalTurnHarness.open(scope, durable = settledHistory + newestReply())
         val surfaces = harness.openSurfaces()

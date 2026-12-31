@@ -24,6 +24,7 @@ import ca.oculair.baken.data.runtime.toInputCommand
 import ca.oculair.baken.data.runtime.TurnFailureNotices
 import ca.oculair.baken.data.timeline.TimelineStreamFrame
 import ca.oculair.baken.data.timeline.signals.TimelineTurnSignal
+import ca.oculair.baken.data.timeline.signals.TurnSignals
 import ca.oculair.baken.data.timeline.TimelineTransport
 import ca.oculair.baken.data.timeline.TimelineTransportHttpException
 import ca.oculair.baken.data.timeline.turnFailureNoticeId
@@ -458,31 +459,4 @@ private fun JsonObject.nextCursor(): TimelineContinuation? {
         ?.let { TimelineMessageId(it.content) }
     return cursor("next_before")?.let { TimelineContinuation.Before(it) }
         ?: cursor("next_after")?.let { TimelineContinuation.After(it) }
-}
-
-/** A tool turn may advance through several run IDs before its single terminal. */
-private class TurnSignals {
-    private val aliases = linkedSetOf<String>()
-    private val retired = linkedSetOf<String>()
-    val idle get() = aliases.isEmpty()
-
-    fun delta(name: String?): String? {
-        if (name in retired) return null
-        if (name != null) aliases.add(name)
-        return aliases.firstOrNull()
-    }
-
-    fun finish(run: String?, turn: String?): String? {
-        if (run in retired || turn in retired) return null
-        val key = aliases.firstOrNull() ?: run ?: turn ?: return null
-        retired.addAll(aliases)
-        retired.addAll(listOfNotNull(run, turn))
-        while (retired.size > MAX_RETIRED) retired.remove(retired.first())
-        clear()
-        return key
-    }
-
-    fun clear() = aliases.clear()
-
-    private companion object { const val MAX_RETIRED = 256 }
 }

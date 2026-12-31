@@ -26,6 +26,10 @@ internal class CanonicalTurnReceiver(
         true
     }
 
+    suspend fun endInput(key: String, clean: Boolean) = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+        accept(TimelineTurnSignal.Finished(key, clean))
+    }
+
     suspend fun accept(signal: TimelineTurnSignal<LettaMessage>) = lock.withLock {
         when (signal) {
             is TimelineTurnSignal.Started -> start(signal.key)
