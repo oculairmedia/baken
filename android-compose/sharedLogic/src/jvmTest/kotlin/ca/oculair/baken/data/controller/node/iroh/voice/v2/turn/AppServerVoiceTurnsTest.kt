@@ -233,6 +233,34 @@ class AppServerVoiceTurnsTest {
         assertEquals(emptyList(), server.aborts.toList())
     }
 
+    @Test fun lateOwnRunIsAborted() = runTest {
+        assertEquals(listOf(OWN_RUN, "late"), lateAborts(shared = false))
+    }
+
+    @Test fun lateSharedRunSurvives() = runTest {
+        assertEquals(listOf(OWN_RUN), lateAborts(shared = true))
+    }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.lateAborts(shared: Boolean): List<String?> {
+        val server = Server("queued") { emptyList() }
+        val steering = VoiceSteering().also { it.explicitStop = true }
+        val collecting = launch(steering) { ask(server) }
+        runCurrent()
+        server.emit(runs(OWN_RUN to DELEGATION))
+        var delayed = ""
+        server.beforeAck = { request -> delayed = request; kotlinx.coroutines.awaitCancellation() }
+        launch { steering.steer("change") }
+        runCurrent()
+        collecting.cancel()
+        collecting.join()
+        server.emit(AppServerInboundFrame.InputAccepted(delayed, runtime, true, "started"))
+        runCurrent()
+        val own = "late" to server.inputs.last()
+        server.emit(if (shared) runs(own, "late" to "chat") else runs(own))
+        runCurrent()
+        return server.aborts.map { it.runId }
+    }
+
     @Test fun lateAcceptanceIsWithdrawn() = runTest {
         val server = Server("queued") { emptyList() }
         val steering = VoiceSteering()

@@ -100,6 +100,7 @@ internal class LiveDelegationGate(
     private val task = RunningDelegation(scope, delegations, send) { id, result ->
         starts.withLock { delegations.stop(id) }
         closeCalls(id, result)
+        status(id, DelegationPhase.READY)
     }
     private var speaking: String? = null
     private var lastUser: String? = null
@@ -181,9 +182,10 @@ internal class LiveDelegationGate(
             }
         }
         val active = delegations.active
+        val model = synchronized(lines) { line.model }
         when {
-            active != null -> task.judge(active, judge, text, context, lookup)
-            synchronized(lines) { line.model == null } -> lookup()
+            active != null && active != model -> task.judge(active, judge, text, context, lookup)
+            model == null -> lookup()
         }
     }
 
@@ -249,8 +251,10 @@ internal class LiveDelegationGate(
         return !stillLoud.refused
     }
 
-    private suspend fun deliver(id: ToolCallId, result: DelegationResult) {
-        if (task.finish(id, result)) closeCalls(id, result)
+    private suspend fun deliver(id: ToolCallId, result: DelegationResult): Boolean {
+        if (!task.finish(id, result)) return false
+        closeCalls(id, result)
+        return true
     }
 
     private suspend fun closeCalls(id: ToolCallId, result: DelegationResult) {

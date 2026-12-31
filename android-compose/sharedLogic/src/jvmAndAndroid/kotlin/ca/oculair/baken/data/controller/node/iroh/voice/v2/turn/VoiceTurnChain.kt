@@ -63,7 +63,7 @@ internal class VoiceTurnChain(initial: OwnTurn) {
 
     @Synchronized fun hasAnswer(): Boolean = terminal?.failed == false
 
-    @Synchronized fun withdrawing(): Boolean = pending.isNotEmpty() || accepted.drop(1).any { !it.started && it.queueItem == null }
+    @Synchronized fun withdrawing(): Boolean = pending.isNotEmpty() || accepted.drop(1).any { it.runId == null && it.queueItem == null }
 
     @Synchronized fun stops(explicit: Boolean): List<OwnTurn> {
         closed = true

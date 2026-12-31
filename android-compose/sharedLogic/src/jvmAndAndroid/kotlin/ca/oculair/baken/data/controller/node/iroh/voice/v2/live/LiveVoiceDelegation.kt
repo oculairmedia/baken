@@ -61,7 +61,7 @@ internal class Delegations(
     private val agent: AgentId,
     private val conversation: ConversationId,
     private val turns: VoiceTurns?,
-    private val deliver: suspend (ToolCallId, DelegationResult) -> Unit,
+    private val deliver: suspend (ToolCallId, DelegationResult) -> Boolean,
     private val status: suspend (ToolCallId, DelegationPhase) -> Unit,
     private val chunk: (suspend (ToolCallId, String) -> Boolean)? = null,
 ) {
@@ -118,7 +118,7 @@ internal class Delegations(
                 val result = run(id, request)
                 session.close()
                 if (session === steering) active = null
-                deliver(id, result)
+                if (!deliver(id, result)) return@launch
                 status(id, if (result is DelegationResult.Failed) DelegationPhase.FAILED else DelegationPhase.READY)
             } finally {
                 session.close()
@@ -231,7 +231,7 @@ internal class LiveVoiceDelegation(
 ) {
     private val delegations = Delegations(
         scope, agent, conversation, turns,
-        { id, result -> sendOutput(output(id.value, result)) },
+        { id, result -> sendOutput(output(id.value, result)); true },
         { id, phase -> sendStatus(status(id.value, phase)) },
     )
 

@@ -193,6 +193,43 @@ class BackendCallRelayJevGateTest {
         assertEquals(BackendEventType.TOOL_RESULT, backend.sent.single().type)
     }
 
+    @Test fun acceptedStopClosesRowOnce() = runTest {
+        assertEquals(listOf("ready"), stoppedPhases())
+    }
+
+    @Test fun stopJustBeforeReplyClosesRowOnce() = runTest {
+        acknowledgementMs = AGENT_MS - 1
+        assertEquals(listOf("ready"), stoppedPhases())
+    }
+
+    private suspend fun TestScope.stoppedPhases(): List<String> {
+        val relay = relay(FakeJev(mapOf("stop" to (0.0 to 1.0))))
+        relay.fromBackend(toolCall("old", "check"))
+        relay.fromBackend(final("stop", "stop"))
+        settle()
+        return out.mapNotNull { LiveVoiceBridge.decode(it) }.filter { it.type == LiveEventType.ITEM_DONE }
+            .mapNotNull { it.item?.phase?.wire }
+    }
+
+    @Test fun ownTranscriptIsNotAnUpdate() = runTest {
+        val relay = relay(FakeJev(mapOf("check" to (1.0 to 0.0))))
+        relay.fromBackend(started("own"))
+        relay.fromBackend(toolCall("old", "check"))
+        relay.fromBackend(final("own", "check"))
+        settle()
+        assertEquals(emptyList(), corrections)
+    }
+
+    @Test fun busyTranscriptUpdatesOnce() = runTest {
+        val relay = relay(FakeJev(mapOf("change" to (1.0 to 0.0))))
+        relay.fromBackend(toolCall("old", "check"))
+        relay.fromBackend(started("other"))
+        relay.fromBackend(toolCall("busy", "change"))
+        relay.fromBackend(final("other", "change"))
+        settle()
+        assertEquals(listOf("change"), corrections)
+    }
+
     @Test fun stopReleasesSlotImmediately() = runTest {
         val relay = relay(FakeJev(mapOf("stop" to (0.0 to 1.0))))
         relay.fromBackend(toolCall("old", "check"))
