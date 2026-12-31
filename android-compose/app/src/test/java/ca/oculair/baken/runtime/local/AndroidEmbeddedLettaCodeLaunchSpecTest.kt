@@ -53,6 +53,42 @@ class AndroidEmbeddedLettaCodeLaunchSpecTest {
     }
 
     @Test
+    fun `model switches preserve API and OAuth logins`() {
+        val backend = tempDir("provider-switch")
+        val file = backend.resolve("providers/auth.json")
+        file.parentFile.mkdirs()
+        val original = """{"providers":{"a":{"auth":{"type":"api","key":"example"}},"b":{"auth":{"type":"oauth","refresh":"test"}}}}"""
+        file.writeText(original)
+        fun providers(text: String) = kotlinx.serialization.json.Json.parseToJsonElement(text).jsonObject.getValue("providers").jsonObject
+        listOf("http://127.0.0.1:1234", "http://127.0.0.1:4567", "https://example.org/v1", "http://127.0.0.1:1234").forEach {
+            backend.writeLocalProviderAuth(ProviderEndpoint(it, "test"))
+            assertEquals(providers(original), providers(file.readText()) - "lc-lmstudio")
+        }
+    }
+
+    @Test
+    fun `an empty provider store is filled again`() {
+        val backend = tempDir("provider-empty")
+        val file = backend.resolve("providers/auth.json")
+        file.parentFile.mkdirs()
+        file.writeText("")
+        backend.writeLocalProviderAuth(ProviderEndpoint("https://example.org", "test"))
+        assertTrue("lc-lmstudio" in file.readText())
+    }
+
+    @Test
+    fun `broken provider store is not overwritten`() {
+        val backend = tempDir("provider-corrupt")
+        val file = backend.resolve("providers/auth.json")
+        file.parentFile.mkdirs()
+        listOf("{", """{"providers":[]}""").forEach {
+            file.writeText(it)
+            assertTrue(runCatching { backend.writeLocalProviderAuth(ProviderEndpoint("https://example.org", "test")) }.isFailure)
+            assertEquals(it, file.readText())
+        }
+    }
+
+    @Test
     fun `local provider file points lc-lmstudio at the endpoint without a models list`() {
         val backendDir = tempDir("letta-provider-auth")
 

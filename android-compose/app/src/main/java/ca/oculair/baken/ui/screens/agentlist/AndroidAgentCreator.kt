@@ -48,6 +48,7 @@ class AndroidAgentCreator @Inject constructor(
         val toCreate = if (config?.mode == LettaConfig.Mode.LOCAL) {
             config.localLettaCodeCreateReadiness(
                 runtimeRunnable = embeddedRuntimeStatusProvider.status.runnable,
+                providerModel = params.model,
                 downloadedModelHandles = embeddedModelRepository.catalog.value.downloadedModelHandles(),
             ).setupMessage?.let { throw IllegalStateException(it) }
             params.withOnDeviceModel(config)
@@ -63,12 +64,12 @@ class AndroidAgentCreator @Inject constructor(
 internal fun LettaConfig?.localLettaCodeCreateReadiness(
     runtimeRunnable: Boolean,
     downloadedModelHandles: Set<String>,
+    providerModel: String? = null,
 ): LocalLettaCodeCreateReadiness {
     val config = this
     val activeConfigIsLocal = config?.mode == LettaConfig.Mode.LOCAL
-    // A custom OpenAI-compatible endpoint replaces the on-device model
-    // entirely (letta-mobile-3icw7) — no download/import required.
-    val customProviderConfigured = config?.localProviderBaseUrl?.trim()?.takeIf { it.isNotBlank() } != null
+    val customProviderConfigured = !config?.localProviderBaseUrl.isNullOrBlank() ||
+        providerModel.isProviderChoice()
     val selectedModel = config?.selectedLocalModelHandle()
     val selectedImportedPath = config?.localModelPath?.trim()?.takeIf { it.isNotBlank() }
     val modelDownloaded = customProviderConfigured ||
@@ -82,6 +83,8 @@ internal fun LettaConfig?.localLettaCodeCreateReadiness(
     )
 }
 
+private fun String?.isProviderChoice(): Boolean = !isNullOrBlank() && !trim().startsWith("local/")
+
 private fun LettaConfig.selectedLocalModelHandle(): String? = localModelHandle
     ?.trim()
     ?.takeIf { it.isNotBlank() && it != EmbeddedLettaCodeModelSelection.DEFAULT_MODEL_HANDLE }
@@ -93,4 +96,4 @@ internal fun List<EmbeddedModelCatalogItem>.downloadedModelHandles(): Set<String
 
 /** The on-device runtime's `lc-lmstudio` handle for the configured model, unless the editor picked one. */
 private fun AgentCreateParams.withOnDeviceModel(config: LettaConfig): AgentCreateParams =
-    copy(model = model?.trim()?.takeIf { it.isNotBlank() } ?: EmbeddedLettaCodeModelSelection.from(config).lettaCodeModelHandle)
+    copy(model = model?.trim()?.takeIf { it.isNotBlank() } ?: EmbeddedLettaCodeModelSelection.from(config)?.lettaCodeModelHandle)

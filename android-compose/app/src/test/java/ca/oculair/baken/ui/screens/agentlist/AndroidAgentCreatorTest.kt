@@ -47,7 +47,8 @@ class AndroidAgentCreatorTest {
     @Test
     fun `a remote create forwards the request unchanged and refreshes the roster`() = runTest {
         activeConfig.value = remoteConfig()
-        val params = AgentCreateParams(name = "Remote", model = "openai/gpt-4o", toolIds = persistentListOf(ToolId("t1")), includeBaseTools = true)
+        val params = AgentCreateParams(name = "Remote", model = "openai/gpt-4o",
+            toolIds = persistentListOf(ToolId("t1")), includeBaseTools = true)
         val captured = slot<AgentCreateParams>()
         coEvery { agentRepository.createAgent(capture(captured)) } returns Agent(id = AgentId("a-remote"), name = "Remote")
 
@@ -85,6 +86,17 @@ class AndroidAgentCreatorTest {
     }
 
     @Test
+    fun `a connected provider model needs no download`() = runTest {
+        activeConfig.value = localConfig(null, null)
+        val captured = slot<AgentCreateParams>()
+        coEvery { agentRepository.createAgent(capture(captured)) } returns Agent(id = AgentId("l"), name = "Local")
+
+        creator.create(AgentCreateParams(name = "Local", model = "openai/gpt-4o"))
+
+        assertEquals("openai/gpt-4o", captured.captured.model)
+    }
+
+    @Test
     fun `a local create without a model says what to set up and creates nothing`() = runTest {
         activeConfig.value = localConfig(localModelHandle = "local/default", localModelPath = null)
 
@@ -109,7 +121,8 @@ class AndroidAgentCreatorTest {
         localModelMaxTokens = 8192,
     )
 
-    private fun remoteConfig(): LettaConfig = LettaConfig(id = "remote-config", mode = LettaConfig.Mode.SELF_HOSTED, serverUrl = "https://api.letta.com")
+    private fun remoteConfig(): LettaConfig = LettaConfig(
+        id = "remote-config", mode = LettaConfig.Mode.SELF_HOSTED, serverUrl = "https://api.letta.com")
 
     private fun downloadedModel(): EmbeddedModelCatalogItem = EmbeddedModelCatalogItem(
         entry = EmbeddedModelCatalogEntry(
