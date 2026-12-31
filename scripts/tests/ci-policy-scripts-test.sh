@@ -790,7 +790,9 @@ assert_contains "$perf_workflow" 'run_benchmark=false'
 # human killed it; reruns stay a human decision, letta-mobile-by4vm.32).
 assert_contains "$perf_workflow" '    timeout-minutes: 85'
 # Building has its own step and limit: next to the running emulator it used up the measuring time (letta-mobile, 2026-12-31).
-assert_contains "$perf_workflow" $'        id: build\n        timeout-minutes: 45\n        run: ./gradlew :app:assemblePlayBenchmark :macrobenchmark:assembleBenchmark'
+assert_contains "$perf_workflow" $'        id: build\n        timeout-minutes: 45\n'
+assert_contains "$perf_workflow" $'          ./gradlew --no-daemon\n          "-Dorg.gradle.jvmargs=-Xmx8g '
+assert_contains "$perf_workflow" $'\n          :app:assemblePlayBenchmark :macrobenchmark:assembleBenchmark\n'
 assert_contains "$perf_workflow" $'        id: macrobenchmark\n        timeout-minutes: 25'
 # The in-job step reports normal step failures and step timeouts; the tiny
 # safety-net job reports the one failure that can run no step — the job's own
