@@ -48,7 +48,7 @@ internal class CompactProfileRuntimePolicy {
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
-        } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+        } catch (@Suppress("TooGenericExceptionCaught") _: Exception) {
             // Optional optimization: runtime_start can still supply the agent.
             return
         }

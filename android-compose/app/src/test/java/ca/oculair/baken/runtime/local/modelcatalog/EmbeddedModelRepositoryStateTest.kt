@@ -152,6 +152,7 @@ class EmbeddedModelRepositoryStateTest {
             val repository = AssetEmbeddedModelRepository(
                 context = context,
                 settingsRepository = FakeSettingsRepository(),
+                processScope = this,
             )
             repository.refresh()
             val entry = repository.catalog.value.first().entry.copy(
@@ -187,7 +188,7 @@ class EmbeddedModelRepositoryStateTest {
     fun truncatedModelIsNotReadyEvenIfFileExists() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         shadowOf(context.getSystemService(ActivityManager::class.java)!!).setMemoryInfo(ActivityManager.MemoryInfo())
-        val repository = AssetEmbeddedModelRepository(context, FakeSettingsRepository())
+        val repository = AssetEmbeddedModelRepository(context, FakeSettingsRepository(), this)
         val file = File(context.filesDir, "embedded-lettacode/models/gemma-4-E2B-it.litertlm")
         file.parentFile!!.mkdirs()
         try {

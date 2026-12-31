@@ -8,7 +8,7 @@ import ca.oculair.baken.data.pairing.journey.device.sha256
 import ca.oculair.baken.data.pairing.journey.device.shouldPublishEmbeddedModelProgress
 import android.app.ActivityManager
 import android.content.Context
-import android.net.ConnectivityManager
+import ca.oculair.baken.data.session.ProcessScope
 import ca.oculair.baken.data.pairing.journey.DeviceCapacity
 import ca.oculair.baken.data.repository.api.ISettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -30,6 +30,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.plus
+import kotlinx.coroutines.coroutineScope
 
 /** The bundled on-device model catalog (asset path). */
 const val EMBEDDED_MODEL_CATALOG_ASSET = "embedded-models/model_allowlist.json"
@@ -68,6 +70,7 @@ interface EmbeddedModelRepository {
 class AssetEmbeddedModelRepository @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val settingsRepository: ISettingsRepository,
+    @param:ProcessScope processScope: CoroutineScope,
 ) : EmbeddedModelRepository {
     override val capacity: DeviceCapacity
         get() = DeviceCapacity(totalRam, context.filesDir.usableSpace, entries.associate { it.modelId to it.estimatedPeakMemoryInBytes })
@@ -94,7 +97,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
     }
 
     private val transfers = mutableMapOf<String, ModelTransfer>()
-    private val scope = CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
+    private val scope = processScope + Dispatchers.IO
 
     @Synchronized
     private fun slot(entry: EmbeddedModelCatalogEntry) = transfers.getOrPut(entry.id) { ModelTransfer(scope) }
@@ -121,8 +124,8 @@ class AssetEmbeddedModelRepository @Inject constructor(
             }
             check(!wifi || network != null) { "wifi_lost" }
             streamDownloadToFile(network, entry, temp, state)
-            if (!currentCoroutineContext().isActive || state.value == EmbeddedModelDownloadState.Cancelled) throw CancellationException()
-            if (temp.length() == 0L) throw IllegalStateException("Downloaded model file is empty.")
+            currentCoroutineContext().ensureActive()
+            check(temp.length() > 0L) { "Downloaded model file is empty." }
             entry.checksumSha256?.takeIf { it.isNotBlank() }?.let { expected ->
                 val actual = temp.sha256()
                 if (!actual.equals(expected, ignoreCase = true)) {
@@ -165,7 +168,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
         entry: EmbeddedModelCatalogEntry,
         target: File,
         state: MutableStateFlow<EmbeddedModelDownloadState>,
-    ) {
+    ) = coroutineScope {
         val url = checkNotNull(entry.downloadUrl)
         val connection = ((network?.openConnection(URL(url)) ?: URL(url).openConnection()) as HttpURLConnection).apply {
             connectTimeout = 30_000
@@ -174,7 +177,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
             requestMethod = "GET"
             huggingFaceTokenFor(url)?.let { token -> setRequestProperty("Authorization", "Bearer $token") }
         }
-        val closer = CoroutineScope(currentCoroutineContext()).launch(start = CoroutineStart.UNDISPATCHED) {
+        val closer = launch(start = CoroutineStart.UNDISPATCHED) {
             try {
                 kotlinx.coroutines.awaitCancellation()
             } finally {
