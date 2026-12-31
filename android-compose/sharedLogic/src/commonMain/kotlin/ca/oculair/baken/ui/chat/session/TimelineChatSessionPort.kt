@@ -9,7 +9,7 @@ import ca.oculair.baken.data.chat.runtime.SendId
 import kotlinx.coroutines.CompletableDeferred
 import ca.oculair.baken.data.chat.runtime.ChatSessionReducer
 import ca.oculair.baken.data.chat.runtime.switchDraft
-import ca.oculair.baken.data.chat.runtime.afterSend
+import ca.oculair.baken.data.chat.runtime.ChatSessionReducer.afterSend
 import ca.oculair.baken.data.chat.runtime.ChatComposerPolicy
 import ca.oculair.baken.data.chat.runtime.ChatRunInterruptTelemetry
 import ca.oculair.baken.data.chat.runtime.ChatRunInterrupter
@@ -375,7 +375,7 @@ class TimelineChatSessionPort(
             val context = appContext.ifEmpty { outgoing.appContext }
             val included = context.takeIf { ca.oculair.baken.ui.chat.render.acceptsAppContext(outgoing.text) }.orEmpty()
             val id = SendId(owner.draftKey, restored.copy(appContext = included))
-            if (memory.compareAndSet(before, id.reserve(owner.afterSend(outgoing)))) {
+            if (memory.compareAndSet(before, id.reserve(afterSend(owner, outgoing)))) {
                 hostError.value = null
                 return id
             }
