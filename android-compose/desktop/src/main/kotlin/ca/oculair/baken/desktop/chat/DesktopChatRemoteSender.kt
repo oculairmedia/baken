@@ -17,7 +17,6 @@ internal data class RemoteSendAttempt(
     val id: SendId,
 ) {
     fun turnIdentity() = ca.oculair.baken.data.presence.ActiveTurnIdentity(localMessageId.value, "runtime:${localMessageId.value}")
-
     var appended = false
     lateinit var accepted: () -> Unit
     var refusal: String? = null
