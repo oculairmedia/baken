@@ -42,8 +42,6 @@ object IrohFrameCodec {
     /** A logical payload may be a gzip member (magic 1f 8b, impossible in UTF-8 JSON), before splitting. */
     const val GZIP_CAPABILITY: String = "frame_gzip_v1"
 
-    internal fun pack(frame: String, gzip: Boolean, method: String = "unknown") = packFrame(frame, gzip, method)
-
     /** Writes a negotiated logical frame, sharing the same continuation format as plain JSON. */
     internal suspend fun writeLogical(send: SendStream, frame: String, parts: Boolean, gzip: Boolean, method: String) {
         val payload = pack(frame, gzip, method)

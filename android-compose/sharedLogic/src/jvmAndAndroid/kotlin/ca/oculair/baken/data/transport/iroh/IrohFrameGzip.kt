@@ -13,7 +13,7 @@ import ca.oculair.baken.data.transport.iroh.IrohFrameCodec.ProtocolException
 private const val GZIP_THRESHOLD = 8192
 
 /** Keep small and incompressible frames plain. The original logical size limit always applies. */
-internal fun packFrame(frame: String, gzip: Boolean, method: String): ByteArray {
+internal fun IrohFrameCodec.pack(frame: String, gzip: Boolean, method: String = "unknown"): ByteArray {
     val raw = frame.encodeToByteArray()
     if (raw.size > DEFAULT_MAX_REASSEMBLED_BYTES) throw FrameTooLargeException("Logical frame exceeds 32 MiB")
     if (!gzip || raw.size <= GZIP_THRESHOLD) return raw

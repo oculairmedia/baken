@@ -3,6 +3,7 @@ package ca.oculair.baken.data.node.carrier.iroh
 import ca.oculair.baken.data.node.carrier.NodeFrame
 import ca.oculair.baken.data.node.carrier.NodeLinkClosure
 import ca.oculair.baken.data.transport.iroh.IrohFrameCodec
+import ca.oculair.baken.data.transport.iroh.pack
 import computer.iroh.Connection
 import computer.iroh.NoHandle
 import java.util.concurrent.atomic.AtomicInteger
