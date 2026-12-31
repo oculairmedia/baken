@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh.voice.v2.live
 
+import ca.oculair.baken.data.controller.node.iroh.voice.v2.turn.VoiceSteering
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.core.VoiceV2Refusal
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.turn.VoiceReply
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.turn.VoiceTurns
@@ -64,6 +65,15 @@ internal class Delegations(
     private val seen = mutableSetOf<ToolCallId>()
     private var running: Job? = null
 
+    @Volatile var active: ToolCallId? = null
+        private set
+    private var steering = VoiceSteering()
+
+    suspend fun update(id: ToolCallId, text: String): Boolean {
+        val session = steering
+        return active == id && session.steer(text)
+    }
+
     /** Serves [request] for call [id] unless that id was served already; refuses when busy, empty or over the cap. */
     suspend fun request(id: ToolCallId, request: String?) {
         when {
@@ -77,17 +87,31 @@ internal class Delegations(
     }
 
     /** Cancels the running turn, if any. */
-    fun cancel() { running?.cancel() }
+    fun cancel() { steering.close(); running?.cancel() }
 
     private suspend fun accept(id: ToolCallId, request: String?) {
         when {
             running?.isCompleted == false -> deliver(id, DelegationResult.Failed(BUSY))
             request.isNullOrBlank() || request.length > MAX_REQUEST -> deliver(id, DelegationResult.Failed(INVALID_REQUEST))
-            else -> running = scope.launch {
+            else -> start(id, request)
+        }
+    }
+
+    private fun start(id: ToolCallId, request: String) {
+        val session = VoiceSteering()
+        steering = session
+        active = id
+        running = scope.launch(session) {
+            try {
                 status(id, DelegationPhase.CHECKING)
                 val result = run(id, request)
+                session.close()
+                active = null
                 deliver(id, result)
                 status(id, if (result is DelegationResult.Failed) DelegationPhase.FAILED else DelegationPhase.READY)
+            } finally {
+                session.close()
+                active = null
             }
         }
     }

@@ -64,6 +64,7 @@ internal class LiveDelegationGate(
     private val answerProgress: Boolean = false,
 ) {
     private class Line(val item: String) {
+        var finalized = false
         var context: String? = null
         var model: ToolCallId? = null
         var host: ToolCallId? = null
@@ -95,6 +96,8 @@ internal class LiveDelegationGate(
     private val judging = mutableListOf<Job>()
 
     /** Delegations under way (between their start and their result), and those that may stream no further chunk. */
+    private val updates = HashMap<ToolCallId, Job>()
+    private val stopped = HashSet<ToolCallId>()
     private val running = HashSet<ToolCallId>()
     private val quiet = HashSet<ToolCallId>()
     private var speaking: String? = null
@@ -124,7 +127,7 @@ internal class LiveDelegationGate(
     suspend fun modelCall(id: ToolCallId, request: String?) = starts.withLock {
         when (val join = synchronized(lines) { join(id) }) {
             Join.Delegate -> delegations.request(id, request?.takeUnless { it.isBlank() }?.let {
-                request(it, synchronized(lines) { lines[lastUser]?.context })
+                LiveDelegationGate.request(it, synchronized(lines) { lastUser?.let(lines::get)?.context })
             })
             Join.Answered -> Unit
             is Join.Answer -> send(join.event)
@@ -153,25 +156,55 @@ internal class LiveDelegationGate(
     /** Stops delegated work and pending judgements: the call is over. */
     fun cancel() {
         delegations.cancel()
-        synchronized(lines) { judging.toList() }.forEach { it.cancel() }
+        synchronized(lines) { judging.toList() + updates.values }.forEach { it.cancel() }
     }
 
     private fun final(event: BackendEvent) {
         val item = event.itemId ?: return
         val text = event.text?.trim().orEmpty()
         val (context, line) = synchronized(lines) {
+            if (lines[item]?.finalized == true) return
             val context = turns.takeLast(CONTEXT_TURNS).joinToString("\n").ifBlank { null }
             if (text.isNotEmpty()) remember("$USER$text")
-            context to lineOf(item).also { it.context = context }
+            context to lineOf(item).also { it.context = context; it.finalized = text.isNotEmpty() }
         }
         val judge = judge ?: return
         // Nothing to judge, or the model already delegated this line itself: no question is sent.
-        if (text.isEmpty() || synchronized(lines) { line.model != null }) return
+        if (text.isEmpty()) return
+        val active = delegations.active
+        if (active != null) {
+            synchronized(lines) {
+                val previous = updates[active]
+                updates[active] = scope.launch {
+                    val outcome = judge.judge(text, context, running = true).outcome
+                    previous?.join()
+                    update(active, outcome, text)
+                }
+            }
+            return
+        }
+        if (synchronized(lines) { line.model != null }) return
         val job = scope.launch { judgeAndMaybeDelegate(judge, line, text, context) }
         synchronized(lines) {
             judging.removeAll { it.isCompleted }
             judging += job
         }
+    }
+
+    private suspend fun update(id: ToolCallId, outcome: LiveLineOutcome, text: String) {
+        val cancel = outcome == LiveLineOutcome.CANCEL
+        if (!cancel && outcome != LiveLineOutcome.UPDATE) return
+        val item = synchronized(lines) {
+            if (id in stopped) return
+            if (cancel) {
+                stopped += id
+                quiet += id
+            }
+            hostLines[id]?.item
+        }
+        if (!delegations.update(id, text)) return
+        val notice = if (cancel) "Cancellation passed on." else "Correction passed on. Acknowledge the change instead of saying you're waiting."
+        send(BackendEvent(type = BackendEventType.TOOL_PROGRESS, callId = id.value, text = notice, inReplyTo = item))
     }
 
     private suspend fun judgeAndMaybeDelegate(judge: LiveLineJudge, line: Line, text: String, context: String?) = coroutineScope {
@@ -239,10 +272,15 @@ internal class LiveDelegationGate(
     }
 
     private suspend fun deliver(id: ToolCallId, result: DelegationResult) {
+        synchronized(lines) { updates.remove(id) }?.join()
         val replies = synchronized(lines) {
             running -= id
             quiet -= id
             // A host mapping lives until its result is delivered, however many newer lines came since.
+            if (stopped.remove(id)) {
+                hostLines.remove(id)
+                return
+            }
             val line = hostLines.remove(id)
                 ?: return@synchronized listOfNotNull(answer(id, result).takeUnless { id.value.startsWith(HOST_PREFIX) })
             line.hostResult = result

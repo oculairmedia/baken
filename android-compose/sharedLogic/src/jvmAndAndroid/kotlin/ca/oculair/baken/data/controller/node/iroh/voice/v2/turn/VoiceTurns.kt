@@ -72,6 +72,7 @@ internal class AppServerVoiceTurns(
     override fun submit(agent: AgentId, conversation: ConversationId, id: VoiceTurnId, text: String): Flow<VoiceReply> = flow {
         val runtime = AppServerRuntimeScope(agentId = agent.value, conversationId = conversation.value)
         val request = requestId()
+        val steering = kotlin.coroutines.coroutineContext[VoiceSteering]
         val own = OwnTurn(request, id.value)
         val replies = Channel<VoiceReply>(Channel.UNLIMITED)
         coroutineScope {
@@ -79,12 +80,18 @@ internal class AppServerVoiceTurns(
                 frames.filter { it.frame.runtime?.isSameConversation(runtime) == true }
                     .collect { received ->
                         if (own.wasCancelledBy(received.frame)) {
+                            steering?.close()
                             replies.trySend(VoiceReply.Finished(failed = true)); replies.close(); return@collect
                         }
-                        if (!own.claims(received.frame)) return@collect
+                        val claimed = own.claims(received.frame)
+                        if (own.started) steering?.start { update ->
+                            send(runtime, requestId(), VoiceTurnId("voice-update-${UUID.randomUUID()}"), update)
+                            true
+                        }
+                        if (!claimed) return@collect
                         when (val reply = read(received.frame)) {
                             null -> Unit
-                            is VoiceReply.Finished -> { replies.trySend(reply); replies.close(); return@collect }
+                            is VoiceReply.Finished -> { steering?.close(); replies.trySend(reply); replies.close(); return@collect }
                             else -> replies.trySend(reply)
                         }
                     }
@@ -99,6 +106,7 @@ internal class AppServerVoiceTurns(
                 withContext(NonCancellable) { withTimeoutOrNull(150) { runCatching { stop(runtime, own) } } }
                 throw cancelled
             } finally {
+                steering?.close()
                 listening.cancel()
             }
         }
@@ -130,7 +138,7 @@ internal class AppServerVoiceTurns(
     private suspend fun stop(runtime: AppServerRuntimeScope, own: OwnTurn) {
         val item = own.queueItem
         when {
-            own.started -> client.abort(AppServerCommand.AbortMessage(runtime, requestId(), own.runId))
+            own.started && own.runId != null -> client.abort(AppServerCommand.AbortMessage(runtime, requestId(), own.runId))
             item != null -> client.removeQueueItem(AppServerCommand.RemoveQueueItem(requestId(), runtime, item))
         }
     }

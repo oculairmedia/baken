@@ -7,6 +7,7 @@ import ca.oculair.baken.data.controller.node.iroh.voice.v2.decision.LiveLineJudg
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.live.LiveVoiceBridge
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.routes.BackendCallRelay
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.routes.RelayedCallTarget
+import ca.oculair.baken.data.controller.node.iroh.voice.v2.turn.VoiceSteering
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.turn.VoiceReply
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.turn.VoiceTurns
 import ca.oculair.baken.data.model.AgentId
@@ -67,20 +68,85 @@ class BackendCallRelayJevGateTest {
             delay(latencyMs)
             if (down) return VoiceJudgement.Unavailable
             val (lookup, agent) = scores[request.utterance.value] ?: return VoiceJudgement.Unavailable
-            val known = mapOf(HostVoiceQuestions.NEEDS_LOOKUP.id to lookup, HostVoiceQuestions.NEEDS_AGENT.id to agent)
+            val known = mapOf("update_task" to lookup, "cancel_task" to agent, HostVoiceQuestions.NEEDS_LOOKUP.id to lookup, HostVoiceQuestions.NEEDS_AGENT.id to agent)
             if (request.questions.any { it.id !in known }) return VoiceJudgement.Unavailable
             return VoiceJudgement.Answered(request.questions.associate { it.id to VoiceProbability(known.getValue(it.id)) })
         }
     }
 
+    private val corrections = mutableListOf<String>()
+    private var accepted = true
     private val turns = VoiceTurns { _, _, _, request ->
         assertTrue("live voice call right now" in request)
         requests += request.stripEnvelopeReminders()
         flow {
+            kotlin.coroutines.coroutineContext[VoiceSteering]?.start { corrections += it; accepted }
             delay(AGENT_MS)
             emit(VoiceReply.Text("Jazz festival downtown."))
             emit(VoiceReply.Finished(false))
         }
+    }
+
+    @Test
+    fun twoSimultaneousCorrectionsReachTheRunningModelTaskOnceInOrder() = runTest {
+        val first = "No, I'm saying we are on a live call right now"
+        val second = "so you can pass that on to the underlying agent they don't know"
+        val relay = relay(FakeJev(listOf(first, second).associateWith { 0.99 to 0.01 }))
+        relay.fromBackend(final("one", "just check and see if the voice mode works"))
+        relay.fromBackend(final("two", "Run a live call right now"))
+        relay.fromBackend(toolCall("delegate_1", "Run a live call right now"))
+        relay.fromBackend(final("three", first))
+        relay.fromBackend(final("three", first))
+        relay.fromBackend(final("four", second))
+        runCurrent()
+        assertTrue("voice mode works" in requests.single())
+        assertEquals(listOf(first, second), corrections)
+        settle()
+        assertEquals(listOf(BackendEventType.TOOL_PROGRESS, BackendEventType.TOOL_PROGRESS, BackendEventType.TOOL_RESULT), backend.sent.map { it.type })
+        assertTrue(backend.sent.all { it.callId == "delegate_1" })
+    }
+
+    @Test
+    fun cancellationSuppressesLateAnswer() = runTest {
+        val relay = relay(FakeJev(mapOf("cancel" to (0.0 to 1.0))))
+        relay.fromBackend(toolCall("delegate_1", "check"))
+        relay.fromBackend(final("one", "cancel"))
+        settle()
+        assertEquals(listOf("cancel"), corrections)
+        assertEquals(BackendEventType.TOOL_PROGRESS, backend.sent.single().type)
+    }
+
+    @Test
+    fun failedUpdateIsNeverRetried() = runTest {
+        accepted = false
+        val relay = relay(FakeJev(mapOf("change" to (1.0 to 0.0))))
+        relay.fromBackend(toolCall("delegate_1", "check"))
+        repeat(2) { relay.fromBackend(final("one", "change")) }
+        settle()
+        assertEquals(listOf("change"), corrections)
+        assertEquals(BackendEventType.TOOL_RESULT, backend.sent.single().type)
+    }
+
+    @Test
+    fun callEndingWhileJudgingStopsUpdate() = runTest {
+        val relay = relay(FakeJev(mapOf("change" to (1.0 to 0.0)), latencyMs = 100))
+        relay.fromBackend(toolCall("delegate_1", "check"))
+        relay.fromBackend(final("one", "change"))
+        runCurrent()
+        relay.cancel()
+        settle()
+        assertTrue(corrections.isEmpty() && backend.sent.isEmpty())
+    }
+
+    @Test
+    fun finishBeforeVerdictNeverSteersTheNextTurn() = runTest {
+        val relay = relay(FakeJev(mapOf("change" to (1.0 to 0.0)), latencyMs = 100))
+        relay.fromBackend(toolCall("delegate_1", "check"))
+        advanceTimeBy(AGENT_MS - 100)
+        relay.fromBackend(final("one", "change"))
+        settle()
+        assertTrue(corrections.isEmpty())
+        assertEquals(BackendEventType.TOOL_RESULT, backend.sent.single().type)
     }
 
     private fun TestScope.relay(jev: VoiceDecisionModel, mayRead: () -> Boolean = { true }) = BackendCallRelay(
