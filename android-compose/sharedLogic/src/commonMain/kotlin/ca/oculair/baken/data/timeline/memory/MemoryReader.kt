@@ -4,8 +4,11 @@ import ca.oculair.baken.data.timeline.TimelineBodyPointer
 import ca.oculair.baken.data.timeline.TimelineMessageId
 import ca.oculair.baken.data.timeline.TimelineReadPosition
 import ca.oculair.baken.data.timeline.TimelineStoreReader
+import ca.oculair.baken.data.timeline.snapshot.TimelineImageBodyReader
+
 /** Read-only view over one published or staged scope. */
-internal class MemoryReader(private val state: MemoryLedger, private val onBodyRead: () -> Unit) : TimelineStoreReader {
+internal class MemoryReader(private val state: MemoryLedger, private val onBodyRead: () -> Unit) :
+    TimelineStoreReader, TimelineImageBodyReader by state.images {
     private val tools get() = state.tools
     private val rows get() = state.rows
     private val evidence get() = state.evidence

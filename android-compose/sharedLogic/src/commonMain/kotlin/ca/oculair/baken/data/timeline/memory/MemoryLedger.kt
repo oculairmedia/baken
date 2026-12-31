@@ -3,15 +3,32 @@ package ca.oculair.baken.data.timeline.memory
 import ca.oculair.baken.data.timeline.TimelineDurableCheckpoint
 import ca.oculair.baken.data.timeline.TimelinePageKey
 import ca.oculair.baken.data.timeline.TimelineStoredRecord
+import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.persistentMapOf
+
 /** One scope’s state, copied before mutation. */
 internal class MemoryLedger(
     var current: TimelineDurableCheckpoint,
-    val rows: MutableMap<TimelinePageKey, TimelineStoredRecord> = mutableMapOf(),
-    val evidence: MutableMap<String, ByteArray> = mutableMapOf(),
+    val rows: PersistentMap.Builder<TimelinePageKey, TimelineStoredRecord> =
+        persistentMapOf<TimelinePageKey, TimelineStoredRecord>().builder(),
+    val evidence: PersistentMap.Builder<String, ByteArray> = persistentMapOf<String, ByteArray>().builder(),
+    val images: MemoryImages,
+    var bytes: Long = 0,
     val tools: MemoryToolIndex = MemoryToolIndex(),
 ) {
     val index get() = MemoryPageIndex(rows)
     val entries get() = evidence.size + tools.entries.size
-    val bytes get() = rows.values.sumOf { it.body.size.toLong() } + evidence.values.sumOf { it.size.toLong() }
-    fun snapshot() = MemoryLedger(current, rows.toMutableMap(), evidence.toMutableMap(), tools.snapshot())
+    fun snapshot() = MemoryLedger(
+        current, rows.build().builder(), evidence.build().builder(), images.snapshot(), bytes, tools.snapshot(),
+    )
+
+    fun put(record: TimelineStoredRecord) {
+        val previous = rows.put(record.key, record.copy(body = record.body.copyOf()))
+        bytes += record.body.size - (previous?.body?.size ?: 0)
+    }
+
+    fun evidence(key: String, value: ByteArray?) {
+        val previous = if (value == null) evidence.remove(key) else evidence.put(key, value.copyOf())
+        bytes += (value?.size ?: 0) - (previous?.size ?: 0)
+    }
 }

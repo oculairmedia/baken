@@ -1,12 +1,19 @@
 package ca.oculair.baken.data.timeline.memory
 
 import ca.oculair.baken.data.timeline.TimelineToolIndexEntry
+import kotlinx.collections.immutable.PersistentMap
+import kotlinx.collections.immutable.persistentMapOf
+
 /** Copy-on-transaction tool state used by the session ledger. */
 internal class MemoryToolIndex(
-    val entries: MutableMap<String, TimelineToolIndexEntry> = mutableMapOf(),
+    val entries: PersistentMap.Builder<String, TimelineToolIndexEntry> = persistentMapOf<String, TimelineToolIndexEntry>().builder(),
     var generation: Long = 0,
 ) {
-    fun snapshot() = MemoryToolIndex(entries.toMutableMap(), generation)
+    constructor(rows: Map<String, TimelineToolIndexEntry>, generation: Long) : this(generation = generation) {
+        entries.putAll(rows)
+    }
+
+    fun snapshot() = MemoryToolIndex(entries.build().builder(), generation)
     fun unresolved(after: String?, limit: Int): List<TimelineToolIndexEntry> {
         require(limit in 1..128)
         val selected = mutableListOf<TimelineToolIndexEntry>()

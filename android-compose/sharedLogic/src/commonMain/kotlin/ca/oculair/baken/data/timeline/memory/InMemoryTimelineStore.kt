@@ -9,6 +9,7 @@ import ca.oculair.baken.data.timeline.TimelineStoreReader
 import ca.oculair.baken.data.timeline.TimelineStoreTransaction
 import ca.oculair.baken.data.timeline.TimelineStoredRecord
 import ca.oculair.baken.data.timeline.TimelineToolIndexEntry
+import ca.oculair.baken.data.timeline.snapshot.TimelineImageBodyWriter
 import ca.oculair.baken.data.timeline.snapshot.TimelineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -23,10 +24,11 @@ import kotlinx.coroutines.sync.withLock
  */
 internal class InMemoryTimelineStore(
     private val initial: TimelineDurableCheckpoint = TimelineDurableCheckpoint(0, TimelineContinuation.Initial, true),
+    private val imageBudget: Int = 32 * 1024 * 1024,
 ) : TimelineBoundedStore {
     private val mutex = Mutex()
     private val scopes = mutableMapOf<TimelineScope, MemoryLedger>()
-    private var first: MemoryLedger? = MemoryLedger(initial)
+    private var first: MemoryLedger? = MemoryLedger(initial, images = MemoryImages(imageBudget))
     private val primary get() = scopes.values.firstOrNull() ?: checkNotNull(first)
     internal val current get() = primary.current
     internal val rows get() = primary.rows
@@ -41,7 +43,7 @@ internal class InMemoryTimelineStore(
 
     private fun ledger(scope: TimelineScope) = scopes.getOrPut(scope) {
         check(scopes.size < MAX_SCOPES) { "Timeline scope limit" }
-        first?.also { first = null } ?: MemoryLedger(initial)
+        first?.also { first = null } ?: MemoryLedger(initial, images = MemoryImages(imageBudget))
     }
 
     override suspend fun <T> read(scope: TimelineScope, block: suspend TimelineStoreReader.() -> T): T {
@@ -69,10 +71,10 @@ internal class InMemoryTimelineStore(
 
     private inner class Tx(private val state: MemoryLedger) :
         TimelineStoreTransaction,
+        TimelineImageBodyWriter by state.images,
         TimelineStoreReader by MemoryReader(state, { bodyReads++ }) {
         private val tools get() = state.tools
         private val rows get() = state.rows
-        private val evidence get() = state.evidence
         private var current: TimelineDurableCheckpoint
             get() = state.current
             set(value) { state.current = value }
@@ -86,11 +88,11 @@ internal class InMemoryTimelineStore(
         override suspend fun put(record: TimelineStoredRecord) {
             changed = true
             puts++
-            rows[record.key] = record.copy(body = record.body.copyOf())
+            state.put(record)
         }
 
-        override suspend fun putEvidence(key: String, value: ByteArray) { changed = true; evidence[key] = value.copyOf() }
-        override suspend fun deleteEvidence(key: String) { changed = true; evidence.remove(key) }
+        override suspend fun putEvidence(key: String, value: ByteArray) { changed = true; state.evidence(key, value) }
+        override suspend fun deleteEvidence(key: String) { changed = true; state.evidence(key, null) }
 
         override suspend fun cursor(continuation: TimelineContinuation?, hasMore: Boolean) {
             changed = true
@@ -106,7 +108,7 @@ internal class InMemoryTimelineStore(
 
         override suspend fun delete(identity: TimelineMessageId, reason: TimelineDurableDeleteReason) {
             changed = true
-            rows.keys.removeAll { it.identity == identity }
+            rows.keys.filter { it.identity == identity }.forEach { state.bytes -= rows.remove(it)!!.body.size }
         }
     }
 }
