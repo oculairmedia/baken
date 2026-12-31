@@ -34,13 +34,14 @@ internal class ChatSendCoordinatorForegroundRoutingTest : ChatSendCoordinatorCon
 
     @Test fun retireDuringDrainCannotReturnCapturedHead() = runTest {
         val writer = RecordingTimelineWriter()
-        val transport = FakeChannelTransport(mutableListOf(true, true), activeChatTurn = true)
+        val transport = FakeChannelTransport(mutableListOf(true, false, true), activeChatTurn = true)
         val sender = coordinator(writer, RecordingUiSink(), transport, backgroundScope) { CONV_A }
         sender.send("first").join()
         sender.handleEvent(WsTimelineEvent.TurnStarted("turn-a", AGENT_ID, CONV_A, "run-a"))
         var dropped = false
         sender.sendTracked("second", emptyList(), {}, { dropped = true }).join()
-        assertEquals(listOf("first"), transport.sentTexts)
+        assertEquals(listOf("first", "second"), transport.sentTexts)
+        assertTrue(sender.sendQueue.state.value.values.any { !it.isEmpty })
         writer.appendStarted = CompletableDeferred()
         writer.appendRelease = CompletableDeferred()
         val status = ca.oculair.baken.data.transport.BridgeTurnStatus.Completed
@@ -50,24 +51,25 @@ internal class ChatSendCoordinatorForegroundRoutingTest : ChatSendCoordinatorCon
         sender.retireDrafts()
         writer.appendRelease?.complete(Unit)
         runCurrent()
-        assertEquals(listOf("first", "second"), transport.sentTexts)
+        assertEquals(listOf("first", "second", "second"), transport.sentTexts)
         assertFalse(dropped)
     }
 
     @Test fun replacingCoordinatorRetiresQueuedInputOnce() = runTest {
-        val old = FakeChannelTransport(mutableListOf(true), activeChatTurn = true)
+        val old = FakeChannelTransport(mutableListOf(true, false), activeChatTurn = true)
         val sender = coordinator(RecordingTimelineWriter(), RecordingUiSink(), old, backgroundScope) { CONV_A }
         sender.send("first").join()
         sender.handleEvent(WsTimelineEvent.TurnStarted("turn-a", AGENT_ID, CONV_A, "run-a"))
         var drops = 0
         sender.sendTracked("second", emptyList(), {}, { drops++ }).join()
+        assertTrue(sender.sendQueue.state.value.values.any { !it.isEmpty })
         sender.retireDrafts()
         sender.retireDrafts()
-        val replacement = FakeChannelTransport(mutableListOf(true))
+        val replacement = FakeChannelTransport(mutableListOf(true, false))
         coordinator(RecordingTimelineWriter(), RecordingUiSink(), replacement, backgroundScope) { CONV_A }
         runCurrent()
         assertEquals(1, drops)
-        assertEquals(listOf("first"), old.sentTexts)
+        assertEquals(listOf("first", "second"), old.sentTexts)
         assertTrue(replacement.sentTexts.isEmpty())
     }
 
