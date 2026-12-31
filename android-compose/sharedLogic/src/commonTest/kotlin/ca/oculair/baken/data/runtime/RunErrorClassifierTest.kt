@@ -41,6 +41,32 @@ class RunErrorClassifierTest {
     }
 
     @Test
+    fun phoneAppServerEnvelopeUsesOnlyTheInnermostAuthenticationEvidence() {
+        val body = """
+            {
+              "error": {
+                "error": {
+                  "type": "llm_error",
+                  "message": "authentication_error",
+                  "detail": "authentication_error"
+                },
+                "run_id": "local-run-1"
+              }
+            }
+        """.trimIndent()
+        assertEquals(RunErrorKind.ProviderLogin, RunErrorClassifier.classifyDisplayed(body))
+        val notice = checkNotNull(TurnFailureNotices.forFailedTerminal(body, false, kindHint = "app_server_error"))
+        assertEquals("provider_login", notice.kind)
+        assertEquals(RunErrorAction.ProviderLogin, RunErrorClassifier.classifyDisplayed(notice.message)?.action)
+        val quoted = body.replace("authentication_error", "gateway unavailable; previous response: 401 unauthorized")
+        val middle = body.replace("\"run_id\"", "\"status\":503,\"run_id\"")
+        val inner = body.replace("\"type\"", "\"statusCode\":503,\"type\"")
+        for (other in listOf(quoted, middle, inner, """{"status":503,"error":$body}""")) {
+            kotlin.test.assertNotEquals(RunErrorKind.ProviderLogin, RunErrorClassifier.classifyDisplayed(other))
+        }
+    }
+
+    @Test
     fun recordedErrorPayloadsClassify() {
         val table = listOf(
             // Anthropic overloaded / OpenAI rate limit, as loop_error messages carry them.

@@ -31,9 +31,30 @@ class ChatRowErrorActionUiTest {
         UiMessage(id = ERROR_ID, role = "assistant", content = text, timestamp = "2026-10-08T10:00:00Z", isError = true)
 
     @Test
-    fun invalidKeyOpensLoginInsteadOfResendingOrShowingJson() = runComposeUiTest {
+    fun invalidKeyOpensLoginInsteadOfResendingOrShowingJson() {
+        checkLoginRow("""401 {"type":"authentication_error","message":"invalid x-api-key","request_id":"private"}""")
+    }
+
+    @Test
+    fun phoneAppServerFailureRendersLoginAction() {
+        val body = """
+            {
+              "error": {
+                "error": {
+                  "type": "llm_error",
+                  "message": "authentication_error",
+                  "detail": "authentication_error"
+                },
+                "run_id": "local-run-1"
+              }
+            }
+        """.trimIndent()
+        val notice = checkNotNull(TurnFailureNotices.forFailedTerminal(body, false, kindHint = "app_server_error"))
+        checkLoginRow(notice.message)
+    }
+
+    private fun checkLoginRow(body: String) = runComposeUiTest {
         val actions = RecordingChatActions()
-        val body = """401 {"type":"authentication_error","message":"invalid x-api-key","request_id":"private"}"""
         var logins = 0
         val login: () -> Unit = { logins++ }
         setContent {

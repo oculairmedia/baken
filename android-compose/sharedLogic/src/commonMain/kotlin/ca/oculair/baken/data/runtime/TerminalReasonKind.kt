@@ -104,11 +104,19 @@ private fun rejectedProviderLogin(reason: String): Boolean {
 }
 
 private fun JsonObject.hasLoginError(): Boolean {
-    val root = this
-    val error = root["error"] as? JsonObject ?: root
-    val status = root["status"] ?: root["statusCode"] ?: error["status"]
-    if (status != null && status != JsonPrimitive(401)) return false
-    return listOf(error["type"], error["code"]).any { (it as? JsonPrimitive)?.content in LOGIN_CODES }
+    var envelope = this
+    while (true) {
+        if (envelope.hasConflictingStatus()) return false
+        envelope = envelope["error"] as? JsonObject ?: break
+    }
+    return envelope.hasLoginCode() || envelope["message"] == NORMALIZED_LOGIN || envelope["detail"] == NORMALIZED_LOGIN
 }
 
+private fun JsonObject.hasConflictingStatus(): Boolean =
+    listOfNotNull(this["status"], this["statusCode"], this["status_code"]).any { (it as? JsonPrimitive)?.content != "401" }
+
+private fun JsonObject.hasLoginCode(): Boolean =
+    listOf(this["type"], this["code"]).any { (it as? JsonPrimitive)?.content in LOGIN_CODES }
+
+private val NORMALIZED_LOGIN = JsonPrimitive("authentication_error")
 private val LOGIN_CODES = setOf("authentication_error", "invalid_api_key", "api_key_invalid")
