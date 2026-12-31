@@ -117,17 +117,17 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
     }
 
     private suspend fun create(draft: FirstAgentDraft) = attempt(Failure.CREATE) {
-        val id = try {
+        val id = runCatching {
             ports.create(draft.name.trim(), checkNotNull(draft.model), draft.provider == null) {
                 request?.ensureActive()
                 current.update { it.copy(committing = true) }
             }
-        } catch (error: Exception) {
-            if (!current.value.committing) throw error
+        }.getOrElse { cause ->
+            if (cause !is Exception || cause is CancellationException || !current.value.committing) throw cause
             withContext(NonCancellable) {
                 val recovered = ports.pendingChat()
                 if (recovered == null) current.update { it.copy(committing = false) }
-                recovered ?: throw error
+                recovered ?: throw cause
             }
         }
         current.update { it.copy(created = id, committing = false) }
