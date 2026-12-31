@@ -7,11 +7,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
 
 /**
- * letta-mobile-by4vm.121: the bounds one on-device generation runs under.
- *
- * A small on-device model (gemma-3n E2B on CPU) can fall into a repetition loop and, unbounded,
- * generates until the engine's context fills: many minutes during which the single engine serves
- * nothing else. Every bound here ends a run early with whatever was produced.
+ * Bounds a generation so a looping model cannot monopolise the engine.
  */
 data class OnDeviceGenerationLimits(
     /** Output cap in estimated tokens (the LiteRT-LM API has no output cap of its own). */
@@ -112,6 +108,8 @@ class OnDeviceGeneration(
 ) {
     private val lock = Any()
     private val output = StringBuilder()
+    internal var onText: ((String) -> Unit)? = null
+    private val start = kotlin.time.TimeSource.Monotonic.markNow()
     private var chunks = 0
     private var cancelAction: (() -> Unit)? = null
     private var finished = false
@@ -140,7 +138,13 @@ class OnDeviceGeneration(
         output.append(chunk)
         val reason = cutAtStopSequence() ?: cutRepetition() ?: tokenCapReached()
         if (reason != null) stopReason = reason
-        reason == null
+        if (chunks == 1) logLiteRtInfo("bridge_first_token", "elapsedMs=${start.elapsedNow().inWholeMilliseconds}")
+        try {
+            onText?.invoke(output.toString())
+        } catch (_: java.io.IOException) {
+            stopReason = OnDeviceStopReason.ClientDisconnected
+        }
+        stopReason == null
     }
 
     /**

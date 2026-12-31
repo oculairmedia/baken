@@ -10,7 +10,6 @@ import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
-/** The model id a bridge response names (the request's, else the served one). */
 @JvmInline
 internal value class ResponseModelId(val value: String)
 
@@ -22,50 +21,59 @@ internal enum class FinishReason(val wire: String) {
     ToolCalls("tool_calls"),
 }
 
-/**
- * The OpenAI-shaped chat completion bodies the on-device bridge answers with, as one JSON body or
- * as an SSE stream. Split out of [LocalOpenAiOnDeviceBridge] (letta-mobile-by4vm.121) so its
- * session only handles requests. A reply's tool calls become OpenAI `tool_calls`, each with its
- * own id (LiteRT-LM calls carry none), alongside any text the model wrote (by4vm.121.16).
- */
-internal interface OpenAiCompletionWriter {
-    fun completionBody(reply: OnDeviceReply, model: ResponseModelId, finishReason: FinishReason): JsonObject
-
-    fun OutputStream.writeStreamingCompletion(reply: OnDeviceReply, model: ResponseModelId, finishReason: FinishReason)
-}
-
-internal class OpenAiCompletions(private val json: Json) : OpenAiCompletionWriter {
-    /** One streamed completion: its id, creation time and model, shared by all its chunks. */
-    private class CompletionStream(val model: ResponseModelId) {
-        val id = "chatcmpl-${UUID.randomUUID()}"
-        val created = Instant.now().epochSecond
-    }
-
-    override fun completionBody(reply: OnDeviceReply, model: ResponseModelId, finishReason: FinishReason): JsonObject =
+/** One completion; only streaming requests attach the token observer. */
+internal class OpenAiCompletions(
+    private val json: Json,
+    val output: OutputStream,
+    private val model: ResponseModelId,
+    val generation: OnDeviceGeneration,
+) {
+    private val id = "chatcmpl-${UUID.randomUUID()}"
+    private val created = Instant.now().epochSecond
+    fun completionBody(reply: OnDeviceReply, finishReason: FinishReason): JsonObject =
         completion(model, message = buildJsonObject {
             put("role", "assistant")
             if (reply.text.isEmpty() && reply.toolCalls.isNotEmpty()) put("content", null as String?) else put("content", reply.text)
             if (reply.toolCalls.isNotEmpty()) put("tool_calls", toolCallsJson(reply.toolCalls))
         }, finishReason = finishReason)
+    private var sent = 0
+    val started get() = sent > 0
 
-    override fun OutputStream.writeStreamingCompletion(reply: OnDeviceReply, model: ResponseModelId, finishReason: FinishReason) {
-        val stream = CompletionStream(model)
-        writeSseHeaders()
-        if (reply.text.isNotEmpty() || reply.toolCalls.isEmpty()) {
-            writeChunk(stream, buildJsonObject {
-                put("role", "assistant")
-                put("content", reply.text)
+    fun emit(text: String) {
+        val end = safeEnd(text, generation.limits.stopSequences)
+        if (end <= sent) return
+        if (!started && text.isBlank()) return
+        if (!started) output.writeSseHeaders()
+        output.writeChunk(buildJsonObject {
+            if (!started) put("role", "assistant")
+            put("content", text.substring(sent, end))
+        }, finishReason = null)
+        output.flush()
+        sent = end
+    }
+
+    fun fail(error: JsonObject) {
+        output.write("data: $error\n\n".toByteArray(Charsets.UTF_8))
+        output.writeDone()
+    }
+
+    fun finish(reply: OnDeviceReply, finishReason: FinishReason) {
+        if (!started) output.writeSseHeaders()
+        val emptyAnswer = !started && reply.toolCalls.isEmpty()
+        if (reply.text.length > sent || emptyAnswer) {
+            output.writeChunk(buildJsonObject {
+                if (!started) put("role", "assistant")
+                put("content", reply.text.drop(sent))
             }, finishReason = null)
         }
-        // pi-ai's parser accepts each call's whole arguments string in one delta.
         if (reply.toolCalls.isNotEmpty()) {
-            writeChunk(stream, buildJsonObject {
+            output.writeChunk(buildJsonObject {
                 put("role", "assistant")
                 put("tool_calls", toolCallsJson(reply.toolCalls))
             }, finishReason = null)
         }
-        writeChunk(stream, buildJsonObject {}, finishReason)
-        writeDone()
+        output.writeChunk(buildJsonObject {}, finishReason)
+        output.writeDone()
     }
 
     private fun completion(model: ResponseModelId, message: JsonObject, finishReason: FinishReason): JsonObject =
@@ -108,12 +116,12 @@ internal class OpenAiCompletions(private val json: Json) : OpenAiCompletionWrite
     }
 
     /** A chunk's `finish_reason` is null until the last one, which carries an empty delta. */
-    private fun OutputStream.writeChunk(stream: CompletionStream, delta: JsonObject, finishReason: FinishReason?) {
+    private fun OutputStream.writeChunk(delta: JsonObject, finishReason: FinishReason?) {
         val body = buildJsonObject {
-            put("id", stream.id)
+            put("id", id)
             put("object", "chat.completion.chunk")
-            put("created", stream.created)
-            put("model", stream.model.value)
+            put("created", created)
+            put("model", model.value)
             put(
                 "choices",
                 buildJsonArray {
@@ -131,10 +139,8 @@ internal class OpenAiCompletions(private val json: Json) : OpenAiCompletionWrite
     }
 
     private fun OutputStream.writeSseHeaders() {
-        write(
-            "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nConnection: close\r\n\r\n"
-                .toByteArray(Charsets.UTF_8),
-        )
+        val headers = "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream; charset=utf-8\r\nConnection: close\r\n\r\n"
+        write(headers.toByteArray(Charsets.UTF_8))
     }
 
     private fun OutputStream.writeDone() {
@@ -143,21 +149,20 @@ internal class OpenAiCompletions(private val json: Json) : OpenAiCompletionWrite
     }
 }
 
-/**
- * letta-mobile-by4vm.121: letta-code retries a local provider's 5xx (up to 3 times), so a timeout
- * or a degenerate loop answered with 503 ran the same doomed generation again. A 4xx without retry
- * wording in its message ends the turn instead.
- */
 internal const val NON_RETRYABLE_STATUS = 422
 
-/**
- * Tool calls end the turn as `tool_calls`. `length` only when the reply reached the limit the
- * client itself asked for: letta-code 0.34.14 fails a turn that ends in `length`
- * (`max_tokens_exceeded`), so a reply the bridge's own guards cut (its output ceiling, the timeout,
- * the repetition guard) is delivered as `stop`; the cut is logged (`bridge_generation_stopped`).
- */
 internal fun finishReasonOf(reply: OnDeviceReply, generation: OnDeviceGeneration): FinishReason = when {
     reply.toolCalls.isNotEmpty() -> FinishReason.ToolCalls
     generation.stopReason == OnDeviceStopReason.MaxTokens && generation.limits.capIsRequested -> FinishReason.Length
     else -> FinishReason.Stop
+}
+
+/** Hold a partial stop marker until the next token disambiguates it. */
+private fun safeEnd(text: String, stops: List<String>): Int {
+    val held = stops.maxOfOrNull { marker ->
+        (minOf(marker.length - 1, text.length) downTo 1).firstOrNull { size ->
+            text.regionMatches(text.length - size, marker, 0, size)
+        } ?: 0
+    } ?: 0
+    return text.length - held
 }

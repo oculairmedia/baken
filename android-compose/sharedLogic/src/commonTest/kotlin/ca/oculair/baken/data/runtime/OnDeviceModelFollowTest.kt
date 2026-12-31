@@ -30,8 +30,10 @@ class OnDeviceModelFollowTest {
     @Test
     fun aConversationOverrideNamingAnUnservedModelIsRepointed() = runTest {
         val client = RecordingClient(
-            agents = listOf(record("agent-bobs", E4B)),
-            conversations = listOf(record("local-conv-2", E2B), record("local-conv-3", null), record("local-conv-4", E4B)),
+            agents = listOf(record("agent-bobs", E4B, SERVED.lettaCodeWindow)),
+            conversations = listOf(
+                record("local-conv-2", E2B), record("local-conv-3", null), record("local-conv-4", E4B, SERVED.lettaCodeWindow),
+            ),
         )
 
         val plan = OnDeviceModelFollower(client) { it }.follow(SERVED)
@@ -45,7 +47,7 @@ class OnDeviceModelFollowTest {
     fun anAgentOffTheDeviceModelIsUntouched() = runTest {
         val client = RecordingClient(
             agents = listOf(
-                record("cloud", "anthropic/claude-sonnet-4"),
+                record("cloud", "anthropic/claude-sonnet-4", 128_000),
                 record("lm-studio-server", "lmstudio/qwen3-8b"),
                 record("no-model", null),
             ),
@@ -60,16 +62,17 @@ class OnDeviceModelFollowTest {
 
     /** Device report: a stored 4,096 window made letta-code request 1 output token (window - prompt - 4,096). */
     @Test
-    fun aStoredWindowTooSmallForLettaCodeIsHealedOnTheServedModel() = runTest {
+    fun mismatchedWindowsAreHealed() = runTest {
         val client = RecordingClient(
             agents = listOf(record("agent-bobs", E4B, window = 4_096), record("agent-roomy", E4B, window = 128_000)),
         )
 
         val plan = OnDeviceModelFollower(client) { it }.follow(SERVED)
 
-        assertEquals(listOf(AgentId("agent-bobs")), plan.agents)
+        assertEquals(listOf(AgentId("agent-bobs"), AgentId("agent-roomy")), plan.agents)
         assertEquals(8_192 + 4_096, SERVED.lettaCodeWindow)
-        assertEquals(JsonPrimitive(SERVED.lettaCodeWindow), client.agentWindows.single())
+        assertEquals(2, client.agentWindows.size)
+        client.agentWindows.forEach { assertEquals(JsonPrimitive(SERVED.lettaCodeWindow), it) }
     }
 
     @Test

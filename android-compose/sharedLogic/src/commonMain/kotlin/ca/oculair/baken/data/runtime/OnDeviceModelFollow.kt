@@ -88,7 +88,7 @@ object OnDeviceModelFollowPolicy {
         if (!isOnDeviceHandle(model)) return false
         val window = ((this["model_settings"] as? JsonObject)?.get("context_window_limit") as? JsonPrimitive)?.intOrNull
         val ownModel = string("model")
-        return (ownModel != null && ownModel != served.handle) || (window != null && window < served.lettaCodeWindow)
+        return (ownModel != null && ownModel != served.handle) || window != served.lettaCodeWindow
     }
 
     private fun JsonObject.id(): String? = string("id")

@@ -22,6 +22,40 @@ import org.junit.Test
  */
 class OnDeviceBridgeGenerationGuardTest {
     @Test
+    fun streamsBeforeCompletionAndStopsAcrossChunks() {
+        val engine = StreamingEngine(chunkDelayMs = 50, chunkLimit = 20)
+        LocalOpenAiOnDeviceBridge(engine).start(selection()).use { session ->
+            val connection = URL("${session.baseUrl}/chat/completions").openConnection() as HttpURLConnection
+            connection.setRequestProperty("Authorization", "Bearer ${session.authToken}")
+            connection.doOutput = true
+            connection.outputStream.bufferedWriter().use {
+                it.write("""{"stream":true,"stop":"t8 t9","messages":[{"role":"user","content":"go"}]}""")
+            }
+            connection.inputStream.bufferedReader().use {
+                assertTrue(it.readLine().contains("t0 "))
+                assertTrue(engine.chunksSent < 10)
+                val rest = it.readText()
+                assertTrue(rest.contains("t7 "))
+                assertFalse(rest.contains("t8"))
+                assertTrue(rest.contains("[DONE]"))
+            }
+        }
+    }
+
+    @Test
+    fun repetitionAfterTextEndsWithStreamError() {
+        val engine = StreamingEngine(chunk = { if (it == 0) "Hello " else "the " })
+        LocalOpenAiOnDeviceBridge(engine).start(selection()).use { session ->
+            val (status, body) = post(session, """{"stream":true,"messages":[{"role":"user","content":"go"}]}""")
+            assertEquals(200, status)
+            assertTrue(body.contains("Hello"))
+            assertTrue(body.contains("on_device_degenerate_output"))
+            assertFalse(body.contains("HTTP/"))
+            assertTrue(body.trim().endsWith("[DONE]"))
+        }
+    }
+
+    @Test
     fun `client disconnect cancels the generation and the next request runs at once`() {
         val engine = StreamingEngine(chunkDelayMs = 20)
         LocalOpenAiOnDeviceBridge(engine).start(selection()).use { session ->
@@ -134,7 +168,7 @@ class OnDeviceBridgeGenerationGuardTest {
     }
 
     @Test
-    fun `lm studio model list advertises vision from the catalog without a context length`() {
+    fun `lm studio model list advertises vision from the catalog with the padded window`() {
         val vision = OnDeviceModelCapabilities { OnDeviceModelCapability(supportsImages = true) }
         LocalOpenAiOnDeviceBridge(StreamingEngine(), vision).start(selection()).use { session ->
             val model = getModels(session)
@@ -144,7 +178,7 @@ class OnDeviceBridgeGenerationGuardTest {
             assertEquals(listOf("vision"), model.getValue("capabilities").jsonArray.map { it.jsonPrimitive.content })
             // letta-code's pi-ai keeps 4,096 tokens of margin: a small advertised window clamps output to 1 token.
             assertFalse(model.containsKey("max_context_length"))
-            assertFalse(model.containsKey("loaded_context_length"))
+            assertEquals("8192", model.getValue("loaded_context_length").jsonPrimitive.content)
         }
     }
 

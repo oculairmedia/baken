@@ -213,6 +213,27 @@ class OnDeviceOpenAiBridgeTest {
     }
 
     @Test
+    fun compactionTranscriptFallbackFitsDeviceWindow() {
+        // letta-code 0.34.98 retries the summary request down to 2,000 transcript characters
+        // when the error contains "context window" (letta.js:245314,248839,248968).
+        val engine = FakeEngine(response = "Earlier decisions")
+        val history = "user: project notes. assistant: noted. ".repeat(1_000)
+        fun summarize(transcript: String) = chat(
+            engine,
+            """{"stream":true,"messages":[{"role":"system","content":"Summarize"},{"role":"user","content":"$transcript"}]}""",
+        )
+
+        val overflow = summarize(history)
+        assertEquals(422, overflow.code)
+        assertTrue(overflow.body.contains("context window"))
+        assertTrue(engine.requests.isEmpty())
+        val fallback = summarize(history.takeLast(2_000))
+        assertEquals(200, fallback.code)
+        assertTrue(fallback.body.contains("Earlier decisions"))
+        assertEquals(1, engine.requests.size)
+    }
+
+    @Test
     fun `a compact request fits the default window and reaches the engine`() {
         val engine = FakeEngine(response = "Not much, you?")
         val system = "You are a helpful assistant running on a small language model. ".repeat(30)
@@ -328,7 +349,7 @@ class OnDeviceOpenAiBridgeTest {
     private fun OnDeviceOpenAiBridgeSession.chat(body: String): Response =
         post(url = "$baseUrl/chat/completions", body = body, bearerToken = authToken)
 
-    private fun selection(modelPath: String? = "/data/model/gemma.litertlm"): EmbeddedLettaCodeModelSelection = EmbeddedLettaCodeModelSelection(
+    private fun selection(modelPath: String? = "/data/model/gemma.litertlm") = EmbeddedLettaCodeModelSelection(
         modelHandle = "local/gemma-3n",
         modelPath = modelPath,
         runtime = "litert-lm",
