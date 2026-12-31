@@ -40,7 +40,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import ca.oculair.baken.ui.scroll.verticalScroll
 import ca.oculair.baken.ui.components.row.LettaListRow
 import ca.oculair.baken.ui.components.row.LettaListRowSpec
 import ca.oculair.baken.ui.components.picker.PickerDrillIn

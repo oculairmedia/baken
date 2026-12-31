@@ -3521,6 +3521,10 @@ public final class ca/oculair/baken/ui/runtime/AgentDefaultsLocalKt {
 	public static final fun getLocalAgentDefaults ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 
+public final class ca/oculair/baken/ui/scroll/TouchpadHostKt {
+	public static final fun TouchpadHost (ZLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
+}
+
 public final class ca/oculair/baken/ui/search/LettaSearchAction {
 	public static final field $stable I
 	public fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Landroidx/compose/ui/graphics/vector/ImageVector;Lkotlin/jvm/functions/Function1;)V

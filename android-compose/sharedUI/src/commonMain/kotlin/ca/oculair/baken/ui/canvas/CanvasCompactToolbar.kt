@@ -1,6 +1,6 @@
 package ca.oculair.baken.ui.canvas
 
-import androidx.compose.foundation.horizontalScroll
+import ca.oculair.baken.ui.scroll.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -80,7 +80,7 @@ internal fun CanvasCompactToolbar(
         shadowElevation = LettaDimens.Space.sm,
     ) {
         Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = LettaDimens.Space.sm, vertical = LettaDimens.Space.xs),
+            modifier = canvasToolStripModifier(),
             horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -161,3 +161,7 @@ private fun AddButton(insert: BoardInsertActions, addAt: () -> Offset) {
 /** The tools that keep a button of their own on the phone bar, in bar order. */
 internal val CompactPrimaryModes: List<Pair<Mode, String>> =
     CanvasModes.filter { (mode, _) -> mode in setOf(Mode.SELECT, Mode.PEN, Mode.ERASER) }
+
+@Composable
+internal fun canvasToolStripModifier(): Modifier = Modifier.horizontalScroll(rememberScrollState())
+    .padding(horizontal = LettaDimens.Space.sm, vertical = LettaDimens.Space.xs)

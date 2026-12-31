@@ -4,7 +4,7 @@ import ca.oculair.baken.ui.shell.pages.home.cast.castGuard
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.foundation.horizontalScroll
+import ca.oculair.baken.ui.scroll.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyRow
+import ca.oculair.baken.ui.scroll.WheelRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
@@ -161,7 +161,7 @@ internal fun HomePageState.avatarRowAgents(limit: Int = AGENT_ROW_LIMIT): List<H
 
 @Composable
 private fun AgentAvatarRow(agents: List<HomeAgentRef>, page: HomePageScope) {
-    LazyRow(
+    WheelRow(
         modifier = Modifier.fillMaxWidth().testTag(HomePageTags.AGENT_ROW),
         horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
     ) {

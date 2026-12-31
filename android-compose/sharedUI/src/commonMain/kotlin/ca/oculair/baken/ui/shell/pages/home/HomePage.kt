@@ -17,10 +17,10 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import ca.oculair.baken.ui.scroll.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
@@ -272,7 +272,7 @@ private fun homeListTopPadding(searching: Boolean) =
 @Composable
 private fun WideHomeList(page: HomePageScope) {
     val searching = page.state.search.isActive
-    LazyColumn(
+    WheelColumn(
         modifier = homeListModifier(searching),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
         contentPadding = PaddingValues(
@@ -301,7 +301,7 @@ private fun CompactHomeLayout(page: HomePageScope) {
         if (page.hasCompactHeader) HomeHeader(page)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             HomeRefreshable(page, Modifier.fillMaxSize()) {
-                LazyColumn(
+                WheelColumn(
                     modifier = homeListModifier(searching),
                     verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
                     contentPadding = PaddingValues(
