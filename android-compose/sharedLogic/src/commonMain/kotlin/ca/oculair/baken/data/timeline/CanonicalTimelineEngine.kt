@@ -172,7 +172,7 @@ class CanonicalTimelineEngine(
         validate(TimelineRemotePageResult.Page(
             fence.requestId, fence.selection.generation, block.records, null, false,
             block.records.sumOf { it.encodedBodyBytes },
-        ))
+        ), budget)
         val revision = if (block.terminal) store.transaction(fence.selection.scope) {
             val before = checkpoint()
             val changed = mergeRecords(block.records)
