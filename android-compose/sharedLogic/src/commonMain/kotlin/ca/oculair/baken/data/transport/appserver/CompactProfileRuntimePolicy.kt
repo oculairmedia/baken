@@ -36,7 +36,16 @@ internal class CompactProfileRuntimePolicy {
     suspend fun prepareLocal(command: AppServerCommand.RuntimeStart, client: AppServerClient) {
         val id = command.agentId ?: return
         if (synchronized(lock) { AgentId(id) in profiles }) return
-        client.agentRetrieve(AppServerCommand.AgentRetrieve("${command.requestId}-profile", id))
+        try {
+            kotlinx.coroutines.withTimeoutOrNull(5_000L) {
+                client.agentRetrieve(AppServerCommand.AgentRetrieve("${command.requestId}-profile", id))
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {
+            // Optional optimization: runtime_start can still supply the agent.
+            return
+        }
     }
 
     /** [command] with no skill sources when its agent is known to be compact. */
