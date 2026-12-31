@@ -1,5 +1,6 @@
 package ca.oculair.baken.runtime.local.modelcatalog
 
+import android.app.ActivityManager
 import android.content.Context
 import ca.oculair.baken.data.repository.api.ISettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -96,8 +97,8 @@ class AssetEmbeddedModelRepository @Inject constructor(
         val targetDirectory = File(context.filesDir, MODEL_DIRECTORY).apply { mkdirs() }
         val target = File(targetDirectory, entry.modelFile)
         val temp = File(targetDirectory, "${entry.modelFile}.${System.nanoTime()}.tmp")
-        if (entry.sizeInBytes > context.availableStorageBytes()) {
-            throw IllegalStateException("Not enough storage is available for ${entry.name}.")
+        if (!entry.fitsDevice(totalRam, context.availableStorageBytes())) {
+            throw IllegalStateException("Not enough RAM or storage is available for ${entry.name}.")
         }
         val state = stateFor(entry)
         state.value = EmbeddedModelDownloadState.Downloading(bytesDownloaded = 0L, totalBytes = entry.sizeInBytes)
@@ -182,9 +183,19 @@ class AssetEmbeddedModelRepository @Inject constructor(
         }
     }
 
+    private val totalRam by lazy {
+        val info = ActivityManager.MemoryInfo()
+        context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(info)
+        info.totalMem
+    }
+
     private fun publishCatalog() {
-        _catalog.value = entries.map { entry ->
+        val freeStorage = context.availableStorageBytes()
+        _catalog.value = entries.mapNotNull { entry ->
             val downloadedPath = localPathFor(entry)
+            if (downloadedPath == null && stateFor(entry).value !is EmbeddedModelDownloadState.Downloading &&
+                !entry.fitsDevice(totalRam, freeStorage)
+            ) return@mapNotNull null
             val state = if (downloadedPath != null) {
                 EmbeddedModelDownloadState.Downloaded(downloadedPath)
             } else {

@@ -9,6 +9,19 @@ import org.junit.jupiter.api.Tag
 @Tag("unit")
 class EmbeddedModelCatalogParserTest {
     @Test
+    fun fitsDevice_requiresRamAndStorageForWeightsCacheAndReserve() {
+        val gib = 1024L * 1024 * 1024
+        val model = EmbeddedModelCatalogEntry(
+            "model", "repo", "file.litertlm", 2 * gib, 7 * gib,
+            EmbeddedModelDefaultConfig(4096, listOf("cpu")), listOf("chat"),
+        )
+        val storage = 4 * gib + gib / 2
+        assertTrue(model.fitsDevice(7 * gib, storage))
+        assertFalse(model.fitsDevice(7 * gib - 1, storage))
+        assertFalse(model.fitsDevice(7 * gib, storage - 1))
+    }
+
+    @Test
     fun parse_acceptsGalleryStyleFields() {
         val entries = EmbeddedModelCatalogParser().parse(
             """
