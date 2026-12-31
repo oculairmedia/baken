@@ -13,6 +13,7 @@ import ca.oculair.baken.data.transport.api.CronPauseCommand
 import ca.oculair.baken.data.transport.api.CronResumeCommand
 import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.util.Telemetry
+import ca.oculair.baken.util.awaitUnlessAbandoned
 import ca.oculair.baken.util.runCatchingCancellable
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
@@ -70,9 +71,7 @@ private class CronScheduleStateStore {
     suspend fun initializedScopes(): List<AgentScheduleScope> =
         mutex.withLock { initialized.map { AgentScheduleScope(it) } }
 
-    suspend fun existingInFlight(scope: AgentScheduleScope): CompletableDeferred<Result<List<CronTask>>>? =
-        mutex.withLock { inFlightRefresh[scope.agentId]?.takeIf { !it.isCompleted } }
-
+    /** The refresh already running for [scope], or null once [deferred] is the running one. */
     suspend fun claimRefresh(
         scope: AgentScheduleScope,
         deferred: CompletableDeferred<Result<List<CronTask>>>,
@@ -132,15 +131,22 @@ open class CronRepository(
         return state.asStateFlow()
     }
 
+    /**
+     * Callers for one agent share a running request and its answer, but not its caller's
+     * cancellation: when that caller goes away, one of those waiting asks again.
+     */
     override suspend fun refresh(scope: AgentScheduleScope): Result<List<CronTask>> {
-        store.existingInFlight(scope)?.let { return it.await() }
-
-        val deferred = CompletableDeferred<Result<List<CronTask>>>()
-        val lostRace = store.claimRefresh(scope, deferred)
-        if (lostRace != null) {
-            return lostRace.await()
+        while (true) {
+            val deferred = CompletableDeferred<Result<List<CronTask>>>()
+            val running = store.claimRefresh(scope, deferred) ?: return runRefresh(scope, deferred)
+            running.awaitUnlessAbandoned()?.let { return it }
         }
+    }
 
+    private suspend fun runRefresh(
+        scope: AgentScheduleScope,
+        deferred: CompletableDeferred<Result<List<CronTask>>>,
+    ): Result<List<CronTask>> {
         val result = try {
             val response = transport.sendCronList(agentId = scope.agentId)
             if (!response.success) {
