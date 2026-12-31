@@ -347,7 +347,7 @@ class WebWrapperControlsTest {
     }
 
     @Test
-    fun lostAcknowledgementRetryUsesSameIdentity() = runTest {
+    fun lostAcknowledgementDefersRetryUntilEchoCheck() = runTest {
         val server = FakeAppServer(EMPTY_HISTORY, REPLY_DELTA, release = CompletableDeferred())
         val port = streaming(server)
         server.loseAck = true
@@ -357,8 +357,8 @@ class WebWrapperControlsTest {
         val key = server.followUps.single().first
         server.loseAck = false
         val presentation = checkNotNull(port.presentation.value)
-        assertTrue(presentation.retry(ca.oculair.baken.data.model.MessageId(key)))
-        assertEquals(listOf(key, key), server.followUps.map { it.first })
+        assertEquals(false, presentation.retry(ca.oculair.baken.data.model.MessageId(key)))
+        assertEquals(listOf(key), server.followUps.map { it.first })
         val shown = awaitState(port) { ui -> ui.messages.any { it.content == "beta" } }
         assertEquals(1, shown.messages.count { it.content == "beta" })
         port.close()
