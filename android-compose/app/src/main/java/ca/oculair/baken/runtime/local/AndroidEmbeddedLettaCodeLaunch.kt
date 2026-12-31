@@ -215,8 +215,8 @@ data class ProviderEndpoint(val baseUrl: String, val apiKey: String)
 fun File.writeLocalProviderAuth(endpoint: ProviderEndpoint) {
     val path = resolve("providers/auth.json").toPath()
     Files.createDirectories(path.parent)
-    val previous = if (Files.notExists(path)) null else path.toFile().readText()
-    check(previous == null || previous.isNotBlank()) { "The provider store is empty. Check providers/auth.json." }
+    // An empty file holds no login: an interrupted write of an earlier version must not block every start.
+    val previous = if (Files.notExists(path)) null else path.toFile().readText().ifBlank { null }
     val merged = mergeLocalRuntimeProviderAuth(
         previous,
         LocalRuntimeProviderConfig(endpoint.baseUrl, endpoint.apiKey),

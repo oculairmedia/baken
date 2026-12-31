@@ -67,11 +67,21 @@ class AndroidEmbeddedLettaCodeLaunchSpecTest {
     }
 
     @Test
+    fun `an empty provider store is filled again`() {
+        val backend = tempDir("provider-empty")
+        val file = backend.resolve("providers/auth.json")
+        file.parentFile.mkdirs()
+        file.writeText("")
+        backend.writeLocalProviderAuth(ProviderEndpoint("https://example.org", "test"))
+        assertTrue("lc-lmstudio" in file.readText())
+    }
+
+    @Test
     fun `broken provider store is not overwritten`() {
         val backend = tempDir("provider-corrupt")
         val file = backend.resolve("providers/auth.json")
         file.parentFile.mkdirs()
-        listOf("", "{", """{"providers":[]}""").forEach {
+        listOf("{", """{"providers":[]}""").forEach {
             file.writeText(it)
             assertTrue(runCatching { backend.writeLocalProviderAuth(ProviderEndpoint("https://example.org", "test")) }.isFailure)
             assertEquals(it, file.readText())
