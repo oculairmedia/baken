@@ -185,7 +185,7 @@ private fun webChatPage(shell: WebShell, page: WebPageInputs, port: WebChatSessi
         ),
         presentation = rememberShellChatPresentation(page.canvas.openOnCanvas, session = port),
         modifier = modifier,
-        look = ShellChatLook(subagentViews = subagentViews),
+        look = ShellChatLook(subagentViews = subagentViews, pagedTimeline = port.presentation.collectAsState().value),
     )
 }
 

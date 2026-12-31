@@ -143,6 +143,7 @@ class CanonicalTimelineCoordinator(
         owners[scope]?.let { return@withLock it }
         val session = CanonicalTimelineSession(store, transport, scope, enabled = true)
         session.recoverPagedImages = recoverPagedImages
+        if (recoverPagedImages) session.engine.recentBudget = session.engine.budget.copy(maxMetadataRows = 250)
         val opened = session.open() as TimelineEngineOpen.Opened
         Owner(session, opened.selection).also {
             owners[scope] = it

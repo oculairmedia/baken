@@ -164,7 +164,7 @@ class AppServerTimelineTransport(
     }
 
     /** Independent of the legacy observer: an overlapping local send never hides a foreign terminal. */
-    internal fun turnSignals(conversation: ConversationId): Flow<TimelineTurnSignal> = flow {
+    internal fun turnSignals(conversation: ConversationId): Flow<TimelineTurnSignal<LettaMessage>> = flow {
         val running = mutableSetOf<String>()
         var generation: Long? = null
         connection.events.collect { received ->
@@ -182,7 +182,7 @@ class AppServerTimelineTransport(
         conversation: ConversationId,
         received: AppServerReceivedFrame,
         running: MutableSet<String>,
-    ): List<TimelineTurnSignal> {
+    ): List<TimelineTurnSignal<LettaMessage>> {
         val frame = received.frame
         if (frame.runtime?.conversationId != conversation.value) return emptyList()
         if (frame is AppServerInboundFrame.TurnFinished) {

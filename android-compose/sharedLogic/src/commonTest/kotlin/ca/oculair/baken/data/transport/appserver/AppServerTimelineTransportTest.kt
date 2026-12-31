@@ -146,7 +146,7 @@ class AppServerTimelineTransportTest {
     fun foreignTurnRetainsTerminalAndIdentityAcrossDeltas() = runTest {
         val events = MutableSharedFlow<AppServerReceivedFrame>()
         val transport = transport(events = events)
-        val received = mutableListOf<TimelineTurnSignal>()
+        val received = mutableListOf<TimelineTurnSignal<*>>()
         val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
             transport.turnSignals(ConversationId("conv-1")).collect { received += it }
         }
@@ -162,7 +162,7 @@ class AppServerTimelineTransportTest {
         runCurrent()
         collector.cancel()
         assertEquals(TimelineTurnSignal.Started("foreign"), received.first())
-        assertEquals("foreign", received.filterIsInstance<TimelineTurnSignal.Delta>().single().key)
+        assertEquals("foreign", received.filterIsInstance<TimelineTurnSignal.Delta<*>>().single().key)
         assertEquals(TimelineTurnSignal.Finished("foreign", true), received.last())
     }
 

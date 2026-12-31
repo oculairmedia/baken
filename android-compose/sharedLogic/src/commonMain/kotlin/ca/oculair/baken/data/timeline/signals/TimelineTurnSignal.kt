@@ -1,11 +1,9 @@
 package ca.oculair.baken.data.timeline.signals
 
-import ca.oculair.baken.data.model.LettaMessage
-
 /** Conversation-scoped transport events, retaining the host turn's identity. */
-internal sealed interface TimelineTurnSignal {
-    data class Started(val key: String) : TimelineTurnSignal
-    data class Delta(val message: LettaMessage, val key: String) : TimelineTurnSignal
-    data class Finished(val key: String, val clean: Boolean) : TimelineTurnSignal
-    data object Reconnected : TimelineTurnSignal
+internal sealed interface TimelineTurnSignal<out T> {
+    data class Started(val key: String) : TimelineTurnSignal<Nothing>
+    data class Delta<T>(val message: T, val key: String) : TimelineTurnSignal<T>
+    data class Finished(val key: String, val clean: Boolean) : TimelineTurnSignal<Nothing>
+    data object Reconnected : TimelineTurnSignal<Nothing>
 }

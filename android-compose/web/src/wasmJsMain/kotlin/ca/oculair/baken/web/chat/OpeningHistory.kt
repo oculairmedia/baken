@@ -1,5 +1,15 @@
 package ca.oculair.baken.web.chat
 
+import ca.oculair.baken.data.timeline.CanonicalTimelinePresentation
+import ca.oculair.baken.data.timeline.session.memoryChat
+import ca.oculair.baken.data.timeline.snapshot.TimelineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import ca.oculair.baken.ui.chat.session.ChatSurfaceCapabilities
 import ca.oculair.baken.data.timeline.TimelineSyncEvent
 import ca.oculair.baken.ui.chat.session.TimelineChatSession
 import kotlinx.coroutines.CoroutineScope
@@ -42,3 +52,17 @@ internal class OpeningHistory(
         }
     }
 }
+
+internal class WebChatHistory(binding: WebChatBinding, scope: CoroutineScope) {
+    val lifetime = SupervisorJob(scope.coroutineContext.job)
+    internal val presentation = MutableStateFlow<CanonicalTimelinePresentation?>(null)
+    val history = memoryChat(
+        binding.coordinator,
+        TimelineScope("web-app-server", binding.target.conversationId, binding.target.agentId),
+        CoroutineScope(scope.coroutineContext + lifetime),
+        presentation,
+    )
+}
+
+internal fun StateFlow<ChatSurfaceCapabilities>.withPaging(scope: CoroutineScope) =
+    map { it.copy(pagedHistory = true) }.stateIn(scope, SharingStarted.Eagerly, value.copy(pagedHistory = true))

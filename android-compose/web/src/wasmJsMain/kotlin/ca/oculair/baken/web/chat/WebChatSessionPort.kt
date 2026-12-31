@@ -7,12 +7,7 @@ import ca.oculair.baken.data.chat.recompile.RecompileStatus
 import ca.oculair.baken.data.context.ContextWindowUsageState
 import ca.oculair.baken.data.repository.iroh.IrohAdminRpcChatGateway
 import ca.oculair.baken.data.timeline.CanonicalTimelineCoordinator
-import ca.oculair.baken.data.timeline.CanonicalTimelinePresentation
 import ca.oculair.baken.data.timeline.memory.memoryTimelineCoordinator
-import ca.oculair.baken.data.timeline.session.memoryChat
-import ca.oculair.baken.data.timeline.snapshot.TimelineScope
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.job
 import ca.oculair.baken.data.timeline.TimelineTransport
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.data.chat.routing.SlashCommandSessionPort
@@ -63,14 +58,8 @@ class WebChatSessionPort private constructor(
     memory: MutableStateFlow<ChatSessionState>?,
     private val settled: () -> Unit,
 ) : ChatSessionPort {
-    private val lifetime = SupervisorJob(scope.coroutineContext.job)
-    internal val presentation = MutableStateFlow<CanonicalTimelinePresentation?>(null)
-    private val history = memoryChat(
-        binding.coordinator,
-        TimelineScope("web-app-server", binding.target.conversationId, binding.target.agentId),
-        CoroutineScope(scope.coroutineContext + lifetime),
-        presentation,
-    )
+    private val page = WebChatHistory(binding, scope)
+    internal val presentation get() = page.presentation
     private val hostInputs = MutableStateFlow(ChatComposerHostInputs())
     private val options = TimelineChatSessionOptions(
         controls = binding.controls, memory = memory,
@@ -79,7 +68,7 @@ class WebChatSessionPort private constructor(
         backgroundProcesses = binding.hostApprovals?.let { backgroundProcessHost(scope, it, binding.target) },
     ).withChips(scope, binding.target, binding.chips).withConversations(binding.conversations)
     private val port = SlashCommandSessionPort(TimelineChatSessionPort(
-        session = OpeningHistory(history, settled),
+        session = OpeningHistory(page.history, settled),
         target = binding.target,
         scope = scope,
         options = options,
@@ -99,11 +88,11 @@ class WebChatSessionPort private constructor(
     override val uiState: StateFlow<ChatUiState> get() = port.uiState
     override val composer: StateFlow<ChatComposerUiState> get() = port.composer
     override val actions: ChatActions get() = port.actions
-    override val capabilities: StateFlow<ChatSurfaceCapabilities> get() = port.capabilities
+    override val capabilities: StateFlow<ChatSurfaceCapabilities> = port.capabilities.withPaging(scope)
     override val recompileStatus: StateFlow<RecompileStatus> get() = port.recompileStatus
 
     /** Stops the conversation's timeline (its stream subscriber and send pipeline). */
-    fun close() = try { lifetime.cancel() } finally { settled() }
+    fun close() = try { page.lifetime.cancel() } finally { settled() }
 
     companion object {
         /** Opens the page, history ahead of its chips' reads. [memory] keeps all chats' drafts across pages; null: this page's only. */

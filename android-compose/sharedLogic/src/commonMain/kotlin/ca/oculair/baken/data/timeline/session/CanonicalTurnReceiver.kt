@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.timeline.session
 
+import ca.oculair.baken.data.model.LettaMessage
 import ca.oculair.baken.data.timeline.CanonicalTimelineCoordinator
 import ca.oculair.baken.data.timeline.api.TimelineExternalTransportWriter
 import ca.oculair.baken.data.timeline.signals.TimelineTurnSignal
@@ -16,7 +17,7 @@ internal class CanonicalTurnReceiver(
     private val active = mutableSetOf<String>()
     private val lock = Mutex()
 
-    suspend fun accept(signal: TimelineTurnSignal) = lock.withLock {
+    suspend fun accept(signal: TimelineTurnSignal<LettaMessage>) = lock.withLock {
         when (signal) {
             is TimelineTurnSignal.Started -> start(signal.key)
             is TimelineTurnSignal.Delta -> {

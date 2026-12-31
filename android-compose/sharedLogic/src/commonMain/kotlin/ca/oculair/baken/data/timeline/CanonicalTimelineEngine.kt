@@ -352,11 +352,13 @@ class CanonicalTimelineEngine(
         }
     }
 
+    internal var recentBudget = budget
+
     suspend fun beginReconcile(selection: TimelineEngineSelection): TimelineEngineRequest = mutex.withLock {
         check(selection === mutablePublication.value.selection) { "Stale selection" }
         check(sequence < Long.MAX_VALUE)
         val remote = TimelineRemotePageRequest(selection.scope, TimelineRequestId((++sequence).toString()),
-            selection.generation, TimelineRemoteOrder.NewestFirst, TimelineContinuation.Initial, budget)
+            selection.generation, TimelineRemoteOrder.NewestFirst, TimelineContinuation.Initial, recentBudget)
         TimelineEngineRequest(selection, remote).also { pendingReconcile = it }
     }
 
