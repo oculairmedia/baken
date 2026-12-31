@@ -2,33 +2,34 @@ package ca.oculair.baken.data.pairing.journey.approve
 
 import ca.oculair.baken.data.pairing.join.ComparisonCode
 import ca.oculair.baken.data.pairing.join.JoinAccess
+import ca.oculair.baken.data.pairing.join.NearbyJoinAdminWire
 import ca.oculair.baken.data.pairing.join.machine.ApproveFailure
 import ca.oculair.baken.data.pairing.join.machine.JoinApproval
 import ca.oculair.baken.data.pairing.nearby.join.NearbyApproval
 import ca.oculair.baken.data.pairing.nearby.join.NearbyApprovalState
 import ca.oculair.baken.data.repository.modelcontrol.AdminRpcInvoker
 import ca.oculair.baken.data.rpcwire.AdminRpcErrors
-import kotlinx.coroutines.CancellationException
-import ca.oculair.baken.data.pairing.join.NearbyJoinAdminWire
 import ca.oculair.baken.data.transport.ChannelTransportState
 import ca.oculair.baken.data.transport.ServerFrame
 import ca.oculair.baken.data.transport.api.IChannelTransport
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlin.time.Duration
-import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the approving device chooses for the new one: the prototype's three-way access switch. */
 enum class JoinAccessChoice(val access: JoinAccess) {
@@ -150,17 +151,44 @@ class JoinRequestWatcher(
             pushes.collect { changes.trySend(Unit) }
         }
         try {
-            do {
-                card.first { it == JoinRequestCard.None }
-                if (!lookOnce()) break
-                while (card.value.open()) {
-                    delay(interval)
-                    dropEnded()
-                }
-                changes.receive()
-            } while (true)
+            followRequests(changes)
         } finally {
             subscription.cancel()
+        }
+    }
+
+    /** Looks once, then again after each decision, after each of [changes], and after a read that failed. */
+    private suspend fun followRequests(changes: Channel<Unit>) {
+        var retry = interval
+        awaitNoCard()
+        while (lookOnce()) {
+            // After a decision, look again at once: another request may have waited behind this one without a new push.
+            if (_card.value.open()) awaitDecision() else retry = awaitChange(changes, retry)
+            awaitNoCard()
+        }
+    }
+
+    /**
+     * Waits for the next of [changes], and returns the pause to use after the next failure. A read that failed may have
+     * hidden a request whose push will not come twice, so then the wait ends after [retry] at the latest.
+     */
+    private suspend fun awaitChange(changes: Channel<Unit>, retry: Duration): Duration {
+        if (lastFailure == null) {
+            changes.receive()
+            return interval
+        }
+        withTimeoutOrNull(retry) { changes.receive() }
+        return minOf(retry * 2, IDLE_INTERVAL)
+    }
+
+    private suspend fun awaitNoCard() {
+        card.first { it == JoinRequestCard.None }
+    }
+
+    private suspend fun awaitDecision() {
+        while (_card.value.open()) {
+            delay(interval)
+            dropEnded()
         }
     }
 
@@ -178,8 +206,8 @@ class JoinRequestWatcher(
             }
             dropEnded(connected)
             if (!refused && shouldLook(connected)) refused = !lookOnce()
-            val idle = !refused && shouldLook(connected) && !fastPoll() && lastFailure == null
-            waitUntilNextLook(if (idle) IDLE_INTERVAL else interval, available, fastPoll)
+            val mayRest = !refused && shouldLook(connected) && lastFailure == null
+            waitUntilNextLook(if (mayRest) IDLE_INTERVAL else interval, available, fastPoll)
         }
     }
 
@@ -188,7 +216,7 @@ class JoinRequestWatcher(
         available: () -> Boolean,
         fastPoll: () -> Boolean,
     ) {
-        var remaining = wait
+        var remaining = if (fastPoll()) minOf(wait, interval) else wait
         while (remaining > Duration.ZERO) {
             val step = minOf(remaining, interval)
             delay(step)

@@ -273,6 +273,39 @@ class JoinRequestWatcherTest {
     }
 
     @Test
+    fun aRequestIsShownWhenItsPushMetAFailedRead() = runTest {
+        val host = Host().apply { waiting = false }
+        val watcher = JoinRequestWatcher(host.rpc)
+        val pushes = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
+        backgroundScope.launch { watcher.watchPushes(pushes) }
+        testScheduler.runCurrent()
+        host.waiting = true
+        host.refuse = "connection reset"
+        pushes.emit(Unit)
+        testScheduler.runCurrent()
+        assertEquals(JoinRequestCard.None, watcher.card.value)
+        host.refuse = null
+        testScheduler.advanceTimeBy(4_000L)
+        testScheduler.runCurrent()
+        assertIs<JoinRequestCard.Asking>(watcher.card.value, "no second push comes for the same request")
+    }
+
+    @Test
+    fun aRequestWaitingBehindTheFirstIsShownAfterItsDecision() = runTest {
+        val host = Host()
+        val watcher = JoinRequestWatcher(host.rpc)
+        val pushes = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
+        backgroundScope.launch { watcher.watchPushes(pushes) }
+        testScheduler.runCurrent()
+        assertIs<JoinRequestCard.Asking>(watcher.card.value)
+        watcher.notMe()
+        watcher.close()
+        testScheduler.advanceTimeBy(4_000L)
+        testScheduler.runCurrent()
+        assertIs<JoinRequestCard.Asking>(watcher.card.value, "looked again without a push")
+    }
+
+    @Test
     fun legacyHostGetsOneIdleReadPerMinute() = runTest {
         val host = Host().apply { waiting = false }
         backgroundScope.launch { JoinRequestWatcher(host.rpc).watch() }
