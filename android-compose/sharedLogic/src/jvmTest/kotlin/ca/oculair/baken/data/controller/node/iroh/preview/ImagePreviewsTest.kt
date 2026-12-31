@@ -93,6 +93,44 @@ class ImagePreviewsTest {
     }
 
     @Test
+    fun aFormatTheHostCannotDrawTravelsAsItIsWhileItFits() {
+        fun row(length: Int) = buildJsonObject {
+            put("id", "test")
+            put("content", JsonArray(listOf(buildJsonObject {
+                put("type", "image")
+                put("source", buildJsonObject { put("type", "base64"); put("media_type", "image/webp"); put("data", "A".repeat(length)) })
+            })))
+        }
+        val small = row(400_000)
+        assertEquals(small, ImagePreviews.row(small))
+        val marked = ImagePreviews.original(ImagePreviews.row(row(1_200_000)), 0)
+        assertEquals("too_large", marked.getValue("unavailable_reason").jsonPrimitive.content)
+        assertTrue(marked.containsKey("original_image"))
+    }
+
+    @Test
+    fun aSmallPictureSurvivesBesideTwoThatOverfillThePage() {
+        fun image(mime: String, data: String) = buildJsonObject {
+            put("type", "image")
+            put("source", buildJsonObject { put("type", "base64"); put("media_type", mime); put("data", data) })
+        }
+        // A real WebP header; this host has no WebP reader, so neither of the two gets a preview.
+        val header = byteArrayOf(82, 73, 70, 70, 0, 0, 0, 0, 87, 69, 66, 80, 86, 80, 56, 32)
+        val webp = image("image/webp", Base64.getEncoder().encodeToString(header + ByteArray(600_000)))
+        val dot = ByteArrayOutputStream().also { ImageIO.write(BufferedImage(20, 20, BufferedImage.TYPE_INT_RGB), "png", it) }
+        val png = image("image/png", Base64.getEncoder().encodeToString(dot.toByteArray()))
+        val row = buildJsonObject { put("id", "test"); put("content", JsonArray(listOf(webp, webp, png))) }
+
+        val page = ImagePreviews.page(JsonArray(listOf(row))) as JsonArray
+        assertTrue(page.toString().length <= 1_500_000)
+        assertEquals(webp, ImagePreviews.original(page.single(), 0))
+        val overflow = ImagePreviews.original(page.single(), 1)
+        assertEquals("too_large", overflow.getValue("unavailable_reason").jsonPrimitive.content)
+        assertTrue(overflow.containsKey("original_image"), "it can still be opened")
+        assertEquals(png, ImagePreviews.original(page.single(), 2), "the small one is not lost with it")
+    }
+
+    @Test
     fun previewNeverChangesOriginal() {
         val data = Base64.getEncoder().encodeToString(png(2))
         val part = buildJsonObject {

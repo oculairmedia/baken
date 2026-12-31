@@ -36,6 +36,24 @@ internal fun JsonElement.imagePayloadBytes(): Int {
     }
 }
 
+/** The rows named in [missing] that fit a native reply, by id: as many as [fetch] brings within two seconds for the whole page. */
+private suspend fun fetchMissing(
+    rows: List<JsonElement>,
+    missing: Set<String>,
+    source: JsonArray,
+    fetch: suspend (Int) -> JsonObject?,
+): Map<String, JsonObject> {
+    val found = mutableMapOf<String, JsonObject>()
+    withTimeoutOrNull(2.seconds) {
+        for (row in rows.filterIsInstance<JsonObject>().filter { it.fitsNativeReply() }) {
+            val id = row["id"]?.stringOrNull()?.takeIf(missing::contains)
+            val index = source.indexOfFirst { (it as? JsonObject)?.get("id") == row["id"] }
+            if (id != null && index >= 0) rowOrNull { fetch(index) }?.let { found[id] = it }
+        }
+    }
+    return found
+}
+
 /** Puts the pictures back into [page]: from [local] rows by id, read once for all of them, else by [fetch] of the row in [source]. */
 internal suspend fun restoreHistoryImages(
     page: JsonElement,
@@ -47,15 +65,7 @@ internal suspend fun restoreHistoryImages(
     if (rows.none { it.hasImagePointer() }) return page
     val ids = rows.filter { it.hasImagePointer() }.mapNotNull { (it as JsonObject)["id"]?.stringOrNull() }.toSet()
     val pictures = local(ids)
-    val fallback = mutableMapOf<String, JsonObject>()
-    withTimeoutOrNull(2.seconds) {
-        for (row in rows.filterIsInstance<JsonObject>()) {
-            val id = row["id"]?.stringOrNull() ?: continue
-            if (id !in ids || id in pictures || !row.fitsNativeReply()) continue
-            val index = source.indexOfFirst { (it as? JsonObject)?.get("id") == row["id"] }
-            if (index >= 0) rowOrNull { fetch(index) }?.let { fallback[id] = it }
-        }
-    }
+    val fallback = fetchMissing(rows, ids - pictures.keys, source, fetch)
     val restored = JsonArray(rows.map { row ->
         if (row !is JsonObject || !row.hasImagePointer()) return@map row
         val id = row["id"]?.stringOrNull()

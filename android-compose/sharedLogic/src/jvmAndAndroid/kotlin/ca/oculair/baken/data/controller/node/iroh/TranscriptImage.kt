@@ -32,8 +32,8 @@ internal fun LocalBackendMessageReader.findImageRows(
 }.getOrDefault(emptyMap())
 
 private fun LocalBackendMessageReader.projectedImage(line: String, ids: Set<String>): JsonObject? {
-    val entry = runCatching { support.json.parseToJsonElement(line) }.getOrNull() as? JsonObject ?: return null
-    val message = normalizeMessage(entry) ?: return null
+    val entry = runCatching { support.json.parseToJsonElement(line) }.getOrNull() as? JsonObject
+    val message = entry?.let { normalizeMessage(it) } ?: return null
     // Native pointers address the transcript id and original part offsets. The legacy
     // projection synthesizes toolreturn-<callId> and moves text ahead of all images.
     if (message["role"]?.stringOrNull() == "toolResult" && message["id"]?.stringOrNull() in ids) {
