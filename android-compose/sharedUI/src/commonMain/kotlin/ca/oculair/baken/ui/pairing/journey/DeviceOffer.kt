@@ -30,18 +30,29 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import ca.oculair.baken.data.pairing.journey.agent.SetupPage
 import ca.oculair.baken.data.pairing.journey.device.DevicePath
 import ca.oculair.baken.data.pairing.journey.device.DeviceStage
 import ca.oculair.baken.data.pairing.journey.DeviceCapacity
+import ca.oculair.baken.data.pairing.journey.FirstAgentDraft
 import ca.oculair.baken.data.pairing.journey.FirstAgentJourney
 import ca.oculair.baken.data.pairing.journey.SetUpModel
 import ca.oculair.baken.data.pairing.journey.SetUpModels
-import kotlinx.coroutines.launch
 import kotlin.math.roundToLong
 
+/** Back belongs to the path only on the device's own models; a provider's models use the same page. */
+internal fun DevicePath.isOpenOn(draft: FirstAgentDraft): Boolean =
+    draft.page == SetupPage.MODELS && draft.provider == null && stage.value.first != DeviceStage.OFFER
+
 /** One device page's collaborators: they stay the same while the person moves through it. */
-private class DeviceActions(private val agent: FirstAgentJourney, val local: SetUpModels, val path: DevicePath) {
+private class DeviceActions(
+    private val agent: FirstAgentJourney,
+    val local: SetUpModels,
+    val path: DevicePath,
+    /** Runs in the setup screen's scope: this page is gone before the providers have arrived. */
+    val connectProvider: () -> Unit,
+) {
     private var mobile: String? = null
 
     fun acceptsWifiLoss(model: SetUpModel) = mobile != model.id
@@ -65,14 +76,14 @@ private class DeviceActions(private val agent: FirstAgentJourney, val local: Set
     fun cancel() {
         path.back()?.let(local::cancel)
     }
-
-    suspend fun listProviders() = agent.listProviders()
 }
 
 @Composable
-internal fun DeviceOffer(agent: FirstAgentJourney, local: SetUpModels, path: DevicePath, models: List<SetUpModel>) {
+internal fun DeviceOffer(agent: FirstAgentJourney, local: SetUpModels, path: DevicePath, connectProvider: () -> Unit) {
+    val models by local.models.collectAsState()
     val (stage, pending) = path.stage.collectAsState().value
-    val actions = remember(agent, local, path) { DeviceActions(agent, local, path) }
+    val connect by rememberUpdatedState(connectProvider)
+    val actions = remember(agent, local, path) { DeviceActions(agent, local, path) { connect() } }
     // Free space is no state of its own: "Check again" reads it anew.
     var reading by remember { mutableIntStateOf(0) }
     val capacity = key(reading) { local.capacity }
@@ -107,7 +118,6 @@ private fun Choice(model: SetUpModel, missing: Long, actions: DeviceActions) {
 /** [smallest] is the runnable model that lacks the least space; null when the memory is too small for every model. */
 @Composable
 private fun NothingFits(smallest: SetUpModel?, capacity: DeviceCapacity, actions: DeviceActions, again: () -> Unit) {
-    val scope = rememberCoroutineScope()
     if (smallest == null) {
         Heading(Copy(stringResource(Res.string.device_memory)))
     } else {
@@ -116,7 +126,7 @@ private fun NothingFits(smallest: SetUpModel?, capacity: DeviceCapacity, actions
         Heading(Copy(stringResource(Res.string.device_full), stringResource(Res.string.device_needs, smallest.name, total, missing)))
         SecondaryAction(Action(stringResource(Res.string.device_recheck), "device_recheck", onClick = again))
     }
-    PrimaryAction(Action(FirstOpenStrings.PROVIDER, "device_provider") { scope.launch { actions.listProviders() } })
+    PrimaryAction(Action(FirstOpenStrings.PROVIDER, "device_provider", onClick = actions.connectProvider))
 }
 
 @Composable
@@ -148,7 +158,10 @@ private fun Transfer(model: SetUpModel, actions: DeviceActions) {
         SetUpModel.State.Ready -> LaunchedEffect(model.id) { actions.use(model) }
         is SetUpModel.State.Failed -> {
             if (state.message == WIFI_LOST && actions.acceptsWifiLoss(model)) {
+                // The restart may fail before "downloading" was ever shown, so the way out stays visible.
                 LaunchedEffect(model) { actions.start(model) }
+                Hint(stringResource(Res.string.device_lost))
+                QuietAction(Action(stringResource(Res.string.device_cancel), "device_cancel", onClick = actions::cancel))
                 return
             }
             Hint(stringResource(failure(state.message)))

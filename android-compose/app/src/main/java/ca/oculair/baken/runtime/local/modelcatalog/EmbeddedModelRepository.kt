@@ -4,7 +4,7 @@ import ca.oculair.baken.data.pairing.journey.device.ModelTransfer
 import ca.oculair.baken.data.pairing.journey.device.cleanPartialModels
 import ca.oculair.baken.data.pairing.journey.device.copyModelFile
 import ca.oculair.baken.data.pairing.journey.device.sanitizeEmbeddedModelDownloadFailure
-import ca.oculair.baken.data.pairing.journey.device.sha256
+import ca.oculair.baken.data.pairing.journey.device.verifyModel
 import ca.oculair.baken.data.pairing.journey.device.shouldPublishEmbeddedModelProgress
 import android.app.ActivityManager
 import android.content.Context
@@ -124,13 +124,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
             check(!wifi || network != null) { "wifi_lost" }
             streamDownloadToFile(network, entry, temp, state)
             currentCoroutineContext().ensureActive()
-            check(temp.length() > 0L) { "Downloaded model file is empty." }
-            entry.checksumSha256?.takeIf { it.isNotBlank() }?.let { expected ->
-                val actual = temp.sha256()
-                if (!actual.equals(expected, ignoreCase = true)) {
-                    throw IllegalStateException("Downloaded checksum did not match the catalog metadata.")
-                }
-            }
+            temp.verifyModel(entry.checksumSha256)
             slot(entry).publish(checkNotNull(currentCoroutineContext()[Job])) {
                 check(temp.renameTo(target)) { "Not enough storage to install the model." }
                 state.value = EmbeddedModelDownloadState.Downloaded(target.absolutePath)
@@ -139,12 +133,14 @@ class AssetEmbeddedModelRepository @Inject constructor(
             temp.delete()
             state.value = EmbeddedModelDownloadState.Cancelled
             throw e
+        } catch (_: OutOfMemoryError) {
+            temp.delete()
+            state.value = EmbeddedModelDownloadState.Failed(sanitizeEmbeddedModelDownloadFailure("out of memory"))
         } catch (e: Exception) {
             temp.delete()
             currentCoroutineContext().ensureActive()
             val lost = network != null && network != ModelNetwork.route(context)
-            val reason = if (lost) "wifi_lost" else sanitizeEmbeddedModelDownloadFailure(e.message)
-            state.value = EmbeddedModelDownloadState.Failed(reason)
+            state.value = EmbeddedModelDownloadState.Failed(if (lost) "wifi_lost" else sanitizeEmbeddedModelDownloadFailure(e.message))
         } finally {
             if (!currentCoroutineContext().isActive) state.value = EmbeddedModelDownloadState.Cancelled
             publishCatalog()

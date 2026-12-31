@@ -25,6 +25,13 @@ fun File.sha256(): String {
     return digest.digest().joinToString(separator = "") { byte -> "%02x".format(byte) }
 }
 
+/** Refuse an empty download, or one that differs from [expectedSha256] when the catalog names it. */
+fun File.verifyModel(expectedSha256: String?) {
+    check(length() > 0L) { "Downloaded model file is empty." }
+    if (expectedSha256.isNullOrBlank()) return
+    check(sha256().equals(expectedSha256, ignoreCase = true)) { "Downloaded checksum did not match the catalog metadata." }
+}
+
 /** Remove abandoned catalog transfers before the first download. */
 fun cleanPartialModels(directory: File, names: Set<String>) {
     directory.listFiles()?.forEach { file ->
