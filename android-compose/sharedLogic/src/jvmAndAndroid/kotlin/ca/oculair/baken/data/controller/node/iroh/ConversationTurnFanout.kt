@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.preview.ImagePreviews
 import ca.oculair.baken.data.model.RequestId
 import ca.oculair.baken.data.runtime.admitsParentStreamDelta
 
@@ -518,7 +519,7 @@ internal class ConversationTurnFanout(
     ) {
         identity?.noteUser(clientMessageId)
         val delta = journalUserEchoDelta(RequestId(clientMessageId), contentParts ?: JsonPrimitive(text))
-        val stamped = synthesizedIdentity.stampDelta(delta)
+        val stamped = ImagePreviews.row(synthesizedIdentity.stampDelta(delta))
         // The feed is the sole row source of its viewers, so the prompt belongs in the journal too. That is not parking:
         // the initiator's redial replay skips it (FeedJournalStore.replayForInitiator).
         journalUserEcho(stamped.toString())
@@ -533,7 +534,7 @@ internal class ConversationTurnFanout(
      * is recorded ONCE here (not per-viewer).
      */
     private suspend fun broadcastDeltaBody(unstamped: JsonObject, journal: Boolean = true) {
-        val delta = synthesizedIdentity.stampDelta(unstamped)
+        val delta = ImagePreviews.row(synthesizedIdentity.stampDelta(unstamped))
         val terminal = deltaEndsRun(delta)
         if (terminal) terminalDeltaRelayed = true
         // Initiator-only redial parking (q71yi): record the untagged-equivalent

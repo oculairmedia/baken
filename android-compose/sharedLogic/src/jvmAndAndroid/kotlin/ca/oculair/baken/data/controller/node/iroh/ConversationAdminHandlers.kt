@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.preview.ImagePreviews
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.controller.node.iroh.discovery.ConversationDiscovery
 import ca.oculair.baken.data.controller.node.iroh.timing.AdminRpcPhase
@@ -536,25 +537,40 @@ object ConversationAdminHandlers {
                     MessageListPageGuard.MAX_PAGE_BYTES
                 },
             )
-            restoreHistoryImages(bounded, response, { ids -> localStore?.imageRows(conversation, ids).orEmpty() }) { index ->
+            val restored = restoreHistoryImages(bounded, response, { ids -> localStore?.imageRows(conversation, ids).orEmpty() }) { index ->
                 val direction = param(params, AdminParamKey("order"))
                 val edge = if (direction == ASCENDING_ORDER) "after" else "before"
                 val anchor = if (index == 0) param(params, AdminParamKey(edge)) else messageIdOf(response[index - 1])
                 val request = nativeMessageList(conversation, "limit" to "1", "order" to direction, edge to anchor)
                 nativeClient?.conversationMessagesList(request)?.messages?.singleOrNull() as? JsonObject
             }
+            ImagePreviews.page(restored)
         }
         router.registerScoped("message.get") { params, context ->
             val convId = params.requireParam(AdminParamKey("conversation_id"))
             requireConversationAccess(context, convId)
             val msgId = params.requireParam(AdminParamKey("message_id"))
-            retrieveMessageNative(nativeClient, convId, msgId, op = NativeAdminOp.MessageGet)
+            val part = param(params, AdminParamKey("part_index"))?.toIntOrNull()
+            if (part == null) {
+                retrieveMessageNative(nativeClient, convId, msgId, op = NativeAdminOp.MessageGet)
+            } else {
+                val row = localStore?.imageRows(ConversationId(convId), setOf(msgId))?.get(msgId)
+                    ?: retrieveMessageNative(nativeClient, convId, msgId, op = NativeAdminOp.MessageGet)
+                ImagePreviews.original(row, part)
+            }
         }
         router.registerScoped("tool_return.get") { params, context ->
             val convId = params.requireParam(AdminParamKey("conversation_id"))
             requireConversationAccess(context, convId)
             val msgId = params.requireParam(AdminParamKey("message_id"))
-            retrieveMessageNative(nativeClient, convId, msgId, op = NativeAdminOp.ToolReturnGet)
+            val part = param(params, AdminParamKey("part_index"))?.toIntOrNull()
+            if (part == null) {
+                retrieveMessageNative(nativeClient, convId, msgId, op = NativeAdminOp.ToolReturnGet)
+            } else {
+                val row = localStore?.imageRows(ConversationId(convId), setOf(msgId))?.get(msgId)
+                    ?: retrieveMessageNative(nativeClient, convId, msgId, op = NativeAdminOp.ToolReturnGet)
+                ImagePreviews.original(row, part)
+            }
         }
     }
 

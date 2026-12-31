@@ -405,6 +405,10 @@ The secret request admin RPC routes and the agent's `secret_request` tool on the
 
 JVM/Android host discovery primes externally created local conversations before wrapper list requests. It bounds and throttles retrievals, invalidates held lists after successful priming, and leaves authorization and output filtering to the owning admin handler.
 
+# Package ca.oculair.baken.data.controller.node.iroh.preview
+
+Builds bounded picture previews at the host wire boundary and caches them outside the transcript.
+
 # Package ca.oculair.baken.data.controller.node.iroh.timing
 
 Per-call phase timing for the JVM/Android host's admin RPC router. A handler marks the time it spends waiting on the App Server, discovering conversations or reading the local backend, and a slow call's `handler.slow` event reports those phases and the remaining wrapper work separately. Timing never changes a response.

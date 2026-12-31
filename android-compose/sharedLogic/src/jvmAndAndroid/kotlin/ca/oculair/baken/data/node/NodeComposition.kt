@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node
 
+import ca.oculair.baken.data.controller.node.iroh.preview.ImagePreviews
 import ca.oculair.baken.data.controller.extras.ExternalToolRegistry
 import ca.oculair.baken.data.controller.node.iroh.NativeAdmin
 import ca.oculair.baken.data.node.control.CatalogLineageRoutes
@@ -80,6 +81,8 @@ class NodeComposition(
     val identityRows = LateBoundConversationRows()
 
     /** The node's stream-to-stored identity ledger, persisted under `turn-identity/` in its state directory. */
+    init { ImagePreviews.start(config.hostStateDirectory) }
+
     val turnIdentity = TurnIdentityLedger(
         store = FileTurnIdentityStore.inHostState(config.hostStateDirectory),
         rows = identityRows,

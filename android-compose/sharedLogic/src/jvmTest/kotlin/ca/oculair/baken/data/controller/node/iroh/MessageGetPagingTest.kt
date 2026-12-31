@@ -178,7 +178,7 @@ class MessageGetPagingTest {
         val started = kotlin.time.TimeSource.Monotonic.markNow()
         val result = router.dispatch(AdminRpcInvocation("test", "message.list", params, context))
         println("history anchor=$anchor hostMs=${started.elapsedNow().inWholeMilliseconds}")
-        if (anchor == 528) assertTrue(result.contains("A".repeat(4_400_000)))
+        if (anchor == 528) assertTrue(result.contains("too_large"))
         return result
     }
 
