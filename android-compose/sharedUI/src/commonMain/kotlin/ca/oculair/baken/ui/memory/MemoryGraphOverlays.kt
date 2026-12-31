@@ -4,7 +4,7 @@ import ca.oculair.baken.ui.components.foundation.LettaPanel
 import ca.oculair.baken.ui.theme.lettaPageGutter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.horizontalScroll
+import ca.oculair.baken.ui.scroll.horizontalScroll
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding

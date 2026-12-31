@@ -13,10 +13,15 @@ pub enum CarrierError {
     /// The link is closed (by either end, or lost); the value is how it ended.
     #[error("link closed: {0}")]
     Closed(LinkClosure),
-    /// The frame cannot be sent to this peer (for example larger than one frame to a peer that did
-    /// not advertise `frame_part`). The link stays open.
+    /// A received frame or its lane failed validation.
     #[error("frame refused: {0}")]
     Frame(String),
+    /// A local frame exceeds the peer's negotiated outbound limit.
+    #[error("frame too large: {0}")]
+    FrameTooLarge(String),
+    /// The peer stopped reading this lane without closing the link.
+    #[error("peer stopped reading the lane")]
+    LaneStopped,
     /// This half of a call lane was already finished.
     #[error("lane already finished")]
     Finished,

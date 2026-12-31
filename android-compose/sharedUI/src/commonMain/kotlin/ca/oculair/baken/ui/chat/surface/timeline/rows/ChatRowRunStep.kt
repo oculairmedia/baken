@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.verticalScroll
+import ca.oculair.baken.ui.scroll.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -111,7 +111,9 @@ private fun StepGroupLabel(toolCalls: List<UiToolCall>) {
 @Composable
 internal fun ToolStepList(calls: ToolRunCalls, row: RunRowScope, modifier: Modifier = Modifier) {
     val toolCalls: ImmutableList<UiToolCall> = calls.toolCalls
-    val states = remember(toolCalls, calls.approvals) { toolCalls.map { call -> call.runState(calls.approvals.requestFor(call), toolCalls) } }
+    val states = remember(toolCalls, calls.approvals) {
+        toolCalls.map { call -> call.runState(calls.approvals.requestFor(call), toolCalls) }
+    }
     val live = states.any { it == ToolTimelineState.Running }
     val scroll = rememberTailFollowingScroll(live)
     val bounded = if (toolCalls.size > 1) Modifier.heightIn(max = ChatRowDimens.toolGroupMaxHeight).verticalScroll(scroll) else Modifier
