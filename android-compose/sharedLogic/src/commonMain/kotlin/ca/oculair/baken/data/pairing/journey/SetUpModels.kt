@@ -20,6 +20,12 @@ data class SetUpModel(val id: String, val name: String, val sizeBytes: Long, val
  * the list as it stands, and getting one onto the device.
  */
 interface SetUpModels {
+    /** Latest hardware snapshot, when the platform provides one. */
+    val capacity: DeviceCapacity? get() = null
+
+    /** True if this connection requires explicit download permission. */
+    fun metered(): Boolean = false
+
     val models: StateFlow<List<SetUpModel>>
 
     /** Loads the catalog (called when the model step shows). */

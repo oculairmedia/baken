@@ -17,4 +17,21 @@ class DeviceOfferTest {
         val installed = large.copy(state = SetUpModel.State.Ready)
         assertEquals(listOf(installed), phone.copy(free = 0).options(listOf(small, installed)))
     }
+
+    @Test
+    fun backAndCompletionConsumeOnlyCurrentRequest() {
+        val path = DevicePath()
+        path.choose()
+        path.request(small, true)
+        assertEquals(DeviceStage.DATA, path.stage.value)
+        path.waitForWifi()
+        assertEquals(null, path.back())
+        path.request(small, false)
+        assertEquals(small, path.back())
+        val ready = small.copy(state = SetUpModel.State.Ready)
+        assertEquals(false, path.consume(ready))
+        path.request(ready, true)
+        assertEquals(true, path.consume(ready))
+        assertEquals(false, path.consume(ready))
+    }
 }
