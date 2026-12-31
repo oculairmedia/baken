@@ -21,6 +21,7 @@ import ca.oculair.baken.ui.runtime.LocalAgentDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import android.content.ClipData
@@ -130,10 +131,12 @@ class MainActivity : ComponentActivity() {
                                         // Journey 1 (letta-mobile-fdkd9): a phone never set up opens on Welcome.
                                         FirstOpenGate(firstOpen.get(), { rememberAndroidScanCamera() }) { AppNavGraph(
                                             navController = navController,
-                                            notificationTarget = firstOpen.get().chat?.let { (agent, chat) ->
+                                            notificationTarget = firstOpen.get().chat.value?.let { (agent, chat) ->
                                                 NotificationNavigationTarget(agent.value, chat.value)
                                             } ?: launchTarget.value,
-                                            onNotificationTargetConsumed = { firstOpen.get().chat = null; launchTarget.value = null },
+                                            onNotificationTargetConsumed = {
+                                                consumeLaunch(firstOpen.get().chat, launchTarget)
+                                            },
                                         ) }
                                     }
                                 }
@@ -243,4 +246,9 @@ class MainActivity : ComponentActivity() {
         internal fun rootDebugSemantics(debug: Boolean = BuildConfig.DEBUG, flavor: String = BuildConfig.FLAVOR): Modifier =
             if (debug && flavor == "root") Modifier.semantics { testTagsAsResourceId = true } else Modifier
     }
+}
+
+/** A setup conversation precedes a pending share. Only consume the displayed launch. */
+internal fun <T> consumeLaunch(setup: MutableState<T?>, pending: MutableState<AppLaunchTarget?>) {
+    if (setup.value != null) setup.value = null else pending.value = null
 }

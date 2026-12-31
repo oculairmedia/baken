@@ -32,7 +32,7 @@ class AndroidFirstOpenPorts @Inject constructor(
     launch: dagger.Lazy<FirstModelLaunch>,
     @ProcessScope scope: CoroutineScope,
 ) : FirstOpenPorts {
-    var chat: Pair<AgentId, ConversationId>? = null
+    val chat = androidx.compose.runtime.mutableStateOf<Pair<AgentId, ConversationId>?>(null)
     private var pending: LettaConfig? = null
     override val firstAgent by lazy {
         LocalFirstAgent(
@@ -52,7 +52,7 @@ class AndroidFirstOpenPorts @Inject constructor(
             },
             finish = { agent, conversation ->
                 settings.saveConfig(pending ?: providerConfig())
-                chat = conversation?.let { agent to it }
+                chat.value = conversation?.let { agent to it }
             },
         )
     }
