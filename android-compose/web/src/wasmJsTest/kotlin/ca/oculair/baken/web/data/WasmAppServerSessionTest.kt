@@ -119,6 +119,29 @@ class WasmAppServerSessionTest {
     }
 
     @Test
+    fun `one timeline coordinator per connection revoked on disconnect`() = runTest {
+        val transport = FakeTransport()
+        val client = DefaultAppServerClient(transport)
+        val router = AppServerRuntimeEventRouter()
+        val session = WasmAppServerSession(
+            link = WasmAppServerLink(client, transport.isConnected, failureReason = { null }, label = "test", close = {}),
+            services = WasmAppServerServices(
+                engine = AppServerTurnEngine(client = client, eventRouter = router),
+                router = router,
+                appServerAdmin = AppServerLocalAdminGateway(client) { operation -> "test-$operation" },
+            ),
+        )
+        val coordinator = session.timelines { "test-$it" }
+        assertSame(coordinator, session.timelines { "other-$it" })
+        val scope = ca.oculair.baken.data.timeline.snapshot.TimelineScope("web", "conv-1")
+        val owner = coordinator.acquire(scope)
+        assertSame(owner, coordinator.acquire(scope))
+        session.onTransportDisconnected()
+        assertFailsWith<IllegalStateException> { coordinator.acquire(scope) }
+        assertFailsWith<IllegalStateException> { session.timelines { "late-$it" } }
+    }
+
+    @Test
     fun `transport disconnect unblocks router subscribers`() = runTest {
         val transport = FakeTransport()
         val client = DefaultAppServerClient(transport)

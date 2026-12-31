@@ -57641,6 +57641,10 @@ public final class ca/oculair/baken/data/timeline/presentation/FeedFrame {
 	public final fun getSettled ()Lkotlinx/coroutines/flow/Flow;
 }
 
+public final class ca/oculair/baken/data/timeline/memory/InMemoryTimelineStoreKt {
+	public static final fun memoryTimelineCoordinator (Lca/oculair/baken/data/timeline/TimelineTransport;)Lca/oculair/baken/data/timeline/CanonicalTimelineCoordinator;
+}
+
 public abstract interface class ca/oculair/baken/data/timeline/snapshot/ConfirmedTimelineReadResult {
 	public abstract fun getHighWaterRevision ()J
 	public abstract fun getSnapshot ()Lca/oculair/baken/data/timeline/snapshot/StoredTimelineEnvelope;

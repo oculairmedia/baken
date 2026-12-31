@@ -19,6 +19,11 @@ import ca.oculair.baken.data.runtime.attachTurnStack
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
 import ca.oculair.baken.data.transport.appserver.AppServerTransport
 import ca.oculair.baken.data.transport.appserver.AppServerWebSocketDial
+import ca.oculair.baken.data.timeline.CanonicalTimelineCoordinator
+import ca.oculair.baken.data.timeline.memory.memoryTimelineCoordinator
+import ca.oculair.baken.data.transport.appserver.AppServerTimelineConnection
+import ca.oculair.baken.data.transport.appserver.AppServerTimelineTransport
+import ca.oculair.baken.runtime.BackendId
 import ca.oculair.baken.data.transport.appserver.DefaultAppServerClient
 import ca.oculair.baken.data.transport.appserver.openAppServerWebSocket
 import ca.oculair.baken.web.iroh.IrohWasmAppServerTransport
@@ -39,6 +44,25 @@ internal class WasmAppServerSession(
     private val link: WasmAppServerLink,
     services: WasmAppServerServices,
 ) {
+    private var coordinator: CanonicalTimelineCoordinator? = null
+    private var disconnected = false
+
+    fun timelines(requestId: (String) -> String): CanonicalTimelineCoordinator {
+        check(!disconnected) { "Session ended" }
+        return coordinator ?: memoryTimelineCoordinator(
+            AppServerTimelineTransport(
+                AppServerTimelineConnection(
+                    turnEngine = engine,
+                    events = client.events,
+                    isConnected = isConnected,
+                    admin = { method, params -> admin(method.value, params, requestId) },
+                    agentIdFor = { appServerAdmin.getConversation(it).agentId },
+                    backendId = BackendId("web-app-server"),
+                ),
+            ),
+        ).also { coordinator = it }
+    }
+
     val client: DefaultAppServerClient get() = link.client
     val graphClient = HistoryFirstClient(link.client)
     val isConnected: Flow<Boolean> get() = link.isConnected
@@ -124,6 +148,9 @@ internal class WasmAppServerSession(
     /** Lets go of everything this session holds over its link; [close] also ends the link. */
     internal suspend fun onTransportDisconnected() {
         withContext(NonCancellable) {
+            disconnected = true
+            coordinator?.revoke()
+            coordinator = null
             graphClient.retire()
             link.iroh?.retireSibling()
             releaseIrohChat()

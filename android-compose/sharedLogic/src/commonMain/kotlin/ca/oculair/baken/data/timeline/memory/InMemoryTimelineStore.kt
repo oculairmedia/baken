@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.timeline.memory
 
+import ca.oculair.baken.data.timeline.CanonicalTimelineCoordinator
+import ca.oculair.baken.data.timeline.TimelineTransport
 import ca.oculair.baken.data.timeline.TimelineBoundedStore
 import ca.oculair.baken.data.timeline.TimelineContinuation
 import ca.oculair.baken.data.timeline.TimelineDurableCheckpoint
@@ -117,3 +119,7 @@ private const val MAX_RECORDS = 10_000
 private const val MAX_BYTES = 64L * 1024 * 1024
 private const val MAX_SCOPES = 128
 private const val MAX_ENTRIES = 100_000
+
+/** Creates an ephemeral ledger for one signed-in client. Revoke it before discarding the transport. */
+fun memoryTimelineCoordinator(transport: TimelineTransport): CanonicalTimelineCoordinator =
+    CanonicalTimelineCoordinator(InMemoryTimelineStore(), transport).apply { recoverPagedImages = true }
