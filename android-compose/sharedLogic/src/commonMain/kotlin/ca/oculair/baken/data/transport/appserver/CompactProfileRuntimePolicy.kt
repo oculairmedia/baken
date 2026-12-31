@@ -35,7 +35,10 @@ internal class CompactProfileRuntimePolicy {
     fun isCompact(agentId: AgentId?): Boolean = agentId != null && synchronized(lock) { profiles[agentId] == true }
 
     /** A fresh local connection may not have seen the creating or recovering client’s records. */
-    suspend fun prepareLocal(command: AppServerCommand.RuntimeStart, retrieve: suspend (AppServerCommand.AgentRetrieve) -> AppServerInboundFrame.AgentRetrieveResponse) {
+    suspend fun prepareLocal(
+        command: AppServerCommand.RuntimeStart,
+        retrieve: suspend (AppServerCommand.AgentRetrieve) -> AppServerInboundFrame.AgentRetrieveResponse,
+    ) {
         val id = command.agentId ?: return
         if (synchronized(lock) { AgentId(id) in profiles }) return
         try {

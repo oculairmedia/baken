@@ -35979,6 +35979,13 @@ public final class ca/oculair/baken/data/pairing/journey/device/ModelDownloadFil
 	public static final fun shouldPublishEmbeddedModelProgress (Ljava/lang/Long;JLjava/lang/Long;)Z
 }
 
+public final class ca/oculair/baken/data/pairing/journey/device/ModelTransfer {
+	public fun <init> (Lkotlinx/coroutines/CoroutineScope;)V
+	public final fun cancel ()V
+	public final fun publish (Lkotlinx/coroutines/Job;Lkotlin/jvm/functions/Function0;)V
+	public final fun start (ZLkotlin/jvm/functions/Function1;)Lkotlinx/coroutines/Job;
+}
+
 public abstract interface class ca/oculair/baken/data/pairing/journey/provision/FirstModelLaunch {
 	public abstract fun prepare (Lca/oculair/baken/data/model/LettaConfig;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }

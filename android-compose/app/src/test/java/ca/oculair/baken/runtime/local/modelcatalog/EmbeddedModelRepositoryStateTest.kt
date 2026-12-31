@@ -1,5 +1,6 @@
 package ca.oculair.baken.runtime.local.modelcatalog
 
+import ca.oculair.baken.data.pairing.journey.device.ModelTransfer
 import ca.oculair.baken.data.pairing.journey.device.cleanPartialModels
 import ca.oculair.baken.data.pairing.journey.device.sanitizeEmbeddedModelDownloadFailure
 import ca.oculair.baken.data.pairing.journey.device.shouldPublishEmbeddedModelProgress

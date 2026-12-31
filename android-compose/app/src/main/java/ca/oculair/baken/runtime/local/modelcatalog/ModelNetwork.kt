@@ -1,5 +1,8 @@
 package ca.oculair.baken.runtime.local.modelcatalog
 
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.first
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.ConnectivityManager.NetworkCallback
@@ -43,5 +46,22 @@ internal class ModelNetwork(private val changed: () -> Unit) : NetworkCallback()
 
         @Suppress("DEPRECATION")
         private fun ConnectivityManager.links() = allNetworks.mapNotNull { getNetworkCapabilities(it) }
+    }
+
+    internal suspend fun Context.awaitModelWifi() {
+        val manager = getSystemService(ConnectivityManager::class.java) ?: kotlinx.coroutines.awaitCancellation()
+        callbackFlow<Unit> {
+            val check: () -> Unit = { if (ModelNetwork.route(this@awaitModelWifi) != null) trySend(Unit) }
+            val active = ModelNetwork(check)
+            val underlying = ModelNetwork(check)
+            manager.registerDefaultNetworkCallback(active)
+            try {
+                manager.registerNetworkCallback(android.net.NetworkRequest.Builder().build(), underlying)
+                check()
+                awaitClose { manager.unregisterNetworkCallback(underlying) }
+            } finally {
+                manager.unregisterNetworkCallback(active)
+            }
+        }.first()
     }
 }

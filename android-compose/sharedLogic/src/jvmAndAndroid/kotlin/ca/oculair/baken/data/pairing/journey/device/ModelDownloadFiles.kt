@@ -1,5 +1,10 @@
 package ca.oculair.baken.data.pairing.journey.device
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import java.io.File
 import java.io.InputStream
 import kotlinx.coroutines.currentCoroutineContext
@@ -84,3 +89,34 @@ private const val MIN_EMBEDDED_MODEL_PROGRESS_UPDATE_BYTES = 1L * 1024L * 1024L
 private const val EMBEDDED_MODEL_PROGRESS_UPDATE_STEPS = 100L
 private const val MAX_EMBEDDED_MODEL_FAILURE_MESSAGE_CHARS = 160
 private val OUT_OF_MEMORY = listOf("outofmemory", "out of memory", "failed to allocate")
+
+/** Serialize even a rapid cancel, restart, cancel sequence through the same lock. */
+class ModelTransfer(private val scope: CoroutineScope) {
+    private val serial = Mutex()
+    private var running: Job? = null
+    private var restricted = false
+
+    /** Join an active request or start its replacement. */
+    @Synchronized
+    fun start(wifi: Boolean, block: suspend () -> Unit): Job {
+        running?.takeIf { it.isActive }?.let {
+            if (wifi || !restricted) return it
+            it.cancel()
+        }
+        restricted = wifi
+        return scope.launch { serial.withLock { block() } }.also { running = it }
+    }
+
+    /** Stop the current request. */
+    @Synchronized
+    fun cancel() {
+        running?.cancel()
+    }
+
+    /** Commit a verified file atomically with respect to cancellation. */
+    @Synchronized
+    fun publish(job: Job, block: () -> Unit) {
+        job.ensureActive()
+        block()
+    }
+}

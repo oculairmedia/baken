@@ -80,7 +80,8 @@ internal fun DeviceOffer(agent: FirstAgentJourney, local: SetUpModels, path: Dev
     val active = models.find { it.id == pending?.id }
     when {
         active != null -> ActiveModel(active, stage, actions)
-        capacity != null && choices.none { capacity.missing(it) == 0L } -> NothingFits(choices.firstOrNull(), capacity, actions) { reading++ }
+        capacity != null && choices.none { capacity.missing(it) == 0L } ->
+            NothingFits(choices.firstOrNull(), capacity, actions) { reading++ }
         stage == DeviceStage.CHOICES -> choices.forEach { Choice(it, capacity?.missing(it) ?: 0L, actions) }
         else -> Recommendation(choices, capacity, actions)
     }

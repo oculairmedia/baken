@@ -1,5 +1,6 @@
 package ca.oculair.baken.runtime.local.modelcatalog
 
+import ca.oculair.baken.data.pairing.journey.device.ModelTransfer
 import ca.oculair.baken.data.pairing.journey.device.cleanPartialModels
 import ca.oculair.baken.data.pairing.journey.device.copyModelFile
 import ca.oculair.baken.data.pairing.journey.device.sanitizeEmbeddedModelDownloadFailure
@@ -8,9 +9,6 @@ import ca.oculair.baken.data.pairing.journey.device.shouldPublishEmbeddedModelPr
 import android.app.ActivityManager
 import android.content.Context
 import android.net.ConnectivityManager
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.first
 import ca.oculair.baken.data.pairing.journey.DeviceCapacity
 import ca.oculair.baken.data.repository.api.ISettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -31,8 +29,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** The bundled on-device model catalog (asset path). */
@@ -68,34 +64,6 @@ interface EmbeddedModelRepository {
     fun localPathFor(entry: EmbeddedModelCatalogEntry): String?
 }
 
-/** Serialize even a rapid cancel, restart, cancel sequence through the same lock. */
-internal class ModelTransfer(private val scope: CoroutineScope) {
-    private val serial = Mutex()
-    private var running: Job? = null
-    private var restricted = false
-
-    @Synchronized
-    fun start(wifi: Boolean, block: suspend () -> Unit): Job {
-        running?.takeIf { it.isActive }?.let {
-            if (wifi || !restricted) return it
-            it.cancel()
-        }
-        restricted = wifi
-        return scope.launch { serial.withLock { block() } }.also { running = it }
-    }
-
-    @Synchronized
-    fun cancel() {
-        running?.cancel()
-    }
-
-    @Synchronized
-    fun publish(job: Job, block: () -> Unit) {
-        job.ensureActive()
-        block()
-    }
-}
-
 @Singleton
 class AssetEmbeddedModelRepository @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -106,7 +74,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
 
     override fun metered(): Boolean = ModelNetwork.route(context) == null
 
-    override suspend fun awaitWifi() = context.awaitModelWifi()
+    override suspend fun awaitWifi() = with(ModelNetwork {}) { context.awaitModelWifi() }
 
     private val parser = EmbeddedModelCatalogParser()
     private val entries: List<EmbeddedModelCatalogEntry> by lazy {
@@ -270,20 +238,3 @@ class AssetEmbeddedModelRepository @Inject constructor(
 }
 
 private const val MODEL_DIRECTORY = "embedded-lettacode/models"
-
-private suspend fun Context.awaitModelWifi() {
-    val manager = getSystemService(ConnectivityManager::class.java) ?: kotlinx.coroutines.awaitCancellation()
-    callbackFlow<Unit> {
-        val check: () -> Unit = { if (ModelNetwork.route(this@awaitModelWifi) != null) trySend(Unit) }
-        val active = ModelNetwork(check)
-        val underlying = ModelNetwork(check)
-        manager.registerDefaultNetworkCallback(active)
-        try {
-            manager.registerNetworkCallback(android.net.NetworkRequest.Builder().build(), underlying)
-            check()
-            awaitClose { manager.unregisterNetworkCallback(underlying) }
-        } finally {
-            manager.unregisterNetworkCallback(active)
-        }
-    }.first()
-}
