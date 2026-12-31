@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -79,7 +83,13 @@ internal fun LettaInlineNotice(
             words = { NoticeWords(notice) },
             buttons = {
                 action?.let {
-                    OutlinedButton(onClick = it.onClick, enabled = it.enabled, modifier = Modifier.testTag(it.tag)) { Text(it.label) }
+                    OutlinedButton(
+                        onClick = it.onClick,
+                        enabled = it.enabled,
+                        modifier = Modifier.testTag(it.tag),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalContentColor.current),
+                        border = BorderStroke(1.dp, LocalContentColor.current),
+                    ) { Text(it.label) }
                 }
                 dismiss?.let { NoticeDismiss(it) }
             },
@@ -97,7 +107,7 @@ private fun NoticeWords(notice: LettaNotice) {
             Text(
                 text = notice.message,
                 style = MaterialTheme.typography.bodyMedium,
-                color = notice.tone.contentColor().copy(alpha = if (title == null) 1f else MESSAGE_ALPHA),
+                color = notice.tone.contentColor(),
             )
         }
     }
@@ -149,7 +159,12 @@ private fun NoticeDismiss(dismiss: LettaNoticeAction) {
             enabled = dismiss.enabled,
         )
     } else {
-        TextButton(onClick = dismiss.onClick, enabled = dismiss.enabled, modifier = Modifier.testTag(dismiss.tag)) { Text(dismiss.label) }
+        TextButton(
+            onClick = dismiss.onClick,
+            enabled = dismiss.enabled,
+            modifier = Modifier.testTag(dismiss.tag),
+            colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
+        ) { Text(dismiss.label) }
     }
 }
 
@@ -159,6 +174,3 @@ private val LettaPanelTone.glyph: ImageVector
         LettaPanelTone.Warning -> LettaIcons.Warning
         LettaPanelTone.Neutral, LettaPanelTone.Info -> LettaIcons.Info
     }
-
-/** A message under a title reads one step quieter than the title. */
-private const val MESSAGE_ALPHA = 0.84f

@@ -110,7 +110,7 @@ private fun LettaThemePaletteTokens.toDarkColorScheme(): ColorScheme {
         onTertiary = background,
         error = DarkError,
         onError = DarkOnError,
-        errorContainer = Color(0xFF93000A),
+        errorContainer = Color(0xFF40272A),
         onErrorContainer = Color(0xFFFFDAD6),
         background = background,
         onBackground = DarkOnSurface,
