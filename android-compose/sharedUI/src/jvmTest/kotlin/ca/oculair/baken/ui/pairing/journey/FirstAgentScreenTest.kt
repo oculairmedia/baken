@@ -13,7 +13,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.onAllNodes
 import ca.oculair.baken.data.pairing.PairingState
 import ca.oculair.baken.data.pairing.journey.FirstOpenEvent
 import ca.oculair.baken.data.pairing.journey.FirstOpenStep
