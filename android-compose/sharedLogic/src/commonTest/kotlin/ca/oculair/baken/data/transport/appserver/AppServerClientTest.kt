@@ -210,6 +210,63 @@ class AppServerClientTest {
         assertEquals(true, ack.queued)
     }
 
+    @Test
+    fun missingProfileDoesNotBlockStart() = runTest {
+        val transport = FakeAppServerTransport()
+        val client = DefaultAppServerClient(transport, parentScope = backgroundScope, vouchesForRuntimeScope = true)
+        val started = backgroundScope.async {
+            client.runtimeStart(AppServerCommand.RuntimeStart(requestId = "start", agentId = "agent-1"))
+        }
+        advanceTimeBy(5_000L)
+        runCurrent()
+        assertIs<AppServerCommand.RuntimeStart>(transport.sentControlCommands.last())
+        transport.emitControl(runtimeStartResponse("start", runtime))
+        started.await()
+    }
+
+    @Test
+    fun slowProfileCannotReplaceNewerRecord() = runTest {
+        val policy = CompactProfileRuntimePolicy()
+        val current = buildJsonObject {
+            put("id", "agent-1")
+            put("tags", buildJsonArray { add(CompactAgentProfile.TAG) })
+        }
+        policy.prepareLocal(AppServerCommand.RuntimeStart(requestId = "start", agentId = "agent-1")) { read ->
+            policy.learn(current)
+            AppServerInboundFrame.AgentRetrieveResponse(read.requestId, true, buildJsonObject {
+                put("id", "agent-1")
+                put("tags", buildJsonArray {})
+            })
+        }
+        assertEquals(true, policy.isCompact(AgentId("agent-1")))
+    }
+
+    @Test
+    fun freshLocalClientsLoadTagsBeforeFirstStartAndInput() = runTest {
+        val record = buildJsonObject {
+            put("id", "agent-1")
+            put("tags", buildJsonArray { add("baken:first-setup:key"); add(CompactAgentProfile.TAG) })
+        }
+        repeat(2) {
+            val transport = FakeAppServerTransport()
+            val client = DefaultAppServerClient(transport, parentScope = backgroundScope, vouchesForRuntimeScope = true)
+            val started = backgroundScope.async {
+                client.runtimeStart(AppServerCommand.RuntimeStart(requestId = "start", agentId = "agent-1"))
+            }
+            runCurrent()
+            val read = assertIs<AppServerCommand.AgentRetrieve>(transport.sentControlCommands.single())
+            transport.emitControl(AppServerInboundFrame.AgentRetrieveResponse(read.requestId, true, record))
+            runCurrent()
+            assertEquals(emptyList(), assertIs<AppServerCommand.RuntimeStart>(transport.sentControlCommands[1]).skillSources)
+            transport.emitControl(runtimeStartResponse("start", runtime))
+            started.await()
+            val message = AppServerInputPayload.CreateMessage(listOf(AppServerInputMessage.userText("hi")))
+            client.input(AppServerCommand.Input(runtime = runtime, payload = message))
+            val sent = assertIs<AppServerCommand.Input>(transport.sentControlCommands.last())
+            assertEquals(CompactAgentProfile.CLIENT_TOOLS, assertIs<AppServerInputPayload.CreateMessage>(sent.payload).clientToolAllowlist)
+        }
+    }
+
     /** A compact agent's run drops the skills catalog (a second runtime_start) and its inputs offer only the core tools. */
     @Test
     fun aCompactAgentsRunHasNoSkillsAndItsInputsOnlyTheCoreTools() = runTest {
@@ -288,7 +345,9 @@ class AppServerClientTest {
 
         assertFailsWith<IllegalArgumentException> { client.inputAwaitingAcceptance(input) }
         client.input(input)
-        client.changeDeviceState(AppServerCommand.ChangeDeviceState(runtime, AppServerDeviceStatePayload(mode = AppServerPermissionMode.Strict)))
+        client.changeDeviceState(
+            AppServerCommand.ChangeDeviceState(runtime, AppServerDeviceStatePayload(mode = AppServerPermissionMode.Strict))
+        )
 
         assertEquals(null, assertIs<AppServerCommand.Input>(transport.sentControlCommands[0]).requestId)
         assertIs<AppServerCommand.ChangeDeviceState>(transport.sentControlCommands[1])

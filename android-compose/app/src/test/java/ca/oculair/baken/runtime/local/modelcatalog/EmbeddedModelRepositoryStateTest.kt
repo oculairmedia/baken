@@ -1,6 +1,20 @@
 package ca.oculair.baken.runtime.local.modelcatalog
 
+import ca.oculair.baken.data.pairing.journey.device.ModelTransfer
+import ca.oculair.baken.data.pairing.journey.device.cleanPartialModels
+import ca.oculair.baken.data.pairing.journey.device.sanitizeEmbeddedModelDownloadFailure
+import ca.oculair.baken.data.pairing.journey.device.shouldPublishEmbeddedModelProgress
+import android.app.ActivityManager
+import org.robolectric.shadows.ShadowNetworkCapabilities
+import android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET
+import android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED
+import android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN
+import android.net.NetworkCapabilities.TRANSPORT_CELLULAR
+import android.net.NetworkCapabilities.TRANSPORT_WIFI
+import android.net.NetworkCapabilities.TRANSPORT_VPN
+import android.net.NetworkCapabilities.TRANSPORT_ETHERNET
 import android.content.Context
+import org.robolectric.Shadows.shadowOf
 import androidx.test.core.app.ApplicationProvider
 import app.cash.turbine.test
 import ca.oculair.baken.testutil.FakeSettingsRepository
@@ -24,6 +38,73 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], manifest = Config.NONE)
 @Tag("unit")
 class EmbeddedModelRepositoryStateTest {
+    @Test
+    fun duplicatesJoinAndMobileReplacesWifi() = runTest {
+        val slot = ModelTransfer(this)
+        var calls = 0
+        val wifi = slot.start(true) { calls++; kotlinx.coroutines.awaitCancellation() }
+        testScheduler.runCurrent()
+        assertTrue(wifi === slot.start(true) { calls++ })
+        slot.start(false) { calls++ }.join()
+        assertTrue(wifi.isCompleted && wifi.isCancelled && calls == 2)
+    }
+
+    @Test
+    fun costUsesVpnUnderlayAndNotTransport() {
+        val wifi = link(true, TRANSPORT_WIFI)
+        val mobile = link(false, TRANSPORT_CELLULAR)
+        val links = listOf(wifi, mobile)
+        assertTrue(ModelNetwork.accepts(link(true, TRANSPORT_VPN, TRANSPORT_WIFI), links))
+        assertTrue(ModelNetwork.accepts(link(false, TRANSPORT_VPN, TRANSPORT_WIFI), links))
+        assertTrue(!ModelNetwork.accepts(link(false, TRANSPORT_VPN, TRANSPORT_CELLULAR), listOf(mobile)))
+        assertTrue(!ModelNetwork.accepts(link(false, TRANSPORT_VPN, TRANSPORT_WIFI, TRANSPORT_CELLULAR), links))
+        assertTrue(!ModelNetwork.accepts(link(false, TRANSPORT_VPN), links))
+        assertTrue(ModelNetwork.accepts(wifi, emptyList()))
+        assertTrue(ModelNetwork.accepts(link(true, TRANSPORT_ETHERNET), emptyList()))
+        assertTrue(!ModelNetwork.accepts(link(false, TRANSPORT_WIFI), links))
+    }
+
+    private fun link(free: Boolean, vararg types: Int) = ShadowNetworkCapabilities.newInstance().apply {
+        val shadow = shadowOf(this)
+        shadow.addCapability(NET_CAPABILITY_INTERNET)
+        if (TRANSPORT_VPN in types) shadow.removeCapability(NET_CAPABILITY_NOT_VPN)
+        else shadow.addCapability(NET_CAPABILITY_NOT_VPN)
+        if (free) shadow.addCapability(NET_CAPABILITY_NOT_METERED)
+        types.forEach { shadow.addTransportType(it) }
+    }
+
+    @Test
+    fun oddReadsStillRecheckCostOnTheSameRoute() = runTest {
+        val file = File.createTempFile("model", ".tmp")
+        val input = object : java.io.ByteArrayInputStream(ByteArray(2_000_000)) {
+            override fun read(bytes: ByteArray, offset: Int, length: Int) = super.read(bytes, offset, minOf(length, 3001))
+        }
+        val checks = mutableListOf<Long>()
+        try {
+            ca.oculair.baken.data.pairing.journey.device.copyModelFile(input, file) { count ->
+                checks += count
+                check(ModelNetwork.accepts(link(count == 0L, TRANSPORT_WIFI), emptyList()))
+            }
+            error("completed on mobile data")
+        } catch (failure: IllegalStateException) {
+            assertTrue(failure.toString(), checks.last() in 1_048_577L..1_051_577L)
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun removeOnlyAbandonedTransfers() {
+        val folder = java.nio.file.Files.createTempDirectory("model").toFile()
+        try {
+            val files = listOf("one.123.tmp", "one", "one.notes.tmp").map { File(folder, it).apply { createNewFile() } }
+            cleanPartialModels(folder, setOf("one"))
+            assertEquals(files.drop(1), files.filter { it.exists() })
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
     @Test
     fun downloadStates_representProgressCancelFailureAndDownloaded() {
         val progress = EmbeddedModelDownloadState.Downloading(bytesDownloaded = 512L, totalBytes = 1024L)
@@ -65,13 +146,18 @@ class EmbeddedModelRepositoryStateTest {
         server.start()
         try {
             val context = ApplicationProvider.getApplicationContext<Context>()
+            shadowOf(context.getSystemService(ActivityManager::class.java)!!).setMemoryInfo(
+                ActivityManager.MemoryInfo().apply { totalMem = 16L shl 30 },
+            )
             val repository = AssetEmbeddedModelRepository(
                 context = context,
                 settingsRepository = FakeSettingsRepository(),
+                processScope = this,
             )
             repository.refresh()
             val entry = repository.catalog.value.first().entry.copy(
                 sizeInBytes = totalBytes,
+                checksumSha256 = null,
                 downloadUrl = "http://127.0.0.1:${server.address.port}/model.litertlm",
                 requiresAuth = false,
             )
@@ -95,6 +181,26 @@ class EmbeddedModelRepositoryStateTest {
             }
         } finally {
             server.stop(0)
+        }
+    }
+
+    @Test
+    fun truncatedModelIsNotReadyEvenIfFileExists() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        shadowOf(context.getSystemService(ActivityManager::class.java)!!).setMemoryInfo(ActivityManager.MemoryInfo())
+        val repository = AssetEmbeddedModelRepository(context, FakeSettingsRepository(), this)
+        val file = File(context.filesDir, "embedded-lettacode/models/gemma-4-E2B-it.litertlm")
+        file.parentFile!!.mkdirs()
+        try {
+            file.writeText("downloaded")
+            repository.refresh()
+            val item = repository.catalog.value.single { it.entry.modelFile == file.name }
+            assertTrue(item.state !is EmbeddedModelDownloadState.Downloaded)
+            assertEquals(file.absolutePath, repository.localPathFor(item.entry.copy(checksumSha256 = null)))
+            repository.download(item.entry.copy(estimatedPeakMemoryInBytes = Long.MAX_VALUE))
+            assertTrue(repository.catalog.value.first().state is EmbeddedModelDownloadState.Failed)
+        } finally {
+            file.delete()
         }
     }
 

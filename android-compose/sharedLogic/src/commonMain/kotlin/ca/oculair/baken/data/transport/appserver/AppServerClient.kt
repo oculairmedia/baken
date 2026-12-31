@@ -243,10 +243,14 @@ interface AppServerClient {
     suspend fun updateToolset(command: AppServerCommand.UpdateToolset): AppServerInboundFrame.UpdateToolsetResponse =
         throw UnsupportedOperationException("update_toolset is not supported by this client")
 
-    suspend fun getReflectionSettings(command: AppServerCommand.GetReflectionSettings): AppServerInboundFrame.GetReflectionSettingsResponse =
+    suspend fun getReflectionSettings(
+        command: AppServerCommand.GetReflectionSettings,
+    ): AppServerInboundFrame.GetReflectionSettingsResponse =
         throw UnsupportedOperationException("GetReflectionSettings is not supported by this client")
 
-    suspend fun setReflectionSettings(command: AppServerCommand.SetReflectionSettings): AppServerInboundFrame.SetReflectionSettingsResponse =
+    suspend fun setReflectionSettings(
+        command: AppServerCommand.SetReflectionSettings,
+    ): AppServerInboundFrame.SetReflectionSettingsResponse =
         throw UnsupportedOperationException("SetReflectionSettings is not supported by this client")
 
     /** Reads the runtime's full per-conversation working-directory map (`get_cwd_map`). */
@@ -390,6 +394,7 @@ class DefaultAppServerClient(
     override suspend fun runtimeStart(
         command: AppServerCommand.RuntimeStart,
     ): AppServerInboundFrame.RuntimeStartResponse {
+        if (vouchesForRuntimeScope) compactProfile.prepareLocal(command, ::retrieveRecord)
         val sent = compactProfile.runtimeStart(command)
         val response = sendRuntimeStart(sent)
         // A compact agent first seen in this response: its run must drop the skills catalog too. Best
@@ -494,8 +499,10 @@ class DefaultAppServerClient(
             .also { response -> response.agents?.forEach { compactProfile.learn(it as? JsonObject) } }
 
     override suspend fun agentRetrieve(command: AppServerCommand.AgentRetrieve): AppServerInboundFrame.AgentRetrieveResponse =
+        retrieveRecord(command).also { compactProfile.learn(it.agent) }
+
+    private suspend fun retrieveRecord(command: AppServerCommand.AgentRetrieve): AppServerInboundFrame.AgentRetrieveResponse =
         registry.request(command.requestId, { it as? AppServerInboundFrame.AgentRetrieveResponse }) { transport.sendControl(command) }
-            .also { compactProfile.learn(it.agent) }
 
     override suspend fun agentCreate(command: AppServerCommand.AgentCreate): AppServerInboundFrame.AgentCreateResponse =
         registry.request(command.requestId, { it as? AppServerInboundFrame.AgentCreateResponse }) { transport.sendControl(command) }
@@ -511,13 +518,21 @@ class DefaultAppServerClient(
     override suspend fun conversationList(command: AppServerCommand.ConversationList): AppServerInboundFrame.ConversationListResponse =
         registry.request(command.requestId, { it as? AppServerInboundFrame.ConversationListResponse }) { transport.sendControl(command) }
 
-    override suspend fun conversationRetrieve(command: AppServerCommand.ConversationRetrieve): AppServerInboundFrame.ConversationRetrieveResponse =
-        registry.request(command.requestId, { it as? AppServerInboundFrame.ConversationRetrieveResponse }) { transport.sendControl(command) }
+    override suspend fun conversationRetrieve(
+        command: AppServerCommand.ConversationRetrieve,
+    ): AppServerInboundFrame.ConversationRetrieveResponse =
+        registry.request(command.requestId, { it as? AppServerInboundFrame.ConversationRetrieveResponse }) {
+            transport.sendControl(command)
+        }
 
-    override suspend fun conversationCreate(command: AppServerCommand.ConversationCreate): AppServerInboundFrame.ConversationCreateResponse =
+    override suspend fun conversationCreate(
+        command: AppServerCommand.ConversationCreate,
+    ): AppServerInboundFrame.ConversationCreateResponse =
         registry.request(command.requestId, { it as? AppServerInboundFrame.ConversationCreateResponse }) { transport.sendControl(command) }
 
-    override suspend fun conversationUpdate(command: AppServerCommand.ConversationUpdate): AppServerInboundFrame.ConversationUpdateResponse =
+    override suspend fun conversationUpdate(
+        command: AppServerCommand.ConversationUpdate,
+    ): AppServerInboundFrame.ConversationUpdateResponse =
         registry.request(command.requestId, { it as? AppServerInboundFrame.ConversationUpdateResponse }) { transport.sendControl(command) }
 
     override suspend fun conversationFork(command: AppServerConversationFork): AppServerConversationForkResponse =
@@ -541,7 +556,9 @@ class DefaultAppServerClient(
     override suspend fun conversationMessagesList(
         command: AppServerCommand.ConversationMessagesList,
     ): AppServerInboundFrame.ConversationMessagesListResponse =
-        registry.request(command.requestId, { it as? AppServerInboundFrame.ConversationMessagesListResponse }) { transport.sendControl(command) }
+        registry.request(command.requestId, { it as? AppServerInboundFrame.ConversationMessagesListResponse }) {
+            transport.sendControl(command)
+        }
 
     override suspend fun conversationCompact(
         command: AppServerCommand.ConversationCompact,
@@ -557,7 +574,9 @@ class DefaultAppServerClient(
     override suspend fun listConnectProviders(
         command: AppServerCommand.ListConnectProviders,
     ): AppServerInboundFrame.ListConnectProvidersResponse =
-        registry.request(command.requestId, { it as? AppServerInboundFrame.ListConnectProvidersResponse }) { transport.sendControl(command) }
+        registry.request(command.requestId, { it as? AppServerInboundFrame.ListConnectProvidersResponse }) {
+            transport.sendControl(command)
+        }
 
     override suspend fun connectProvider(command: AppServerCommand.ConnectProvider): AppServerInboundFrame.ConnectProviderResponse =
         registry.request(command.requestId, { it as? AppServerInboundFrame.ConnectProviderResponse }) { transport.sendControl(command) }
@@ -626,11 +645,19 @@ class DefaultAppServerClient(
             AppServerInboundFrame.UpdateToolsetResponse(requestId = "", success = true)
         }
 
-    override suspend fun getReflectionSettings(command: AppServerCommand.GetReflectionSettings): AppServerInboundFrame.GetReflectionSettingsResponse =
-        registry.request(command.requestId, { it as? AppServerInboundFrame.GetReflectionSettingsResponse }) { transport.sendControl(command) }
+    override suspend fun getReflectionSettings(
+        command: AppServerCommand.GetReflectionSettings,
+    ): AppServerInboundFrame.GetReflectionSettingsResponse =
+        registry.request(command.requestId, { it as? AppServerInboundFrame.GetReflectionSettingsResponse }) {
+            transport.sendControl(command)
+        }
 
-    override suspend fun setReflectionSettings(command: AppServerCommand.SetReflectionSettings): AppServerInboundFrame.SetReflectionSettingsResponse =
-        registry.request(command.requestId, { it as? AppServerInboundFrame.SetReflectionSettingsResponse }) { transport.sendControl(command) }
+    override suspend fun setReflectionSettings(
+        command: AppServerCommand.SetReflectionSettings,
+    ): AppServerInboundFrame.SetReflectionSettingsResponse =
+        registry.request(command.requestId, { it as? AppServerInboundFrame.SetReflectionSettingsResponse }) {
+            transport.sendControl(command)
+        }
 
     override suspend fun getCwdMap(command: AppServerCommand.GetCwdMap): AppServerInboundFrame.GetCwdMapResponse =
         registry.request(command.requestId, { it as? AppServerInboundFrame.GetCwdMapResponse }) { transport.sendControl(command) }
@@ -662,5 +689,7 @@ class DefaultAppServerClient(
     override suspend fun channelAccountUpdate(
         command: AppServerCommand.ChannelAccountUpdate,
     ): AppServerInboundFrame.ChannelAccountUpdateResponse =
-        registry.request(command.requestId, { it as? AppServerInboundFrame.ChannelAccountUpdateResponse }) { transport.sendControl(command) }
+        registry.request(command.requestId, { it as? AppServerInboundFrame.ChannelAccountUpdateResponse }) {
+            transport.sendControl(command)
+        }
 }

@@ -1,0 +1,22 @@
+<resources>
+    <string name="device_download">Download and use</string>
+    <string name="device_choose">Choose another model</string>
+    <string name="device_wait">Wait for Wi-Fi</string>
+    <string name="device_waiting">Waiting for Wi-Fi…</string>
+    <string name="device_mobile">Use mobile data</string>
+    <string name="device_checking">Checking the download…</string>
+    <string name="device_cancel">Cancel</string>
+    <string name="device_memory">This phone doesn’t have enough memory to run our smallest tested model. Connect a provider instead.</string>
+    <string name="device_free">%1$s free on this device</string>
+    <string name="device_space">Free up %1$s</string>
+    <string name="device_full">Not enough space</string>
+    <string name="device_needs">%1$s needs %2$s in total. Free up %3$s, or connect a provider.</string>
+    <string name="device_recheck">Check again</string>
+    <string name="device_recommended">Recommended · %1$s</string>
+    <string name="device_lost">Wi-Fi disconnected. Download stopped.</string>
+    <string name="device_help">Good for quick questions and short drafts.</string>
+    <string name="device_broken">The file was damaged. Download it again.</string>
+    <string name="device_storage">Not enough space. Free up storage and try again.</string>
+    <string name="device_failed">Download failed. Check your connection and try again.</string>
+    <string name="device_download_memory">The download ran out of memory. Close other apps and try again.</string>
+</resources>

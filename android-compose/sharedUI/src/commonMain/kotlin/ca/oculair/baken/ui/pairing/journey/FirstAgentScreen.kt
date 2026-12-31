@@ -12,6 +12,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import ca.oculair.baken.data.pairing.journey.device.DevicePath
+import ca.oculair.baken.data.pairing.journey.device.DeviceStage
 import ca.oculair.baken.data.pairing.journey.FirstAgentDraft
 import ca.oculair.baken.data.pairing.journey.FirstAgentJourney
 import ca.oculair.baken.data.pairing.journey.FirstAgentPorts
@@ -37,15 +39,18 @@ internal fun FirstAgentScreen(
     leave: () -> Unit,
 ) {
     val draft by agent.draft.collectAsState()
-    val busy by agent.busy.collectAsState()
-    val back: () -> Unit = { setupBack(agent, scope, leave) }
+    val path = remember(agent) { DevicePath() }
+    val back: () -> Unit = {
+        if (path.stage.value.first == DeviceStage.OFFER) setupBack(agent, scope, leave)
+        else path.back()?.let { local?.cancel(it) }
+    }
     registerBack(back)
     FirstOpenPage {
         draft.failure?.let { Hint(if (draft.committing) FirstOpenStrings.UNKNOWN_CREATE else it.message()) }
         when (draft.page) {
             Page.SOURCE -> ModelSource(local, agent::local) { scope.launch { agent.listProviders() } }
             Page.PROVIDERS -> Providers(agent, ports, scope)
-            Page.MODELS -> Models(agent, draft, local, busy)
+            Page.MODELS -> Models(agent, draft, local, path)
             Page.NAME -> NameAgent(agent, draft, scope)
             Page.CREATING, Page.FINISHED -> Heading(Copy(draft.progressText()))
         }
@@ -132,29 +137,30 @@ private fun Providers(agent: FirstAgentJourney, ports: FirstAgentPorts, scope: C
 }
 
 @Composable
-private fun Models(agent: FirstAgentJourney, draft: FirstAgentDraft, local: SetUpModels?, busy: Boolean) {
+private fun Models(agent: FirstAgentJourney, draft: FirstAgentDraft, local: SetUpModels?, path: DevicePath) {
+    val busy by agent.busy.collectAsState()
     val scope = rememberCoroutineScope()
     val provider = draft.provider
-    Heading(Copy(FirstOpenStrings.PICK))
     if (busy) Hint(FirstOpenStrings.PREPARING)
     if (provider != null) {
+        Heading(Copy(FirstOpenStrings.PICK))
         if (draft.failure != null) Retry { scope.launch { agent.connected(provider) } }
         val models by agent.models.collectAsState()
         if (models.isNotEmpty()) SetupModelPicker(models, agent::select)
     } else if (local != null) {
-        DeviceModels(agent, local, busy, draft.failure)
+        DeviceModels(agent, local, busy, path)
     }
 }
 
 @Composable
-private fun DeviceModels(agent: FirstAgentJourney, local: SetUpModels, busy: Boolean, failure: Failure?) {
+private fun DeviceModels(agent: FirstAgentJourney, local: SetUpModels, busy: Boolean, path: DevicePath) {
     val models by local.models.collectAsState()
     val scope = rememberCoroutineScope()
     if (models.isEmpty() && !busy) {
-        if (failure == null) Hint(FirstOpenStrings.MODEL_NONE)
+        if (agent.draft.value.failure == null) Hint(FirstOpenStrings.MODEL_NONE)
         Retry { scope.launch { agent.refresh(local) } }
     }
-    models.forEach { ModelRow(it, ModelActions(local::download, agent::select)) }
+    if (models.isNotEmpty()) DeviceOffer(agent, local, path, models)
 }
 
 @Composable

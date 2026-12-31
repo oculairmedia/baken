@@ -1632,3 +1632,8 @@ Orders host connection generations and rejects stale lifecycle frames after a di
 
 Localized text for retained holder history and move failures.
 The server writes a notice into the normal conversation feed after the holder archives refused history. The holder reports when storage or connectivity prevents a safe move.
+
+# Package ca.oculair.baken.data.pairing.journey.device
+
+Tracks a model selection during first setup, including consent for metered downloads.
+Only a verified model matching the pending selection can advance the setup journey.

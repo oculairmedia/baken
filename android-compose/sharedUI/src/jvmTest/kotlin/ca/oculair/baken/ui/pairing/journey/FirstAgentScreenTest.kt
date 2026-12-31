@@ -45,8 +45,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.yield
 
 class FirstAgentScreenTest {
-    private class Runtime(private val hasDownload: Boolean = true, private val failOpen: Boolean = false) : FirstAgentPorts, SetUpModels {
-        private val local = SetUpModel("device", "Gemma", 1_500_000_000, SetUpModel.State.NotDownloaded)
+    private class Runtime(val hasDownload: Boolean = true, val failOpen: Boolean = false) : FirstAgentPorts, SetUpModels {
+        private val local = SetUpModel("device", "Gemma 4 E2B", 2_500_000_000, SetUpModel.State.NotDownloaded)
         private val remote = SetUpModel("cloud/fast", "Cloud Fast", 0, SetUpModel.State.Ready)
         override val models = MutableStateFlow<List<SetUpModel>>(emptyList())
         override suspend fun refresh() {
@@ -146,9 +146,99 @@ class FirstAgentScreenTest {
         }
     }
 
-    @Test fun providerPath() = listOf(360, 1200).forEach { runPath(it, false) }
-    @Test fun devicePath() = listOf(360, 1200).forEach { runPath(it, true) }
-    @Test fun failedOpenPath() = listOf(360, 1200).forEach { runPath(it, false, failOpen = true) }
+    @Test
+    fun deviceStates() = listOf(360, 1200).forEach { width ->
+        runDesktopComposeUiTest(width = width, height = 780) {
+            val runtime = Runtime()
+            val journey = FirstAgentJourney(runtime) {}
+            val gemma = SetUpModel("s", "Gemma 4 E2B", 2_500_000_000, SetUpModel.State.NotDownloaded)
+            val phone = ca.oculair.baken.data.pairing.journey.DeviceCapacity(16L, 6_000_000_000, mapOf("s" to 8L, "l" to 12L))
+            val limits = mutableStateOf(phone)
+            // Like the phone: freed space is not announced, only read again.
+            var freed = 0L
+            val catalog = object : SetUpModels by runtime {
+                override val capacity get() = limits.value.run { copy(free = free + freed) }
+                override fun metered() = true
+                override suspend fun awaitWifi(): Unit = kotlinx.coroutines.awaitCancellation()
+                override fun download(model: SetUpModel) {
+                    runtime.models.value = listOf(gemma.copy(state = SetUpModel.State.Downloading(0.35f)))
+                }
+            }
+            runtime.models.value = listOf(gemma, gemma.copy(id = "l", name = "Gemma 4 E4B", sizeBytes = 3_486_040_064))
+            journey.local()
+            setContent {
+                SharedMaterialTheme(darkTheme = false) {
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        FirstAgentScreen(journey, runtime, catalog) {}
+                    }
+                }
+            }
+            picture("offer-$width")
+            limits.value = phone.copy(memory = 1L)
+            picture("memory-$width")
+            limits.value = phone.copy(free = 0L)
+            onNodeWithText("Gemma 4 E2B needs 5.6 GB in total. Free up 5.6 GB, or connect a provider.").assertExists()
+            awaitTag("device_provider")
+            picture("space-$width")
+            freed = 6_000_000_000
+            click("device_recheck")
+            awaitTag("first_open_model_s-download")
+            freed = 0L
+            limits.value = phone
+            click("device_choose")
+            picture("choices-$width")
+            click("s")
+            picture("data-$width")
+            click("device_wait")
+            onNodeWithText("Waiting for Wi-Fi…").assertExists()
+            awaitTag("device_cancel")
+            picture("waiting-$width")
+            leavesTheWifiWaitWhereItBegan()
+            click("first_open_model_s-download")
+            click("device_mobile")
+            picture("progress-0.35-$width")
+            transferStates(width) { runtime.models.value = listOf(gemma.copy(state = it)) }
+            click("device_retry")
+            awaitTag("device_wait")
+            picture("lost-$width")
+        }
+    }
+
+    /** Cancel and Back return to the page the model was chosen on: the list, then the recommendation. */
+    private fun ComposeUiTest.leavesTheWifiWaitWhereItBegan() {
+        click("device_cancel")
+        awaitTag("s")
+        onNodeWithText("Waiting for Wi-Fi…").assertDoesNotExist()
+        click("s")
+        click(FirstOpenTags.BACK)
+        awaitTag("s")
+        click(FirstOpenTags.BACK)
+        for (leave in listOf("device_cancel", FirstOpenTags.BACK)) {
+            click("first_open_model_s-download")
+            click("device_wait")
+            awaitTag("device_cancel")
+            click(leave)
+            awaitTag("device_choose")
+        }
+    }
+
+    private fun ComposeUiTest.transferStates(width: Int, show: (SetUpModel.State) -> Unit) {
+        fun picture(label: String, state: SetUpModel.State) {
+            show(state)
+            picture("$label-$width")
+        }
+        picture("progress-1.0", SetUpModel.State.Downloading(1f))
+        picture("failed", SetUpModel.State.Failed("checksum"))
+        picture("offline", SetUpModel.State.Failed("no network"))
+        picture("oom", SetUpModel.State.Failed("out of memory"))
+        onNodeWithText("The download ran out of memory. Close other apps and try again.").assertExists()
+        picture("lost", SetUpModel.State.Failed("wifi_lost"))
+        awaitTag("device_retry")
+    }
+
+    @Test fun providerPath() = listOf(360, 1200).forEach { runPath(it, Runtime(hasDownload = false)) }
+    @Test fun devicePath() = listOf(360, 1200).forEach { runPath(it, Runtime()) }
+    @Test fun failedOpenPath() = listOf(360, 1200).forEach { runPath(it, Runtime(hasDownload = false, failOpen = true)) }
 
     @Test
     fun setupErrorsDoNotRequireKnowingHowTheAppWorks() {
@@ -198,8 +288,8 @@ class FirstAgentScreenTest {
         awaitTag("setup_openai")
     }
 
-    private fun runPath(width: Int, device: Boolean, failOpen: Boolean = false) = runDesktopComposeUiTest(width = width, height = 780) {
-        val runtime = Runtime(hasDownload = device, failOpen = failOpen)
+    private fun runPath(width: Int, runtime: Runtime) = runDesktopComposeUiTest(width = width, height = 780) {
+        val device = runtime.hasDownload
         var done = false
         val journey = FirstAgentJourney(runtime) { done = true }
         val step = mutableStateOf<FirstOpenStep>(FirstOpenStep.Welcome)
@@ -229,8 +319,7 @@ class FirstAgentScreenTest {
             click("setup_local")
             picture("download-$width")
             click("first_open_model_device-download")
-            picture("ready-$width")
-            click("first_open_model_device-use")
+            awaitTag("setup_name")
         } else {
             chooseProviderModel(width)
         }
@@ -238,7 +327,7 @@ class FirstAgentScreenTest {
         onNodeWithTag("setup_name").performTextReplacement("Vega")
         click("setup_create")
         waitUntil(timeoutMillis = 5_000L) { done || journey.draft.value.failure != null }
-        if (failOpen) {
+        if (runtime.failOpen) {
             picture("failed-open-$width")
             onNodeWithText(FirstOpenStrings.RETRY).assertExists()
             click("setup_home")

@@ -2371,6 +2371,20 @@ final enum class ca.oculair.baken.data.pairing.journey.approve/JoinAccessChoice 
     final fun values(): kotlin/Array<ca.oculair.baken.data.pairing.journey.approve/JoinAccessChoice> // ca.oculair.baken.data.pairing.journey.approve/JoinAccessChoice.values|values#static(){}[0]
 }
 
+final enum class ca.oculair.baken.data.pairing.journey.device/DeviceStage : kotlin/Enum<ca.oculair.baken.data.pairing.journey.device/DeviceStage> { // ca.oculair.baken.data.pairing.journey.device/DeviceStage|null[0]
+    enum entry CHOICES // ca.oculair.baken.data.pairing.journey.device/DeviceStage.CHOICES|null[0]
+    enum entry DATA // ca.oculair.baken.data.pairing.journey.device/DeviceStage.DATA|null[0]
+    enum entry OFFER // ca.oculair.baken.data.pairing.journey.device/DeviceStage.OFFER|null[0]
+    enum entry TRANSFER // ca.oculair.baken.data.pairing.journey.device/DeviceStage.TRANSFER|null[0]
+    enum entry WAITING // ca.oculair.baken.data.pairing.journey.device/DeviceStage.WAITING|null[0]
+
+    final val entries // ca.oculair.baken.data.pairing.journey.device/DeviceStage.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<ca.oculair.baken.data.pairing.journey.device/DeviceStage> // ca.oculair.baken.data.pairing.journey.device/DeviceStage.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): ca.oculair.baken.data.pairing.journey.device/DeviceStage // ca.oculair.baken.data.pairing.journey.device/DeviceStage.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<ca.oculair.baken.data.pairing.journey.device/DeviceStage> // ca.oculair.baken.data.pairing.journey.device/DeviceStage.values|values#static(){}[0]
+}
+
 final enum class ca.oculair.baken.data.pairing.journey/FirstOpenFailure : kotlin/Enum<ca.oculair.baken.data.pairing.journey/FirstOpenFailure> { // ca.oculair.baken.data.pairing.journey/FirstOpenFailure|null[0]
     enum entry CAMERA_OFF // ca.oculair.baken.data.pairing.journey/FirstOpenFailure.CAMERA_OFF|null[0]
     enum entry CANT_REACH // ca.oculair.baken.data.pairing.journey/FirstOpenFailure.CANT_REACH|null[0]
@@ -6783,9 +6797,14 @@ abstract interface ca.oculair.baken.data.pairing.journey/FirstOpenPorts { // ca.
 abstract interface ca.oculair.baken.data.pairing.journey/SetUpModels { // ca.oculair.baken.data.pairing.journey/SetUpModels|null[0]
     abstract val models // ca.oculair.baken.data.pairing.journey/SetUpModels.models|{}models[0]
         abstract fun <get-models>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/List<ca.oculair.baken.data.pairing.journey/SetUpModel>> // ca.oculair.baken.data.pairing.journey/SetUpModels.models.<get-models>|<get-models>(){}[0]
+    open val capacity // ca.oculair.baken.data.pairing.journey/SetUpModels.capacity|{}capacity[0]
+        open fun <get-capacity>(): ca.oculair.baken.data.pairing.journey/DeviceCapacity? // ca.oculair.baken.data.pairing.journey/SetUpModels.capacity.<get-capacity>|<get-capacity>(){}[0]
 
     abstract fun cancel(ca.oculair.baken.data.pairing.journey/SetUpModel) // ca.oculair.baken.data.pairing.journey/SetUpModels.cancel|cancel(ca.oculair.baken.data.pairing.journey.SetUpModel){}[0]
     abstract fun download(ca.oculair.baken.data.pairing.journey/SetUpModel) // ca.oculair.baken.data.pairing.journey/SetUpModels.download|download(ca.oculair.baken.data.pairing.journey.SetUpModel){}[0]
+    open fun downloadOnWifi(ca.oculair.baken.data.pairing.journey/SetUpModel) // ca.oculair.baken.data.pairing.journey/SetUpModels.downloadOnWifi|downloadOnWifi(ca.oculair.baken.data.pairing.journey.SetUpModel){}[0]
+    open fun metered(): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/SetUpModels.metered|metered(){}[0]
+    open suspend fun awaitWifi() // ca.oculair.baken.data.pairing.journey/SetUpModels.awaitWifi|awaitWifi(){}[0]
     open suspend fun refresh() // ca.oculair.baken.data.pairing.journey/SetUpModels.refresh|refresh(){}[0]
 }
 
@@ -48721,6 +48740,44 @@ final class ca.oculair.baken.data.pairing.journey.approve/JoinRequestWatcher { /
         final val DEFAULT_INTERVAL // ca.oculair.baken.data.pairing.journey.approve/JoinRequestWatcher.Companion.DEFAULT_INTERVAL|{}DEFAULT_INTERVAL[0]
             final fun <get-DEFAULT_INTERVAL>(): kotlin.time/Duration // ca.oculair.baken.data.pairing.journey.approve/JoinRequestWatcher.Companion.DEFAULT_INTERVAL.<get-DEFAULT_INTERVAL>|<get-DEFAULT_INTERVAL>(){}[0]
     }
+}
+
+final class ca.oculair.baken.data.pairing.journey.device/DevicePath { // ca.oculair.baken.data.pairing.journey.device/DevicePath|null[0]
+    constructor <init>() // ca.oculair.baken.data.pairing.journey.device/DevicePath.<init>|<init>(){}[0]
+
+    final val pending // ca.oculair.baken.data.pairing.journey.device/DevicePath.pending|{}pending[0]
+        final fun <get-pending>(): ca.oculair.baken.data.pairing.journey/SetUpModel? // ca.oculair.baken.data.pairing.journey.device/DevicePath.pending.<get-pending>|<get-pending>(){}[0]
+    final val stage // ca.oculair.baken.data.pairing.journey.device/DevicePath.stage|{}stage[0]
+        final fun <get-stage>(): kotlinx.coroutines.flow/StateFlow<kotlin/Pair<ca.oculair.baken.data.pairing.journey.device/DeviceStage, ca.oculair.baken.data.pairing.journey/SetUpModel?>> // ca.oculair.baken.data.pairing.journey.device/DevicePath.stage.<get-stage>|<get-stage>(){}[0]
+
+    final fun back(): ca.oculair.baken.data.pairing.journey/SetUpModel? // ca.oculair.baken.data.pairing.journey.device/DevicePath.back|back(){}[0]
+    final fun choose() // ca.oculair.baken.data.pairing.journey.device/DevicePath.choose|choose(){}[0]
+    final fun consume(ca.oculair.baken.data.pairing.journey/SetUpModel): kotlin/Boolean // ca.oculair.baken.data.pairing.journey.device/DevicePath.consume|consume(ca.oculair.baken.data.pairing.journey.SetUpModel){}[0]
+    final fun request(ca.oculair.baken.data.pairing.journey/SetUpModel, kotlin/Boolean) // ca.oculair.baken.data.pairing.journey.device/DevicePath.request|request(ca.oculair.baken.data.pairing.journey.SetUpModel;kotlin.Boolean){}[0]
+    final fun waitForWifi() // ca.oculair.baken.data.pairing.journey.device/DevicePath.waitForWifi|waitForWifi(){}[0]
+}
+
+final class ca.oculair.baken.data.pairing.journey/DeviceCapacity { // ca.oculair.baken.data.pairing.journey/DeviceCapacity|null[0]
+    constructor <init>(kotlin/Long, kotlin/Long, kotlin.collections/Map<kotlin/String, kotlin/Long>) // ca.oculair.baken.data.pairing.journey/DeviceCapacity.<init>|<init>(kotlin.Long;kotlin.Long;kotlin.collections.Map<kotlin.String,kotlin.Long>){}[0]
+
+    final val free // ca.oculair.baken.data.pairing.journey/DeviceCapacity.free|{}free[0]
+        final fun <get-free>(): kotlin/Long // ca.oculair.baken.data.pairing.journey/DeviceCapacity.free.<get-free>|<get-free>(){}[0]
+    final val memory // ca.oculair.baken.data.pairing.journey/DeviceCapacity.memory|{}memory[0]
+        final fun <get-memory>(): kotlin/Long // ca.oculair.baken.data.pairing.journey/DeviceCapacity.memory.<get-memory>|<get-memory>(){}[0]
+    final val peaks // ca.oculair.baken.data.pairing.journey/DeviceCapacity.peaks|{}peaks[0]
+        final fun <get-peaks>(): kotlin.collections/Map<kotlin/String, kotlin/Long> // ca.oculair.baken.data.pairing.journey/DeviceCapacity.peaks.<get-peaks>|<get-peaks>(){}[0]
+
+    final fun component1(): kotlin/Long // ca.oculair.baken.data.pairing.journey/DeviceCapacity.component1|component1(){}[0]
+    final fun component2(): kotlin/Long // ca.oculair.baken.data.pairing.journey/DeviceCapacity.component2|component2(){}[0]
+    final fun component3(): kotlin.collections/Map<kotlin/String, kotlin/Long> // ca.oculair.baken.data.pairing.journey/DeviceCapacity.component3|component3(){}[0]
+    final fun copy(kotlin/Long = ..., kotlin/Long = ..., kotlin.collections/Map<kotlin/String, kotlin/Long> = ...): ca.oculair.baken.data.pairing.journey/DeviceCapacity // ca.oculair.baken.data.pairing.journey/DeviceCapacity.copy|copy(kotlin.Long;kotlin.Long;kotlin.collections.Map<kotlin.String,kotlin.Long>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/DeviceCapacity.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ca.oculair.baken.data.pairing.journey/DeviceCapacity.hashCode|hashCode(){}[0]
+    final fun missing(ca.oculair.baken.data.pairing.journey/SetUpModel): kotlin/Long // ca.oculair.baken.data.pairing.journey/DeviceCapacity.missing|missing(ca.oculair.baken.data.pairing.journey.SetUpModel){}[0]
+    final fun needed(ca.oculair.baken.data.pairing.journey/SetUpModel): kotlin/Long // ca.oculair.baken.data.pairing.journey/DeviceCapacity.needed|needed(ca.oculair.baken.data.pairing.journey.SetUpModel){}[0]
+    final fun options(kotlin.collections/List<ca.oculair.baken.data.pairing.journey/SetUpModel>): kotlin.collections/List<ca.oculair.baken.data.pairing.journey/SetUpModel> // ca.oculair.baken.data.pairing.journey/DeviceCapacity.options|options(kotlin.collections.List<ca.oculair.baken.data.pairing.journey.SetUpModel>){}[0]
+    final fun runnable(ca.oculair.baken.data.pairing.journey/SetUpModel): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/DeviceCapacity.runnable|runnable(ca.oculair.baken.data.pairing.journey.SetUpModel){}[0]
+    final fun toString(): kotlin/String // ca.oculair.baken.data.pairing.journey/DeviceCapacity.toString|toString(){}[0]
 }
 
 final class ca.oculair.baken.data.pairing.journey/FirstAgentDraft { // ca.oculair.baken.data.pairing.journey/FirstAgentDraft|null[0]

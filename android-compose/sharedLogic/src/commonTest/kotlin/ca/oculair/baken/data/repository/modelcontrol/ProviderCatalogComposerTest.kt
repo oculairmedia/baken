@@ -87,11 +87,14 @@ class ProviderCatalogComposerTest {
               {"id":"anthropic-oauth","display_name":"Anthropic (Claude Pro/Max)","provider_type":"anthropic","provider_name":"anthropic",
                "is_oauth":true,"oauth_provider_id":"anthropic",
                "connected_providers":[{"is_connected":true,"provider_name":"anthropic","provider_type":"anthropic","auth_type":"oauth"}]},
-              {"id":"openai-codex-oauth","display_name":"OpenAI (ChatGPT Plus/Pro)","provider_type":"chatgpt_oauth","provider_name":"chatgpt-plus-pro",
+              {"id":"openai-codex-oauth","display_name":"OpenAI (ChatGPT Plus/Pro)",
+                "provider_type":"chatgpt_oauth","provider_name":"chatgpt-plus-pro",
                "is_oauth":true,"oauth_provider_id":"openai-codex",
-               "connected_providers":[{"is_connected":true,"provider_name":"chatgpt-plus-pro","provider_type":"chatgpt_oauth","auth_type":"oauth"}]},
+               "connected_providers":[{"is_connected":true,"provider_name":"chatgpt-plus-pro",
+                "provider_type":"chatgpt_oauth","auth_type":"oauth"}]},
               {"id":"anthropic","display_name":"Anthropic","provider_type":"anthropic","provider_name":"anthropic","connected_providers":
-               ${if (anthropicKey) """[{"is_connected":true,"provider_name":"lc-anthropic","provider_type":"anthropic","auth_type":"api"}]""" else "[]"}}
+               ${if (anthropicKey) """[{"is_connected":true,"provider_name":"lc-anthropic",
+                "provider_type":"anthropic","auth_type":"api"}]""" else "[]"}}
             ]
             """,
         ),
@@ -101,8 +104,10 @@ class ProviderCatalogComposerTest {
         kotlinx.serialization.json.Json.parseToJsonElement(
             """
             [
-              {"id":"gpt-6.2-sol","handle":"openai-codex/gpt-6.2-sol","label":"GPT-6.2 Sol","selection_handle":"openai-codex/gpt-6.2-sol","exposed":true},
-              {"id":"claude-opus-5-5","handle":"anthropic/claude-opus-5-5","label":"Claude Opus 5.5","selection_handle":"anthropic/claude-opus-5-5","exposed":true}
+              {"id":"gpt-6.2-sol","handle":"openai-codex/gpt-6.2-sol","label":"GPT-6.2 Sol",
+                "selection_handle":"openai-codex/gpt-6.2-sol","exposed":true},
+              {"id":"claude-opus-5-5","handle":"anthropic/claude-opus-5-5","label":"Claude Opus 5.5",
+                "selection_handle":"anthropic/claude-opus-5-5","exposed":true}
             ]
             """,
         ),

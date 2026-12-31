@@ -29,6 +29,9 @@ class AndroidSetUpModelsTest {
     )
 
     private inner class Repository : EmbeddedModelRepository {
+        var waited = false
+        override suspend fun awaitWifi() { waited = true }
+        override fun metered() = true
         var failure: Exception? = IOException("Not enough storage")
         var downloads = 0
         val state = MutableStateFlow(listOf(EmbeddedModelCatalogItem(entry, EmbeddedModelDownloadState.Idle)))
@@ -44,6 +47,21 @@ class AndroidSetUpModelsTest {
     }
 
     @Test
+    fun wifiDownloadNeverFallsBackToMobile() = runTest {
+        val repository = Repository()
+        val models = AndroidSetUpModels(repository, backgroundScope)
+        val watching = backgroundScope.launch { models.models.collect {} }
+        testScheduler.runCurrent()
+        models.downloadOnWifi(models.models.value.single())
+        testScheduler.runCurrent()
+        models.awaitWifi()
+        assertTrue(repository.waited)
+        assertEquals(0, repository.downloads)
+        assertEquals(SetUpModel.State.Failed("wifi_lost"), models.models.value.single().state)
+        watching.cancel()
+    }
+
+    @Test
     fun setupOnlyShowsPublicDownloadsOrFilesAlreadyOnThePhone() = runTest {
         val repository = Repository()
         val gated = entry.copy(requiresAuth = true)
@@ -55,6 +73,7 @@ class AndroidSetUpModelsTest {
             EmbeddedModelCatalogItem(entry.copy(modelFile = "sample.task"), idle),
         )
         val models = AndroidSetUpModels(repository, backgroundScope)
+        assertTrue(models.metered())
         val watching = backgroundScope.launch { models.models.collect {} }
         testScheduler.runCurrent()
         assertTrue(models.models.value.isEmpty())
@@ -69,6 +88,7 @@ class AndroidSetUpModelsTest {
     fun aDownloadThatThrowsBeforeStreamingShowsAFailureAndCanBeRetried() = runTest {
         val repository = Repository()
         val models = AndroidSetUpModels(repository, backgroundScope)
+        assertTrue(models.metered())
         val watching = backgroundScope.launch { models.models.collect {} }
         testScheduler.runCurrent()
         val model = models.models.value.single()

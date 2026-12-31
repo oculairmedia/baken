@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.pairing.journey.provision
 
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.CompactAgentProfile
 import ca.oculair.baken.data.pairing.journey.SetUpModel
 import ca.oculair.baken.data.runtime.host.LocalAppServerHost
 import java.nio.file.Files
@@ -14,6 +15,20 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 class FirstAgentJournalTest {
+    @Test
+    fun onlyDeviceAgentsAreCompactAndRemainRecoverable() {
+        val receipt = FirstAgentReceipt("key", "Atlas", "device", true)
+        val params = receipt.params("handle")
+        assertEquals(listOf("baken:first-setup:key", CompactAgentProfile.TAG), params.tags?.toList())
+        assertEquals(CompactAgentProfile.SYSTEM_PROMPT, params.system)
+        assertEquals(false, params.includeBaseTools)
+        assertEquals(null, params.tools)
+        assertEquals(null, params.toolIds)
+        val provider = receipt.copy(local = false).params("handle")
+        assertEquals(listOf("baken:first-setup:key"), provider.tags?.toList())
+        assertEquals(null, provider.system)
+    }
+
     @Test
     fun homeDoesNotRequireTheMissingDeviceFileAfterRestore() = runTest {
         val dir = Files.createTempDirectory("deleted-model").toFile()
@@ -114,7 +129,7 @@ class FirstAgentJournalTest {
             assertFailsWith<IllegalStateException> {
                 val changes = SetupRequest("Changed", model.copy(id = "p/other"), true)
                 journal.create(changes, { JsonArray(agents) }) { retry ->
-                    assertEquals(stored, checkNotNull(retry.params(model.id).tags).single())
+                    assertEquals(listOf(stored, CompactAgentProfile.TAG), retry.params(model.id).tags?.toList())
                     assertEquals(changes.model.id, retry.model)
                     assertEquals(changes.name, retry.name)
                     error("still waiting")

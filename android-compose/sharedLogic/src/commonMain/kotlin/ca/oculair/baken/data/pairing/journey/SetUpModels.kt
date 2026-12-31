@@ -20,10 +20,22 @@ data class SetUpModel(val id: String, val name: String, val sizeBytes: Long, val
  * the list as it stands, and getting one onto the device.
  */
 interface SetUpModels {
+    /** Latest hardware snapshot, when the platform provides one. */
+    val capacity: DeviceCapacity? get() = null
+
+    /** True if this connection requires explicit download permission. */
+    fun metered(): Boolean = false
+
+    /** Suspend until the platform reports an unmetered route. */
+    suspend fun awaitWifi() {}
+
     val models: StateFlow<List<SetUpModel>>
 
     /** Loads the catalog (called when the model step shows). */
     suspend fun refresh() {}
+
+    /** Transfer with no permission to switch to mobile data. */
+    fun downloadOnWifi(model: SetUpModel) = download(model)
 
     fun download(model: SetUpModel)
 

@@ -45,3 +45,8 @@ class EmbeddedModelCatalogParser {
 }
 
 fun List<EmbeddedModelCatalogEntry>.supportedEmbeddedModels(): List<EmbeddedModelCatalogEntry> = filter { it.isSupported }
+
+// Reserve a second copy for the CPU weight cache and leave room for other app writes.
+internal fun EmbeddedModelCatalogEntry.fitsDevice(totalRam: Long, freeStorage: Long): Boolean =
+    totalRam >= estimatedPeakMemoryInBytes && sizeInBytes > 0 && sizeInBytes <= (freeStorage - STORAGE_RESERVE) / 2
+private const val STORAGE_RESERVE = 512L * 1024 * 1024
