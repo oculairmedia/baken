@@ -249,6 +249,15 @@ class ExecutionPickerStateTest {
     }
 
     @Test
+    fun duplicateDeviceNamesStayDistinctAcrossMoves() {
+        val same = everyone.map { it.copy(name = " Laptop ") }
+        val rows = input(members = same).toState().targets
+        assertEquals(rows.size, rows.map { it.name.lowercase() }.distinct().size)
+        val moved = input(members = same.reversed()).copy(placement = held(server)).toState()
+        rows.forEach { assertEquals(it.name, moved.of(it.node).name) }
+    }
+
+    @Test
     fun anUnnamedMemberShowsAShortIdAndNeverAnEmptyName() {
         val unnamed = everyone.map { if (it.id == server) it.copy(name = null) else it }
         assertEquals("Device cccccccc", input(members = unnamed).toState().of(server).name)

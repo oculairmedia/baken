@@ -348,6 +348,12 @@ class ShellExecutionOpenPathTest {
     }
 
     @Test
+    fun phoneWithCoreSwitchedOffShowsNeitherPickerNorEntry() = window(phone(sourceOf(flowOf(null)))) {
+        assertTrue(!menuOpens())
+        assertTrue(!exists(ExecutionPickerTags.MODULE))
+    }
+
+    @Test
     fun noOpenAgentOffersNoWayIn() = window(wide(sourceOf(flowOf(host)), agent = null)) {
         assertTrue(!menuOpens())
         assertTrue(host.created.isEmpty())
