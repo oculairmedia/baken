@@ -45,7 +45,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.yield
 
 class FirstAgentScreenTest {
-    private class Runtime(private val hasDownload: Boolean = true, private val failOpen: Boolean = false) : FirstAgentPorts, SetUpModels {
+    private class Runtime(val hasDownload: Boolean = true, val failOpen: Boolean = false) : FirstAgentPorts, SetUpModels {
         private val local = SetUpModel("device", "Gemma 4 E2B", 2_500_000_000, SetUpModel.State.NotDownloaded)
         private val remote = SetUpModel("cloud/fast", "Cloud Fast", 0, SetUpModel.State.Ready)
         override val models = MutableStateFlow<List<SetUpModel>>(emptyList())
@@ -215,9 +215,9 @@ class FirstAgentScreenTest {
         }
     }
 
-    @Test fun providerPath() = listOf(360, 1200).forEach { runPath(it, false) }
-    @Test fun devicePath() = listOf(360, 1200).forEach { runPath(it, true) }
-    @Test fun failedOpenPath() = listOf(360, 1200).forEach { runPath(it, false, failOpen = true) }
+    @Test fun providerPath() = listOf(360, 1200).forEach { runPath(it, Runtime(hasDownload = false)) }
+    @Test fun devicePath() = listOf(360, 1200).forEach { runPath(it, Runtime()) }
+    @Test fun failedOpenPath() = listOf(360, 1200).forEach { runPath(it, Runtime(hasDownload = false, failOpen = true)) }
 
     @Test
     fun setupErrorsDoNotRequireKnowingHowTheAppWorks() {
@@ -267,8 +267,8 @@ class FirstAgentScreenTest {
         awaitTag("setup_openai")
     }
 
-    private fun runPath(width: Int, device: Boolean, failOpen: Boolean = false) = runDesktopComposeUiTest(width = width, height = 780) {
-        val runtime = Runtime(hasDownload = device, failOpen = failOpen)
+    private fun runPath(width: Int, runtime: Runtime) = runDesktopComposeUiTest(width = width, height = 780) {
+        val device = runtime.hasDownload
         var done = false
         val journey = FirstAgentJourney(runtime) { done = true }
         val step = mutableStateOf<FirstOpenStep>(FirstOpenStep.Welcome)
@@ -306,7 +306,7 @@ class FirstAgentScreenTest {
         onNodeWithTag("setup_name").performTextReplacement("Vega")
         click("setup_create")
         waitUntil(timeoutMillis = 5_000L) { done || journey.draft.value.failure != null }
-        if (failOpen) {
+        if (runtime.failOpen) {
             picture("failed-open-$width")
             onNodeWithText(FirstOpenStrings.RETRY).assertExists()
             click("setup_home")
