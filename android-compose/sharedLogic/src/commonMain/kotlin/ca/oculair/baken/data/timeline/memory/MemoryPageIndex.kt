@@ -46,6 +46,7 @@ internal class MemoryPageIndex(private val rows: Map<TimelinePageKey, TimelineSt
         order: Comparator<TimelinePageKey>,
         matches: (TimelinePageKey) -> Boolean,
     ): List<TimelinePageKey> {
+        if (limit == 0) return emptyList()
         val selected = mutableListOf<TimelinePageKey>()
         rows.keys.asSequence().filter(matches).forEach { key ->
             val index = selected.binarySearch(key, order).inv()
