@@ -36,6 +36,40 @@ class IrohLinkCoreReadTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val core = IrohLinkCore(Connection(NoHandle), scope)
 
+    private val answer = """{"type":"auth_response","success":true,"capabilities":["frame_gzip_v1"]}"""
+    private val push = """{"type":"push","text":"${"x".repeat(9000)}"}"""
+
+    private fun lane(chunk: ByteArray): Channel<NodeFrame> {
+        val sink = Channel<NodeFrame>(2)
+        var sent = false
+        core.readFrom({ if (sent) awaitCancellation() else chunk.also { sent = true } }, sink, { IrohLinkCore.MAX_FRAME_BYTES }, false)
+        return sink
+    }
+
+    @Test
+    fun nodeCoalescedAuth() = runBlocking {
+        IrohNodeLink.offer(core, NodeFrame.decode("""{"type":"auth","capabilities":["frame_gzip_v1"]}"""))
+        val control = lane(IrohFrameCodec.encodeFrame(answer) + IrohFrameCodec.encodeFrame(IrohFrameCodec.pack(push, true)))
+        withTimeout(TIMEOUT) {
+            assertEquals("auth_response", control.receive().type)
+            assertEquals("push", control.receive().type)
+        }
+        assertTrue(!core.sendGzip)
+    }
+
+    @Test
+    fun pushBeforeAuthCollection() = runBlocking {
+        IrohNodeLink.offer(core, NodeFrame.decode("""{"type":"auth","capabilities":["frame_gzip_v1"]}"""))
+        val control = lane(IrohFrameCodec.encodeFrame(answer))
+        val pushes = lane(IrohFrameCodec.encodeFrame(IrohFrameCodec.pack(push, true)))
+        withTimeout(TIMEOUT) {
+            assertEquals("push", pushes.receive().type)
+            assertTrue(!core.sendGzip)
+            IrohNodeLink.accept(core, control.receive())
+            assertTrue(core.sendGzip)
+        }
+    }
+
     @AfterTest
     fun tearDown() {
         scope.cancel()

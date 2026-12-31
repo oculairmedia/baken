@@ -253,6 +253,31 @@ class IrohFrameCodecTest {
         }
     }
 
+    @Test
+    fun transportCoalescedAuth() {
+        val framing = IrohAppServerTransport.Framing()
+        val decoder = framing.decoder()
+        framing.offer(listOf(IrohFrameCodec.GZIP_CAPABILITY))
+        val answer = """{"type":"auth_response","success":true,"capabilities":["frame_gzip_v1"]}"""
+        val next = """{"type":"push","text":"${"x".repeat(9000)}"}"""
+        val chunk = IrohFrameCodec.encodeFrame(answer) + IrohFrameCodec.encodeFrame(IrohFrameCodec.pack(next, true))
+        assertEquals(listOf(answer, next), decoder.feed(chunk))
+        assertTrue(!framing.canSend)
+    }
+
+    @Test
+    fun reconnectOldHost() {
+        val framing = IrohAppServerTransport.Framing()
+        val gzip = listOf(IrohFrameCodec.GZIP_CAPABILITY)
+        framing.offer(gzip)
+        framing.accept(gzip)
+        assertTrue(framing.canSend)
+        framing.offer(gzip)
+        assertTrue(!framing.canSend)
+        framing.accept(listOf(IrohFrameCodec.FRAME_PART_CAPABILITY))
+        assertTrue(!framing.canSend)
+    }
+
     private fun gzipDecoder(limit: Int = IrohFrameCodec.DEFAULT_MAX_REASSEMBLED_BYTES) =
         IrohFrameCodec.Decoder(maxReassembledBytes = limit).apply { gzipAllowed = { true } }
 
