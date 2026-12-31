@@ -23,6 +23,33 @@ import kotlinx.serialization.json.put
 
 class ImagePreviewsTest {
     @Test
+    fun rendersTwoDistinctPicturesConcurrentlyButNeverThree() {
+        val dir = Files.createTempDirectory("renders").toFile()
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+        val entered = java.util.concurrent.CountDownLatch(2)
+        val release = java.util.concurrent.CountDownLatch(1)
+        val calls = java.util.concurrent.atomic.AtomicInteger()
+        try {
+            val cache = PreviewCache(dir) { _, _ ->
+                calls.incrementAndGet()
+                entered.countDown()
+                release.await()
+                Preview(1, 1, byteArrayOf(1))
+            }
+            val jobs = listOf(1, 1, 2, 3).map { id -> pool.submit { cache.get(byteArrayOf(id.toByte()), 800) } }
+            assertTrue(entered.await(3, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals(2, calls.get())
+            release.countDown()
+            jobs.forEach { it.get(3, java.util.concurrent.TimeUnit.SECONDS) }
+            assertEquals(3, calls.get())
+        } finally {
+            release.countDown()
+            pool.shutdownNow()
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun packingMeasuresJpegsInsteadOfPointerBytes() = runTest {
         val bytes = png(1, 350)
         val data = Base64.getEncoder().encodeToString(bytes)
