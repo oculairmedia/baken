@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.timeline.session
 
+import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.model.MessageCreate
@@ -55,7 +56,7 @@ private class MemoryChat(
         val receiver = CanonicalTurnReceiver(coordinator, owner, writer)
         val transport = owner.session.transport
         val conversation = ConversationId(target.conversationId)
-        val sender = CanonicalTimelineSend { key, send -> receiver.deliver(transport, conversation, key, send) }
+        val sender = CanonicalTimelineSend { key, send -> receiver.deliver(transport, target, key, send) }
         val chat = CanonicalTimelineChatSession(coordinator, owner, writer, sender, scope)
         scope.launch(start = CoroutineStart.UNDISPATCHED) { chat.events.collect { events.emit(it) } }
         scope.launch { chat.timeline.collect { timeline.value = it } }
@@ -74,14 +75,20 @@ private class MemoryChat(
 
 private suspend fun CanonicalTurnReceiver.deliver(
     transport: TimelineTransport,
-    conversation: ConversationId,
+    target: TimelineScope,
     key: String,
     send: TimelineSend,
 ) {
     accept(TimelineTurnSignal.Started(key))
     var clean = false
     try {
-        transport.sendConversationMessage(conversation, send.request(key)).collect {
+        val conversation = ConversationId(target.conversationId)
+        val request = send.request(key)
+        val agent = target.agentId
+        val messages = if (transport is AppServerTimelineTransport && agent != null) {
+            transport.sendAs(conversation, AgentId(agent), request)
+        } else transport.sendConversationMessage(conversation, request)
+        messages.collect {
             accept(TimelineTurnSignal.Delta(it, key))
         }
         clean = true

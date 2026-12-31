@@ -128,8 +128,12 @@ class AppServerTimelineTransport(
         conversationId?.value?.let { list(ConversationId(it), AppServerMessagePage(limit = limit, order = order)) }.orEmpty()
 
     /** Runs [request] as a turn on [conversation] and emits the turn's messages as they stream. */
-    suspend fun send(conversation: ConversationId, request: MessageCreateRequest): Flow<LettaMessage> {
-        val ids = sendIds(conversation, connection.agentIdFor(conversation))
+    suspend fun send(conversation: ConversationId, request: MessageCreateRequest): Flow<LettaMessage> =
+        sendAs(conversation, connection.agentIdFor(conversation), request)
+
+    /** A selected chat knows its owner. Do not issue a local-only conversation_retrieve over Iroh. */
+    internal fun sendAs(conversation: ConversationId, agent: AgentId, request: MessageCreateRequest): Flow<LettaMessage> {
+        val ids = sendIds(conversation, agent)
         val command = turnCommand(ids, userInput(OutboundMessageCreate.decode(request)))
         return flow {
             markSending(conversation)

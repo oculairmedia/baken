@@ -131,6 +131,22 @@ class WebChatSessionPortTest {
     }
 
     @Test
+    fun wrapperAcceptsAttachmentWithoutConversationRetrieve() = runTest {
+        val server = FakeAppServer(history = EMPTY_HISTORY, reply = REPLY_DELTA)
+        val port = WebChatSessionPort(
+            WebChatBinding(target, server.transport(), TimelineChatRunControls(), slashCommands = { null }), scope,
+        )
+        awaitState(port) { it.conversationState is ConversationState.Ready }
+        port.actions.attachImage(ca.oculair.baken.data.model.MessageContentPart.Image("YWJj", "image/png"))
+        port.actions.updateComposerText("ping")
+        port.actions.send()
+        awaitState(port) { ui -> ui.messages.any { it.content == "pong" } }
+        assertEquals(1, server.commands.count { it == "input" })
+        assertEquals("agent-1", server.turns.single().agentId?.value)
+        port.close()
+    }
+
+    @Test
     fun theTransportsControlsDecideWhatThePageOffers() = runTest {
         val answers = mutableListOf<ChatApprovalAnswer>()
         val transport = FakeAppServer(history = EMPTY_HISTORY).transport()
@@ -212,6 +228,14 @@ private class FakeAppServer(
     private val fail: Boolean = false,
 ) {
     val turns = mutableListOf<TurnCommand>()
+    val commands = mutableListOf<String>()
+
+    fun control(type: String) {
+        check(type in setOf("auth", "runtime_start", "input", "admin_rpc", "sync", "abort_message", "remove_queue_item", "resume_queue")) {
+            "Unknown command type: $type"
+        }
+        commands += type
+    }
 
     fun transport() = AppServerTimelineTransport(
         AppServerTimelineConnection(
@@ -219,11 +243,12 @@ private class FakeAppServer(
             events = MutableSharedFlow<AppServerReceivedFrame>(),
             isConnected = flowOf(true),
             admin = { method, _ -> listing(method) },
-            agentIdFor = { AgentId("agent-1") },
+            agentIdFor = { control("conversation_retrieve"); AgentId("agent-1") },
         ),
     )
 
     private fun listing(method: AppServerAdminMethod): JsonElement {
+        control("admin_rpc")
         check(!fail) { "history unavailable" }
         check(method.value == "message.list") { "unexpected ${method.value}" }
         return if (turns.isEmpty()) history else Json.parseToJsonElement(
@@ -233,6 +258,7 @@ private class FakeAppServer(
     }
 
     private fun runTurn(command: TurnCommand): Flow<RuntimeEventDraft> {
+        control("input")
         turns += command
         val frame = reply ?: return flowOf()
         return flowOf(
