@@ -54,7 +54,8 @@ internal class IrohLinkCore(
 
     /** The link's coroutines (stream readers, the close watcher); cancelled when the link ends. */
     /** Negotiated separately for every connection, shared across its lanes. */
-    @Volatile var gzip = false
+    @Volatile var receiveGzip = false
+    @Volatile var sendGzip = false
 
     @Suppress("NoDetachedCoroutineLifecycle") // A child of the caller's scope; the link's end cancels its job.
     val scope: CoroutineScope = CoroutineScope(parent.coroutineContext + job)
@@ -108,7 +109,8 @@ internal class IrohLinkCore(
     suspend fun write(send: SendStream, mutex: Mutex, frame: NodeFrame, frameParts: Boolean, method: String? = null) =
         writeTo(mutex, permanent = false) {
             IrohFrameCodec.writeLogical(
-                send, frame.encode(), frameParts, gzip && frame.type != "auth_response", method ?: frame.type.orEmpty(),
+                send, frame.encode(), frameParts,
+                sendGzip && frame.type != "auth_response" && frame.type != "auth", method ?: frame.type.orEmpty(),
             )
         }
 
@@ -150,7 +152,7 @@ internal class IrohLinkCore(
     ): Job {
         val reader = scope.launch {
             val failure = runCatchingCancellable {
-                readFrames(source, maxReassembledBytes, { gzip }) { text ->
+                readFrames(source, maxReassembledBytes, { receiveGzip }) { text ->
                     val frame = decode(text) ?: return@readFrames close(MALFORMED_FRAME)
                     sink.send(frame)
                 }

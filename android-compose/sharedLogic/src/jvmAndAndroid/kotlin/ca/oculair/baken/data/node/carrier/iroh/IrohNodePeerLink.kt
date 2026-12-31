@@ -146,7 +146,8 @@ internal class IrohNodePeerLink(
     }
 
     override fun onPeerCapabilities(capabilities: Set<String>) {
-        core.gzip = IrohFrameCodec.GZIP_CAPABILITY in capabilities
+        core.receiveGzip = IrohFrameCodec.GZIP_CAPABILITY in capabilities
+        core.sendGzip = core.receiveGzip
         peerFrameParts = NodeCarrierWire.FRAME_PART_CAPABILITY in capabilities
     }
 
