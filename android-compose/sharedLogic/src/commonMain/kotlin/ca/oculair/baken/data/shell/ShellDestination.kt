@@ -85,7 +85,9 @@ sealed interface ShellDestination {
 
         /** The default Accounts page, also the original unqualified providers route. */
         companion object : Providers
+        /** Open the saved API key list from a failed chat. */
         data object ApiKeys : Providers
+        /** Open the voice setup page from the composer. */
         data object Voice : Providers
     }
 

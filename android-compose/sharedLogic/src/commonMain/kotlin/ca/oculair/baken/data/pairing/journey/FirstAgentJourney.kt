@@ -17,35 +17,46 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 
+/** Coordinates cancellable discovery and recoverable creation across setup pages. */
 class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: () -> Unit) {
     private val current = MutableStateFlow(FirstAgentDraft())
+    /** Non-secret page state displayed by setup. */
     val draft = current.asStateFlow()
     private val choices = MutableStateFlow<List<ConnectableProvider>>(emptyList())
+    /** Connected and connectable providers available on this platform. */
     val providers = choices.asStateFlow()
     private val catalog = MutableStateFlow<List<SetUpModel>>(emptyList())
+    /** Current provider model choices. */
     val models = catalog.asStateFlow()
     private val working = MutableStateFlow(false)
+    /** Whether a setup operation owns the journey. */
     val busy = working.asStateFlow()
 
     private var request: Job? = null
 
+    /** Cancel a pending read and return to the preceding page. */
     fun back() {
         val draft = current.value
         if (draft.committing || draft.created != null) return
         request?.cancel()
         current.update { if (it.page == Page.CREATING) it.copy(page = Page.NAME) else it.back() }
     }
+    /** Change the proposed name before creation. */
     fun rename(name: String) = current.update { it.copy(name = name) }
+    /** Select a model that is ready to run. */
     fun select(choice: SetUpModel) {
         if (!busy.value) current.update { it.select(choice) }
     }
+    /** Open the on-device catalog. */
     fun local() = current.update { it.modelsFrom(null) }
 
+    /** Refresh available device downloads. */
     suspend fun refresh(local: SetUpModels) {
         current.update { it.copy(failure = null) }
         attempt(Failure.MODELS) { local.refresh() }
     }
 
+    /** List supported login options. */
     suspend fun listProviders() {
         current.update { it.copy(page = Page.PROVIDERS, failure = null) }
         attempt(Failure.PROVIDERS) {
@@ -58,12 +69,14 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
         }
     }
 
+    /** Save the login and load its catalog. */
     suspend fun connect(form: ProviderConnectForm) {
         if (!form.canSubmit) return
         val accepted = attempt(Failure.CONNECT) { ports.connect(form.toRequest()) }
         if (accepted) connected(form.provider.id)
     }
 
+    /** Load models after login or resume. */
     suspend fun connected(id: String) {
         catalog.value = emptyList()
         current.update { it.modelsFrom(id) }
@@ -72,11 +85,12 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
         }
     }
 
-    suspend fun restore(id: ca.oculair.baken.data.model.AgentId) {
+    internal suspend fun restore(id: ca.oculair.baken.data.model.AgentId) {
         current.value = FirstAgentDraft(page = Page.CREATING, created = id)
         withContext(NonCancellable) { open() }
     }
 
+    /** Create once, or retry opening an agent already created. */
     suspend fun submit() {
         val before = current.value
         val saving = before.submitting() ?: return
@@ -85,6 +99,7 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
         withContext(NonCancellable) { open() }
     }
 
+    /** Leave a failed chat opening without creating a second agent. */
     suspend fun goHome() {
         val before = current.value
         if (before.created == null || before.failure != Failure.OPEN) return

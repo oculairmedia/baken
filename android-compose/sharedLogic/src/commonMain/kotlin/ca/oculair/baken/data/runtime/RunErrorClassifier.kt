@@ -18,6 +18,7 @@ enum class RunErrorKind(val family: String, val action: RunErrorAction) {
     ConnectionLost(TurnFailureNotices.CONNECTION_LOST_KIND, RunErrorAction.None),
     ContentFilter("content_filter", RunErrorAction.SwitchModel),
     ProviderError("provider_error", RunErrorAction.Retry),
+    /** The provider rejected its saved credentials. */
     ProviderLogin("provider_login", RunErrorAction.ProviderLogin),
     EmptyResponse("empty_response", RunErrorAction.Retry),
     ConversationBusy("conversation_busy", RunErrorAction.None),
@@ -31,6 +32,7 @@ enum class RunErrorKind(val family: String, val action: RunErrorAction) {
 
 /** The one contextual action an error card offers. */
 enum class RunErrorAction {
+    /** Open the API key page to replace rejected credentials. */
     ProviderLogin,
     /** Send the last prompt again. */
     Retry,

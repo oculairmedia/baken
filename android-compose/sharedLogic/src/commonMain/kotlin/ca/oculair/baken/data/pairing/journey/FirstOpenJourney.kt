@@ -30,6 +30,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * joins with, and how it becomes the first device or connects to its own server. Everything else is shared.
  */
 interface FirstOpenPorts {
+    /** Optional setup service for this platform. */
     val firstAgent: FirstAgentPorts? get() = null
     /** True on a device that has never been set up: no Baken joined, no server chosen. */
     val firstOpen: Boolean
@@ -64,12 +65,14 @@ interface FirstOpenPorts {
  * (this device asks your other devices to let it in) and the invite link (scan with a camera when [canScan], or paste).
  */
 class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = true) {
+    /** State machine shared by the setup screens. */
     val agent = ports.firstAgent?.let { FirstAgentJourney(it) { send(FirstOpenEvent.SetUpFinished) } }
     private val discovery: NearbyHostDiscovery? = ports.pairing.nearbyHostDiscovery?.let(::NearbyHostDiscovery)
     private val machine = FirstOpenMachine(canListen = discovery != null, canScan = canScan)
     private val _step = MutableStateFlow<FirstOpenStep>(FirstOpenStep.Welcome)
     val step: StateFlow<FirstOpenStep> = _step.asStateFlow()
 
+    /** Restore an unfinished setup if first open is still on Welcome. */
     suspend fun resumeAgent() {
         if (!ports.canSetUpHere || step.value != FirstOpenStep.Welcome) return
         val setup = ports.firstAgent ?: return
