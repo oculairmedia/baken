@@ -2,6 +2,7 @@ package ca.oculair.baken.data.pairing.journey.provision
 
 import ca.oculair.baken.data.model.AgentCreateParams
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.CompactAgentProfile
 import ca.oculair.baken.data.pairing.journey.SetUpModel
 import kotlinx.collections.immutable.persistentListOf
 import java.io.File
@@ -31,7 +32,10 @@ internal data class FirstAgentReceipt(
 ) {
     private val tag: String get() = "baken:first-setup:$key"
 
-    fun params(handle: String) = AgentCreateParams(name = name, model = handle, tags = persistentListOf(tag))
+    fun params(handle: String): AgentCreateParams {
+        val params = AgentCreateParams(name = name, model = handle, tags = persistentListOf(tag))
+        return if (local) CompactAgentProfile.applyTo(params) else params
+    }
 
     fun find(rows: JsonArray): String? = rows.filterIsInstance<JsonObject>()
         .singleOrNull { (it["tags"] as? JsonArray)?.contains(JsonPrimitive(tag)) == true }

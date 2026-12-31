@@ -19,7 +19,7 @@ import kotlinx.serialization.json.contentOrNull
  */
 internal class CompactProfileRuntimePolicy {
     private val lock = SynchronizedObject()
-    private val compactAgents = mutableSetOf<AgentId>()
+    private val profiles = mutableMapOf<AgentId, Boolean>()
 
     /** Records whether [agent] (an agent record from the server) is compact; a record without tags says nothing. */
     fun learn(agent: JsonObject?) {
@@ -27,10 +27,17 @@ internal class CompactProfileRuntimePolicy {
         val tags = (agent["tags"] as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.contentOrNull } ?: return
         val compact = CompactAgentProfile.isCompact(tags)
         val agentId = AgentId(id)
-        synchronized(lock) { if (compact) compactAgents += agentId else compactAgents -= agentId }
+        synchronized(lock) { profiles[agentId] = compact }
     }
 
-    fun isCompact(agentId: AgentId?): Boolean = agentId != null && synchronized(lock) { agentId in compactAgents }
+    fun isCompact(agentId: AgentId?): Boolean = agentId != null && synchronized(lock) { profiles[agentId] == true }
+
+    /** A fresh local connection may not have seen the creating or recovering client’s records. */
+    suspend fun prepareLocal(command: AppServerCommand.RuntimeStart, client: AppServerClient) {
+        val id = command.agentId ?: return
+        if (synchronized(lock) { AgentId(id) in profiles }) return
+        client.agentRetrieve(AppServerCommand.AgentRetrieve("${command.requestId}-profile", id))
+    }
 
     /** [command] with no skill sources when its agent is known to be compact. */
     fun runtimeStart(command: AppServerCommand.RuntimeStart): AppServerCommand.RuntimeStart =

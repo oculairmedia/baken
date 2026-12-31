@@ -390,6 +390,7 @@ class DefaultAppServerClient(
     override suspend fun runtimeStart(
         command: AppServerCommand.RuntimeStart,
     ): AppServerInboundFrame.RuntimeStartResponse {
+        if (vouchesForRuntimeScope) compactProfile.prepareLocal(command, this)
         val sent = compactProfile.runtimeStart(command)
         val response = sendRuntimeStart(sent)
         // A compact agent first seen in this response: its run must drop the skills catalog too. Best
