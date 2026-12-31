@@ -20,6 +20,7 @@ import ca.oculair.baken.data.transport.appserver.AppServerTimelineTransport
 import ca.oculair.baken.ui.chat.session.TimelineChatSession
 import ca.oculair.baken.ui.chat.session.TimelineSend
 import ca.oculair.baken.util.Telemetry
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -92,6 +93,10 @@ private suspend fun CanonicalTurnReceiver.deliver(
             accept(TimelineTurnSignal.Delta(it, key))
         }
         clean = true
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        throw IllegalStateException("Your message was not sent. Try again.", failure)
     } finally {
         accept(TimelineTurnSignal.Finished(key, clean))
     }

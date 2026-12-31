@@ -171,6 +171,21 @@ class WebChatSessionPortTest {
     }
 
     @Test
+    fun refusedInputKeepsDraftAndShowsPlainRetryMessage() = runTest {
+        val server = FakeAppServer(EMPTY_HISTORY, rejectInput = true)
+        val port = WebChatSessionPort(
+            WebChatBinding(target, server.transport(), TimelineChatRunControls(), slashCommands = { null }), scope,
+        )
+        awaitState(port) { it.conversationState is ConversationState.Ready }
+        port.actions.updateComposerText("keep this")
+        port.actions.send()
+        val state = awaitState(port) { it.error != null }
+        assertEquals("Your message was not sent. Try again.", state.error)
+        withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { port.composer.first { it.text == "keep this" } } }
+        port.close()
+    }
+
+    @Test
     fun theTransportsControlsDecideWhatThePageOffers() = runTest {
         val answers = mutableListOf<ChatApprovalAnswer>()
         val transport = FakeAppServer(history = EMPTY_HISTORY).transport()
@@ -250,6 +265,7 @@ private class FakeAppServer(
     private val history: JsonElement,
     private val reply: String? = null,
     private val fail: Boolean = false,
+    private val rejectInput: Boolean = false,
     private val release: CompletableDeferred<Unit>? = null,
 ) {
     val turns = mutableListOf<TurnCommand>()
@@ -284,6 +300,7 @@ private class FakeAppServer(
 
     private fun runTurn(command: TurnCommand): Flow<RuntimeEventDraft> {
         control("input")
+        if (rejectInput) error("Unknown command type: input")
         turns += command
         val frame = reply ?: return flowOf()
         return flowOf(
