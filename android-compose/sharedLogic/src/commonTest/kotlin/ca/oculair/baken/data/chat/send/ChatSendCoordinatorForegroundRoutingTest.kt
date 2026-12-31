@@ -44,6 +44,7 @@ internal class ChatSendCoordinatorForegroundRoutingTest : ChatSendCoordinatorCon
         assertTrue(sender.sendQueue.state.value.values.any { !it.isEmpty })
         writer.appendStarted = CompletableDeferred()
         writer.appendRelease = CompletableDeferred()
+        transport.activeChatTurn = false
         val status = ca.oculair.baken.data.transport.BridgeTurnStatus.Completed
         backgroundScope.launch { sender.handleEvent(WsTimelineEvent.TurnDone("turn-a", "run-a", status)) }
         runCurrent()
