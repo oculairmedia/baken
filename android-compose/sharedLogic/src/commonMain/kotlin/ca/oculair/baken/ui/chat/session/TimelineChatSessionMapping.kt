@@ -45,7 +45,14 @@ data class TimelineComposerDraft(
 class TimelineSend(
     val text: String,
     val attachments: List<MessageContentPart.Image>,
-)
+) {
+    // Kotlin interface delegation runs default methods on the delegate. Keep the originating
+    // session so that a wrapper's send override still controls admission and cancellation.
+    internal var origin: TimelineChatSession? = null
+        private set
+
+    internal fun from(session: TimelineChatSession) = TimelineSend(text, attachments).also { it.origin = session }
+}
 
 /**
  * Session errors, loading and approval submissions, plus the legacy stop lifecycle.

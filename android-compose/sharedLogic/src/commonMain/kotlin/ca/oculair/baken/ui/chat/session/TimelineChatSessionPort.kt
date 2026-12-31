@@ -82,7 +82,7 @@ interface TimelineChatSession {
 
     /** A draft may be cleared only on handover. The receipt tracks the end of delivery. */
     suspend fun sendTracked(send: TimelineSend, receipt: CompletableDeferred<Unit>, handedOver: () -> Unit) {
-        this.send(send.text, send.attachments)
+        (send.origin ?: this).send(send.text, send.attachments)
         handedOver()
         receipt.complete(Unit)
     }
@@ -435,7 +435,7 @@ class TimelineChatSessionPort(
         delivered: () -> Unit,
     ) {
         try {
-            if (tracked != null) return tracked.sendTracked(send, receipt, delivered)
+            if (tracked != null) return tracked.sendTracked(send.from(tracked), receipt, delivered)
             session.send(send.text, send.attachments)
         } catch (cancelled: CancellationException) {
             throw cancelled
