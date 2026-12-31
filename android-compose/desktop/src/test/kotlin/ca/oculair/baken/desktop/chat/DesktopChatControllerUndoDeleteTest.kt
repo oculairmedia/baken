@@ -244,6 +244,65 @@ class DesktopChatControllerUndoDeleteTest {
     }
 
     @Test
+    fun retryWhileAppendingLeavesSuccessfulRowAsOnlyOwner() = retryDuringAppend(true)
+
+    @Test
+    fun retryWhileAppendingRestoresRefusedDraftOnlyOnce() = retryDuringAppend(false)
+
+    private fun retryDuringAppend(accepted: Boolean) = runTest {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        val rows = mutableListOf<DesktopTimelineSendRequest>()
+        val controller = DesktopChatController(
+            defaultDesktopBootstrapState(), backgroundScope, rosterProvider = TEST_ROSTER,
+            gatewayFactory = { ArchivingGateway(ConversationDeleteBehavior.Permanent) },
+            loopFactory = { _, row, _ ->
+                val loop = FakeDesktopTimelineLoop(row.id).also { it.completeHydrate() }
+                object : DesktopTimelineLoop by loop {
+                    override suspend fun send(request: DesktopTimelineSendRequest): String =
+                        kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                            entered.complete(Unit)
+                            release.await()
+                            check(accepted) { "append refused" }
+                            rows.add(request)
+                            request.onAppended()
+                            "sent"
+                        }
+                }
+            },
+        )
+        controller.start()
+        runCurrent()
+        controller.selectConversation("conv-1")
+        runCurrent()
+        val image = ca.oculair.baken.data.model.MessageContentPart.Image(base64 = "AAAA", mediaType = "image/png")
+        val selection = "<system-reminder>chosen</system-reminder>"
+        controller.updateComposerText("mine")
+        controller.attachImage(image)
+        controller.send(selection)
+        runCurrent()
+        assertTrue(entered.isCompleted)
+        controller.retryConnection()
+        runCurrent()
+        controller.selectConversation("conv-1")
+        runCurrent()
+        val undecided = controller.state.value
+        release.complete(Unit)
+        runCurrent()
+        val result = controller.state.value
+        assertTrue(result.inFlight.isEmpty())
+        assertTrue(result.parked.isEmpty())
+        assertEquals(if (accepted) 1 else 0, rows.size)
+        assertEquals(if (accepted) "" else "mine", result.composerText)
+        assertEquals(if (accepted) "" else selection, result.appContext)
+        assertEquals(listOf(image), result.pendingImageAttachments + rows.flatMap { it.attachments })
+        if (accepted) assertEquals("$selection\nmine", rows.single().content.value)
+        assertEquals(1, undecided.inFlight.size)
+        assertTrue(!undecided.composer.hasPayload && undecided.parked.isEmpty())
+        controller.close()
+    }
+
+    @Test
     fun retryBeforeDispatchRestoresUnsentText() = runTest {
         val jobs = mutableMapOf<String, Job>()
         val controller = sending(jobs)

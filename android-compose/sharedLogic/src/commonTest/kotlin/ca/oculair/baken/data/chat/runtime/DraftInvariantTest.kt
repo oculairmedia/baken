@@ -122,7 +122,9 @@ class DraftInvariantTest {
         assertEquals(state, id.settle(fresh, "refused"))
     }
 
-    private enum class Event { Append, Enqueue, Finish, Refuse, Cancel, Close, CancelAfterAppend, RetireCaptured, AcceptedAppendFailure }
+    private enum class Event {
+        Append, Enqueue, Finish, Refuse, Cancel, Close, Retry, CancelAfterAppend, RetireCaptured, AcceptedAppendFailure,
+    }
 
     @Test
     fun allBoundedSendHistories() {
@@ -142,6 +144,7 @@ class DraftInvariantTest {
             if (event in listOf(Event.Enqueue, Event.RetireCaptured, Event.AcceptedAppendFailure) && route != "canonical") continue
             val next = when (event) {
                 Event.Append, Event.Enqueue -> id.handOver(current)
+                Event.Retry -> ChatSessionReducer.retryConnection(current, state)
                 Event.RetireCaptured -> current
                 Event.CancelAfterAppend, Event.AcceptedAppendFailure -> id.settle(id.handOver(current))
                 Event.Close -> current.forgetDrafts()
@@ -154,6 +157,7 @@ class DraftInvariantTest {
     private fun expected(owner: String, event: Event): String = when {
         event == Event.Close -> "closed"
         event == Event.RetireCaptured -> owner
+        event == Event.Retry && owner == "reserved" -> owner
         owner == "reserved" && event in listOf(Event.CancelAfterAppend, Event.AcceptedAppendFailure) -> "row"
         owner == "reserved" -> if (event == Event.Append || event == Event.Enqueue) "visible" else "field"
         owner == "visible" && event !in listOf(Event.Append, Event.Enqueue) -> "row"

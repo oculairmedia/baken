@@ -186,12 +186,13 @@ object ChatSessionReducer {
         current: ChatSessionState,
         initial: ChatSessionState,
     ): ChatSessionState {
-        val settled = current.inFlight.keys.fold(current) { state, id -> id.settle(state) }
-        val drafts = settled.switchDraft(initial.selectedConversationId, initial.draftKey.agent)
+        // Cancellation can race a committed append. Only the owning job can settle an undecided send.
+        val drafts = current.switchDraft(initial.selectedConversationId, initial.draftKey.agent)
         return initial.copy(
             selectionGeneration = current.selectionGeneration + 1,
             composer = drafts.composer,
             parked = drafts.parked,
+            inFlight = drafts.inFlight.filterValues { it == SendPhase.Reserved },
         )
     }
 

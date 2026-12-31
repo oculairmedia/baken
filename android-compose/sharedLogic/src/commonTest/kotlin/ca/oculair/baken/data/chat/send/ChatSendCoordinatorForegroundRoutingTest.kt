@@ -56,7 +56,7 @@ internal class ChatSendCoordinatorForegroundRoutingTest : ChatSendCoordinatorCon
         assertFalse(dropped)
     }
 
-    @Test fun replacingCoordinatorRetiresQueuedInputOnce() = runTest {
+    @Test fun replacingCoordinatorCallsDropOnceForQueuedInput() = runTest {
         val old = FakeChannelTransport(mutableListOf(true, false), activeChatTurn = true)
         val sender = coordinator(RecordingTimelineWriter(), RecordingUiSink(), old, backgroundScope) { CONV_A }
         sender.send("first").join()
@@ -96,22 +96,22 @@ internal class ChatSendCoordinatorForegroundRoutingTest : ChatSendCoordinatorCon
         }
     }
 
-    @Test fun noBackendKeepsDraft() = runTest {
+    @Test fun noBackendDoesNotAdmitInput() = runTest {
         configAvailable = false
         assertNotAdmitted()
     }
 
-    @Test fun failedCreationKeepsDraft() = runTest {
+    @Test fun failedCreationDoesNotAdmitInput() = runTest {
         failCreate = true
         assertNotAdmitted(target = null)
     }
 
-    @Test fun failedPreparationKeepsDraft() = runTest {
+    @Test fun failedPreparationDoesNotAdmitInput() = runTest {
         prepareConversation = { error("not ready") }
         assertNotAdmitted()
     }
 
-    @Test fun disconnectedTransportKeepsDraft() = runTest { assertNotAdmitted(offline = true) }
+    @Test fun disconnectedTransportDoesNotAdmitInput() = runTest { assertNotAdmitted(offline = true) }
 
     private suspend fun kotlinx.coroutines.test.TestScope.assertNotAdmitted(target: String? = CONV_A, offline: Boolean = false) {
         val transport = FakeChannelTransport(mutableListOf(true))
