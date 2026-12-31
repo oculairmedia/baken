@@ -8,6 +8,8 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import ca.oculair.baken.data.clientstore.compactionDismissals
+import ca.oculair.baken.desktop.chat.observeStop
 import androidx.compose.runtime.rememberUpdatedState
 import ca.oculair.baken.data.chat.runtime.ConversationListGroups
 import ca.oculair.baken.data.model.ConversationId
@@ -57,7 +59,6 @@ import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.shell.pages.plugins.ProvidePluginToolPresenters
 import ca.oculair.baken.ui.context.FocusedAgentContextCard
 import dev.nucleusframework.core.runtime.Platform
-
 @Composable
 private fun ShellPluginViews(pluginViews: PluginViewsModel?, content: @Composable () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -66,7 +67,6 @@ private fun ShellPluginViews(pluginViews: PluginViewsModel?, content: @Composabl
         ProvidePluginViews(pluginViews, host, canvasId = "", platform = ViewPlatform.DESKTOP, content = content)
     }
 }
-
 @Composable
 internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: DesktopShellFrame, header: DesktopShellHeader) {
     val layout = context.core.layout
@@ -88,37 +88,43 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
         LocalShellPairing provides desktopPairingBindings(context, frame),
         ca.oculair.baken.ui.shell.workspace.LocalSharedNotebooks provides context.core.bootstrap.dataBindings.sharedNotebooks,
     ) {
-        PlainContextMenus(enabled = Platform.Current == Platform.Windows && !nativeContextMenusActive()) {
-            ShellPluginViews(context.core.bootstrap.dataBindings.pluginViews) {
-            LettaShellWorkspace(
-                state = LettaShellWorkspaceState(
-                    header = header.state,
-                    navigation = desktopWorkspaceNavigation(context, frame),
-                    layout = layout.controller.workspaceLayout(layout.reducedMotion, forceCompact = phone != null),
-                ),
-                mailboxRpc = context.core.bootstrap.dataBindings.modelControlRpc,
-                host = ca.oculair.baken.ui.shell.workspace.rememberShellWorkspaceHost(
-                    frame,
-                    listOf(
-                        context.core, frame.chatState.sessionGraphId, drawer, deleteBehavior, dialogs,
-                        context.core.chatController.conversationMarks.markerChoices,
+        val stop = context.core.chatController.observeStop(frame.chatState.selectedConversation).collectAsState().value
+        val focus = frame.contextFocus()
+        val busy = ca.oculair.baken.ui.context.replyActive(focus.turnRunning, stop, false)
+        ca.oculair.baken.ui.context.ProvideChatCompaction(
+            rememberDesktopContextCard(context).deps, focus.copy(turnRunning = busy),
+            remember(context.core.iroh.transport) { compactionDismissals(context.core.iroh.transport) }) {
+            PlainContextMenus(enabled = Platform.Current == Platform.Windows && !nativeContextMenusActive()) {
+                ShellPluginViews(context.core.bootstrap.dataBindings.pluginViews) {
+                LettaShellWorkspace(
+                    state = LettaShellWorkspaceState(
+                        header = header.state,
+                        navigation = desktopWorkspaceNavigation(context, frame),
+                        layout = layout.controller.workspaceLayout(layout.reducedMotion, forceCompact = phone != null),
                     ),
-                ) { currentFrame ->
-                    val chatOptions = context.desktopChatOptionsActions(dialogs) { fontScaleSetter.value(it) }
-                    LettaShellWorkspaceHost(
-                        desktopWorkspaceActions(context, currentFrame, deleteBehaviorState, chatOptions),
-                        desktopWorkspaceSlots(context, currentFrame),
-                        ShellWindowChrome.Hoisted { hoistedHeader.value(it) },
-                        drawer, ShellWorkspaceEvents(onWindowWidthChanged, shortcuts),
-                        conversationLanes = context.core.sessionGraph.value.conversationLanes,
-                        objectPins = context.panels.libraries.home.objectPins,
-                    )
-                },
-            )
+                    mailboxRpc = context.core.bootstrap.dataBindings.modelControlRpc,
+                    host = ca.oculair.baken.ui.shell.workspace.rememberShellWorkspaceHost(
+                        frame,
+                        listOf(
+                            context.core, frame.chatState.sessionGraphId, drawer, deleteBehavior, dialogs,
+                            context.core.chatController.conversationMarks.markerChoices,
+                        ),
+                    ) { currentFrame ->
+                        val chatOptions = context.desktopChatOptionsActions(dialogs) { fontScaleSetter.value(it) }
+                        LettaShellWorkspaceHost(
+                            desktopWorkspaceActions(context, currentFrame, deleteBehaviorState, chatOptions),
+                            desktopWorkspaceSlots(context, currentFrame),
+                            ShellWindowChrome.Hoisted { hoistedHeader.value(it) },
+                            drawer, ShellWorkspaceEvents(onWindowWidthChanged, shortcuts),
+                            conversationLanes = context.core.sessionGraph.value.conversationLanes,
+                            objectPins = context.panels.libraries.home.objectPins,
+                        )
+                    },
+                )
+            }
         } }
     }
 }
-
 @Composable
 private fun rememberDesktopShortcuts(context: DesktopShellContext, frame: DesktopShellFrame): ShellShortcutBinding {
     val layout = context.core.layout.controller
@@ -151,7 +157,6 @@ private fun rememberDesktopShortcuts(context: DesktopShellContext, frame: Deskto
     val latest = rememberUpdatedState(actions)
     return remember { ShellShortcutBinding(ShortcutPlatform.Desktop, WorkspaceShortcuts) { id -> handleShortcut(id, latest.value) } }
 }
-
 private fun desktopWorkspaceSlots(context: DesktopShellContext, frame: State<DesktopShellFrame>) = LettaShellWorkspaceSlots(
     main = { modifier -> Row(modifier) { DesktopShellMainPane(context, frame.value) } },
     agentCard = {
@@ -166,7 +171,6 @@ private fun desktopWorkspaceSlots(context: DesktopShellContext, frame: State<Des
         DesktopShellOverlays(context, frame.value)
     },
 )
-
 @Composable
 private fun desktopWorkspaceNavigation(context: DesktopShellContext, frame: DesktopShellFrame): ShellWorkspaceNavigation {
     val navigator = context.navigator
@@ -217,7 +221,6 @@ private fun rememberDesktopSidebarInputs(context: DesktopShellContext, frame: De
         ),
     )
 }
-
 private fun desktopWorkspaceActions(
     context: DesktopShellContext,
     frame: androidx.compose.runtime.State<DesktopShellFrame>,
@@ -241,7 +244,6 @@ private fun desktopWorkspaceActions(
         onForward = { context.router.forward() },
     )
 }
-
 @Composable
 private fun DesktopShellBackgroundTasks(context: DesktopShellContext, frame: DesktopShellFrame) {
     if (!context.navigator.showBackgroundTasks || context.panels.subagents.repository == null) return
@@ -253,7 +255,6 @@ private fun DesktopShellBackgroundTasks(context: DesktopShellContext, frame: Des
             subagentParentScope(frame.chatState.selectedConversation?.agentId, frame.chatState.selectedConversationId)),
     )
 }
-
 @Composable
 private fun DesktopShellOverlays(context: DesktopShellContext, frame: DesktopShellFrame) {
     val core = context.core

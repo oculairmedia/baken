@@ -1,10 +1,18 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
 import androidx.compose.runtime.Composable
+import ca.oculair.baken.ui.context.compactAction
+import ca.oculair.baken.ui.context.compactMessage
 import androidx.compose.runtime.getValue
+import ca.oculair.baken.data.context.ContextWindowUsage
+import ca.oculair.baken.ui.context.LocalCompaction
+import ca.oculair.baken.sharedui.resources.composer_compact_wait
+import ca.oculair.baken.sharedui.resources.composer_compact_running
+
 import androidx.compose.runtime.remember
 import ca.oculair.baken.data.context.formatContextPercent
 import ca.oculair.baken.sharedui.resources.Res
+import ca.oculair.baken.sharedui.resources.composer_compact_dismiss
 import ca.oculair.baken.sharedui.resources.composer_context_nearly_full
 import ca.oculair.baken.sharedui.resources.composer_dismiss_error
 import ca.oculair.baken.ui.components.attached.LettaAttachedStatus
@@ -38,17 +46,31 @@ internal fun composerStatuses(model: ComposerModel, withContextWarning: Boolean)
         )
     }
     val usage = model.composer.contextUsage?.usage?.takeIf { withContextWarning && it.maxTokens > 0 }
-    val warning = usage?.takeIf { it.usedFraction >= COMPOSER_CONTEXT_WARNING_FRACTION }?.let {
-        LettaAttachedStatus(
-            notice = LettaNotice(
-                message = stringResource(Res.string.composer_context_nearly_full, formatContextPercent(it.usedFraction)),
-                tone = LettaPanelTone.Warning,
-                contentTag = ComposerTestTags.CONTEXT_WARNING,
-            ),
-            edge = LettaStatusEdge.Bottom,
-        )
-    }
+    val warning = if (withContextWarning) contextWarning(usage, model.uiState.agentId) else null
     return listOfNotNull(error, warning)
+}
+
+@Composable
+internal fun contextWarning(usage: ContextWindowUsage?, agent: String?): LettaAttachedStatus? {
+    val state = LocalCompaction.current?.takeIf { it.request != null && it.request.agentId.value == agent }
+    val fraction = usage?.usedFraction ?: 0f
+    if (state?.hidden(fraction) == true) return null
+    val message = when {
+        state?.waiting == true -> stringResource(Res.string.composer_compact_wait)
+        state?.running == true -> stringResource(Res.string.composer_compact_running)
+        state?.outcome != null -> compactMessage(requireNotNull(state.outcome), usage?.maxTokens)
+        usage != null && usage.usedFraction >= COMPOSER_CONTEXT_WARNING_FRACTION ->
+            stringResource(Res.string.composer_context_nearly_full, formatContextPercent(usage.usedFraction))
+        else -> return null
+    }
+    return LettaAttachedStatus(
+        notice = LettaNotice(message, tone = LettaPanelTone.Warning, contentTag = ComposerTestTags.CONTEXT_WARNING),
+        edge = LettaStatusEdge.Bottom,
+        action = state?.let { compactAction(it) },
+        dismiss = state?.takeUnless { it.running }?.let {
+            LettaNoticeAction(stringResource(Res.string.composer_compact_dismiss), { it.dismiss(fraction) }, icon = LettaIcons.Close)
+        },
+    )
 }
 
 @Composable

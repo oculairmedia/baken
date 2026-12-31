@@ -104,20 +104,23 @@ class AgentContextCardBinding(
  */
 @Composable
 internal fun AgentContextCardHost(binding: AgentContextCardBinding, focus: AgentContextFocus, modifier: Modifier = Modifier) {
-    val deps = binding.deps
+    val shared = LocalCompaction.current?.takeIf { it.request?.agentId?.value == focus.agentId }
+    val deps = shared?.deps ?: binding.deps
     var open by remember { mutableStateOf(false) }
     var lastOutcome by remember(focus.agentId, focus.conversationId) { mutableStateOf<CompactionOutcome?>(null) }
     val requests = CardRequests.of(focus, rememberReading(deps.readings, focus))
     val windows = rememberWindows(binding, focus, requests)
     // The session's one breakdown cache, the same the composer meter reads.
     val overview = deps.breakdown?.breakdowns?.collectAsState()?.value?.get(requests.breakdown.key)?.overview
-    val model = rememberCardModel(deps, focus, requests, CardSnapshot(windows, overview, lastOutcome))
+    val model = rememberCardModel(deps, focus, requests, CardSnapshot(windows, overview, shared?.outcome ?: lastOutcome))
     LaunchedEffect(open, requests.breakdown, focus.turnRunning) {
         if (open && !focus.turnRunning) deps.breakdown?.load(requests.breakdown)
     }
     val scope = rememberCoroutineScope()
     val onCompact: () -> Unit = {
-        scope.launch { deps.compaction?.let { lastOutcome = compactAndReload(it, deps.breakdown, requests) } }
+        if (shared != null) shared.tap() else scope.launch {
+            deps.compaction?.let { lastOutcome = compactAndReload(it, deps.breakdown, requests) }
+        }
     }
     Box(modifier) {
         AgentContextCard(model = model, onClick = { open = true })
@@ -204,7 +207,7 @@ private fun rememberCardModel(
             conversationIsDefault = focus.modelScope == ModelChangeScope.Agent,
             compactSupported = if (deps.compaction == null) false else supported,
             compacting = requests.compaction.key in compacting,
-            turnRunning = focus.turnRunning,
+            turnRunning = focus.turnRunning && LocalCompaction.current == null,
             lastOutcome = snapshot.lastOutcome,
         ),
     )
