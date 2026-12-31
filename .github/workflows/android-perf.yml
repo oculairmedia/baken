@@ -191,7 +191,12 @@ jobs:
       - name: Build the app and the benchmarks
         id: build
         timeout-minutes: 45
-        run: ./gradlew :app:assemblePlayBenchmark :macrobenchmark:assembleBenchmark
+        # Shrinking the app takes most of this step. 8 GB as in android.yml; without a
+        # daemon, so that nothing of it is left in memory while the next step measures.
+        run: >-
+          ./gradlew --no-daemon
+          "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1536m -XX:+UseZGC -Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED"
+          :app:assemblePlayBenchmark :macrobenchmark:assembleBenchmark
 
       # The 2026-11-25 hang lived in this exact step (run 45664445540 never
       # finished it). Booting takes 1 to 2 min and both benchmarks 13 to 15; 25
