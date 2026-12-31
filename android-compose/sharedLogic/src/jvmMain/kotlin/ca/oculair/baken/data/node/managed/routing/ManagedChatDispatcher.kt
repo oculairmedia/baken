@@ -163,7 +163,7 @@ private fun AppServerCommand.Input.holderRequest(target: HolderRoute.Remote): Ho
 }
 
 private fun appReason(reason: String) = when (reason.substringBefore(':')) {
-    "full", "request store unavailable" -> "holder storage; not sent"
+    "full", "request store unavailable", "holder storage; not sent" -> "holder storage; not sent"
     "server storage; not sent" -> reason
     "busy" -> "busy"
     "holder not connected" -> "device offline; not sent"
