@@ -137,11 +137,16 @@ class BackendCallRelayJevGateTest {
         assertEquals("Jazz festival downtown.", backend.sent.single().text)
     }
 
-    @Test fun hostCancellationClosesImmediately() = runTest { cancelHost(emptyList()) }
+    @Test fun hostCancellationClosesImmediately() = runTest {
+        assertEquals(listOf("host_1"), cancelHost(emptyList()))
+    }
 
-    @Test fun joinedCancellationClosesBothModelIds() = runTest { cancelHost(listOf("delegate_1", "delegate_2")) }
+    @Test fun joinedCancellationClosesBothModelIds() = runTest {
+        val joined = listOf("delegate_1", "delegate_2")
+        assertEquals(joined, cancelHost(joined))
+    }
 
-    private suspend fun TestScope.cancelHost(joined: List<String>) {
+    private suspend fun TestScope.cancelHost(joined: List<String>): List<String?> {
         val relay = relay(FakeJev(mapOf(TORONTO to (1.0 to 0.0), "cancel" to (0.0 to 1.0))))
         relay.fromBackend(final("first", TORONTO))
         advanceTimeBy(LiveDelegationGate.MODEL_GRACE_MS + 1)
@@ -149,10 +154,10 @@ class BackendCallRelayJevGateTest {
         relay.fromBackend(final("two", "cancel"))
         runCurrent()
         val closes = backend.sent.drop(1)
-        assertEquals(joined.ifEmpty { listOf("host_1") }, closes.map { it.callId })
         assertTrue(closes.all { it.type == BackendEventType.TOOL_RESULT && it.text == "I've passed on your request to stop." })
         settle()
         assertEquals(closes, backend.sent.drop(1))
+        return closes.map { it.callId }
     }
 
     @Test

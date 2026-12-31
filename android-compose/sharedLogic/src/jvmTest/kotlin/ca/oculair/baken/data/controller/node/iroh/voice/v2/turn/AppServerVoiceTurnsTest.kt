@@ -147,11 +147,19 @@ class AppServerVoiceTurnsTest {
     }
 
     // Reduced socket fixtures from letta-code 0.34.98: external tool continuation vs plain completion.
-    @Test fun correctionOnToolContinuation() = runTest { replayCorrection(tool = true) }
-    @Test fun correctionStartsItsOwnTurn() = runTest { replayCorrection(tool = false) }
-    @Test fun newestQueuedCorrectionOwnsTheReply() = runTest { replayCorrection(tool = false, twice = true) }
+    @Test fun correctionOnToolContinuation() = runTest {
+        assertEquals(listOf("corrected", "finished(failed=false)"), replayCorrection(tool = true))
+    }
 
-    private suspend fun kotlinx.coroutines.test.TestScope.replayCorrection(tool: Boolean, twice: Boolean = false) {
+    @Test fun correctionStartsItsOwnTurn() = runTest {
+        assertEquals(listOf("corrected", "finished(failed=false)"), replayCorrection(tool = false))
+    }
+
+    @Test fun newestQueuedCorrectionOwnsTheReply() = runTest {
+        assertEquals(listOf("corrected", "finished(failed=false)"), replayCorrection(tool = false, twice = true))
+    }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.replayCorrection(tool: Boolean, twice: Boolean = false): List<String> {
         val server = Server("queued") { emptyList() }
         val steering = VoiceSteering()
         val replies = mutableListOf<VoiceReply>()
@@ -175,13 +183,13 @@ class AppServerVoiceTurnsTest {
         server.emit(said(second, "corrected"))
         server.emit(finished(second))
         collecting.join()
-        assertEquals(listOf("corrected", "finished(failed=false)"), replies.described().filter(String::isNotEmpty))
+        return replies.described().filter(String::isNotEmpty)
     }
 
-    @Test fun finishBeforeCorrectionAck() = runTest { finishRace(early = true) }
-    @Test fun correctionAckBeforeFinish() = runTest { finishRace(early = false) }
+    @Test fun finishBeforeCorrectionAck() = runTest { assertEquals("new", finishRace(early = true)) }
+    @Test fun correctionAckBeforeFinish() = runTest { assertEquals("new", finishRace(early = false)) }
 
-    private suspend fun kotlinx.coroutines.test.TestScope.finishRace(early: Boolean) {
+    private suspend fun kotlinx.coroutines.test.TestScope.finishRace(early: Boolean): String {
         val server = Server("started") { emptyList() }
         val steering = VoiceSteering()
         val replies = mutableListOf<VoiceReply>()
@@ -196,7 +204,7 @@ class AppServerVoiceTurnsTest {
         server.emit(said("next", "new"))
         server.emit(finished("next"))
         collecting.join()
-        assertEquals("new", replies.filterIsInstance<VoiceReply.Text>().last().text)
+        return replies.filterIsInstance<VoiceReply.Text>().last().text
     }
 
     @Test fun hangupWithdrawsTwoUpdates() = runTest {
