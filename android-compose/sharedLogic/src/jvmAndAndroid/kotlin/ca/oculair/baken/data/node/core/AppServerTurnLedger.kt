@@ -4,6 +4,7 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.node.placement.refusalFields
 import ca.oculair.baken.data.runtime.AppServerTurnEngine
+import ca.oculair.baken.data.transport.appserver.observation.MoveActivity
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -49,6 +50,8 @@ internal class EngineTurnLedger(private val engine: AppServerTurnEngine) : AppSe
  * runs turns installs its ledger while it is open, so a turn shows here whichever client runs it.
  */
 class TurnLedgerRegistry : AppServerTurnLedger {
+    @Volatile internal var moveProbe: ((AgentId) -> MoveActivity)? = null
+
     @Volatile
     internal var placement: CorePlacementGate? = null
 

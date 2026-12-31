@@ -42,8 +42,19 @@ internal class JoinedActivity(
     private var generation = 0L
     private var closed = false
 
-    fun start(deadline: Long) {
+    private var target: String? = null
+
+    fun startForMove(agent: String) {
+        target = agent
+        schedule()
+    }
+
+    private fun schedule() {
         executor.scheduleWithFixedDelay(::tick, 0, 50, TimeUnit.MILLISECONDS)
+    }
+
+    fun start(deadline: Long) {
+        schedule()
         opened.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)
     }
 
@@ -84,7 +95,7 @@ internal class JoinedActivity(
             logger.warning("Skipped ${snapshot.unreadable} unreadable joined backend records")
             loggedUnreadable = true
         }
-        snapshot.scopes.forEach { scopes.getOrPut(it) { ScopeSync() } }
+        snapshot.scopes.filter { target == null || it.agentId == target }.forEach { scopes.getOrPut(it) { ScopeSync() } }
         scopes.forEach { (scope, state) ->
             state.updatePresence(scope in snapshot.scopes, turns.hasRunningTurn(scope), turns.busy(scope))
         }
@@ -139,6 +150,7 @@ internal class JoinedActivity(
         if (connection !== source) return@synchronized
         val frame = received.frame
         val scope = frame.runtime?.copy(actingUserId = null) ?: return@synchronized
+        if (target != null && scope.agentId != target) return@synchronized
         val state = scopes.getOrPut(scope) { ScopeSync(discoveredOnStream = true) }
         if (state.present) turns.observe(received.copy(connectionGeneration = generation))
         when (frame) {
