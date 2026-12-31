@@ -105,6 +105,12 @@ class AppServerTimelineTransport(
     ): List<LettaMessage> = list(conversationId, AppServerMessagePage(limit = limit, after = after, order = order))
 
     /** The App Server lists by conversation; an agent-wide read is the conversation's when one is named. */
+    /**
+     * ConversationAdminHandlers.kt:568 forwards the raw message ID and order. App Server
+     * 0.34.98 letta.js:550964 passes both to the backend; letta.js:244166 excludes the
+     * cursor and newer messages before reversing for desc (newest first). Page again with
+     * the last returned ID, not its timestamp or a locally projected timeline identity.
+     */
     override suspend fun listConversationMessagesBefore(
         conversationId: ConversationId,
         limit: Int,
