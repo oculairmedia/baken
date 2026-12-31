@@ -1,6 +1,8 @@
 package ca.oculair.baken.di
 
 import ca.oculair.baken.data.local.LettaDatabase
+import ca.oculair.baken.runtime.local.EmbeddedLettaCodeModelSelection
+import ca.oculair.baken.data.pairing.journey.provision.FirstModelLaunch
 import ca.oculair.baken.data.local.RoomRuntimeEventOutbox
 import ca.oculair.baken.runtime.local.AndroidNetworkBridge
 import ca.oculair.baken.runtime.local.BuildConfigEmbeddedLettaCodeRuntimeStatusProvider
@@ -64,6 +66,11 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object RuntimeModule {
+    @Provides
+    fun firstModelLaunch(source: AndroidLocalAppServerLaunchSource) = FirstModelLaunch { config ->
+        source.prepareModel(config) to config?.let { EmbeddedLettaCodeModelSelection.from(it)?.lettaCodeModelHandle }
+    }
+
     @Provides
     @Singleton
     fun provideRuntimeEventOutbox(database: LettaDatabase): RuntimeEventOutbox =

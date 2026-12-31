@@ -35,6 +35,7 @@ import ca.oculair.baken.data.chat.projection.isMonitorWatcher
 import ca.oculair.baken.data.chat.projection.monitorEvent
 import ca.oculair.baken.data.chat.projection.requiresUserInput
 import ca.oculair.baken.data.model.UiMessage
+import ca.oculair.baken.data.runtime.RunErrorClassifier
 import ca.oculair.baken.data.voice.tone.ToneCues
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.rows_message_actions
@@ -156,7 +157,7 @@ private fun AssistantPrimaryContent(
         notification != null -> SubagentNotificationCard(notification, callbacks.openSubagent)
         message.content.isBlank() -> Unit
         message.isError -> ErrorBubble(
-            text = message.content,
+            text = RunErrorClassifier.displayMessage(message.content),
             // Only the first of a speaker's group carries the role label, as on the legacy bubble.
             labelled = position == GroupPosition.First || position == GroupPosition.None,
             // The newest settled error carries its time inside the bubble, as the legacy bubble does.
@@ -239,7 +240,10 @@ private fun ErrorBubble(text: String, labelled: Boolean = true, deliveryTimestam
         contentColor = MaterialTheme.colorScheme.onErrorContainer,
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = ChatRowSpacing.bubblePaddingHorizontal, vertical = ChatRowSpacing.bubblePaddingVertical),
+            modifier = Modifier.padding(
+                horizontal = ChatRowSpacing.bubblePaddingHorizontal,
+                vertical = ChatRowSpacing.bubblePaddingVertical,
+            ),
             verticalArrangement = Arrangement.spacedBy(ChatRowSpacing.messagePart),
         ) {
             if (labelled) Text(text = stringResource(Res.string.rows_role_error), style = ChatRowType.roleLabel)

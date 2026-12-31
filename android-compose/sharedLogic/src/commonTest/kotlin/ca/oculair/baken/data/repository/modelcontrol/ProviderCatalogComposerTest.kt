@@ -78,4 +78,51 @@ class ProviderCatalogComposerTest {
         assertEquals("anthropic", anthropic.displayName)
         assertTrue(anthropic.isConnected, "serving models counts as connected when no row says otherwise")
     }
+
+    /** The rows as the pinned letta-code 0.34.98 lists them: both subscription logins next to the Anthropic key row. */
+    private fun accounts(anthropicKey: Boolean = false) = ModelControlWire.providers(
+        kotlinx.serialization.json.Json.parseToJsonElement(
+            """
+            [
+              {"id":"anthropic-oauth","display_name":"Anthropic (Claude Pro/Max)","provider_type":"anthropic","provider_name":"anthropic",
+               "is_oauth":true,"oauth_provider_id":"anthropic",
+               "connected_providers":[{"is_connected":true,"provider_name":"anthropic","provider_type":"anthropic","auth_type":"oauth"}]},
+              {"id":"openai-codex-oauth","display_name":"OpenAI (ChatGPT Plus/Pro)","provider_type":"chatgpt_oauth","provider_name":"chatgpt-plus-pro",
+               "is_oauth":true,"oauth_provider_id":"openai-codex",
+               "connected_providers":[{"is_connected":true,"provider_name":"chatgpt-plus-pro","provider_type":"chatgpt_oauth","auth_type":"oauth"}]},
+              {"id":"anthropic","display_name":"Anthropic","provider_type":"anthropic","provider_name":"anthropic","connected_providers":
+               ${if (anthropicKey) """[{"is_connected":true,"provider_name":"lc-anthropic","provider_type":"anthropic","auth_type":"api"}]""" else "[]"}}
+            ]
+            """,
+        ),
+    )
+
+    private val accountModels = ModelControlWire.catalog(
+        kotlinx.serialization.json.Json.parseToJsonElement(
+            """
+            [
+              {"id":"gpt-6.2-sol","handle":"openai-codex/gpt-6.2-sol","label":"GPT-6.2 Sol","selection_handle":"openai-codex/gpt-6.2-sol","exposed":true},
+              {"id":"claude-opus-5-5","handle":"anthropic/claude-opus-5-5","label":"Claude Opus 5.5","selection_handle":"anthropic/claude-opus-5-5","exposed":true}
+            ]
+            """,
+        ),
+    )
+
+    @Test
+    fun aSubscriptionLoginFindsItsModels() {
+        val rows = accounts()
+        fun served(id: String) = ProviderCatalogComposer.modelsOf(rows.first { it.id == id }, accountModels).map { it.handle.value }
+        assertEquals(listOf("openai-codex/gpt-6.2-sol"), served("openai-codex-oauth"))
+        assertEquals(listOf("anthropic/claude-opus-5-5"), served("anthropic-oauth"))
+        val composed = ProviderCatalogComposer.compose(rows, accountModels).associate { it.provider?.id to it.models.size }
+        assertEquals(mapOf<String?, Int>("anthropic-oauth" to 1, "openai-codex-oauth" to 1, "anthropic" to 0), composed)
+    }
+
+    @Test
+    fun aKeyAndAnAccountOfOneProviderBothOfferItsModels() {
+        val rows = accounts(anthropicKey = true)
+        for (id in listOf("anthropic", "anthropic-oauth")) {
+            assertEquals(1, ProviderCatalogComposer.modelsOf(rows.first { it.id == id }, accountModels).size, id)
+        }
+    }
 }

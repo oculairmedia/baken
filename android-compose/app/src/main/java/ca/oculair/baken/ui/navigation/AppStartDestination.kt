@@ -1,6 +1,7 @@
 package ca.oculair.baken.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import ca.oculair.baken.AgentListLaunchTarget
@@ -24,10 +25,7 @@ internal fun resolveStartDestination(
     initialTarget: AppLaunchTarget?,
     restoredChatSelection: LastChatSelection?,
     fallbackAgentId: String?,
-): ShellDestination = when {
-    !hasConfig -> ShellDestination.Settings()
-    else -> ShellDestination.Home
-}
+): ShellDestination = if (hasConfig) ShellDestination.Home else ShellDestination.Settings()
 
 /** Feed one source-bound entry and a complete saved envelope through the shared arbitration. */
 internal fun initializeAndroidFocus(workspace: ShellWorkspaceState, inputs: CurrentFocusInputs): Boolean {
@@ -71,4 +69,9 @@ internal fun AndroidShellLaunchEffect(shell: WorkspaceShell, launch: AndroidShel
         }
         launch.onConsumed()
     }
+}
+
+/** A setup conversation precedes a pending share. Only consume the displayed launch. */
+internal fun <T> consumeLaunch(setup: MutableState<T?>, pending: MutableState<AppLaunchTarget?>) {
+    if (setup.value != null) setup.value = null else pending.value = null
 }

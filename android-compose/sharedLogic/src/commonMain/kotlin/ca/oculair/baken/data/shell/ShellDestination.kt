@@ -80,8 +80,15 @@ sealed interface ShellDestination {
     }
 
     /** Provider accounts, API keys and the models the picker shows. */
-    data object Providers : ShellDestination {
+    sealed interface Providers : ShellDestination {
         override val kind get() = ShellPageKind.Providers
+
+        /** The default Accounts page, also the original unqualified providers route. */
+        companion object : Providers
+        /** Open the saved API key list from a failed chat. */
+        data object ApiKeys : Providers
+        /** Open the voice setup page from the composer. */
+        data object Voice : Providers
     }
 
     /** Launch status and backend configuration (desktop diagnostics). */

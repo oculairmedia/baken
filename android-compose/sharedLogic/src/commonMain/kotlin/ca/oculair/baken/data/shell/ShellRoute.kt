@@ -9,7 +9,8 @@ import ca.oculair.baken.data.pairing.PairLink
  *
  * ```
  * home | chat?agent=a&conversation=c | canvas?id=b | memory?agent=a | schedules?agent=a | channels
- * skills?agent=a&section=tools | settings?section=pairing | settings?section=appearance | agent-editor?agent=a | agent-editor (a new agent) | providers | overview
+ * skills?agent=a&section=tools | settings?section=pairing | settings?section=appearance | agent-editor?agent=a
+ * agent-editor (a new agent) | providers | providers?section=keys | providers?section=voice | overview
  * runs | templates | projects | plugins
  * ```
  *
@@ -42,7 +43,14 @@ object ShellRoute {
             if (q[SECTION] == null) ShellDestination.Settings() else section<ShellSettingsSection>(q)?.let(ShellDestination::Settings)
         },
         ShellPageKind.AgentEditor to { q -> ShellDestination.AgentEditor(q[AGENT]) },
-        ShellPageKind.Providers to { _ -> ShellDestination.Providers },
+        ShellPageKind.Providers to { q ->
+            when (q[SECTION]) {
+                null -> ShellDestination.Providers
+                "keys" -> ShellDestination.Providers.ApiKeys
+                "voice" -> ShellDestination.Providers.Voice
+                else -> null
+            }
+        },
         ShellPageKind.Overview to { _ -> ShellDestination.Overview },
         ShellPageKind.Runs to { _ -> ShellDestination.Runs },
         ShellPageKind.Templates to { _ -> ShellDestination.Templates },
@@ -57,7 +65,11 @@ object ShellRoute {
             AGENT to destination.agentId,
             CONVERSATION to destination.conversationId,
             ID to (destination as? ShellDestination.Canvas)?.canvasId,
-            SECTION to section?.name?.lowercase(),
+            SECTION to when (destination) {
+                ShellDestination.Providers.ApiKeys -> "keys"
+                ShellDestination.Providers.Voice -> "voice"
+                else -> section?.name?.lowercase()
+            },
         )
     }
 

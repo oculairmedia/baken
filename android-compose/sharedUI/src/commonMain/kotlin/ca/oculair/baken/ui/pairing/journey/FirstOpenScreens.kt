@@ -139,7 +139,9 @@ internal fun PrimaryAction(action: Action) {
 /** The quieter second way, full width. */
 @Composable
 internal fun SecondaryAction(action: Action) {
-    FilledTonalButton(onClick = action.onClick, modifier = Modifier.fillMaxWidth().testTag(action.tag)) { Text(action.text) }
+    FilledTonalButton(onClick = action.onClick, enabled = action.enabled, modifier = Modifier.fillMaxWidth().testTag(action.tag)) {
+        Text(action.text)
+    }
 }
 
 /** A text action under the others. */

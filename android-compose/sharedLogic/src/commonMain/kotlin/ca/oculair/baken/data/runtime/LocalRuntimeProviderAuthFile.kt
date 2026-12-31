@@ -88,7 +88,8 @@ private object LocalRuntimeProviderAuth {
         providerName: String = LOCAL_RUNTIME_PROVIDER_NAME,
     ): String {
         val root = parseAuthRoot(existingJson)
-        val providers = (root["providers"] as? JsonObject) ?: JsonObject(emptyMap())
+        val providers = (root["providers"] ?: JsonObject(emptyMap())) as? JsonObject
+            ?: throw LocalRuntimeProviderAuthFileCorruptException("Invalid providers/auth.json provider list.")
         val existingProvider = providers[providerName] as? JsonObject
 
         val newProvider = buildProviderObject(
@@ -99,13 +100,13 @@ private object LocalRuntimeProviderAuth {
         )
 
         val newProviders = buildJsonObject {
-            providers.entries.forEach { (key, value) -> if (key != providerName) put(key, value) }
+            providers.entries.forEach { (key, value) -> put(key, value) }
             put(providerName, newProvider)
         }
 
         val newRoot = buildJsonObject {
             put("version", root["version"] ?: JsonPrimitive(1))
-            root.entries.forEach { (key, value) -> if (key != "providers" && key != "version") put(key, value) }
+            root.entries.forEach { (key, value) -> put(key, value) }
             put("providers", newProviders)
         }
 
@@ -128,7 +129,7 @@ private object LocalRuntimeProviderAuth {
             }
             put("id", JsonPrimitive(id))
             put("name", JsonPrimitive(providerName))
-            put("provider_type", JsonPrimitive(LOCAL_RUNTIME_PROVIDER_TYPE))
+            put("provider_type", JsonPrimitive(if (providerName == "lc-lmstudio") "lmstudio" else LOCAL_RUNTIME_PROVIDER_TYPE))
             put("provider_category", JsonPrimitive(LOCAL_RUNTIME_PROVIDER_CATEGORY))
             put(
                 "auth",
@@ -161,9 +162,9 @@ private object LocalRuntimeProviderAuth {
         if (trimmed.isNullOrEmpty()) return JsonObject(emptyMap())
         val element = try {
             json.parseToJsonElement(trimmed)
-        } catch (error: Exception) {
+        } catch (_: Exception) {
             throw LocalRuntimeProviderAuthFileCorruptException(
-                "providers/auth.json is not valid JSON: ${error.message}",
+                "providers/auth.json is not valid JSON. Check the provider store.",
             )
         }
         return element as? JsonObject

@@ -25,6 +25,7 @@ class AndroidSetUpModelsTest {
         estimatedPeakMemoryInBytes = 2048L,
         defaultConfig = EmbeddedModelDefaultConfig(maxTokens = 8192, accelerators = listOf("cpu")),
         taskTypes = listOf("chat"),
+        downloadUrl = "https://example.invalid/gemma.litertlm",
     )
 
     private inner class Repository : EmbeddedModelRepository {
@@ -40,6 +41,28 @@ class AndroidSetUpModelsTest {
         }
         override fun cancel(entry: EmbeddedModelCatalogEntry) = Unit
         override fun localPathFor(entry: EmbeddedModelCatalogEntry): String? = null
+    }
+
+    @Test
+    fun setupOnlyShowsPublicDownloadsOrFilesAlreadyOnThePhone() = runTest {
+        val repository = Repository()
+        val gated = entry.copy(requiresAuth = true)
+        val idle = EmbeddedModelDownloadState.Idle
+        repository.state.value = listOf(
+            EmbeddedModelCatalogItem(gated, idle),
+            EmbeddedModelCatalogItem(entry.copy(downloadUrl = null), idle),
+            EmbeddedModelCatalogItem(entry.copy(downloadUrl = " "), idle),
+            EmbeddedModelCatalogItem(entry.copy(modelFile = "sample.task"), idle),
+        )
+        val models = AndroidSetUpModels(repository, backgroundScope)
+        val watching = backgroundScope.launch { models.models.collect {} }
+        testScheduler.runCurrent()
+        assertTrue(models.models.value.isEmpty())
+
+        repository.state.value = listOf(EmbeddedModelCatalogItem(gated, EmbeddedModelDownloadState.Downloaded("/models/gemma.litertlm")))
+        testScheduler.runCurrent()
+        assertEquals(SetUpModel.State.Ready, models.models.value.single().state)
+        watching.cancel()
     }
 
     @Test

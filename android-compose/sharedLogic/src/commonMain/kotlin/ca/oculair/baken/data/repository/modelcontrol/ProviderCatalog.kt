@@ -64,11 +64,23 @@ object ProviderCatalogComposer {
     fun identity(model: CatalogModel): String =
         ModelCatalogNormalizer.underlyingModelId(model.handle.value).lowercase()
 
-    /** Every name a provider row answers to: id, type, name and connected aliases. */
+    /**
+     * The models a login of [provider] can use. Unlike [compose], a route shared by two rows (a key and an account of
+     * the same provider) is listed for both.
+     */
+    fun modelsOf(provider: ConnectableProvider, models: List<CatalogModel>): List<CatalogRow> {
+        val names = aliases(provider)
+        val byKey = models.groupBy(::routeKey)
+        return rows(byKey.filterKeys { it in names }.values.flatten(), byKey)
+    }
+
+    /** Every name a provider row answers to: id, type, name, account login and connected aliases. */
     fun aliases(provider: ConnectableProvider): Set<String> = buildSet {
         add(provider.id)
         add(provider.providerName)
         add(provider.providerType)
+        // A ChatGPT account is the row `openai-codex-oauth`, but its models route as `openai-codex/...`.
+        provider.oauthProviderId?.let(::add)
         provider.connections.forEach { c ->
             c.providerName?.let(::add)
             c.providerType?.let(::add)
@@ -76,15 +88,14 @@ object ProviderCatalogComposer {
     }.map { it.lowercase() }.filter { it.isNotBlank() }.toSet()
 
     /**
-     * The row for [key]: an exact id match wins, then a connected row with the
-     * alias, then any row with it. Two rows may share an alias (API-key and
-     * OAuth Anthropic); the connected one is the one serving the models.
+     * The row for [key]: connected rows before others, and among equals the
+     * exact id, then the alias. Two rows may share an alias (API-key and OAuth
+     * Anthropic); the connected one is the one serving the models.
      */
     private fun providerFor(key: String, candidates: List<ConnectableProvider>): ConnectableProvider? {
         val matching = candidates.filter { key in aliases(it) }
-        return matching.firstOrNull { it.id.lowercase() == key }
-            ?: matching.firstOrNull { it.isConnected }
-            ?: matching.firstOrNull()
+        val serving = matching.filter { it.isConnected }.ifEmpty { matching }
+        return serving.firstOrNull { it.id.lowercase() == key } ?: serving.firstOrNull()
     }
 
     /** A row serving no models is keyed by its id: unique even when it shares an alias with a serving row. */

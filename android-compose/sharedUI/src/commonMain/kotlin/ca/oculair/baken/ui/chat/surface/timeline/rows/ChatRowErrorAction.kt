@@ -10,6 +10,8 @@ import ca.oculair.baken.data.runtime.RunErrorAction
 import ca.oculair.baken.data.runtime.RunErrorClassifier
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.run_error_action_compact
+import ca.oculair.baken.sharedui.resources.run_error_action_login
+import ca.oculair.baken.ui.chat.surface.ambient.LocalOpenProviderLogin
 import ca.oculair.baken.sharedui.resources.run_error_action_retry
 import ca.oculair.baken.sharedui.resources.run_error_action_switch_model
 import org.jetbrains.compose.resources.StringResource
@@ -24,15 +26,21 @@ import org.jetbrains.compose.resources.stringResource
 @Composable
 internal fun RunErrorActionButton(errorText: String, context: ChatRowContext, callbacks: ChatRowCallbacks) {
     val action = remember(errorText) { RunErrorClassifier.classifyDisplayed(errorText)?.action } ?: return
-    val perform = runErrorHandler(action, context, callbacks) ?: return
+    val perform = runErrorHandler(action, context, callbacks, LocalOpenProviderLogin.current) ?: return
     OutlinedButton(onClick = perform, modifier = Modifier.testTag(ChatRowTestTags.ERROR_ACTION)) {
         Text(stringResource(action.label()))
     }
 }
 
 /** What pressing [action] does on this page, or null when the page cannot do it. */
-internal fun runErrorHandler(action: RunErrorAction, context: ChatRowContext, callbacks: ChatRowCallbacks): (() -> Unit)? =
+internal fun runErrorHandler(
+    action: RunErrorAction,
+    context: ChatRowContext,
+    callbacks: ChatRowCallbacks,
+    login: (() -> Unit)? = null,
+): (() -> Unit)? =
     when (action) {
+        RunErrorAction.ProviderLogin -> login
         RunErrorAction.Retry -> retryHandler(context, callbacks)
         RunErrorAction.SwitchModel -> callbacks.host.modelPicker?.takeIf { context.capabilities.modelSwitch }?.let { it::open }
         // Puts the server's /compact command in the draft, as picking it from the "/" list does.
@@ -50,6 +58,7 @@ private fun retryHandler(context: ChatRowContext, callbacks: ChatRowCallbacks): 
 }
 
 private fun RunErrorAction.label(): StringResource = when (this) {
+    RunErrorAction.ProviderLogin -> Res.string.run_error_action_login
     RunErrorAction.Retry -> Res.string.run_error_action_retry
     RunErrorAction.SwitchModel -> Res.string.run_error_action_switch_model
     RunErrorAction.Compact -> Res.string.run_error_action_compact

@@ -9,8 +9,14 @@ import org.junit.Test
 
 class EmbeddedLettaCodeModelSelectionTest {
     @Test
+    fun `model free local configuration does not start a bridge`() {
+        val config = LettaConfig(id = "local", mode = LettaConfig.Mode.LOCAL, serverUrl = "local-lettacode://device")
+        assertNull(EmbeddedLettaCodeModelSelection.from(config))
+    }
+
+    @Test
     fun `selection trims configured local model fields`() {
-        val selection = EmbeddedLettaCodeModelSelection.from(
+        val selection = requireNotNull(EmbeddedLettaCodeModelSelection.from(
             LettaConfig(
                 id = "local",
                 mode = LettaConfig.Mode.LOCAL,
@@ -21,7 +27,7 @@ class EmbeddedLettaCodeModelSelectionTest {
                 localModelAccelerator = "  CPU  ",
                 localModelMaxTokens = 8192,
             )
-        )
+        ))
 
         assertEquals("google/gemma-3n", selection.modelHandle)
         assertEquals("/sdcard/models/gemma.litertlm", selection.modelPath)
@@ -35,7 +41,7 @@ class EmbeddedLettaCodeModelSelectionTest {
 
     @Test
     fun `lmstudio handle selects on-device bridge without explicit base url`() {
-        val selection = EmbeddedLettaCodeModelSelection.from(
+        val selection = requireNotNull(EmbeddedLettaCodeModelSelection.from(
             LettaConfig(
                 id = "local",
                 mode = LettaConfig.Mode.LOCAL,
@@ -43,7 +49,7 @@ class EmbeddedLettaCodeModelSelectionTest {
                 localModelHandle = " lmstudio/google/gemma-3n-E2B-it ",
                 localProviderBaseUrl = null,
             )
-        )
+        ))
 
         assertEquals("lmstudio/google/gemma-3n-E2B-it", selection.modelHandle)
         assertFalse(selection.isCustomProvider)
@@ -56,18 +62,19 @@ class EmbeddedLettaCodeModelSelectionTest {
 
     @Test
     fun `selection falls back to local defaults`() {
-        val selection = EmbeddedLettaCodeModelSelection.from(
+        val selection = requireNotNull(EmbeddedLettaCodeModelSelection.from(
             LettaConfig(
                 id = "local",
                 mode = LettaConfig.Mode.LOCAL,
                 serverUrl = "local-lettacode://device",
                 localModelPath = " ",
                 localModelHandle = " ",
+                localProviderBaseUrl = "https://example.org/v1",
                 localModelRuntime = null,
                 localModelAccelerator = null,
                 localModelMaxTokens = -1,
             )
-        )
+        ))
 
         assertEquals(EmbeddedLettaCodeModelSelection.DEFAULT_MODEL_HANDLE, selection.modelHandle)
         assertNull(selection.modelPath)
@@ -96,7 +103,7 @@ class EmbeddedLettaCodeModelSelectionTest {
     // on-device model entirely.
     @Test
     fun `custom provider config selects endpoint model and needs no model path`() {
-        val selection = EmbeddedLettaCodeModelSelection.from(
+        val selection = requireNotNull(EmbeddedLettaCodeModelSelection.from(
             ca.oculair.baken.data.model.LettaConfig(
                 id = "local",
                 mode = ca.oculair.baken.data.model.LettaConfig.Mode.LOCAL,
@@ -105,7 +112,7 @@ class EmbeddedLettaCodeModelSelectionTest {
                 localProviderApiKey = " secret ",
                 localProviderModel = "claude-proxy-model",
             )
-        )
+        ))
 
         assertTrue(selection.isCustomProvider)
         assertTrue(selection.routesToOpenAiCompatibleProvider)
@@ -139,7 +146,7 @@ class EmbeddedLettaCodeModelSelectionTest {
                 ),
             )
 
-            assertEquals(providerModel.removePrefix("lmstudio/"), lettaCodeLookupId(selection.lettaCodeModelHandle))
+            assertEquals(providerModel.removePrefix("lmstudio/"), lettaCodeLookupId(requireNotNull(selection).lettaCodeModelHandle))
         }
     }
 }

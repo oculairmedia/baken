@@ -10,6 +10,63 @@ import kotlin.test.assertNull
  */
 class RunErrorClassifierTest {
     @Test
+    fun rejectedKeysAndProviderFailuresNeverEchoTheResponse() {
+        val failures = mapOf(
+            "credit balance is too low" to RunErrorKind.CreditLimit,
+            "permission_error" to RunErrorKind.ModelNotSupported,
+            "fetch failed" to RunErrorKind.Network,
+        )
+        for ((reason, kind) in failures) {
+            val body = """{"error":"$reason", "trace":"fake-secret"}"""
+            val copy = TurnFailureNotices.messageFor(kind.family)
+            assertEquals(copy, RunErrorClassifier.displayMessage(body))
+            assertEquals(copy, TurnFailureNotices.forFailedTerminal(body, false)?.message)
+            assertEquals(kind, RunErrorClassifier.classifyDisplayed(copy))
+        }
+        assertEquals(RunErrorAction.ProviderLogin, RunErrorKind.ProviderLogin.action)
+    }
+
+    @Test
+    fun onlyStructuredAuthenticationFailuresOfferLogin() {
+        val anthropic = """{"error":{"type":"authentication_error","message":"invalid x-api-key"}}"""
+        val openAi = """{"error":{"code":"invalid_api_key"}}"""
+        for (response in listOf(anthropic, openAi, "401 $anthropic", "authentication_error")) {
+            assertEquals(RunErrorKind.ProviderLogin, RunErrorClassifier.classifyDisplayed(response))
+        }
+        val proxy = "<html>401 unauthorized</html>"
+        val wrongStatus = """{"status":503,"error":{"type":"authentication_error"}}"""
+        for (other in listOf(proxy, wrongStatus, "503 $openAi", "403 $anthropic", "429 $openAi", "401", "invalid api key")) {
+            kotlin.test.assertNotEquals(RunErrorKind.ProviderLogin, RunErrorClassifier.classifyDisplayed(other))
+        }
+    }
+
+    @Test
+    fun phoneAppServerEnvelopeUsesOnlyTheInnermostAuthenticationEvidence() {
+        val body = """
+            {
+              "error": {
+                "error": {
+                  "type": "llm_error",
+                  "message": "authentication_error",
+                  "detail": "authentication_error"
+                },
+                "run_id": "local-run-1"
+              }
+            }
+        """.trimIndent()
+        assertEquals(RunErrorKind.ProviderLogin, RunErrorClassifier.classifyDisplayed(body))
+        val notice = checkNotNull(TurnFailureNotices.forFailedTerminal(body, false, kindHint = "app_server_error"))
+        assertEquals("provider_login", notice.kind)
+        assertEquals(RunErrorAction.ProviderLogin, RunErrorClassifier.classifyDisplayed(notice.message)?.action)
+        val quoted = body.replace("authentication_error", "gateway unavailable; previous response: 401 unauthorized")
+        val middle = body.replace("\"run_id\"", "\"status\":503,\"run_id\"")
+        val inner = body.replace("\"type\"", "\"statusCode\":503,\"type\"")
+        for (other in listOf(quoted, middle, inner, """{"status":503,"error":$body}""")) {
+            kotlin.test.assertNotEquals(RunErrorKind.ProviderLogin, RunErrorClassifier.classifyDisplayed(other))
+        }
+    }
+
+    @Test
     fun recordedErrorPayloadsClassify() {
         val table = listOf(
             // Anthropic overloaded / OpenAI rate limit, as loop_error messages carry them.

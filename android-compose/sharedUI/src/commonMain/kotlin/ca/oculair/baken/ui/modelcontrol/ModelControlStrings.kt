@@ -59,8 +59,8 @@ internal object ModelControlStrings {
     const val CONNECT_ACCOUNT = "Connect an account"
     const val CONNECT_ACCOUNT_SUBTITLE =
         "Use a subscription you already pay for. The host keeps the sign-in; every app on it can use the models."
-    const val CONNECTED = "Connected"
-    const val CONNECTED_BADGE = "Connected"
+    const val CONNECTED = "Saved"
+    const val CONNECTED_BADGE = "Saved"
     const val OTHER_PROVIDERS = "Other providers"
     const val NO_ACCOUNTS_LEFT = "Every subscription account the host knows is connected."
     const val NOTHING_CONNECTED = "Nothing is connected yet."
@@ -103,7 +103,7 @@ internal object ModelControlStrings {
     const val SIGN_IN_STEP_3 = "Finish the sign-in it opens, then come back here."
     const val CHECK_AGAIN = "Check again"
 
-    const val API_KEYS_SUBTITLE = "The host checks each key with the provider before saving it. Saved keys are never sent back to the app."
+    const val API_KEYS_SUBTITLE = "A saved key may still be rejected when you send a message. Saved keys are never shown again."
     const val ADD_KEY = "Add key"
     const val REPLACE_KEY = "Replace key"
     const val SAVE_AND_VERIFY = "Save and verify"

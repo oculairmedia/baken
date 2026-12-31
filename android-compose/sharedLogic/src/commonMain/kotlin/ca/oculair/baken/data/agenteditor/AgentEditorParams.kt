@@ -107,7 +107,8 @@ internal object AgentEditorParams {
             model = form.model.ifBlank { null },
             system = form.systemPrompt.ifBlank { null },
             toolIds = form.toolIds.map(::ToolId).ifEmpty { null }?.toImmutableList(),
-            tags = starter?.tags?.let { CompactAgentProfile.tagsWith(it, compact = false) }?.ifEmpty { null }?.toImmutableList(),
+            tags = starter?.tags?.filterNot { it.startsWith("baken:first-setup:") }
+                ?.let { CompactAgentProfile.tagsWith(it, compact = false) }?.ifEmpty { null }?.toImmutableList(),
             metadata = form.metadata.ifEmpty { null },
             includeBaseTools = true,
             contextWindowLimit = AgentEditorValidation.contextLimitOf(form.contextLimit),

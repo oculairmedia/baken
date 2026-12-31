@@ -3,7 +3,7 @@
 // Run: node --test android-compose/letta-code-runtime/patches/apply-lcp-patches.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyLcpPatches } from './apply-lcp-patches.mjs';
+import { applyLcpPatches, patchDeviceProvider } from './apply-lcp-patches.mjs';
 import {
   bootSummary,
   patchIdsDigest,
@@ -28,4 +28,19 @@ test('a bundle every step applies to is patched and carries the boot line', () =
   const { source, summary } = applyLcpPatches('raw', clean, bootSummary);
   assert.equal(source, 'raw/*patched*/');
   assert.equal(summary, `lcp-patches applied=2 skipped=0 ids_sha256=${patchIdsDigest(ids)}`);
+});
+
+test('only explicit local bridge updates target the device provider', async () => {
+  const patched = patchDeviceProvider(`async function connectProvider(input2) {
+  const provider2 = resolveProvider(getProviderConfigs(input2.target), input2.providerId);
+  return provider2.providerName;
+}`);
+  const connect = Function('resolveProvider', 'getProviderConfigs', `${patched}; return connectProvider`)(
+    (_, id) => ({providerName: id}), () => []);
+  const command = {target: 'local', providerId: 'lmstudio', providerName: 'lc-lmstudio'};
+  assert.equal(await connect(command), 'lc-lmstudio');
+  assert.equal(await connect({...command, target: 'api'}), 'lmstudio');
+  assert.equal(await connect({...command, providerName: undefined}), 'lmstudio');
+  assert.equal(await connect({...command, providerId: 'another'}), 'another');
+  assert.throws(() => patchDeviceProvider(''), /Missing connectProvider/);
 });

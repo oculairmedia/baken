@@ -1,6 +1,12 @@
 package ca.oculair.baken.ui.screens.pairing
 
+import ca.oculair.baken.data.pairing.journey.provision.SetupFiles
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaConfig
+import ca.oculair.baken.data.pairing.journey.provision.LocalFirstAgent
+import ca.oculair.baken.data.runtime.host.LocalAppServerHost
+import ca.oculair.baken.data.pairing.journey.provision.FirstModelLaunch
 import ca.oculair.baken.data.pairing.journey.FirstOpenPorts
 import ca.oculair.baken.data.pairing.journey.SetUpModel
 import ca.oculair.baken.data.pairing.journey.SetUpModels
@@ -21,8 +27,35 @@ class AndroidFirstOpenPorts @Inject constructor(
     private val settings: SettingsRepository,
     override val pairing: AndroidPairingPorts,
     catalog: EmbeddedModelRepository,
+    files: SetupFiles,
+    host: dagger.Lazy<LocalAppServerHost>,
+    launch: dagger.Lazy<FirstModelLaunch>,
     @ProcessScope scope: CoroutineScope,
 ) : FirstOpenPorts {
+    val chat = androidx.compose.runtime.mutableStateOf<Pair<AgentId, ConversationId>?>(null)
+    private var pending: LettaConfig? = null
+    override val firstAgent by lazy {
+        LocalFirstAgent(
+            host = host.get(),
+            directory = { launch.get().prepare(null).first },
+            checkpoint = files.provider,
+            prepare = { model, local ->
+                if (local) {
+                    if (onDevice.itemOf(model) == null) onDevice.refresh()
+                    val config = downloaded(model)
+                    pending = config
+                    checkNotNull(launch.get().prepare(config).second)
+                } else {
+                    pending = providerConfig()
+                    model.id
+                }
+            },
+            finish = { agent, conversation ->
+                settings.saveConfig(pending ?: providerConfig())
+                chat.value = conversation?.let { agent to it }
+            },
+        )
+    }
     private val onDevice = AndroidSetUpModels(catalog, scope)
 
     /** The phone runs its agents on a model it holds, so setting up here first needs one from the catalog. */
@@ -36,20 +69,20 @@ class AndroidFirstOpenPorts @Inject constructor(
      * The same local config Settings saves for a downloaded catalog model (ConfigViewModel.selectEmbeddedModel): its
      * file, handle, accelerator and token limit, and no custom provider. Without a downloaded model nothing is saved.
      */
-    override suspend fun setUpHere(model: SetUpModel?) {
+    override suspend fun setUpHere(model: SetUpModel?) = settings.saveConfig(downloaded(model))
+
+    private fun downloaded(model: SetUpModel?): LettaConfig {
         val item = model?.let(onDevice::itemOf) ?: error("Choose a model to finish")
         val path = (item.state as? EmbeddedModelDownloadState.Downloaded)?.localPath ?: error("The model is not downloaded")
-        settings.saveConfig(
-            LettaConfig(
-                id = FIRST_DEVICE_CONFIG_ID,
-                mode = LettaConfig.Mode.LOCAL,
-                serverUrl = LOCAL_RUNTIME_URL,
-                localModelPath = path,
-                localModelHandle = item.entry.modelId,
-                localModelRuntime = LOCAL_MODEL_RUNTIME,
-                localModelAccelerator = item.entry.primaryAccelerator,
-                localModelMaxTokens = item.entry.defaultConfig.maxTokens,
-            ),
+        return LettaConfig(
+            id = FIRST_DEVICE_CONFIG_ID,
+            mode = LettaConfig.Mode.LOCAL,
+            serverUrl = LOCAL_RUNTIME_URL,
+            localModelPath = path,
+            localModelHandle = item.entry.modelId,
+            localModelRuntime = LOCAL_MODEL_RUNTIME,
+            localModelAccelerator = item.entry.primaryAccelerator,
+            localModelMaxTokens = item.entry.defaultConfig.maxTokens,
         )
     }
 
@@ -63,7 +96,10 @@ class AndroidFirstOpenPorts @Inject constructor(
         settings.saveConfig(LettaConfig(id = OWN_SERVER_CONFIG_ID, mode = LettaConfig.Mode.SELF_HOSTED, serverUrl = url))
     }
 
-    private companion object {
+    internal companion object {
+        /** A provider handle belongs on the agent. A device handle starts the file-backed bridge. */
+        fun providerConfig() = LettaConfig(FIRST_DEVICE_CONFIG_ID, LettaConfig.Mode.LOCAL, LOCAL_RUNTIME_URL)
+
         const val FIRST_DEVICE_CONFIG_ID = "this-device"
         const val OWN_SERVER_CONFIG_ID = "own-server"
 

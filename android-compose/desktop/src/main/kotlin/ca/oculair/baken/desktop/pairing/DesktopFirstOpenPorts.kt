@@ -1,7 +1,11 @@
 package ca.oculair.baken.desktop.pairing
 
 import ca.oculair.baken.data.chat.runtime.BackendConfigPolicy
+import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaConfig
+import ca.oculair.baken.data.pairing.journey.provision.LocalFirstAgent
+import ca.oculair.baken.desktop.runtime.DesktopLettaCodeRuntimeLocator
+import ca.oculair.baken.desktop.runtime.DesktopLocalRuntimeHost
 import ca.oculair.baken.data.pairing.confirmed.ConfirmedHostSession
 import ca.oculair.baken.data.pairing.journey.FirstOpenPorts
 import ca.oculair.baken.data.pairing.journey.SetUpModel
@@ -12,7 +16,8 @@ import ca.oculair.baken.ui.perf.UnattendedPerfRun
 
 /**
  * What the desktop gives the first-open journey: a desktop that has never chosen a backend ([hasChosen] false) opens
- * on Welcome, unless the launch is automated ([skipsFirstOpenForAutomation]). It joins through [DesktopPairingPorts], becomes the first device with [firstDevice] (the bundled Baken
+ * on Welcome, unless the launch is automated ([skipsFirstOpenForAutomation]). It joins through [DesktopPairingPorts],
+ * becomes the first device with [firstDevice] (the bundled Baken
  * runtime), or uses its own server; [save] stores whichever it picked. The screens and the journey are shared.
  */
 internal class DesktopFirstOpenPorts(
@@ -24,7 +29,21 @@ internal class DesktopFirstOpenPorts(
 
     override val pairing = DesktopPairingPorts(ConfirmedHostSession(), save, adminRpc = null)
 
-    override val canSetUpHere: Boolean = true
+    override val canSetUpHere by lazy { DesktopLettaCodeRuntimeLocator.locate() != null }
+    var conversation: ConversationId? = null
+        private set
+    override val firstAgent by lazy {
+        LocalFirstAgent(
+            host = DesktopLocalRuntimeHost.appServer,
+            directory = { DesktopLocalRuntimeHost.backendDirectory() },
+            checkpoint = DesktopLocalRuntimeHost.backendDirectory().resolve("setup-provider"),
+            prepare = { model, _ -> model.id },
+            finish = { _, chat ->
+                save(firstDevice)
+                conversation = chat
+            },
+        )
+    }
 
     override suspend fun setUpHere(model: SetUpModel?) = save(firstDevice)
 

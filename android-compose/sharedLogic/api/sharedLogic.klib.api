@@ -2328,6 +2328,35 @@ final enum class ca.oculair.baken.data.pairing.join/JoinFreshness : kotlin/Enum<
     final fun values(): kotlin/Array<ca.oculair.baken.data.pairing.join/JoinFreshness> // ca.oculair.baken.data.pairing.join/JoinFreshness.values|values#static(){}[0]
 }
 
+final enum class ca.oculair.baken.data.pairing.journey.agent/SetupFailure : kotlin/Enum<ca.oculair.baken.data.pairing.journey.agent/SetupFailure> { // ca.oculair.baken.data.pairing.journey.agent/SetupFailure|null[0]
+    enum entry CONNECT // ca.oculair.baken.data.pairing.journey.agent/SetupFailure.CONNECT|null[0]
+    enum entry CREATE // ca.oculair.baken.data.pairing.journey.agent/SetupFailure.CREATE|null[0]
+    enum entry MODELS // ca.oculair.baken.data.pairing.journey.agent/SetupFailure.MODELS|null[0]
+    enum entry OPEN // ca.oculair.baken.data.pairing.journey.agent/SetupFailure.OPEN|null[0]
+    enum entry PROVIDERS // ca.oculair.baken.data.pairing.journey.agent/SetupFailure.PROVIDERS|null[0]
+
+    final val entries // ca.oculair.baken.data.pairing.journey.agent/SetupFailure.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<ca.oculair.baken.data.pairing.journey.agent/SetupFailure> // ca.oculair.baken.data.pairing.journey.agent/SetupFailure.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): ca.oculair.baken.data.pairing.journey.agent/SetupFailure // ca.oculair.baken.data.pairing.journey.agent/SetupFailure.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<ca.oculair.baken.data.pairing.journey.agent/SetupFailure> // ca.oculair.baken.data.pairing.journey.agent/SetupFailure.values|values#static(){}[0]
+}
+
+final enum class ca.oculair.baken.data.pairing.journey.agent/SetupPage : kotlin/Enum<ca.oculair.baken.data.pairing.journey.agent/SetupPage> { // ca.oculair.baken.data.pairing.journey.agent/SetupPage|null[0]
+    enum entry CREATING // ca.oculair.baken.data.pairing.journey.agent/SetupPage.CREATING|null[0]
+    enum entry FINISHED // ca.oculair.baken.data.pairing.journey.agent/SetupPage.FINISHED|null[0]
+    enum entry MODELS // ca.oculair.baken.data.pairing.journey.agent/SetupPage.MODELS|null[0]
+    enum entry NAME // ca.oculair.baken.data.pairing.journey.agent/SetupPage.NAME|null[0]
+    enum entry PROVIDERS // ca.oculair.baken.data.pairing.journey.agent/SetupPage.PROVIDERS|null[0]
+    enum entry SOURCE // ca.oculair.baken.data.pairing.journey.agent/SetupPage.SOURCE|null[0]
+
+    final val entries // ca.oculair.baken.data.pairing.journey.agent/SetupPage.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<ca.oculair.baken.data.pairing.journey.agent/SetupPage> // ca.oculair.baken.data.pairing.journey.agent/SetupPage.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): ca.oculair.baken.data.pairing.journey.agent/SetupPage // ca.oculair.baken.data.pairing.journey.agent/SetupPage.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<ca.oculair.baken.data.pairing.journey.agent/SetupPage> // ca.oculair.baken.data.pairing.journey.agent/SetupPage.values|values#static(){}[0]
+}
+
 final enum class ca.oculair.baken.data.pairing.journey.approve/JoinAccessChoice : kotlin/Enum<ca.oculair.baken.data.pairing.journey.approve/JoinAccessChoice> { // ca.oculair.baken.data.pairing.journey.approve/JoinAccessChoice|null[0]
     enum entry CHAT_ONLY // ca.oculair.baken.data.pairing.journey.approve/JoinAccessChoice.CHAT_ONLY|null[0]
     enum entry EVERYTHING // ca.oculair.baken.data.pairing.journey.approve/JoinAccessChoice.EVERYTHING|null[0]
@@ -3146,6 +3175,7 @@ final enum class ca.oculair.baken.data.runtime/NoticeLevel : kotlin/Enum<ca.ocul
 final enum class ca.oculair.baken.data.runtime/RunErrorAction : kotlin/Enum<ca.oculair.baken.data.runtime/RunErrorAction> { // ca.oculair.baken.data.runtime/RunErrorAction|null[0]
     enum entry Compact // ca.oculair.baken.data.runtime/RunErrorAction.Compact|null[0]
     enum entry None // ca.oculair.baken.data.runtime/RunErrorAction.None|null[0]
+    enum entry ProviderLogin // ca.oculair.baken.data.runtime/RunErrorAction.ProviderLogin|null[0]
     enum entry Retry // ca.oculair.baken.data.runtime/RunErrorAction.Retry|null[0]
     enum entry SwitchModel // ca.oculair.baken.data.runtime/RunErrorAction.SwitchModel|null[0]
 
@@ -3167,6 +3197,7 @@ final enum class ca.oculair.baken.data.runtime/RunErrorKind : kotlin/Enum<ca.ocu
     enum entry Network // ca.oculair.baken.data.runtime/RunErrorKind.Network|null[0]
     enum entry Other // ca.oculair.baken.data.runtime/RunErrorKind.Other|null[0]
     enum entry ProviderError // ca.oculair.baken.data.runtime/RunErrorKind.ProviderError|null[0]
+    enum entry ProviderLogin // ca.oculair.baken.data.runtime/RunErrorKind.ProviderLogin|null[0]
     enum entry RateLimited // ca.oculair.baken.data.runtime/RunErrorKind.RateLimited|null[0]
     enum entry Timeout // ca.oculair.baken.data.runtime/RunErrorKind.Timeout|null[0]
 
@@ -6715,6 +6746,21 @@ abstract interface ca.oculair.baken.data.pairing.join/JoinListener { // ca.ocula
     abstract suspend fun close() // ca.oculair.baken.data.pairing.join/JoinListener.close|close(){}[0]
 }
 
+abstract interface ca.oculair.baken.data.pairing.journey/FirstAgentPorts { // ca.oculair.baken.data.pairing.journey/FirstAgentPorts|null[0]
+    open val supportsSignIn // ca.oculair.baken.data.pairing.journey/FirstAgentPorts.supportsSignIn|{}supportsSignIn[0]
+        open fun <get-supportsSignIn>(): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/FirstAgentPorts.supportsSignIn.<get-supportsSignIn>|<get-supportsSignIn>(){}[0]
+
+    abstract suspend fun connect(ca.oculair.baken.data.repository.modelcontrol/ProviderConnectRequest) // ca.oculair.baken.data.pairing.journey/FirstAgentPorts.connect|connect(ca.oculair.baken.data.repository.modelcontrol.ProviderConnectRequest){}[0]
+    abstract suspend fun create(kotlin/String, ca.oculair.baken.data.pairing.journey/SetUpModel, kotlin/Boolean, kotlin/Function0<kotlin/Unit>): ca.oculair.baken.data.model/AgentId // ca.oculair.baken.data.pairing.journey/FirstAgentPorts.create|create(kotlin.String;ca.oculair.baken.data.pairing.journey.SetUpModel;kotlin.Boolean;kotlin.Function0<kotlin.Unit>){}[0]
+    abstract suspend fun goHome(ca.oculair.baken.data.model/AgentId) // ca.oculair.baken.data.pairing.journey/FirstAgentPorts.goHome|goHome(ca.oculair.baken.data.model.AgentId){}[0]
+    abstract suspend fun models(kotlin/String): kotlin.collections/List<ca.oculair.baken.data.pairing.journey/SetUpModel> // ca.oculair.baken.data.pairing.journey/FirstAgentPorts.models|models(kotlin.String){}[0]
+    abstract suspend fun openChat(ca.oculair.baken.data.model/AgentId) // ca.oculair.baken.data.pairing.journey/FirstAgentPorts.openChat|openChat(ca.oculair.baken.data.model.AgentId){}[0]
+    abstract suspend fun providers(): kotlin.collections/List<ca.oculair.baken.data.repository.modelcontrol/ConnectableProvider> // ca.oculair.baken.data.pairing.journey/FirstAgentPorts.providers|providers(){}[0]
+    open fun signIn(kotlinx.coroutines/CoroutineScope): ca.oculair.baken.data.repository.modelcontrol/ProviderSignInController? // ca.oculair.baken.data.pairing.journey/FirstAgentPorts.signIn|signIn(kotlinx.coroutines.CoroutineScope){}[0]
+    open suspend fun pendingChat(): ca.oculair.baken.data.model/AgentId? // ca.oculair.baken.data.pairing.journey/FirstAgentPorts.pendingChat|pendingChat(){}[0]
+    open suspend fun resumeProvider(): kotlin/String? // ca.oculair.baken.data.pairing.journey/FirstAgentPorts.resumeProvider|resumeProvider(){}[0]
+}
+
 abstract interface ca.oculair.baken.data.pairing.journey/FirstOpenPorts { // ca.oculair.baken.data.pairing.journey/FirstOpenPorts|null[0]
     abstract val canSetUpHere // ca.oculair.baken.data.pairing.journey/FirstOpenPorts.canSetUpHere|{}canSetUpHere[0]
         abstract fun <get-canSetUpHere>(): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/FirstOpenPorts.canSetUpHere.<get-canSetUpHere>|<get-canSetUpHere>(){}[0]
@@ -6722,6 +6768,8 @@ abstract interface ca.oculair.baken.data.pairing.journey/FirstOpenPorts { // ca.
         abstract fun <get-firstOpen>(): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/FirstOpenPorts.firstOpen.<get-firstOpen>|<get-firstOpen>(){}[0]
     abstract val pairing // ca.oculair.baken.data.pairing.journey/FirstOpenPorts.pairing|{}pairing[0]
         abstract fun <get-pairing>(): ca.oculair.baken.data.pairing.composition/PairingPorts // ca.oculair.baken.data.pairing.journey/FirstOpenPorts.pairing.<get-pairing>|<get-pairing>(){}[0]
+    open val firstAgent // ca.oculair.baken.data.pairing.journey/FirstOpenPorts.firstAgent|{}firstAgent[0]
+        open fun <get-firstAgent>(): ca.oculair.baken.data.pairing.journey/FirstAgentPorts? // ca.oculair.baken.data.pairing.journey/FirstOpenPorts.firstAgent.<get-firstAgent>|<get-firstAgent>(){}[0]
     open val linkArrivals // ca.oculair.baken.data.pairing.journey/FirstOpenPorts.linkArrivals|{}linkArrivals[0]
         open fun <get-linkArrivals>(): kotlinx.coroutines.flow/Flow<kotlin/Int> // ca.oculair.baken.data.pairing.journey/FirstOpenPorts.linkArrivals.<get-linkArrivals>|<get-linkArrivals>(){}[0]
     open val models // ca.oculair.baken.data.pairing.journey/FirstOpenPorts.models|{}models[0]
@@ -14247,6 +14295,12 @@ sealed interface ca.oculair.baken.data.pairing.journey/FirstOpenEvent { // ca.oc
         final fun toString(): kotlin/String // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.Back.toString|toString(){}[0]
     }
 
+    final object BuildAgent : ca.oculair.baken.data.pairing.journey/FirstOpenEvent { // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.BuildAgent|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.BuildAgent.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.BuildAgent.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.BuildAgent.toString|toString(){}[0]
+    }
+
     final object CameraOff : ca.oculair.baken.data.pairing.journey/FirstOpenEvent { // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.CameraOff|null[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.CameraOff.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.pairing.journey/FirstOpenEvent.CameraOff.hashCode|hashCode(){}[0]
@@ -14370,6 +14424,12 @@ sealed interface ca.oculair.baken.data.pairing.journey/FirstOpenStep { // ca.ocu
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/FirstOpenStep.Advanced.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.pairing.journey/FirstOpenStep.Advanced.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.data.pairing.journey/FirstOpenStep.Advanced.toString|toString(){}[0]
+    }
+
+    final object BuildAgent : ca.oculair.baken.data.pairing.journey/FirstOpenStep { // ca.oculair.baken.data.pairing.journey/FirstOpenStep.BuildAgent|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/FirstOpenStep.BuildAgent.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // ca.oculair.baken.data.pairing.journey/FirstOpenStep.BuildAgent.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // ca.oculair.baken.data.pairing.journey/FirstOpenStep.BuildAgent.toString|toString(){}[0]
     }
 
     final object ChooseModel : ca.oculair.baken.data.pairing.journey/FirstOpenStep { // ca.oculair.baken.data.pairing.journey/FirstOpenStep.ChooseModel|null[0]
@@ -17157,6 +17217,25 @@ sealed interface ca.oculair.baken.data.shell/ShellDestination { // ca.oculair.ba
     open val conversationId // ca.oculair.baken.data.shell/ShellDestination.conversationId|{}conversationId[0]
         open fun <get-conversationId>(): kotlin/String? // ca.oculair.baken.data.shell/ShellDestination.conversationId.<get-conversationId>|<get-conversationId>(){}[0]
 
+    sealed interface Providers : ca.oculair.baken.data.shell/ShellDestination { // ca.oculair.baken.data.shell/ShellDestination.Providers|null[0]
+        open val kind // ca.oculair.baken.data.shell/ShellDestination.Providers.kind|{}kind[0]
+            open fun <get-kind>(): ca.oculair.baken.data.shell/ShellPageKind // ca.oculair.baken.data.shell/ShellDestination.Providers.kind.<get-kind>|<get-kind>(){}[0]
+
+        final object ApiKeys : ca.oculair.baken.data.shell/ShellDestination.Providers { // ca.oculair.baken.data.shell/ShellDestination.Providers.ApiKeys|null[0]
+            final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.shell/ShellDestination.Providers.ApiKeys.equals|equals(kotlin.Any?){}[0]
+            final fun hashCode(): kotlin/Int // ca.oculair.baken.data.shell/ShellDestination.Providers.ApiKeys.hashCode|hashCode(){}[0]
+            final fun toString(): kotlin/String // ca.oculair.baken.data.shell/ShellDestination.Providers.ApiKeys.toString|toString(){}[0]
+        }
+
+        final object Companion : ca.oculair.baken.data.shell/ShellDestination.Providers // ca.oculair.baken.data.shell/ShellDestination.Providers.Companion|null[0]
+
+        final object Voice : ca.oculair.baken.data.shell/ShellDestination.Providers { // ca.oculair.baken.data.shell/ShellDestination.Providers.Voice|null[0]
+            final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.shell/ShellDestination.Providers.Voice.equals|equals(kotlin.Any?){}[0]
+            final fun hashCode(): kotlin/Int // ca.oculair.baken.data.shell/ShellDestination.Providers.Voice.hashCode|hashCode(){}[0]
+            final fun toString(): kotlin/String // ca.oculair.baken.data.shell/ShellDestination.Providers.Voice.toString|toString(){}[0]
+        }
+    }
+
     final class AgentEditor : ca.oculair.baken.data.shell/ShellDestination { // ca.oculair.baken.data.shell/ShellDestination.AgentEditor|null[0]
         constructor <init>(kotlin/String? = ...) // ca.oculair.baken.data.shell/ShellDestination.AgentEditor.<init>|<init>(kotlin.String?){}[0]
 
@@ -17317,15 +17396,6 @@ sealed interface ca.oculair.baken.data.shell/ShellDestination { // ca.oculair.ba
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.shell/ShellDestination.Projects.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.shell/ShellDestination.Projects.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.data.shell/ShellDestination.Projects.toString|toString(){}[0]
-    }
-
-    final object Providers : ca.oculair.baken.data.shell/ShellDestination { // ca.oculair.baken.data.shell/ShellDestination.Providers|null[0]
-        final val kind // ca.oculair.baken.data.shell/ShellDestination.Providers.kind|{}kind[0]
-            final fun <get-kind>(): ca.oculair.baken.data.shell/ShellPageKind // ca.oculair.baken.data.shell/ShellDestination.Providers.kind.<get-kind>|<get-kind>(){}[0]
-
-        final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.shell/ShellDestination.Providers.equals|equals(kotlin.Any?){}[0]
-        final fun hashCode(): kotlin/Int // ca.oculair.baken.data.shell/ShellDestination.Providers.hashCode|hashCode(){}[0]
-        final fun toString(): kotlin/String // ca.oculair.baken.data.shell/ShellDestination.Providers.toString|toString(){}[0]
     }
 
     final object Runs : ca.oculair.baken.data.shell/ShellDestination { // ca.oculair.baken.data.shell/ShellDestination.Runs|null[0]
@@ -48653,9 +48723,69 @@ final class ca.oculair.baken.data.pairing.journey.approve/JoinRequestWatcher { /
     }
 }
 
+final class ca.oculair.baken.data.pairing.journey/FirstAgentDraft { // ca.oculair.baken.data.pairing.journey/FirstAgentDraft|null[0]
+    constructor <init>(ca.oculair.baken.data.pairing.journey.agent/SetupPage = ..., kotlin/String? = ..., ca.oculair.baken.data.pairing.journey/SetUpModel? = ..., kotlin/String = ..., ca.oculair.baken.data.model/AgentId? = ..., ca.oculair.baken.data.pairing.journey.agent/SetupFailure? = ..., kotlin/Boolean = ..., kotlin/Boolean = ...) // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.<init>|<init>(ca.oculair.baken.data.pairing.journey.agent.SetupPage;kotlin.String?;ca.oculair.baken.data.pairing.journey.SetUpModel?;kotlin.String;ca.oculair.baken.data.model.AgentId?;ca.oculair.baken.data.pairing.journey.agent.SetupFailure?;kotlin.Boolean;kotlin.Boolean){}[0]
+
+    final val committing // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.committing|{}committing[0]
+        final fun <get-committing>(): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.committing.<get-committing>|<get-committing>(){}[0]
+    final val created // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.created|{}created[0]
+        final fun <get-created>(): ca.oculair.baken.data.model/AgentId? // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.created.<get-created>|<get-created>(){}[0]
+    final val failure // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.failure|{}failure[0]
+        final fun <get-failure>(): ca.oculair.baken.data.pairing.journey.agent/SetupFailure? // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.failure.<get-failure>|<get-failure>(){}[0]
+    final val model // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.model|{}model[0]
+        final fun <get-model>(): ca.oculair.baken.data.pairing.journey/SetUpModel? // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.model.<get-model>|<get-model>(){}[0]
+    final val moreProviders // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.moreProviders|{}moreProviders[0]
+        final fun <get-moreProviders>(): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.moreProviders.<get-moreProviders>|<get-moreProviders>(){}[0]
+    final val name // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.name|{}name[0]
+        final fun <get-name>(): kotlin/String // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.name.<get-name>|<get-name>(){}[0]
+    final val page // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.page|{}page[0]
+        final fun <get-page>(): ca.oculair.baken.data.pairing.journey.agent/SetupPage // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.page.<get-page>|<get-page>(){}[0]
+    final val provider // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.provider|{}provider[0]
+        final fun <get-provider>(): kotlin/String? // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.provider.<get-provider>|<get-provider>(){}[0]
+
+    final fun component1(): ca.oculair.baken.data.pairing.journey.agent/SetupPage // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.component1|component1(){}[0]
+    final fun component2(): kotlin/String? // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.component2|component2(){}[0]
+    final fun component3(): ca.oculair.baken.data.pairing.journey/SetUpModel? // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.component3|component3(){}[0]
+    final fun component4(): kotlin/String // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.component4|component4(){}[0]
+    final fun component5(): ca.oculair.baken.data.model/AgentId? // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.component5|component5(){}[0]
+    final fun component6(): ca.oculair.baken.data.pairing.journey.agent/SetupFailure? // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.component6|component6(){}[0]
+    final fun component7(): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.component7|component7(){}[0]
+    final fun component8(): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.component8|component8(){}[0]
+    final fun copy(ca.oculair.baken.data.pairing.journey.agent/SetupPage = ..., kotlin/String? = ..., ca.oculair.baken.data.pairing.journey/SetUpModel? = ..., kotlin/String = ..., ca.oculair.baken.data.model/AgentId? = ..., ca.oculair.baken.data.pairing.journey.agent/SetupFailure? = ..., kotlin/Boolean = ..., kotlin/Boolean = ...): ca.oculair.baken.data.pairing.journey/FirstAgentDraft // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.copy|copy(ca.oculair.baken.data.pairing.journey.agent.SetupPage;kotlin.String?;ca.oculair.baken.data.pairing.journey.SetUpModel?;kotlin.String;ca.oculair.baken.data.model.AgentId?;ca.oculair.baken.data.pairing.journey.agent.SetupFailure?;kotlin.Boolean;kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ca.oculair.baken.data.pairing.journey/FirstAgentDraft.toString|toString(){}[0]
+}
+
+final class ca.oculair.baken.data.pairing.journey/FirstAgentJourney { // ca.oculair.baken.data.pairing.journey/FirstAgentJourney|null[0]
+    constructor <init>(ca.oculair.baken.data.pairing.journey/FirstAgentPorts, kotlin/Function0<kotlin/Unit>) // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.<init>|<init>(ca.oculair.baken.data.pairing.journey.FirstAgentPorts;kotlin.Function0<kotlin.Unit>){}[0]
+
+    final val busy // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.busy|{}busy[0]
+        final fun <get-busy>(): kotlinx.coroutines.flow/StateFlow<kotlin/Boolean> // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.busy.<get-busy>|<get-busy>(){}[0]
+    final val draft // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.draft|{}draft[0]
+        final fun <get-draft>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.pairing.journey/FirstAgentDraft> // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.draft.<get-draft>|<get-draft>(){}[0]
+    final val models // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.models|{}models[0]
+        final fun <get-models>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/List<ca.oculair.baken.data.pairing.journey/SetUpModel>> // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.models.<get-models>|<get-models>(){}[0]
+    final val providers // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.providers|{}providers[0]
+        final fun <get-providers>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/List<ca.oculair.baken.data.repository.modelcontrol/ConnectableProvider>> // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.providers.<get-providers>|<get-providers>(){}[0]
+
+    final fun back() // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.back|back(){}[0]
+    final fun local() // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.local|local(){}[0]
+    final fun rename(kotlin/String) // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.rename|rename(kotlin.String){}[0]
+    final fun select(ca.oculair.baken.data.pairing.journey/SetUpModel) // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.select|select(ca.oculair.baken.data.pairing.journey.SetUpModel){}[0]
+    final suspend fun connect(ca.oculair.baken.data.repository.modelcontrol/ProviderConnectForm) // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.connect|connect(ca.oculair.baken.data.repository.modelcontrol.ProviderConnectForm){}[0]
+    final suspend fun connected(kotlin/String) // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.connected|connected(kotlin.String){}[0]
+    final suspend fun goHome() // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.goHome|goHome(){}[0]
+    final suspend fun listProviders() // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.listProviders|listProviders(){}[0]
+    final suspend fun refresh(ca.oculair.baken.data.pairing.journey/SetUpModels) // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.refresh|refresh(ca.oculair.baken.data.pairing.journey.SetUpModels){}[0]
+    final suspend fun submit() // ca.oculair.baken.data.pairing.journey/FirstAgentJourney.submit|submit(){}[0]
+}
+
 final class ca.oculair.baken.data.pairing.journey/FirstOpenJourney { // ca.oculair.baken.data.pairing.journey/FirstOpenJourney|null[0]
     constructor <init>(ca.oculair.baken.data.pairing.journey/FirstOpenPorts, kotlin/Boolean = ...) // ca.oculair.baken.data.pairing.journey/FirstOpenJourney.<init>|<init>(ca.oculair.baken.data.pairing.journey.FirstOpenPorts;kotlin.Boolean){}[0]
 
+    final val agent // ca.oculair.baken.data.pairing.journey/FirstOpenJourney.agent|{}agent[0]
+        final fun <get-agent>(): ca.oculair.baken.data.pairing.journey/FirstAgentJourney? // ca.oculair.baken.data.pairing.journey/FirstOpenJourney.agent.<get-agent>|<get-agent>(){}[0]
     final val link // ca.oculair.baken.data.pairing.journey/FirstOpenJourney.link|{}link[0]
         final fun <get-link>(): ca.oculair.baken.data.pairing/PairingFlow // ca.oculair.baken.data.pairing.journey/FirstOpenJourney.link.<get-link>|<get-link>(){}[0]
     final val linkArrivals // ca.oculair.baken.data.pairing.journey/FirstOpenJourney.linkArrivals|{}linkArrivals[0]
@@ -48669,6 +48799,7 @@ final class ca.oculair.baken.data.pairing.journey/FirstOpenJourney { // ca.ocula
     final suspend fun connect(kotlin/String) // ca.oculair.baken.data.pairing.journey/FirstOpenJourney.connect|connect(kotlin.String){}[0]
     final suspend fun followLink() // ca.oculair.baken.data.pairing.journey/FirstOpenJourney.followLink|followLink(){}[0]
     final suspend fun listen() // ca.oculair.baken.data.pairing.journey/FirstOpenJourney.listen|listen(){}[0]
+    final suspend fun resumeAgent() // ca.oculair.baken.data.pairing.journey/FirstOpenJourney.resumeAgent|resumeAgent(){}[0]
     final suspend fun setUpHere() // ca.oculair.baken.data.pairing.journey/FirstOpenJourney.setUpHere|setUpHere(){}[0]
     final suspend fun setUpWith(ca.oculair.baken.data.pairing.journey/SetUpModel) // ca.oculair.baken.data.pairing.journey/FirstOpenJourney.setUpWith|setUpWith(ca.oculair.baken.data.pairing.journey.SetUpModel){}[0]
 }
@@ -73493,6 +73624,7 @@ final object ca.oculair.baken.data.repository.modelcontrol/ProviderCatalogCompos
     final fun aliases(ca.oculair.baken.data.repository.modelcontrol/ConnectableProvider): kotlin.collections/Set<kotlin/String> // ca.oculair.baken.data.repository.modelcontrol/ProviderCatalogComposer.aliases|aliases(ca.oculair.baken.data.repository.modelcontrol.ConnectableProvider){}[0]
     final fun compose(kotlin.collections/List<ca.oculair.baken.data.repository.modelcontrol/ConnectableProvider>, kotlin.collections/List<ca.oculair.baken.data.repository.modelcontrol/CatalogModel>): kotlin.collections/List<ca.oculair.baken.data.repository.modelcontrol/ProviderSection> // ca.oculair.baken.data.repository.modelcontrol/ProviderCatalogComposer.compose|compose(kotlin.collections.List<ca.oculair.baken.data.repository.modelcontrol.ConnectableProvider>;kotlin.collections.List<ca.oculair.baken.data.repository.modelcontrol.CatalogModel>){}[0]
     final fun identity(ca.oculair.baken.data.repository.modelcontrol/CatalogModel): kotlin/String // ca.oculair.baken.data.repository.modelcontrol/ProviderCatalogComposer.identity|identity(ca.oculair.baken.data.repository.modelcontrol.CatalogModel){}[0]
+    final fun modelsOf(ca.oculair.baken.data.repository.modelcontrol/ConnectableProvider, kotlin.collections/List<ca.oculair.baken.data.repository.modelcontrol/CatalogModel>): kotlin.collections/List<ca.oculair.baken.data.repository.modelcontrol/CatalogRow> // ca.oculair.baken.data.repository.modelcontrol/ProviderCatalogComposer.modelsOf|modelsOf(ca.oculair.baken.data.repository.modelcontrol.ConnectableProvider;kotlin.collections.List<ca.oculair.baken.data.repository.modelcontrol.CatalogModel>){}[0]
     final fun routeKey(ca.oculair.baken.data.repository.modelcontrol/CatalogModel): kotlin/String // ca.oculair.baken.data.repository.modelcontrol/ProviderCatalogComposer.routeKey|routeKey(ca.oculair.baken.data.repository.modelcontrol.CatalogModel){}[0]
 }
 
@@ -73718,6 +73850,7 @@ final object ca.oculair.baken.data.runtime/PermissionModeRpc { // ca.oculair.bak
 final object ca.oculair.baken.data.runtime/RunErrorClassifier { // ca.oculair.baken.data.runtime/RunErrorClassifier|null[0]
     final fun classify(kotlin/String?, kotlin/String? = ..., kotlin/String? = ...): ca.oculair.baken.data.runtime/RunErrorKind // ca.oculair.baken.data.runtime/RunErrorClassifier.classify|classify(kotlin.String?;kotlin.String?;kotlin.String?){}[0]
     final fun classifyDisplayed(kotlin/String?): ca.oculair.baken.data.runtime/RunErrorKind? // ca.oculair.baken.data.runtime/RunErrorClassifier.classifyDisplayed|classifyDisplayed(kotlin.String?){}[0]
+    final fun displayMessage(kotlin/String): kotlin/String // ca.oculair.baken.data.runtime/RunErrorClassifier.displayMessage|displayMessage(kotlin.String){}[0]
 }
 
 final object ca.oculair.baken.data.runtime/RuntimePermissionDefaults { // ca.oculair.baken.data.runtime/RuntimePermissionDefaults|null[0]
@@ -75256,6 +75389,7 @@ final fun (ca.oculair.baken.data.session/SessionRepositoryGraphProvider<out ca.o
 final fun (ca.oculair.baken.data.shell.layout/ShellLayoutConfig).ca.oculair.baken.data.shell.layout.edit/overCompactPageView(): ca.oculair.baken.data.shell.layout/ModuleSlot? // ca.oculair.baken.data.shell.layout.edit/overCompactPageView|overCompactPageView@ca.oculair.baken.data.shell.layout.ShellLayoutConfig(){}[0]
 final fun (ca.oculair.baken.data.shell/CurrentFocusRequest?).ca.oculair.baken.data.shell/matchesChatRuntime(kotlin/Long?): kotlin/Boolean // ca.oculair.baken.data.shell/matchesChatRuntime|matchesChatRuntime@ca.oculair.baken.data.shell.CurrentFocusRequest?(kotlin.Long?){}[0]
 final fun (ca.oculair.baken.data.shell/ShellDestination).ca.oculair.baken.data.shell/entrySnapshot(kotlin/String): ca.oculair.baken.data.shell/CurrentFocusSnapshot? // ca.oculair.baken.data.shell/entrySnapshot|entrySnapshot@ca.oculair.baken.data.shell.ShellDestination(kotlin.String){}[0]
+final fun (ca.oculair.baken.data.shell/ShellWorkspaceNavigator).ca.oculair.baken.data.shell/backFromProvidersOrHome() // ca.oculair.baken.data.shell/backFromProvidersOrHome|backFromProvidersOrHome@ca.oculair.baken.data.shell.ShellWorkspaceNavigator(){}[0]
 final fun (ca.oculair.baken.data.shell/ShellWorkspaceNavigator).ca.oculair.baken.data.shell/pinConversationTab(ca.oculair.baken.data.model/ConversationId) // ca.oculair.baken.data.shell/pinConversationTab|pinConversationTab@ca.oculair.baken.data.shell.ShellWorkspaceNavigator(ca.oculair.baken.data.model.ConversationId){}[0]
 final fun (ca.oculair.baken.data.shell/ShellWorkspaceNavigator).ca.oculair.baken.data.shell/reorderConversationTab(ca.oculair.baken.data.model/ConversationId, kotlin/Int) // ca.oculair.baken.data.shell/reorderConversationTab|reorderConversationTab@ca.oculair.baken.data.shell.ShellWorkspaceNavigator(ca.oculair.baken.data.model.ConversationId;kotlin.Int){}[0]
 final fun (ca.oculair.baken.data.shell/ShellWorkspaceNavigator).ca.oculair.baken.data.shell/unpinConversationTab(ca.oculair.baken.data.model/ConversationId) // ca.oculair.baken.data.shell/unpinConversationTab|unpinConversationTab@ca.oculair.baken.data.shell.ShellWorkspaceNavigator(ca.oculair.baken.data.model.ConversationId){}[0]
@@ -75464,6 +75598,7 @@ final suspend fun <#A: kotlin/Any?, #B: kotlin/Any> ca.oculair.baken.data.reposi
 final suspend fun <#A: kotlin/Any?, #B: kotlin/Any> ca.oculair.baken.data.repository/exhaustPages(kotlin/Int = ..., kotlin/Int = ..., kotlin.coroutines/SuspendFunction2<kotlin/Int, kotlin/Int, kotlin.collections/List<#A>>, kotlin/Function1<#A, #B>): kotlin.collections/List<#A> // ca.oculair.baken.data.repository/exhaustPages|exhaustPages(kotlin.Int;kotlin.Int;kotlin.coroutines.SuspendFunction2<kotlin.Int,kotlin.Int,kotlin.collections.List<0:0>>;kotlin.Function1<0:0,0:1>){0§<kotlin.Any?>;1§<kotlin.Any>}[0]
 final suspend fun <#A: kotlin/Any?, #B: kotlin/Any?> ca.oculair.baken.data.pairing.join/bindBrowserJoin(ca.oculair.baken.data.pairing.join/BrowserJoinTransport<#A, #B>): ca.oculair.baken.data.pairing.join/JoinListener // ca.oculair.baken.data.pairing.join/bindBrowserJoin|bindBrowserJoin(ca.oculair.baken.data.pairing.join.BrowserJoinTransport<0:0,0:1>){0§<kotlin.Any?>;1§<kotlin.Any?>}[0]
 final suspend fun <#A: kotlin/Any?> ca.oculair.baken.data.repository/exhaustCursorPages(kotlin/Int = ..., kotlin/Int = ..., kotlin.coroutines/SuspendFunction2<kotlin/Int, kotlin/String?, kotlin.collections/List<#A>>, kotlin/Function1<#A, kotlin/String>): kotlin.collections/List<#A> // ca.oculair.baken.data.repository/exhaustCursorPages|exhaustCursorPages(kotlin.Int;kotlin.Int;kotlin.coroutines.SuspendFunction2<kotlin.Int,kotlin.String?,kotlin.collections.List<0:0>>;kotlin.Function1<0:0,kotlin.String>){0§<kotlin.Any?>}[0]
+final suspend fun <#A: kotlin/Any?> ca.oculair.baken.data.session/dialWithCurrentModel(kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.model/LettaConfig?>, kotlin.coroutines/SuspendFunction1<ca.oculair.baken.data.model/LettaConfig?, #A>, kotlin.coroutines/SuspendFunction2<#A, ca.oculair.baken.data.model/LettaConfig?, kotlin/Unit>): #A // ca.oculair.baken.data.session/dialWithCurrentModel|dialWithCurrentModel(kotlinx.coroutines.flow.StateFlow<ca.oculair.baken.data.model.LettaConfig?>;kotlin.coroutines.SuspendFunction1<ca.oculair.baken.data.model.LettaConfig?,0:0>;kotlin.coroutines.SuspendFunction2<0:0,ca.oculair.baken.data.model.LettaConfig?,kotlin.Unit>){0§<kotlin.Any?>}[0]
 final suspend fun <#A: kotlin/Any?> ca.oculair.baken.data.timeline/holdTimelinePresentation(kotlin.coroutines/SuspendFunction0<#A>, kotlin/Function0<kotlin/Boolean>, kotlin.coroutines/SuspendFunction1<#A, kotlin/Unit>, kotlin.coroutines/SuspendFunction1<#A, kotlin/Unit>): kotlin/Exception? // ca.oculair.baken.data.timeline/holdTimelinePresentation|holdTimelinePresentation(kotlin.coroutines.SuspendFunction0<0:0>;kotlin.Function0<kotlin.Boolean>;kotlin.coroutines.SuspendFunction1<0:0,kotlin.Unit>;kotlin.coroutines.SuspendFunction1<0:0,kotlin.Unit>){0§<kotlin.Any?>}[0]
 final suspend fun ca.oculair.baken.data.chat.routing/pickOtherAgentConversation(ca.oculair.baken.data.repository.api/IConversationRepository, ca.oculair.baken.data.model/AgentId): kotlin/String? // ca.oculair.baken.data.chat.routing/pickOtherAgentConversation|pickOtherAgentConversation(ca.oculair.baken.data.repository.api.IConversationRepository;ca.oculair.baken.data.model.AgentId){}[0]
 final suspend fun ca.oculair.baken.data.chat.runtime/createFocusedConversation(ca.oculair.baken.data.model/AgentId, kotlin/Function0<kotlin/Boolean>, kotlin.coroutines/SuspendFunction0<ca.oculair.baken.data.model/Conversation>, kotlin/Function0<kotlin/Nothing>): ca.oculair.baken.data.model/Conversation? // ca.oculair.baken.data.chat.runtime/createFocusedConversation|createFocusedConversation(ca.oculair.baken.data.model.AgentId;kotlin.Function0<kotlin.Boolean>;kotlin.coroutines.SuspendFunction0<ca.oculair.baken.data.model.Conversation>;kotlin.Function0<kotlin.Nothing>){}[0]
