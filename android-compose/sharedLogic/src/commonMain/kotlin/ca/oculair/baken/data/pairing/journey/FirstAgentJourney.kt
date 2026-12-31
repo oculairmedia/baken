@@ -154,7 +154,7 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
         try {
             serial.withLock {
                 ensureActive()
-                perform(reason, run)
+                current.perform(reason, run)
             }
         } finally {
             if (request === owner) request = null
@@ -162,24 +162,24 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
             working.value = outstanding != 0
         }
     }
+}
 
-    /** Never surface a provider exception: it can contain request fields. */
-    private suspend fun perform(reason: Failure, run: suspend () -> Unit): Boolean {
-        val before = current.value
-        return try {
-            run()
-            currentCoroutineContext().ensureActive()
-            true
-        } catch (cancelled: CancellationException) {
-            if (before.page == Page.CREATING && current.value.page == Page.CREATING) {
-                current.update { it.copy(page = Page.NAME, failure = reason, committing = false) }
-            }
-            throw cancelled
-        } catch (_: Exception) {
-            currentCoroutineContext().ensureActive()
-            val page = if (before.page == Page.CREATING) Page.NAME else before.page
-            current.update { it.copy(page = page, failure = reason) }
-            false
+/** Never surface a provider exception: it can contain request fields. */
+private suspend fun MutableStateFlow<FirstAgentDraft>.perform(reason: Failure, run: suspend () -> Unit): Boolean {
+    val before = value
+    return try {
+        run()
+        currentCoroutineContext().ensureActive()
+        true
+    } catch (cancelled: CancellationException) {
+        if (before.page == Page.CREATING && value.page == Page.CREATING) {
+            update { it.copy(page = Page.NAME, failure = reason, committing = false) }
         }
+        throw cancelled
+    } catch (_: Exception) {
+        currentCoroutineContext().ensureActive()
+        val page = if (before.page == Page.CREATING) Page.NAME else before.page
+        update { it.copy(page = page, failure = reason) }
+        false
     }
 }
