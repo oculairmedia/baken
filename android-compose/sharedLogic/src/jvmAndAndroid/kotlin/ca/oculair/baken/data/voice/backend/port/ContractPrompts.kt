@@ -51,7 +51,7 @@ internal class ContractPrompt(
  */
 internal object ContractPrompts {
     /** The sentence that makes the voice the agent without announcing it; part of the identity, never of a style. */
-    const val NO_INTRODUCTION = "Don't introduce yourself or say your name unless asked."
+    const val NO_INTRODUCTION = "You are in a live call with the user now. Don't introduce yourself or say your name unless asked."
 
     /** The line that tells the voice the persona below is itself, not a character to play. */
     const val OWN_WORDS = "This is you, in your own words. You are speaking by voice: same self, quicker and more conversational."
