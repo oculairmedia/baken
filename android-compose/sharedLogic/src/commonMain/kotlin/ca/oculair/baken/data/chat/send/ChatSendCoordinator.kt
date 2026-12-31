@@ -92,7 +92,16 @@ class ChatSendCoordinator(
     private val foreground = ConversationChatUi(ui, activeConversationId, clearComposerAfterSend)
     // letta-mobile-1n5py: messages sent while their conversation is busy wait here, unbounded,
     // and run in order once the turn ahead ends. See [QueuedSendDriver].
-    private val queuedSends = ChatSendQueue()
+    private val queuedSends = ChatSendQueue().also { queue ->
+        scope.coroutineContext[Job]?.invokeOnCompletion { queue.retireDrafts() }
+    }
+
+    /** Return still queued drafts when a gateway is retired, without replaying them. */
+    fun retireDrafts() {
+        scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            turnStateMutex.withLock { queuedSends.retireDrafts() }
+        }
+    }
     private val queueTurns = CoordinatorQueueTurns(
         turnStateMutex, wsChatBridge, ::dispatchPendingSend,
         stopReply = { stopRunningReply(ConversationId(it.value)) },
@@ -269,7 +278,13 @@ class ChatSendCoordinator(
     fun send(
         text: String,
         attachments: List<MessageContentPart.Image> = emptyList(),
-    ): Job {
+    ): Job = launchInput(text, attachments, null)
+
+    /** Report actual row or queue ownership, and a queued input subsequently dropped by the host. */
+    fun sendTracked(text: String, images: List<MessageContentPart.Image>, visible: () -> Unit, dropped: () -> Unit): Job =
+        launchInput(text, images, visible to dropped)
+
+    private fun launchInput(text: String, attachments: List<MessageContentPart.Image>, receipt: Pair<() -> Unit, () -> Unit>?): Job {
         // letta-mobile-dlbqq (Seam A): activeConversationId() is a LIVE getter
         // backed by savedState that a conversation switch mutates. Reading it
         // inside the launched coroutine let a switch landing between this
@@ -282,7 +297,13 @@ class ChatSendCoordinator(
         // (and so attaches) before its turn's first frame can arrive.
         eventSubscription.claimForSend()
         return scope.launch {
-            sendWithActiveTurnSteering(text, attachments, targetConversationId?.let(::ConversationId), identified.ordinarySend())
+            val identity = identified.ordinarySend()
+            val key = receipt?.let { QueuedSendId(identity.probeOtid()).also { key -> queuedSends.watch(key, it) } }
+            try {
+                sendWithActiveTurnSteering(text, attachments, targetConversationId?.let(::ConversationId), identity)
+            } finally {
+                if (key != null && queuedSends.conversationOf(key) == null) queuedSends.forget(key)
+            }
         }
     }
 
@@ -329,6 +350,7 @@ class ChatSendCoordinator(
             val keep = outcome != null && outcome != ActiveTurnSteeringOutcome.Rejected
             turnRegistry.sentRuns.followUps.resolve(pending.messageId, keep)
             if (keep) {
+                queuedSends.dispatched(pending.id)
                 identity.nextOtid()
                 postSendReconciler.schedule(pending.conversationId.value, pending.id.value, skipWhileLive = false)
             }
@@ -502,7 +524,10 @@ class ChatSendCoordinator(
         // Null is a refusal before acceptance: the send leaves the queue, and it has no identity to report.
         val identity = submittingIdentity?.takeIf { it.first == pending.id.value }?.second
         val accepted = reserveAndAcceptSend(pending, state)
-            ?: return true.also { identity?.refuse(pending.id.value) }
+            ?: return true.also {
+                identity?.refuse(pending.id.value)
+                queuedSends.refuse(pending.id)
+            }
         Telemetry.event(
             "IrohTrace", "dispatchPendingSend.bridgeSend.done",
             "conversationId" attr pending.conversationId.value,
@@ -514,17 +539,36 @@ class ChatSendCoordinator(
 
         // A queued message gets its timeline row only now that it runs, so it lands after the
         // reply it waited behind rather than above it.
-        timelineRepository.appendExternalTransportLocal(
-            agentId = agentId,
-            conversationId = pending.conversationId.value,
-            content = pending.text,
-            otid = pending.id.value,
-            attachments = pending.attachments,
-        )
-        if (clearComposer) foreground.clearComposer(ConversationId(pending.conversationId.value))
-        postSendReconciler.schedule(pending.conversationId.value, pending.id.value)
-        foreground.dispatched(ConversationId(pending.conversationId.value))
+        if (appendAccepted(pending)) {
+            if (clearComposer) foreground.clearComposer(ConversationId(pending.conversationId.value))
+            postSendReconciler.schedule(pending.conversationId.value, pending.id.value)
+            foreground.dispatched(ConversationId(pending.conversationId.value))
+        }
         return true
+    }
+
+    private suspend fun appendAccepted(pending: QueuedChatSend): Boolean {
+        try {
+            timelineRepository.appendExternalTransportLocal(
+                agentId = agentId,
+                conversationId = pending.conversationId.value,
+                content = pending.text,
+                otid = pending.id.value,
+                attachments = pending.attachments,
+            )
+            return true
+        } catch (failure: CancellationException) {
+            reportMissingRow(pending)
+            throw failure
+        } catch (_: Exception) {
+            reportMissingRow(pending)
+            return false
+        }
+    }
+
+    private fun reportMissingRow(pending: QueuedChatSend) {
+        queuedSends.remove(pending.id)
+        foreground.sendFailed(ConversationId(pending.conversationId.value), "Message accepted; refresh to see it.")
     }
 
     private suspend fun reserveAndAcceptSend(pending: QueuedChatSend, state: ConversationTurnState): Boolean? {
@@ -545,6 +589,7 @@ class ChatSendCoordinator(
                         )
                     },
                     onAccepted = {
+                        queuedSends.dispatched(pending.id)
                         pending.conversationId.value.takeIf { it.isNotBlank() }?.let { turnRegistry.lastActiveConversationId = it }
                     },
                 )

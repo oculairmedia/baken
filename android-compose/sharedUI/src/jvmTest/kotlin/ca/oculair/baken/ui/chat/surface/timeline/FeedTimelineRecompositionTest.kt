@@ -192,6 +192,11 @@ class FeedTimelineRecompositionTest {
                         perToken += counter.takeDelta()
                     }
                     assertEquals(settledRows.size + 1, presentation.live.value.size, "the list is the feed's rows, no more")
+                    // Live text can draw before the independent paging coroutine reaches the transport.
+                    waitUntil(timeoutMillis = 10_000) {
+                        main.drain()
+                        reads.get() != 0
+                    }
                     assertEquals(1, reads.get(), "streaming must not restart the archive")
                 } finally {
                     runBlocking { presentation.close() }

@@ -120,7 +120,7 @@ class ChatHostExtensionPointsTest {
     }
 }
 
-private class FakeBranching : ChatBranchingSource {
+internal class FakeBranching : ChatBranchingSource {
     override val support = MutableStateFlow(ChatBranchSupport())
     val calls = mutableListOf<String>()
 

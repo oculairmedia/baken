@@ -13,5 +13,5 @@ fun ChatSessionState.selectFocusedConversation(target: ConversationId, rebind: B
     }
     if (conversations.none { it.id == conversationId }) return this
     val detached = copy(selectedConversationId = null)
-    return ChatSessionReducer.selectConversation(detached, conversationId).copy(composer = composer)
+    return ChatSessionReducer.selectConversation(detached, conversationId)
 }

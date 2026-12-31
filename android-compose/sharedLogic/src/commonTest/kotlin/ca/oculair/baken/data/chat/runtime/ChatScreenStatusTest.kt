@@ -32,10 +32,9 @@ class ChatScreenStatusTest {
         connectionState = connectionState,
         selectedConversationId = selectedConversationId,
         errorMessage = errorMessage,
-        isSending = isSending,
         isLoading = isLoading,
         isRemoteBacked = connectionState != ChatConnectionState.ConfigNeeded,
-    )
+    ).let { if (isSending) SendId(it.draftKey, ChatComposerState()).reserve(it) else it }
 
     // ------------------------------------------------------------------
     // NoConversations

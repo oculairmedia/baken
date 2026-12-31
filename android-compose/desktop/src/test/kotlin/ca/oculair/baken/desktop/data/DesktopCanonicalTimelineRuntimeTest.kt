@@ -27,6 +27,36 @@ import kotlinx.coroutines.test.runTest
 
 class DesktopCanonicalTimelineRuntimeTest {
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun canonicalJobSettlesWhileAnotherChatIsSelected() = runTest {
+        val controller = DesktopChatController(
+            defaultDesktopBootstrapState(), backgroundScope, rosterProvider = ca.oculair.baken.desktop.chat.TEST_ROSTER,
+            gatewayFactory = { ca.oculair.baken.desktop.chat.FakeDesktopChatGateway(listOf("conv-1", "conv-2")) },
+        )
+        val host = DesktopCanonicalTimelineHost(ledgerDirectory = createTempDirectory("canonical-draft"))
+        try {
+            host.installOn(controller, install(backgroundScope))
+            controller.start()
+            runCurrent()
+            controller.selectConversation("conv-1")
+            runCurrent()
+            controller.canonicalPresentation.first { it != null || controller.state.value.errorMessage != null }
+            assertNotNull(controller.canonicalPresentation.value, controller.state.value.errorMessage)
+            controller.updateComposerText("mine")
+            controller.send()
+            assertTrue(controller.state.value.isSending)
+            controller.selectConversation("conv-2")
+            runCurrent()
+            assertTrue(controller.state.value.inFlight.isEmpty())
+            controller.selectConversation("conv-1")
+            runCurrent()
+            assertEquals("mine", controller.state.value.composerText)
+        } finally {
+            controller.close()
+            host.close()
+        }
+    }
+
     @Test fun theRouteBuildsARuntimeWithoutTouchingTheLedgerDirectory() {
         val ledger = createTempDirectory("canonical-runtime").resolve("ledger")
         createDesktopCanonicalTimelineRuntime(NoTimelineTransport, "backend", ledger)

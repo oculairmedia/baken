@@ -21,6 +21,7 @@ import ca.oculair.baken.data.timeline.TimelineNoActiveRunException
 import ca.oculair.baken.data.timeline.TimelineStreamFrame
 import ca.oculair.baken.desktop.defaultDesktopBootstrapState
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
@@ -42,7 +43,92 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
+class DesktopAppendTest {
+    @Test
+    fun committedRowSurvivesCancellationBeforeReturn() = runTest {
+        val chat = DesktopConversationSummary("conv-1", "A", "A", "", "", agentId = "agent-1")
+        val loop = RealDesktopTimelineLoop(FakeDesktopChatGateway(), chat, backgroundScope)
+        var appended = false
+        val request = DesktopTimelineSendRequest(MessageBody("mine"), localMessageId = LocalMessageId("mine")) { appended = true }
+        val caller = backgroundScope.launch { loop.send(request) }
+        backgroundScope.launch(kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler)) {
+            loop.state.collect { if (it.events.isNotEmpty()) caller.cancel() }
+        }
+        runCurrent()
+        assertTrue(caller.isCancelled)
+        assertTrue(appended)
+        loop.close()
+    }
+
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
 class DesktopChatControllerTest {
+    @Test
+    fun oldSendEndingCannotSettleAnotherChat() = runTest {
+        for (outcome in RemoteSendOutcome.entries) {
+            val first = CompletableDeferred<Unit>()
+            val second = CompletableDeferred<Unit>()
+            val controller = testController(
+                gateway = FakeDesktopChatGateway(conversationIds = listOf("conv-1", "conv-2")),
+                loopFactory = { _, row, _ -> FakeDesktopTimelineLoop(row.id).also {
+                    it.completeHydrate()
+                    it.sendGate = if (row.id == "conv-1") first else second
+                } },
+            )
+            controller.start()
+            runCurrent()
+            for (id in listOf("conv-1", "conv-2")) {
+                controller.selectConversation(id)
+                runCurrent()
+                controller.updateComposerText(id)
+                controller.send()
+                runCurrent()
+            }
+            when (outcome) {
+                RemoteSendOutcome.Failed -> first.completeExceptionally(IllegalStateException("failed"))
+                RemoteSendOutcome.Completed -> first.complete(Unit)
+                RemoteSendOutcome.Cancelled -> first.cancel()
+            }
+            runCurrent()
+            assertTrue(controller.state.value.isSending)
+            assertNull(controller.state.value.errorMessage)
+            second.complete(Unit)
+            runCurrent()
+            assertFalse(controller.state.value.isSending)
+            controller.close()
+        }
+    }
+
+    @Test
+    fun backgroundFailureDoesNotBlockTheNextChat() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        val controller = testController(
+            gateway = FakeDesktopChatGateway(conversationIds = listOf("conv-1", "conv-2")),
+            loopFactory = { _, row, _ -> FakeDesktopTimelineLoop(row.id).also {
+                it.completeHydrate()
+                if (row.id == "conv-1") it.sendGate = gate
+            } },
+        )
+        controller.start()
+        runCurrent()
+        controller.selectConversation("conv-1")
+        runCurrent()
+        controller.updateComposerText("retry")
+        controller.send()
+        runCurrent()
+        controller.selectConversation("conv-2")
+        runCurrent()
+        gate.completeExceptionally(IllegalStateException("failed"))
+        runCurrent()
+        assertEquals(false, controller.state.value.isSending)
+        assertEquals(null, controller.state.value.errorMessage)
+        controller.selectConversation("conv-1")
+        runCurrent()
+        assertEquals("retry", controller.state.value.composerText)
+        controller.close()
+    }
+
     @Test
     fun startLoadsRemoteConversationsAndHydratesSelectedTimeline() = runTest {
         val controller = testController(FakeDesktopChatGateway())
@@ -316,37 +402,20 @@ class DesktopChatControllerTest {
         runCurrent()
         controller.updateComposerText("try remote send")
         controller.attachImage(image)
-        controller.send()
+        val selection = "<system-reminder>chosen</system-reminder>"
+        controller.send(selection)
         runCurrent()
 
         val state = controller.state.value
         assertEquals(DesktopChatConnectionState.SendFailed, state.connectionState)
         assertEquals("try remote send", state.composerText)
         assertEquals(listOf(image), state.pendingImageAttachments)
+        loop.sendFailure = null
+        controller.send()
+        runCurrent()
+        assertEquals(listOf("$selection\ntry remote send"), loop.sentMessages)
 
         controller.close()
-    }
-
-    /** The context of an open app goes out with the message; a failure gives back only what the person typed. */
-    @Test
-    fun appContextIsSentButNeverReturnsToTheDraft() = runTest {
-        val context = "<system-reminder>web data</system-reminder>"
-        for (failure in listOf(null, IllegalStateException("stream send failed"))) {
-            val loop = FakeDesktopTimelineLoop("conv-1", sendFailure = failure).also { it.completeHydrate() }
-            val controller = testController(gateway = FakeDesktopChatGateway(), loopFactory = { _, _, _ -> loop })
-            controller.start()
-            runCurrent()
-            controller.selectConversation("conv-1")
-            runCurrent()
-            controller.updateComposerText("What is this?")
-            controller.send(context)
-            runCurrent()
-
-            val sent = if (failure == null) listOf("$context\nWhat is this?") else emptyList()
-            assertEquals(sent, loop.sentMessages)
-            assertEquals(if (failure == null) "" else "What is this?", controller.state.value.composerText)
-            controller.close()
-        }
     }
 
     @Test
@@ -839,9 +908,10 @@ private class TitleSummaryGateway :
 
 internal class FakeDesktopTimelineLoop(
     conversationId: String,
-    private val sendFailure: Throwable? = null,
+    var sendFailure: Throwable? = null,
 ) : DesktopTimelineLoop {
     override val state = MutableStateFlow(Timeline(conversationId))
+    var sendGate: CompletableDeferred<Unit>? = null
     val hydrateStarted = CompletableDeferred<Unit>()
     val sentMessages = mutableListOf<String>()
     val sentAttachments = mutableListOf<List<MessageContentPart.Image>>()
@@ -856,6 +926,7 @@ internal class FakeDesktopTimelineLoop(
     }
 
     override suspend fun send(request: DesktopTimelineSendRequest): String {
+        sendGate?.await()
         sendFailure?.let { throw it }
         sentMessages += request.content.value
         sentAttachments += request.attachments

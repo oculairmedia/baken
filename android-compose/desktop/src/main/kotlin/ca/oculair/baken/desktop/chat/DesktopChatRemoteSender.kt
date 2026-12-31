@@ -1,5 +1,6 @@
 package ca.oculair.baken.desktop.chat
 
+import ca.oculair.baken.data.chat.runtime.SendId
 import ca.oculair.baken.data.model.MessageContentPart
 import kotlinx.coroutines.CancellationException
 
@@ -13,14 +14,16 @@ internal data class RemoteSendAttempt(
     val conversationId: String?,
     val titleToPersist: String?,
     val localMessageId: LocalMessageId,
-)
+    val id: SendId,
+) {
+    fun turnIdentity() = ca.oculair.baken.data.presence.ActiveTurnIdentity(localMessageId.value, "runtime:${localMessageId.value}")
+    var appended = false
+    lateinit var accepted: () -> Unit
+    var refusal: String? = null
+}
 
-/**
- * Handles executing a remote send attempt over the active [DesktopTimelineLoop],
- * persisting conversation titles, and invoking completion/error callbacks.
- */
+/** Drive one attempt through its captured loop, not the currently selected chat. */
 internal class DesktopChatRemoteSender(
-    private val onSendSuccess: (attempt: RemoteSendAttempt) -> Unit,
     private val onSendFailed: (attempt: RemoteSendAttempt, errorMessage: String) -> Unit,
     private val persistConversationTitle: (conversationId: String, title: String) -> Unit,
     private val onAttemptCompleted: (attempt: RemoteSendAttempt, outcome: RemoteSendOutcome) -> Unit,
@@ -33,14 +36,15 @@ internal class DesktopChatRemoteSender(
                     content = MessageBody(attempt.text),
                     attachments = attempt.attachments,
                     localMessageId = attempt.localMessageId,
+                    onAppended = attempt.accepted,
                 ),
             )
+            attempt.accepted()
             val conversationId = attempt.conversationId
             val title = attempt.titleToPersist
             if (conversationId != null && title != null) {
                 persistConversationTitle(conversationId, title)
             }
-            onSendSuccess(attempt)
         } catch (cancelled: CancellationException) {
             outcome = RemoteSendOutcome.Cancelled
             throw cancelled

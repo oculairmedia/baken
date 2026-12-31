@@ -86,7 +86,9 @@ class TimelineSyncLoop(
     private val _streamSubscriberActive = MutableStateFlow(false)
     val streamSubscriberActive: StateFlow<Boolean> = _streamSubscriberActive.asStateFlow()
 
-    internal val eventQueue = Channel<TimelineGatewayEvent>(GATEWAY_EVENT_CAPACITY)
+    internal val eventQueue = Channel<TimelineGatewayEvent>(GATEWAY_EVENT_CAPACITY) { event ->
+        completeGatewayEventExceptionally(event, CancellationException("Timeline event not delivered"))
+    }
     private val _events = MutableSharedFlow<TimelineSyncEvent>(replay = 1, extraBufferCapacity = 64)
     val events: SharedFlow<TimelineSyncEvent> = _events.asSharedFlow()
 
@@ -422,7 +424,8 @@ class TimelineSyncLoop(
         // Reason precedence for telemetry: explicit gates first, planner verdict last.
         val reason: SnapshotPlanningFallback? = when {
             checkpointDue -> SnapshotPlanningFallback.CHECKPOINT_DUE
-            result is TimelineIncrementalSnapshotPlanner.Result.Planned && !storeSupportsIncremental -> SnapshotPlanningFallback.STORE_UNSUPPORTED
+            result is TimelineIncrementalSnapshotPlanner.Result.Planned && !storeSupportsIncremental ->
+                SnapshotPlanningFallback.STORE_UNSUPPORTED
             result is TimelineIncrementalSnapshotPlanner.Result.FullScan -> result.reason
             else -> null
         }
@@ -749,7 +752,7 @@ class TimelineSyncLoop(
             when (effect) {
                 is TimelineReductionEffect.EmitSyncEvent -> _events.emit(effect.event)
                 is TimelineReductionEffect.Notify -> ingestNotificationDispatcher.dispatch(effect.notification)
-                is TimelineReductionEffect.Send -> outboundSendProcessor.sendQueue.send(effect.pending)
+                is TimelineReductionEffect.Send -> outboundSendProcessor.admit(effect.pending)
                 is TimelineReductionEffect.PersistPendingLocal -> pendingLocalStore.save(
                     PendingLocalRecord(
                         otid = effect.pending.otid,
@@ -812,6 +815,8 @@ class TimelineSyncLoop(
     init {
         persistJob = loopScope.launch { runSnapshotPersistence() }
         eventProcessorJob = loopScope.launch { processEventQueue() }
+        // A cancelled receiver cannot drain buffered acknowledgements, even if it never started.
+        eventProcessorJob.invokeOnCompletion { eventQueue.cancel() }
         streamSubscriberJob = if (startStreamSubscriber) {
             loopScope.launch { runStreamSubscriber() }
         } else {
@@ -1008,6 +1013,13 @@ class TimelineSyncLoop(
         danglingToolCallResolver.scheduleSweepIfUnresolved(clean)
     }
 
+    internal suspend fun sendTracked(
+        content: String,
+        images: List<MessageContentPart.Image>,
+        receipt: kotlinx.coroutines.CompletableDeferred<Unit>,
+        visible: () -> Unit,
+    ) = outboundSendProcessor.sendTracked(content, images, receipt, visible)
+
     suspend fun send(content: String, attachments: List<MessageContentPart.Image> = emptyList()): String {
         return outboundSendProcessor.send(content, attachments)
     }
@@ -1058,7 +1070,11 @@ class TimelineSyncLoop(
         stateTransitionHandler.markOptimisticLocalFailedSync(otid)
     }
 
-    suspend fun appendExternalTransportLocal(content: String, otid: String, attachments: List<MessageContentPart.Image> = emptyList()): String {
+    suspend fun appendExternalTransportLocal(
+        content: String,
+        otid: String,
+        attachments: List<MessageContentPart.Image> = emptyList(),
+    ): String {
         return externalTransportAppender.appendExternalTransportLocal(
             TimelineExternalAppendRequest(content, TimelineExternalOtid(otid), attachments),
         )

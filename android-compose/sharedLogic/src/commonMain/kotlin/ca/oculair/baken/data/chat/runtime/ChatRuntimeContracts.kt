@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.chat.runtime
 
+import ca.oculair.baken.data.chat.drafts.DraftKey
 import androidx.compose.runtime.Immutable
 import ca.oculair.baken.data.model.Conversation
 import ca.oculair.baken.data.model.MessageContentPart
@@ -100,6 +101,7 @@ data class ChatComposerState(
     val text: String = "",
     val pendingImageAttachments: List<MessageContentPart.Image> = emptyList(),
     val error: ChatComposerError? = null,
+    val appContext: String = "",
 ) {
     val hasPayload: Boolean
         get() = text.isNotBlank() || pendingImageAttachments.isNotEmpty()
@@ -192,11 +194,16 @@ data class ChatSessionState(
     val remoteSyncState: RemoteSyncState = RemoteSyncState.Idle,
     val isRemoteBacked: Boolean = true,
     val isLoading: Boolean = false,
-    val isSending: Boolean = false,
     val statusMessage: String? = null,
     val errorMessage: String? = null,
     val selectionGeneration: Long = 0L,
+    val parked: SessionDrafts = emptyMap(),
+    val draftKey: DraftKey = DraftKey(conversations.firstOrNull { it.id == selectedConversationId }?.agentId, selectedConversationId),
+    /** Pending sends still own their image budget until delivery or recovery. */
+    val inFlight: Map<SendId, SendPhase> = emptyMap(),
 ) {
+    /** Whether this chat owns an unsettled attempt. */
+    val isSending: Boolean get() = inFlight.keys.any { it.origin == draftKey }
     val selectedMessages: List<UiMessage>
         get() = selectedConversationId?.let { messagesByConversationId[it] }.orEmpty()
 }

@@ -295,9 +295,12 @@ class TimelineConversationsTest {
         runCurrent()
         fresh.openInitial(routed = null, focused = nora, createIfNone = false)
         assertNull(fresh.selectedConversation)
+        assertNull(fresh.selectedTarget())
         fresh.openInitial(routed = null, focused = nora, createIfNone = true)
+        assertNull(fresh.selectedTarget())
         runCurrent()
         assertEquals(ConversationId("new-1"), fresh.selectedConversation)
+        assertEquals("new-1", fresh.selectedTarget()?.conversationId)
     }
 
     @Test
