@@ -217,7 +217,8 @@ internal class FirstOpenMachine(private val canListen: Boolean = true, private v
     private fun FirstOpenStep.joining() = this == FirstOpenStep.Listening || this is FirstOpenStep.CheckCode
 
     private fun FirstOpenStep.settingUp() =
-        this == FirstOpenStep.BuildAgent || this == FirstOpenStep.SetUpHere || this == FirstOpenStep.Advanced || this == FirstOpenStep.ChooseModel
+        this == FirstOpenStep.BuildAgent || this == FirstOpenStep.SetUpHere ||
+            this == FirstOpenStep.Advanced || this == FirstOpenStep.ChooseModel
 
     private fun FirstOpenStep.linking() = this == FirstOpenStep.ScanCode || this == FirstOpenStep.PasteLink
 }

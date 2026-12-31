@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.pairing.journey
 
+import ca.oculair.baken.data.pairing.journey.agent.SetupFailure as Failure
+import ca.oculair.baken.data.pairing.journey.agent.SetupPage as Page
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -11,8 +13,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import ca.oculair.baken.data.pairing.journey.FirstAgentDraft
-import ca.oculair.baken.data.pairing.journey.FirstAgentDraft.Failure
-import ca.oculair.baken.data.pairing.journey.FirstAgentDraft.Page
 import ca.oculair.baken.data.pairing.journey.FirstAgentJourney
 import ca.oculair.baken.data.pairing.journey.FirstAgentPorts
 import ca.oculair.baken.data.pairing.journey.SetUpModels

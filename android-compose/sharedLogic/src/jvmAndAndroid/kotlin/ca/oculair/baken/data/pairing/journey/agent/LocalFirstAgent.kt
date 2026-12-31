@@ -1,4 +1,7 @@
-package ca.oculair.baken.data.pairing.journey
+package ca.oculair.baken.data.pairing.journey.agent
+
+import ca.oculair.baken.data.pairing.journey.FirstAgentPorts
+import ca.oculair.baken.data.pairing.journey.SetUpModel
 
 import ca.oculair.baken.data.chat.runtime.AgentConversationPage
 import ca.oculair.baken.data.model.AgentCreateParams

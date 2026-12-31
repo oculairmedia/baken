@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.pairing.journey
 
+import ca.oculair.baken.data.pairing.journey.agent.SetupFailure as Failure
+import ca.oculair.baken.data.pairing.journey.agent.SetupPage as Page
 import ca.oculair.baken.data.model.AgentId
 
 /** Only non-sensitive choices. The credential dialog owns the entire form. */
@@ -11,9 +13,6 @@ data class FirstAgentDraft(
     val created: AgentId? = null,
     val failure: Failure? = null,
 ) {
-    enum class Page { SOURCE, PROVIDERS, MODELS, NAME, CREATING, FINISHED }
-    enum class Failure { PROVIDERS, CONNECT, MODELS, CREATE, OPEN }
-
     fun back(): FirstAgentDraft = when (page) {
         Page.PROVIDERS -> copy(page = Page.SOURCE, failure = null)
         Page.MODELS -> copy(page = if (provider == null) Page.SOURCE else Page.PROVIDERS, failure = null)

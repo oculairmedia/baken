@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.pairing.journey
 
+import ca.oculair.baken.data.pairing.journey.agent.SetupFailure as Failure
+import ca.oculair.baken.data.pairing.journey.agent.SetupPage as Page
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.repository.modelcontrol.ConnectableProvider
 import ca.oculair.baken.data.repository.modelcontrol.ProviderAuthMethod
@@ -16,7 +18,9 @@ import kotlin.test.assertFalse
 class FirstAgentJourneyTest {
     private class Fake : FirstAgentPorts {
         val provider = ConnectableProvider("p", "Test", "", "p", "p", false, true,
-            listOf(ProviderAuthMethod("key", "Key", fields = listOf(ProviderField("key", "Key", secret = true, required = true)))), emptyList())
+            listOf(ProviderAuthMethod("key", "Key", fields = listOf(ProviderField("key", "Key", secret = true, required = true)))),
+            emptyList(),
+        )
         var connected = false
         var creates = 0
         var opens = 0
@@ -53,21 +57,21 @@ class FirstAgentJourneyTest {
         agent.listProviders()
         val form = ProviderConnectForm(agent.providers.value.single()).withValue("key", "fake-secret")
         agent.connect(form)
-        assertEquals(FirstAgentDraft.Failure.CONNECT, agent.draft.value.failure)
+        assertEquals(Failure.CONNECT, agent.draft.value.failure)
         assertFalse("fake-secret" in "${agent.draft.value} $form ${form.toRequest()}")
         agent.connect(form.withValue("key", "accepted"))
         val resumed = FirstOpenJourney(ports)
         resumed.resumeAgent()
         val setup = checkNotNull(resumed.agent)
-        assertEquals(FirstAgentDraft.Page.MODELS, setup.draft.value.page)
+        assertEquals(Page.MODELS, setup.draft.value.page)
         setup.select(setup.models.value.single())
         setup.submit()
-        assertEquals(FirstAgentDraft.Failure.CREATE, setup.draft.value.failure)
+        assertEquals(Failure.CREATE, setup.draft.value.failure)
         setup.rename(" Nova ")
         val second = launch { setup.submit() }
         setup.submit()
         second.join()
-        assertEquals(FirstAgentDraft.Failure.OPEN, setup.draft.value.failure)
+        assertEquals(Failure.OPEN, setup.draft.value.failure)
         setup.submit()
         assertEquals(1, fake.creates)
         assertEquals(2, fake.opens)

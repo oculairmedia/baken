@@ -3,7 +3,7 @@ package ca.oculair.baken.desktop.pairing
 import ca.oculair.baken.data.chat.runtime.BackendConfigPolicy
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaConfig
-import ca.oculair.baken.data.pairing.journey.LocalFirstAgent
+import ca.oculair.baken.data.pairing.journey.agent.LocalFirstAgent
 import ca.oculair.baken.desktop.runtime.DesktopLettaCodeRuntimeLocator
 import ca.oculair.baken.desktop.runtime.DesktopLocalRuntimeHost
 import ca.oculair.baken.data.pairing.confirmed.ConfirmedHostSession
@@ -16,7 +16,8 @@ import ca.oculair.baken.ui.perf.UnattendedPerfRun
 
 /**
  * What the desktop gives the first-open journey: a desktop that has never chosen a backend ([hasChosen] false) opens
- * on Welcome, unless the launch is automated ([skipsFirstOpenForAutomation]). It joins through [DesktopPairingPorts], becomes the first device with [firstDevice] (the bundled Baken
+ * on Welcome, unless the launch is automated ([skipsFirstOpenForAutomation]). It joins through [DesktopPairingPorts],
+ * becomes the first device with [firstDevice] (the bundled Baken
  * runtime), or uses its own server; [save] stores whichever it picked. The screens and the journey are shared.
  */
 internal class DesktopFirstOpenPorts(

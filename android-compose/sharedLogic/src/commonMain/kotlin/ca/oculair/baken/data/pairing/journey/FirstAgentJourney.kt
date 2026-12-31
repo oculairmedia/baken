@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.pairing.journey
 
-import ca.oculair.baken.data.pairing.journey.FirstAgentDraft.Failure
-import ca.oculair.baken.data.pairing.journey.FirstAgentDraft.Page
+import ca.oculair.baken.data.pairing.journey.agent.SetupFailure as Failure
+import ca.oculair.baken.data.pairing.journey.agent.SetupPage as Page
 import ca.oculair.baken.data.repository.modelcontrol.ConnectableProvider
 import ca.oculair.baken.data.repository.modelcontrol.ProviderConnectForm
 import kotlinx.coroutines.CancellationException

@@ -1,9 +1,10 @@
 package ca.oculair.baken.ui.screens.pairing
 
 import android.content.Context
-import ca.oculair.baken.NotificationNavigationTarget
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaConfig
-import ca.oculair.baken.data.pairing.journey.LocalFirstAgent
+import ca.oculair.baken.data.pairing.journey.agent.LocalFirstAgent
 import ca.oculair.baken.data.runtime.host.LocalAppServerHost
 import ca.oculair.baken.runtime.local.AndroidLocalAppServerLaunchSource
 import ca.oculair.baken.runtime.local.EmbeddedLettaCodeModelSelection
@@ -33,7 +34,7 @@ class AndroidFirstOpenPorts @Inject constructor(
     launch: dagger.Lazy<AndroidLocalAppServerLaunchSource>,
     @ProcessScope scope: CoroutineScope,
 ) : FirstOpenPorts {
-    var chat: NotificationNavigationTarget? = null
+    var chat: Pair<AgentId, ConversationId>? = null
     private var pending: LettaConfig? = null
     override val firstAgent by lazy {
         LocalFirstAgent(
@@ -53,7 +54,7 @@ class AndroidFirstOpenPorts @Inject constructor(
             },
             finish = { agent, conversation ->
                 settings.saveConfig(checkNotNull(pending))
-                chat = NotificationNavigationTarget(agent.value, conversation.value)
+                chat = agent to conversation
             },
         )
     }

@@ -132,7 +132,9 @@ class MainActivity : ComponentActivity() {
                                         // Journey 1 (letta-mobile-fdkd9): a phone never set up opens on Welcome.
                                         FirstOpenGate(firstOpen.get(), { rememberAndroidScanCamera() }) { AppNavGraph(
                                             navController = navController,
-                                            notificationTarget = firstOpen.get().chat ?: launchTarget.value,
+                                            notificationTarget = firstOpen.get().chat?.let { (agent, chat) ->
+                                                NotificationNavigationTarget(agent.value, chat.value)
+                                            } ?: launchTarget.value,
                                             onNotificationTargetConsumed = {
                                                 firstOpen.get().chat = null
                                                 launchTarget.value = null
@@ -199,7 +201,8 @@ class MainActivity : ComponentActivity() {
             val delivery = backgroundPushController()
             if (delivery.preference.value == ca.oculair.baken.data.push.policy.BackgroundPushPreference.Disabled) return@LaunchedEffect
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) !=
+                    PackageManager.PERMISSION_GRANTED
             ) {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 return@LaunchedEffect
