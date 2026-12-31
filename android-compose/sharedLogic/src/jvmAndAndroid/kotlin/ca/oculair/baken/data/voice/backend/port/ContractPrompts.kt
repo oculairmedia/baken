@@ -180,7 +180,8 @@ private object PersonaFraming {
     /**
      * The agent's [block] opening the text and closing the instructions, then [ContractPrompts.OWN_WORDS] and the persona block
      * ([persona]) cut to what is left of [room], and [ContractPrompts.NO_INTRODUCTION]. Without room for any of the persona, the
-     * block and [ContractPrompts.NO_INTRODUCTION] alone; without room for the closing either, no closing; then the block cut at a sentence; null when not even its
+     * block and [ContractPrompts.NO_INTRODUCTION] alone; without room for the closing either, no closing; then the block cut at a sentence;
+     * null when not even its
      * first sentence fits (the one line, fitted, is used).
      */
     fun withBlock(block: String, persona: String?, room: Int): PersonaPayload? {

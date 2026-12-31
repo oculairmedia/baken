@@ -68,7 +68,10 @@ class BackendCallRelayJevGateTest {
             delay(latencyMs)
             if (down) return VoiceJudgement.Unavailable
             val (lookup, agent) = scores[request.utterance.value] ?: return VoiceJudgement.Unavailable
-            val known = mapOf("update_task" to lookup, "cancel_task" to agent, HostVoiceQuestions.NEEDS_LOOKUP.id to lookup, HostVoiceQuestions.NEEDS_AGENT.id to agent)
+            val known = mapOf(
+                "update_task" to lookup, "cancel_task" to agent,
+                HostVoiceQuestions.NEEDS_LOOKUP.id to lookup, HostVoiceQuestions.NEEDS_AGENT.id to agent,
+            )
             if (request.questions.any { it.id !in known }) return VoiceJudgement.Unavailable
             return VoiceJudgement.Answered(request.questions.associate { it.id to VoiceProbability(known.getValue(it.id)) })
         }
@@ -102,7 +105,10 @@ class BackendCallRelayJevGateTest {
         assertTrue("voice mode works" in requests.single())
         assertEquals(listOf(first, second), corrections)
         settle()
-        assertEquals(listOf(BackendEventType.TOOL_PROGRESS, BackendEventType.TOOL_PROGRESS, BackendEventType.TOOL_RESULT), backend.sent.map { it.type })
+        assertEquals(
+            listOf(BackendEventType.TOOL_PROGRESS, BackendEventType.TOOL_PROGRESS, BackendEventType.TOOL_RESULT),
+            backend.sent.map { it.type },
+        )
         assertTrue(backend.sent.all { it.callId == "delegate_1" })
     }
 

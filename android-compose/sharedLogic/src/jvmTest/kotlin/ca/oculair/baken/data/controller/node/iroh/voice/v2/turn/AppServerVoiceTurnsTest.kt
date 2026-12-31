@@ -59,6 +59,7 @@ class AppServerVoiceTurnsTest {
         private val script: (String) -> List<AppServerInboundFrame>,
     ) : AppServerClient {
         override val events = MutableSharedFlow<AppServerReceivedFrame>(extraBufferCapacity = 64)
+        val inputs = CopyOnWriteArrayList<String>()
         val aborts = CopyOnWriteArrayList<AppServerCommand.AbortMessage>()
         val removed = CopyOnWriteArrayList<String>()
 
@@ -68,6 +69,7 @@ class AppServerVoiceTurnsTest {
             ahead.forEach { emit(it) }
             emit(ack)
             val message = (command.payload as AppServerInputPayload.CreateMessage).messages.single()
+            inputs += requireNotNull(message.clientMessageId)
             script(requireNotNull(message.clientMessageId)).forEach { emit(it) }
             return ack
         }
@@ -82,7 +84,7 @@ class AppServerVoiceTurnsTest {
             return AppServerInboundFrame.RemoveQueueItemResponse(command.requestId, true, command.itemId)
         }
 
-        private suspend fun emit(frame: AppServerInboundFrame) =
+        suspend fun emit(frame: AppServerInboundFrame) =
             events.emit(AppServerReceivedFrame(AppServerChannel.Stream, frame, JsonObject(emptyMap())))
 
         override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart) = error("unused")
@@ -119,6 +121,26 @@ class AppServerVoiceTurnsTest {
     private fun waiting(id: String, item: String) = AppServerInboundFrame.UpdateQueue(
         runtime, ++seq, NOW, "k$seq", listOf(buildJsonObject { put("id", item); put("client_message_id", id); put("kind", "message") }),
     )
+
+    @Test
+    fun updatesWaitForOwnQueuedTurnAndCannotEscapeAfterItsFinish() = runTest {
+        val server = Server("queued") { emptyList() }
+        val steering = VoiceSteering()
+        val collecting = launch(steering) { ask(server) }
+        val update = launch { assertEquals(true, steering.steer("Use tomorrow instead")) }
+        runCurrent()
+        server.emit(said(JOURNAL_RUN, "Noted."))
+        runCurrent()
+        assertEquals(listOf(DELEGATION), server.inputs.toList())
+        server.emit(runs(OWN_RUN to DELEGATION))
+        update.join()
+        assertEquals(2, server.inputs.distinct().size)
+        server.emit(finished(OWN_RUN))
+        collecting.join()
+        assertEquals(false, steering.steer("Too late"))
+        assertEquals(2, server.inputs.size)
+        assertEquals(emptyList(), server.aborts.toList())
+    }
 
     private suspend fun ask(server: Server): List<VoiceReply> =
         AppServerVoiceTurns(server, server.events).submit(AgentId(AGENT), ConversationId(CHAT), VoiceTurnId(DELEGATION), "Weather?")

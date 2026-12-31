@@ -156,7 +156,7 @@ internal class LiveDelegationGate(
     /** Stops delegated work and pending judgements: the call is over. */
     fun cancel() {
         delegations.cancel()
-        synchronized(lines) { judging.toList() + updates.values }.forEach { it.cancel() }
+        synchronized(lines) { judging.toList() }.forEach { it.cancel() }
     }
 
     private fun final(event: BackendEvent) {
@@ -175,11 +175,12 @@ internal class LiveDelegationGate(
         if (active != null) {
             synchronized(lines) {
                 val previous = updates[active]
+                judging.removeAll { it.isCompleted }
                 updates[active] = scope.launch {
                     val outcome = judge.judge(text, context, running = true).outcome
                     previous?.join()
                     update(active, outcome, text)
-                }
+                }.also { judging += it }
             }
             return
         }
@@ -203,7 +204,7 @@ internal class LiveDelegationGate(
             hostLines[id]?.item
         }
         if (!delegations.update(id, text)) return
-        val notice = if (cancel) "Cancellation passed on." else "Correction passed on. Acknowledge the change instead of saying you're waiting."
+        val notice = if (cancel) "Cancellation passed on." else "Update passed on. Acknowledge it; do not say you are waiting."
         send(BackendEvent(type = BackendEventType.TOOL_PROGRESS, callId = id.value, text = notice, inReplyTo = item))
     }
 
@@ -359,7 +360,7 @@ internal class LiveDelegationGate(
         private const val USER = "User: "
         private const val ASSISTANT = "Assistant: "
 
-        /** The delegated request: the line alone, or the preceding turns of the call and then the line. */
+        /** The delegated request: the newest words first, followed by any earlier turns. */
         fun request(line: String, context: String?): String =
             if (context == null) line else "$line\n\nEarlier in this voice call:\n$context"
 

@@ -112,7 +112,8 @@ class HandoffBudgetTest {
     }
 
     @Test fun theBudgetIsDerivedFromTheLandedPluginManifestsThemselves() {
-        val persona = "You are Lester, speaking with the user by voice. You are in a live call with the user now. Don't introduce yourself or say your name unless asked."
+        val persona = "You are Lester, speaking with the user by voice. You are in a live call with the user now. " +
+            "Don't introduce yourself or say your name unless asked."
         val personaTokens = estimateTokens(persona)
         val manifests = ca.oculair.baken.data.voice.backend.BackendFixtures.all()
             .filter { fixture -> fixture.frames.any { it.type == "hello.ack" } }
