@@ -8,6 +8,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.swipeLeft
@@ -68,6 +72,51 @@ class TouchImageViewerTest {
             javax.imageio.ImageIO.write(java.awt.image.BufferedImage(24, 24, 1), "png", it)
         }.let { java.util.Base64.getEncoder().encodeToString(it.toByteArray()) },
     )
+
+    private fun sample(width: Int): UiMediaAttachment {
+        val bitmap = java.awt.image.BufferedImage(width, width / 2, 1)
+        val g = bitmap.createGraphics()
+        g.color = java.awt.Color(35, 115, 150)
+        g.fillRect(0, 0, width, width)
+        g.color = java.awt.Color.ORANGE
+        g.fillOval(width / 3, width / 12, width / 3, width / 3)
+        g.dispose()
+        val bytes = java.io.ByteArrayOutputStream()
+        javax.imageio.ImageIO.write(bitmap, "png", bytes)
+        return preview.copy(base64 = java.util.Base64.getEncoder().encodeToString(bytes.toByteArray()))
+    }
+
+    @Test
+    fun viewerPictures() {
+        val folder = java.io.File("/tmp/viewer-look").apply { mkdirs() }
+        for (width in listOf(360, 1200)) for (theme in listOf("light", "dark")) {
+            for (state in listOf("preview", "original", "failed")) {
+                runDesktopComposeUiTest(width = width, height = 680) {
+                    val small = sample(96)
+                    val colors = if (theme == "dark") androidx.compose.material3.darkColorScheme()
+                    else androidx.compose.material3.lightColorScheme()
+                    setContent {
+                        MaterialTheme(colorScheme = colors) {
+                            CompositionLocalProvider(
+                                LocalLettaHost provides LettaHost(input = LettaInput.Touch),
+                                LocalOriginalImage provides {
+                                    when (state) {
+                                        "preview" -> kotlinx.coroutines.awaitCancellation()
+                                        "original" -> sample(1200).copy(original = null)
+                                        else -> null
+                                    }
+                                },
+                                LocalChatImageActions provides ChatImageActions(save = {}, share = {}),
+                            ) { ChatImageViewerContent(listOf(small), 0) {} }
+                        }
+                    }
+                    waitForIdle()
+                    val shot = onAllNodes(isRoot())[1].captureToImage()
+                    javax.imageio.ImageIO.write(shot.toAwtImage(), "png", folder.resolve("$width-$theme-$state.png"))
+                }
+            }
+        }
+    }
 
     @Test
     fun offlineKeepsPreview() = runComposeUiTest {
