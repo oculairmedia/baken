@@ -99,7 +99,7 @@ pub trait Link: LinkControl {
     ///
     /// # Errors
     ///
-    /// [`CarrierError::Closed`] after the link ended; [`CarrierError::Frame`] when the frame is too
+    /// [`CarrierError::Closed`] after the link ended; [`CarrierError::FrameTooLarge`] when the frame is too
     /// large for the transport.
     async fn send_control(&self, frame: Frame) -> Result<(), CarrierError>;
 
@@ -118,7 +118,7 @@ pub trait PeerLink: LinkControl {
     ///
     /// # Errors
     ///
-    /// [`CarrierError::Closed`] after the link ended; [`CarrierError::Frame`] when the frame cannot
+    /// [`CarrierError::Closed`] after the link ended; [`CarrierError::FrameTooLarge`] when the frame cannot
     /// be sent to this peer.
     async fn send_control(&self, frame: Frame) -> Result<(), CarrierError>;
 
@@ -138,12 +138,15 @@ pub trait PeerLink: LinkControl {
 /// The sending half of a call lane.
 #[async_trait]
 pub trait FrameSink: Send + Sync {
+    /// Aborts this send half without an orderly EOF when supported.
+    async fn reset(&self) {}
+
     /// Writes a frame on this lane.
     ///
     /// # Errors
     ///
     /// [`CarrierError::Closed`] after the link ended or after [`finish`](Self::finish);
-    /// [`CarrierError::Frame`] when the frame cannot be sent.
+    /// [`CarrierError::FrameTooLarge`] when the frame cannot be sent.
     async fn send(&self, frame: Frame) -> Result<(), CarrierError>;
 
     /// Ends this half: the other end's source completes after the frames already sent.
@@ -157,6 +160,14 @@ pub trait FrameSink: Send + Sync {
 /// The receiving half of a lane.
 #[async_trait]
 pub trait FrameSource: Send {
+    /// Reads a frame while preserving terminal errors when supported.
+    ///
+    /// # Errors
+    /// Returns a carrier error when reading or decoding fails.
+    async fn receive(&mut self) -> Result<Option<Frame>, CarrierError> {
+        Ok(self.recv().await)
+    }
+
     /// The next frame, or `None` once the other end finished sending or the link ended.
     async fn recv(&mut self) -> Option<Frame>;
 }
