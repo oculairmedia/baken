@@ -4,6 +4,8 @@ import ca.oculair.baken.data.model.AgentCreateParams
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.pairing.journey.SetUpModel
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -77,7 +79,7 @@ internal class FirstAgentJournal(private val file: File) {
             it.write(Json.encodeToString(FirstAgentReceipt.serializer(), value).toByteArray())
             it.fd.sync()
         }
-        check(temp.renameTo(file))
+        Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     }
 
     suspend fun clear() = withContext(Dispatchers.IO) { file.delete() }
