@@ -11,13 +11,21 @@ class DeviceOfferTest {
     private val ram = mapOf("s" to 7_000_000_000L, "l" to 11_000_000_000L)
 
     @Test
+    fun spaceDoesNotHideRunnableChoicesOrActiveFiles() {
+        val phone = DeviceCapacity(16_000_000_000, 6_000_000_000, ram)
+        assertEquals(listOf(small, large), phone.options(listOf(large, small)))
+        assertEquals(1_508_951_040L, phone.missing(large))
+        assertEquals(0L, phone.missing(large.copy(state = SetUpModel.State.Downloading(0.8f))))
+    }
+
+    @Test
     fun smallFirstEvenOnLargePhone() {
         val phone = DeviceCapacity(16_000_000_000, 10_000_000_000, ram)
         assertEquals(small, phone.options(listOf(large, small)).first())
         assertEquals(emptyList(), phone.copy(memory = 4_000_000_000).options(listOf(small)))
         assertEquals(536_870_912L, phone.copy(free = 5_000_000_000).missing(small))
         val installed = large.copy(state = SetUpModel.State.Ready)
-        assertEquals(listOf(installed), phone.copy(free = 0).options(listOf(small, installed)))
+        assertEquals(listOf(installed, small), phone.copy(free = 0).options(listOf(small, installed)))
     }
 
     @Test

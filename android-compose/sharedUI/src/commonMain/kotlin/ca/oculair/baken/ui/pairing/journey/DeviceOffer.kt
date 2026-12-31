@@ -28,13 +28,15 @@ internal fun DeviceOffer(agent: FirstAgentJourney, local: SetUpModels, path: Dev
     }
     when {
         active != null -> ActiveModel(active, path, local, agent, start)
-        choices.isEmpty() && capacity != null -> {
+        capacity != null && choices.none { capacity.missing(it) == 0L } -> {
             val missing = models.filter(capacity::runnable).minOfOrNull(capacity::missing)
             Heading(Copy(missing?.let { DeviceText.space(gb(it, true)) } ?: DeviceText.MEMORY))
             PrimaryAction(Action(FirstOpenStrings.PROVIDER, "device_provider") { scope.launch { agent.listProviders() } })
         }
         stage == DeviceStage.CHOICES -> choices.forEach { model ->
-            SecondaryAction(Action("${model.name} · ${gb(model.sizeBytes)}", model.id) { start(model) })
+            val missing = capacity?.missing(model) ?: 0L
+            if (missing > 0L) Hint("${model.name} · ${DeviceText.space(gb(missing, true))}")
+            else SecondaryAction(Action("${model.name} · ${gb(model.sizeBytes)}", model.id) { start(model) })
         }
         else -> {
             val model = choices.first()
