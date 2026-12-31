@@ -281,7 +281,9 @@ class IrohAdminRpcTimelineTransportOlderMessagesTest {
         assertEquals(800, decoded.height)
     }
 
-    private fun screen(seed: Int, transparent: Boolean = false, format: String = "png", damaged: Boolean = false): kotlinx.serialization.json.JsonObject {
+    private fun screen(
+        seed: Int, transparent: Boolean = false, format: String = "png", damaged: Boolean = false,
+    ): kotlinx.serialization.json.JsonObject {
         val image = java.awt.image.BufferedImage(1800, 900, if (transparent) 2 else 1)
         val random = java.util.Random(seed.toLong())
         for (y in 0 until 900) {
