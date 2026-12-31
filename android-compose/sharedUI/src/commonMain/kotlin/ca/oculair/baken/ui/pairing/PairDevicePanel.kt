@@ -108,13 +108,13 @@ internal fun PairDevicePanel(
  * device shows up. Platforms only build the [PairDeviceBinding].
  */
 @Composable
-internal fun PairDeviceSessionPanel(binding: PairDeviceBinding, modifier: Modifier = Modifier) {
+internal fun PairDeviceSessionPanel(binding: PairDeviceBinding, modifier: Modifier = Modifier, active: Boolean = true) {
     val session = binding.session
     val state by session.state.collectAsState()
     val nowMs = rememberTickingNow(binding.clock, active = state.invite != null)
-    LaunchedEffect(session) { session.refresh() }
+    if (active) LaunchedEffect(session) { session.refresh() }
     val waiting = state.endpoint?.route == ca.oculair.baken.data.pairing.status.PairEndpoint.Route.Waiting
-    LaunchedEffect(session, state.invite?.inviteId, waiting) {
+    if (active) LaunchedEffect(session, state.invite?.inviteId, waiting) {
         while (waiting || state.hasLiveInvite(binding.clock)) {
             delay(INVITE_POLL_INTERVAL_MS)
             session.refresh()
