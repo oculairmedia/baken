@@ -2,6 +2,8 @@ package ca.oculair.baken.data.controller.node.iroh
 
 import ca.oculair.baken.util.Telemetry
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -45,12 +47,36 @@ internal suspend fun restoreHistoryImages(
     if (rows.none { it.hasImagePointer() }) return page
     val ids = rows.filter { it.hasImagePointer() }.mapNotNull { (it as JsonObject)["id"]?.stringOrNull() }.toSet()
     val pictures = local(ids)
+    val fallback = mutableMapOf<String, JsonObject>()
+    withTimeoutOrNull(2.seconds) {
+        for (row in rows.filterIsInstance<JsonObject>()) {
+            val id = row["id"]?.stringOrNull() ?: continue
+            if (id !in ids || id in pictures || !row.fitsNativeReply()) continue
+            val index = source.indexOfFirst { (it as? JsonObject)?.get("id") == row["id"] }
+            if (index >= 0) rowOrNull { fetch(index) }?.let { fallback[id] = it }
+        }
+    }
     val restored = JsonArray(rows.map { row ->
         if (row !is JsonObject || !row.hasImagePointer()) return@map row
-        val index = source.indexOfFirst { (it as? JsonObject)?.get("id") == row["id"] }
-        row.restoreParts(pictures[row["id"]?.stringOrNull()] ?: rowOrNull { fetch(index) })
+        val id = row["id"]?.stringOrNull()
+        row.restoreParts(pictures[id] ?: fallback[id])
     })
     return if (page is JsonObject) JsonObject(page + ("messages" to restored)) else restored
+}
+
+// Native replies are capped at 4 MiB. Count base64 expansion across the entire row.
+private fun JsonObject.fitsNativeReply(): Boolean {
+    val limit = 4L * 1024 * 1024
+    var remaining = limit - toString().encodeToByteArray().size
+    for (field in imageFields) {
+        for (part in (get(field) as? JsonArray).orEmpty()) {
+            val pointer = part.pointer() ?: continue
+            val bytes = pointer["bytes"]?.longOrNull() ?: return false
+            if (bytes !in 1..limit) return false
+            remaining -= (bytes + 2) / 3 * 4
+        }
+    }
+    return remaining > 0
 }
 
 private suspend fun rowOrNull(fetch: suspend () -> JsonObject?): JsonObject? = try {
