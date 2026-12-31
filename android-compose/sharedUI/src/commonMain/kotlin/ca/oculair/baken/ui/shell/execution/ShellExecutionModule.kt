@@ -268,7 +268,12 @@ private fun Status(target: ExecutionTarget) {
         else -> ExecutionCopy.AVAILABLE to LettaStatusTone.Idle
     }
     val tag = if (reason == null) ExecutionPickerTags.STATUS_PREFIX else ExecutionPickerTags.REASON_PREFIX
-    LettaStatusLabel(text, tone, Modifier.testTag(tag + target.node.hex))
+    val modifier = Modifier.testTag(tag + target.node.hex)
+    if (reason == null) {
+        LettaStatusLabel(text, tone, modifier)
+    } else {
+        Text(reason, modifier, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable

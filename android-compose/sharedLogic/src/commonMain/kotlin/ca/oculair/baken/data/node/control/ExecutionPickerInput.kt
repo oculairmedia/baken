@@ -83,12 +83,12 @@ private class Evaluation(
 
     fun targets(): List<ExecutionTarget> {
         val used = mutableSetOf<String>()
-        return roster.members.filter(::listed).distinctBy { it.id }.map(::target).sortedWith(ORDER).map { target ->
+        return roster.members.filter(::listed).distinctBy { it.id }.sortedBy { it.id.hex }.map(::target).map { target ->
             val base = target.name.trim().ifEmpty { "Device" }
             val label = generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base ($it)" }
                 .first { used.add(it.lowercase()) }
             target.copy(name = label)
-        }
+        }.sortedWith(ORDER)
     }
 
     /**

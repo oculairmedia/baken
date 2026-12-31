@@ -170,13 +170,22 @@ class ShellExecutionModuleTest {
         listOf(360, 1000).forEach { width ->
             val normal = input()
             val moving = normal.copy(placement = normal.placement?.copy(state = "moving"))
-            listOf(normal, moving, normal.copy(placement = null, placementUnknown = true)).forEachIndexed { index, data ->
+            val cases = listOf(
+                normal to "Available",
+                moving to "Moving…",
+                normal.copy(placement = null, placementUnknown = true) to ExecutionBlock.PLACEMENT_UNKNOWN.text,
+                normal.copy(placement = null) to ExecutionBlock.NO_HOLDER.text,
+                normal.copy(canMove = false) to ExecutionBlock.MOVE_NOT_BOUND.text,
+                normal.copy(moveTargets = null) to ExecutionBlock.OFFLINE.text,
+            )
+            cases.forEachIndexed { index, (data, status) ->
                 runDesktopComposeUiTest(width = width, height = 720) {
                     setContent { Frame(width.dp, width == 360) {
                         ExecutionPickerContent(data.toState(), ExecutionPickerControls({ _, _ -> }))
-                    } } }
-                    val status = listOf("Available", "Moving…", ExecutionCopy.PLACEMENT_UNKNOWN)[index]
-                    onAllNodesWithText(status, useUnmergedTree = true).assertCountEquals(if (index == 1) 2 else 1)
+                    } }
+                    val count = if (index in 1..3) 2 else 1
+                    onAllNodesWithText(status, useUnmergedTree = true).assertCountEquals(count)
+                    onAllNodesWithText(ExecutionBlock.REVOKED.text, useUnmergedTree = true).assertCountEquals(1)
                     val image = onNodeWithTag("picture").captureToImage().toAwtImage()
                     val dir = File("build/reports/execution").apply { mkdirs() }
                     ImageIO.write(image, "png", File(dir, "$width-$index.png"))
