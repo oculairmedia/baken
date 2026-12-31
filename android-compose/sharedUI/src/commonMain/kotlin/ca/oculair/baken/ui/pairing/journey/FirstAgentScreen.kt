@@ -23,6 +23,7 @@ import ca.oculair.baken.ui.modelcontrol.ProviderFormActions
 import ca.oculair.baken.ui.modelcontrol.ProviderSignInActions
 import ca.oculair.baken.ui.modelcontrol.ProviderSignInDialog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 @Composable
@@ -34,21 +35,28 @@ internal fun FirstAgentScreen(agent: FirstAgentJourney, ports: FirstAgentPorts, 
         draft.failure?.let { Hint(it.message()) }
         when (draft.page) {
             Page.SOURCE -> ModelSource(local, agent::local) { scope.launch { agent.listProviders() } }
-            Page.PROVIDERS -> Providers(agent, ports, busy)
+            Page.PROVIDERS -> Providers(agent, ports, scope)
             Page.MODELS -> Models(agent, draft, local, busy)
-            Page.NAME -> NameAgent(agent, draft)
-            Page.CREATING, Page.FINISHED -> Heading(Copy(FirstOpenStrings.CREATING))
+            Page.NAME -> NameAgent(agent, draft, scope)
+            Page.CREATING, Page.FINISHED -> Heading(Copy(draft.progressText()))
         }
-        if (!busy && draft.created == null) {
+        if (!draft.committing && draft.created == null) {
             QuietAction(Action(FirstOpenStrings.BACK, FirstOpenTags.BACK) {
-                when (draft.page) {
-                    Page.SOURCE -> leave()
-                    Page.MODELS -> if (draft.provider == null) agent.back() else scope.launch { agent.listProviders() }
+                when {
+                    draft.page == Page.SOURCE -> leave()
+                    busy -> agent.back()
+                    draft.page == Page.MODELS && draft.provider != null -> scope.launch { agent.listProviders() }
                     else -> agent.back()
                 }
             })
         }
     }
+}
+
+private fun FirstAgentDraft.progressText() = when {
+    created != null -> FirstOpenStrings.CREATING
+    committing -> FirstOpenStrings.SAVING
+    else -> FirstOpenStrings.PREPARING
 }
 
 @Composable
@@ -71,13 +79,18 @@ private fun ModelSource(local: SetUpModels?, choose: () -> Unit, listProviders: 
 }
 
 @Composable
-private fun Providers(agent: FirstAgentJourney, ports: FirstAgentPorts, busy: Boolean) {
-    val scope = rememberCoroutineScope()
-    val oauth = remember(ports) { ports.signIn(scope) }
+private fun Providers(agent: FirstAgentJourney, ports: FirstAgentPorts, scope: CoroutineScope) {
+    val busy by agent.busy.collectAsState()
+    val draft by agent.draft.collectAsState()
+    val loginScope = rememberCoroutineScope()
+    val oauth = remember(ports) { ports.signIn(loginScope) }
     val state = oauth?.state?.collectAsState()?.value
     var form by remember { mutableStateOf<ProviderConnectForm?>(null) }
     Heading(Copy(FirstOpenStrings.PROVIDER))
-    if (busy) Hint(FirstOpenStrings.LOADING)
+    if (busy) {
+        Hint(FirstOpenStrings.PREPARING)
+        return
+    }
     val providers by agent.providers.collectAsState()
     providers.forEach { provider ->
         SecondaryAction(Action(provider.displayName, "setup_${provider.id}", !busy) {
@@ -88,7 +101,8 @@ private fun Providers(agent: FirstAgentJourney, ports: FirstAgentPorts, busy: Bo
             }
         })
     }
-    if (!busy && providers.isEmpty()) Retry { scope.launch { agent.listProviders() } }
+    if (draft.moreProviders) Hint(FirstOpenStrings.MORE_PROVIDERS)
+    if (providers.isEmpty()) Retry { scope.launch { agent.listProviders() } }
     form?.let { active ->
         ProviderConnectDialog(active, busy, ProviderFormActions({ form = it }, {
             form = null
@@ -96,7 +110,7 @@ private fun Providers(agent: FirstAgentJourney, ports: FirstAgentPorts, busy: Bo
         }, { form = null }))
     }
     if (state is ProviderSignInState.Connected) {
-        LaunchedEffect(state) { agent.connected(state.provider.id) }
+        LaunchedEffect(state) { scope.launch { agent.connected(state.provider.id) } }
     } else if (state != null && state != ProviderSignInState.Idle) {
         ProviderSignInDialog(state, ProviderSignInActions.bind(oauth))
     }
@@ -107,11 +121,11 @@ private fun Models(agent: FirstAgentJourney, draft: FirstAgentDraft, local: SetU
     val scope = rememberCoroutineScope()
     val provider = draft.provider
     Heading(Copy(FirstOpenStrings.PICK))
-    if (busy) Hint(FirstOpenStrings.LOADING)
+    if (busy) Hint(FirstOpenStrings.PREPARING)
     if (provider != null) {
         if (draft.failure != null) Retry { scope.launch { agent.connected(provider) } }
         val models by agent.models.collectAsState()
-        models.forEach { SecondaryAction(Action(it.name, "setup_model_${it.id}") { agent.select(it) }) }
+        if (models.isNotEmpty()) SetupModelPicker(models, agent::select)
     } else if (local != null) {
         DeviceModels(agent, local, busy, draft.failure)
     }
@@ -129,14 +143,16 @@ private fun DeviceModels(agent: FirstAgentJourney, local: SetUpModels, busy: Boo
 }
 
 @Composable
-private fun NameAgent(agent: FirstAgentJourney, draft: FirstAgentDraft) {
-    val scope = rememberCoroutineScope()
-    Heading(Copy(FirstOpenStrings.NAME_AGENT, draft.model?.name))
+private fun NameAgent(agent: FirstAgentJourney, draft: FirstAgentDraft, scope: CoroutineScope) {
     if (draft.created == null) {
+        Heading(Copy(FirstOpenStrings.NAME_AGENT, draft.model?.name))
         LabelledField(Copy(FirstOpenStrings.AGENT_NAME), FieldState(draft.name, agent::rename), Modifier.testTag("setup_name"))
     }
     val label = if (draft.failure == null) FirstOpenStrings.CREATE else FirstOpenStrings.RETRY
     PrimaryAction(Action(label, "setup_create", draft.name.isNotBlank()) { scope.launch { agent.submit() } })
+    if (draft.created != null) {
+        SecondaryAction(Action(FirstOpenStrings.GO_HOME, "setup_home") { scope.launch { agent.goHome() } })
+    }
 }
 
 @Composable

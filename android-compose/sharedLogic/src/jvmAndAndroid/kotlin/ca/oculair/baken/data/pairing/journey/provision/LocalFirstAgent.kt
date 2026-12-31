@@ -4,19 +4,16 @@ import ca.oculair.baken.data.pairing.journey.FirstAgentPorts
 import ca.oculair.baken.data.pairing.journey.SetUpModel
 
 import ca.oculair.baken.data.chat.runtime.AgentConversationPage
-import ca.oculair.baken.data.model.AgentCreateParams
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.repository.appserver.AppServerLocalAdminGateway
+import ca.oculair.baken.data.repository.appserver.DefaultAppServerLocalRepositoryTransport
 import ca.oculair.baken.data.repository.modelcontrol.AdminRpcInvoker
 import ca.oculair.baken.data.repository.modelcontrol.ConnectableProvider
 import ca.oculair.baken.data.repository.modelcontrol.ModelControlSession
 import ca.oculair.baken.data.repository.modelcontrol.ProviderCatalogComposer
-import ca.oculair.baken.data.repository.modelcontrol.ProviderConnectMethod
 import ca.oculair.baken.data.repository.modelcontrol.ProviderConnectRequest
-import ca.oculair.baken.data.repository.modelcontrol.ProviderSettingsLists
 import ca.oculair.baken.data.repository.modelcontrol.ProviderSignInController
-import ca.oculair.baken.data.repository.modelcontrol.connectMethodOn
 import ca.oculair.baken.data.repository.modelcontrol.defaultProviderOAuthHttp
 import ca.oculair.baken.data.runtime.host.LocalAppServerHost
 import ca.oculair.baken.data.transport.appserver.AppServerReadinessExpectation
@@ -38,7 +35,7 @@ class LocalFirstAgent(
     private val directory: suspend () -> File,
     private val checkpoint: File,
     private val prepare: suspend (SetUpModel, Boolean) -> String,
-    private val finish: suspend (AgentId, ConversationId) -> Unit,
+    private val finish: suspend (AgentId, ConversationId?) -> Unit,
 ) : FirstAgentPorts {
     private val session = ModelControlSession(AdminRpcInvoker { method, params ->
         dial { connection ->
@@ -48,12 +45,10 @@ class LocalFirstAgent(
         }
     })
 
-    private val receipt = checkpoint.resolveSibling("setup-agent")
-    private var prepared = false
+    private val journal = FirstAgentJournal(checkpoint.resolveSibling("setup-agent.json"))
+    private var prepared: AgentId? = null
 
-    override suspend fun pendingChat(): AgentId? = withContext(Dispatchers.IO) {
-        runCatching { receipt.readLines().first().takeIf(String::isNotBlank)?.let(::AgentId) }.getOrNull()
-    }
+    override suspend fun pendingChat(): AgentId? = journal.read()?.id?.let(::AgentId)
 
     override suspend fun resumeProvider(): String? = withContext(Dispatchers.IO) {
         runCatching { checkpoint.readText().takeIf(String::isNotBlank) }.getOrNull()
@@ -63,11 +58,8 @@ class LocalFirstAgent(
         ProviderSignInController(scope, it, session.providers, session.catalog)
     }
 
-    override suspend fun providers(): List<ConnectableProvider> {
-        val lists = ProviderSettingsLists.of(session.providers.refresh())
-        val oauth = defaultProviderOAuthHttp() != null
-        return lists.connected + lists.accounts.filter { it.connectMethodOn(oauth) == ProviderConnectMethod.SIGN_IN } + lists.other
-    }
+    override val supportsSignIn: Boolean get() = defaultProviderOAuthHttp() != null
+    override suspend fun providers(): List<ConnectableProvider> = session.providers.refresh()
 
     override suspend fun connect(request: ProviderConnectRequest) {
         val result = session.providers.connect(request)
@@ -83,40 +75,53 @@ class LocalFirstAgent(
         }
         val sections = ProviderCatalogComposer.compose(connected, session.catalog.refresh(force = true))
         return sections.single { it.provider?.id == provider }.models.map {
-            SetUpModel(it.handle.value, it.handle.value, 0, SetUpModel.State.Ready)
+            SetUpModel(it.handle.value, it.model.model.displayName.ifBlank { it.handle.value }, 0, SetUpModel.State.Ready)
         }
     }
 
-    override suspend fun create(name: String, model: SetUpModel, onDevice: Boolean): AgentId {
-        pendingChat()?.let { return it }
+    override suspend fun create(name: String, model: SetUpModel, onDevice: Boolean, committing: () -> Unit): AgentId {
         val handle = prepare(model, onDevice)
-        val id = admin { it.createAgent(AgentCreateParams(name = name, model = handle)).id }
-        prepared = true
-        withContext(Dispatchers.IO) {
-            receipt.parentFile?.mkdirs()
-            receipt.writeText(listOf(id.value, onDevice.toString(), model.id).joinToString("\n"))
+        return dial { connection ->
+            val transport = DefaultAppServerLocalRepositoryTransport({ connection.client }, ::requestId)
+            val admin = AppServerLocalAdminGateway(connection.client, ::requestId)
+            journal.create(name, model, onDevice, transport::listAgents) { intent ->
+                committing()
+                withContext(NonCancellable) { admin.createAgent(intent.params(handle)).id.also { prepared = it } }
+            }
         }
-        return id
     }
 
     override suspend fun openChat(id: AgentId) {
-        if (!prepared) {
-            val (_, local, model) = withContext(Dispatchers.IO) { receipt.readLines() }
-            prepare(SetUpModel(model, model, 0, SetUpModel.State.Ready), local.toBooleanStrict())
-            prepared = true
-        }
+        restoreModel(id)
         val chat = admin {
             it.listAgentConversations(AgentConversationPage(id)).firstOrNull() ?: it.createConversation(id, null)
         }
-        finish(id, chat.id)
-        withContext(Dispatchers.IO) {
-            checkpoint.delete()
-            receipt.delete()
-        }
+        activate(id, chat.id)
     }
 
+    override suspend fun goHome(id: AgentId) {
+        restoreModel(id)
+        activate(id, null)
+    }
+
+    private suspend fun restoreModel(id: AgentId) {
+        if (prepared == id) return
+        val pending = checkNotNull(journal.read())
+        check(pending.id == id.value)
+        prepare(SetUpModel(pending.model, pending.model, 0, SetUpModel.State.Ready), pending.local)
+        prepared = id
+    }
+
+    private suspend fun activate(id: AgentId, conversation: ConversationId?) {
+        finish(id, conversation)
+        withContext(Dispatchers.IO) { checkpoint.delete() }
+        journal.clear()
+    }
+
+    private fun requestId(operation: String) = "$operation-${UUID.randomUUID()}"
+
     private suspend fun <T> admin(run: suspend (AppServerLocalAdminGateway) -> T) = dial {
-        run(AppServerLocalAdminGateway(it.client) { operation -> "$operation-${UUID.randomUUID()}" })
+        run(AppServerLocalAdminGateway(it.client, ::requestId))
     }
 
     private suspend fun <T> dial(run: suspend (DirectAppServerDial) -> T): T = coroutineScope {

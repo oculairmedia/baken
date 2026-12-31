@@ -4,8 +4,14 @@ import ca.oculair.baken.data.pairing.journey.agent.SetupFailure as Failure
 import ca.oculair.baken.data.pairing.journey.agent.SetupPage as Page
 import ca.oculair.baken.data.repository.modelcontrol.ConnectableProvider
 import ca.oculair.baken.data.repository.modelcontrol.ProviderConnectForm
+import ca.oculair.baken.data.repository.modelcontrol.ProviderConnectMethod
+import ca.oculair.baken.data.repository.modelcontrol.ProviderSettingsLists
+import ca.oculair.baken.data.repository.modelcontrol.connectMethodOn
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -21,7 +27,14 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
     private val working = MutableStateFlow(false)
     val busy = working.asStateFlow()
 
-    fun back() = current.update { it.back() }
+    private var request: Job? = null
+
+    fun back() {
+        val draft = current.value
+        if (draft.committing || draft.created != null) return
+        request?.cancel()
+        current.update { if (it.page == Page.CREATING) it.copy(page = Page.NAME) else it.back() }
+    }
     fun rename(name: String) = current.update { it.copy(name = name) }
     fun select(choice: SetUpModel) {
         if (!busy.value) current.update { it.select(choice) }
@@ -36,7 +49,12 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
     suspend fun listProviders() {
         current.update { it.copy(page = Page.PROVIDERS, failure = null) }
         attempt(Failure.PROVIDERS) {
-            choices.value = ports.providers().also { check(it.isNotEmpty()) }
+            val all = ports.providers()
+            val lists = ProviderSettingsLists.of(all)
+            val accounts = lists.accounts.filter { it.connectMethodOn(ports.supportsSignIn) == ProviderConnectMethod.SIGN_IN }
+            choices.value = lists.connected + accounts + lists.other
+            current.update { it.copy(moreProviders = choices.value.size < all.distinctBy { provider -> provider.id }.size) }
+            check(all.isNotEmpty())
         }
     }
 
@@ -63,22 +81,31 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
         val before = current.value
         val saving = before.submitting() ?: return
         if (!current.compareAndSet(before, saving)) return
-        withContext(NonCancellable) {
-            if (saving.created == null && !create(saving)) return@withContext
-            open()
-        }
+        if (saving.created == null && !create(saving)) return
+        withContext(NonCancellable) { open() }
     }
 
-    private suspend fun open() {
-        if (attempt(Failure.OPEN) { ports.openChat(checkNotNull(current.value.created)) }) {
+    suspend fun goHome() {
+        val before = current.value
+        if (before.created == null || before.failure != Failure.OPEN) return
+        if (!current.compareAndSet(before, before.copy(page = Page.CREATING, failure = null))) return
+        withContext(NonCancellable) { open(home = true) }
+    }
+
+    private suspend fun open(home: Boolean = false) {
+        val id = checkNotNull(current.value.created)
+        if (attempt(Failure.OPEN) { if (home) ports.goHome(id) else ports.openChat(id) }) {
             current.update { it.copy(page = Page.FINISHED) }
             done()
         }
     }
 
     private suspend fun create(draft: FirstAgentDraft) = attempt(Failure.CREATE) {
-        val id = ports.create(draft.name.trim(), checkNotNull(draft.model), draft.provider == null)
-        current.update { it.copy(created = id) }
+        val id = ports.create(draft.name.trim(), checkNotNull(draft.model), draft.provider == null) {
+            request?.ensureActive()
+            current.update { it.copy(committing = true) }
+        }
+        current.update { it.copy(created = id, committing = false) }
     }
 
     /** Never surface a provider exception: it can contain request fields. */
@@ -86,15 +113,19 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
         if (!working.compareAndSet(false, true)) return false
         val before = current.value
         return try {
-            run()
+            coroutineScope {
+                request = coroutineContext[Job]
+                run()
+            }
             true
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             val page = if (before.page == Page.CREATING) Page.NAME else before.page
-            current.compareAndSet(before, before.copy(page = page, failure = reason))
+            current.update { it.copy(page = page, failure = reason, committing = false) }
             false
         } finally {
+            request = null
             working.value = false
         }
     }

@@ -9,11 +9,13 @@ import ca.oculair.baken.data.repository.modelcontrol.ProviderConnectForm
 import ca.oculair.baken.data.repository.modelcontrol.ProviderConnectRequest
 import ca.oculair.baken.data.repository.modelcontrol.ProviderField
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class FirstAgentJourneyTest {
     private class Fake : FirstAgentPorts {
@@ -35,8 +37,9 @@ class FirstAgentJourneyTest {
             check(connected && provider == "p")
             return listOf(SetUpModel("p/m", "Model", 0, SetUpModel.State.Ready))
         }
-        override suspend fun create(name: String, model: SetUpModel, onDevice: Boolean): AgentId {
+        override suspend fun create(name: String, model: SetUpModel, onDevice: Boolean, committing: () -> Unit): AgentId {
             check(!onDevice && connected && model == models("p").single() && name == "Nova")
+            committing()
             creates++
             yield()
             return AgentId("a")
@@ -44,6 +47,51 @@ class FirstAgentJourneyTest {
         override suspend fun openChat(id: AgentId) {
             check(id == AgentId("a") && ++opens > 1)
         }
+        override suspend fun goHome(id: AgentId) = check(id == AgentId("a"))
+    }
+
+    @Test
+    fun terminalOnlyAndUnusableProvidersAreNotListed() = runTest {
+        val fake = Fake()
+        val ports = object : FirstAgentPorts by fake {
+            override suspend fun providers() = listOf(
+                fake.provider,
+                fake.provider.copy(id = "unavailable", authMethods = emptyList()),
+                fake.provider.copy(id = "terminal", isOauth = true),
+            )
+        }
+        val journey = FirstAgentJourney(ports) {}
+        journey.listProviders()
+        assertEquals(listOf(fake.provider), journey.providers.value)
+        assertTrue(journey.draft.value.moreProviders)
+    }
+
+    @Test
+    fun backCancelsDiscoveryAndReleasesBusyState() = runTest {
+        val ports = object : FirstAgentPorts by Fake() {
+            override suspend fun providers(): List<ConnectableProvider> = awaitCancellation()
+        }
+        val journey = FirstAgentJourney(ports) {}
+        val waiting = launch { journey.listProviders() }
+        yield()
+        assertTrue(journey.busy.value)
+        journey.back()
+        waiting.join()
+        assertFalse(journey.busy.value)
+        assertEquals(Page.SOURCE, journey.draft.value.page)
+    }
+
+    @Test
+    fun failedRestoreCanGoHomeWithoutCreatingAgain() = runTest {
+        val ports = Fake()
+        var done = false
+        val journey = FirstAgentJourney(ports) { done = true }
+        journey.restore(AgentId("a"))
+        assertEquals(Failure.OPEN, journey.draft.value.failure)
+        journey.goHome()
+        assertTrue(done)
+        assertEquals(0, ports.creates)
+        assertEquals(1, ports.opens)
     }
 
     @Test

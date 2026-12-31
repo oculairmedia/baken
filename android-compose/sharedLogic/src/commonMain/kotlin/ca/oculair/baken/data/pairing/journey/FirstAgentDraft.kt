@@ -12,6 +12,8 @@ data class FirstAgentDraft(
     val name: String = "Atlas",
     val created: AgentId? = null,
     val failure: Failure? = null,
+    val moreProviders: Boolean = false,
+    val committing: Boolean = false,
 ) {
     fun back(): FirstAgentDraft = when (page) {
         Page.PROVIDERS -> copy(page = Page.SOURCE, failure = null)

@@ -21,6 +21,7 @@ import ca.oculair.baken.ui.pairing.PairingScan
 import ca.oculair.baken.ui.pairing.PairingScanActions
 import ca.oculair.baken.ui.pairing.ScanCamera
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import ca.oculair.baken.data.model.AgentId
@@ -41,7 +42,7 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class FirstAgentScreenTest {
-    private class Runtime(private val hasDownload: Boolean = true) : FirstAgentPorts, SetUpModels {
+    private class Runtime(private val hasDownload: Boolean = true, private val failOpen: Boolean = false) : FirstAgentPorts, SetUpModels {
         private val local = SetUpModel("device", "Gemma", 1_500_000_000, SetUpModel.State.NotDownloaded)
         private val remote = SetUpModel("cloud/fast", "Cloud Fast", 0, SetUpModel.State.Ready)
         override val models = MutableStateFlow<List<SetUpModel>>(emptyList())
@@ -51,6 +52,7 @@ class FirstAgentScreenTest {
         var connected = false
         var created = 0
         var opened = false
+        var home = false
         override fun download(model: SetUpModel) {
             check(model == local)
             models.value = listOf(local.copy(state = SetUpModel.State.Ready))
@@ -59,7 +61,8 @@ class FirstAgentScreenTest {
         override suspend fun providers(): List<ConnectableProvider> {
             val key = ProviderField("apiKey", "API key", secret = true, required = true)
             val method = ProviderAuthMethod("key", "Key", fields = listOf(key))
-            return listOf(ConnectableProvider("cloud", "Cloud", "", "cloud", "cloud", false, true, listOf(method), emptyList()))
+            val cloud = ConnectableProvider("cloud", "Cloud", "", "cloud", "cloud", false, true, listOf(method), emptyList())
+            return listOf(cloud, cloud.copy(id = "terminal", isOauth = true))
         }
         override suspend fun connect(request: ProviderConnectRequest) {
             check(request.fields["apiKey"] == "fixture" && request.providerId == "cloud")
@@ -67,22 +70,53 @@ class FirstAgentScreenTest {
         }
         override suspend fun models(provider: String): List<SetUpModel> {
             check(connected && provider == "cloud")
-            return listOf(remote)
+            return List(299) { remote.copy(id = "cloud/$it", name = "Model $it") } + remote
         }
-        override suspend fun create(name: String, model: SetUpModel, onDevice: Boolean): AgentId {
+        override suspend fun create(name: String, model: SetUpModel, onDevice: Boolean, committing: () -> Unit): AgentId {
             check(name == "Vega" && model.state == SetUpModel.State.Ready)
             check(if (onDevice) model == models.value.single() else connected && model == remote)
+            committing()
             created++
             return AgentId("agent-one")
         }
         override suspend fun openChat(id: AgentId) {
             check(id.value == "agent-one" && created == 1)
+            check(!failOpen)
             opened = true
+        }
+        override suspend fun goHome(id: AgentId) {
+            check(id.value == "agent-one" && created == 1)
+            home = true
         }
     }
 
     @Test fun providerPath() = listOf(360, 1200).forEach { runPath(it, false) }
     @Test fun devicePath() = listOf(360, 1200).forEach { runPath(it, true) }
+    @Test fun failedOpenPath() = listOf(360, 1200).forEach { runPath(it, false, failOpen = true) }
+
+    @Test
+    fun setupErrorsDoNotRequireKnowingHowTheAppWorks() {
+        for (message in listOf(FirstOpenStrings.NO_PROVIDERS, FirstOpenStrings.NOT_CREATED)) {
+            assertTrue(!message.contains("runtime", ignoreCase = true))
+            assertTrue(message.contains("Try again"))
+        }
+    }
+
+    @Test
+    fun initialPreparationIsExplainedAndCancellable() {
+        for (width in listOf(360, 1200)) runDesktopComposeUiTest(width = width, height = 780) {
+            val ports = object : FirstAgentPorts by Runtime() {
+                override suspend fun providers(): List<ConnectableProvider> = kotlinx.coroutines.awaitCancellation()
+            }
+            val journey = FirstAgentJourney(ports) {}
+            setContent { SharedMaterialTheme(darkTheme = false) { FirstAgentScreen(journey, ports, null) {} } }
+            click("setup_provider")
+            onNodeWithText(FirstOpenStrings.PREPARING).assertExists()
+            picture("preparing-$width")
+            click(FirstOpenTags.BACK)
+            onNodeWithTag("setup_provider").assertExists()
+        }
+    }
 
     @Test
     fun emptyCatalogDoesNotSuggestANetworkFailure() {
@@ -103,8 +137,8 @@ class FirstAgentScreenTest {
         onNodeWithTag("setup_cloud").assertExists()
     }
 
-    private fun runPath(width: Int, device: Boolean) = runDesktopComposeUiTest(width = width, height = 780) {
-        val runtime = Runtime(hasDownload = device)
+    private fun runPath(width: Int, device: Boolean, failOpen: Boolean = false) = runDesktopComposeUiTest(width = width, height = 780) {
+        val runtime = Runtime(hasDownload = device, failOpen = failOpen)
         var done = false
         val journey = FirstAgentJourney(runtime) { done = true }
         val step = mutableStateOf<FirstOpenStep>(FirstOpenStep.Welcome)
@@ -136,25 +170,46 @@ class FirstAgentScreenTest {
             picture("ready-$width")
             click("first_open_model_device-use")
         } else {
-            onNodeWithTag("setup_local").assertDoesNotExist()
-            onNodeWithText(FirstOpenStrings.MODEL_NONE).assertDoesNotExist()
-            onNodeWithText(FirstOpenStrings.NO_MODELS).assertDoesNotExist()
-            click("setup_provider")
-            picture("providers-$width")
-            click("setup_cloud")
-            picture("login-$width")
-            onNodeWithTag("provider_field_apiKey").performTextReplacement("fixture")
-            click("provider_connect_submit")
-            picture("catalog-$width")
-            click("setup_model_cloud/fast")
+            chooseProviderModel(width)
         }
         picture("name-$device-$width")
         onNodeWithTag("setup_name").performTextReplacement("Vega")
         click("setup_create")
         waitForIdle()
-        picture("opening-$width")
-        assertTrue(done && runtime.opened)
+        if (failOpen) {
+            picture("failed-open-$width")
+            onNodeWithText(FirstOpenStrings.RETRY).assertExists()
+            click("setup_home")
+            waitForIdle()
+            assertTrue(done && runtime.home)
+        } else {
+            picture("opening-$width")
+            assertTrue(done && runtime.opened)
+        }
         assertEquals(1, runtime.created)
+    }
+
+    private fun ComposeUiTest.chooseProviderModel(width: Int) {
+        onNodeWithTag("setup_local").assertDoesNotExist()
+        onNodeWithText(FirstOpenStrings.MODEL_NONE).assertDoesNotExist()
+        onNodeWithText(FirstOpenStrings.NO_MODELS).assertDoesNotExist()
+        click("setup_provider")
+        onNodeWithText(FirstOpenStrings.MORE_PROVIDERS).assertExists()
+        onNodeWithTag("setup_terminal").assertDoesNotExist()
+        picture("providers-$width")
+        click("setup_cloud")
+        picture("login-$width")
+        onNodeWithTag("provider_field_apiKey").performTextReplacement("fixture")
+        click("provider_connect_submit")
+        picture("catalog-$width")
+        onNodeWithTag("setup_models").performScrollToIndex(299)
+        onNodeWithTag("setup_model_cloud/fast").assertExists()
+        onNodeWithTag("setup_search").performTextReplacement("Cloud Fast")
+        onNodeWithText("cloud/fast", useUnmergedTree = true).assertExists()
+        onNodeWithTag("setup_search").performTextReplacement("cloud/fast")
+        onNodeWithText("Cloud Fast", useUnmergedTree = true).assertExists()
+        picture("filtered-$width")
+        click("setup_model_cloud/fast")
     }
 
     private fun ComposeUiTest.click(tag: String) { onNodeWithTag(tag).performClick() }
