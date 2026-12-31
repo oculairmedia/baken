@@ -86,7 +86,9 @@ class TimelineSyncLoop(
     private val _streamSubscriberActive = MutableStateFlow(false)
     val streamSubscriberActive: StateFlow<Boolean> = _streamSubscriberActive.asStateFlow()
 
-    internal val eventQueue = Channel<TimelineGatewayEvent>(GATEWAY_EVENT_CAPACITY)
+    internal val eventQueue = Channel<TimelineGatewayEvent>(GATEWAY_EVENT_CAPACITY) { event ->
+        completeGatewayEventExceptionally(event, CancellationException("Timeline event not delivered"))
+    }
     private val _events = MutableSharedFlow<TimelineSyncEvent>(replay = 1, extraBufferCapacity = 64)
     val events: SharedFlow<TimelineSyncEvent> = _events.asSharedFlow()
 
@@ -813,6 +815,8 @@ class TimelineSyncLoop(
     init {
         persistJob = loopScope.launch { runSnapshotPersistence() }
         eventProcessorJob = loopScope.launch { processEventQueue() }
+        // A cancelled receiver cannot drain buffered acknowledgements, even if it never started.
+        eventProcessorJob.invokeOnCompletion { eventQueue.cancel() }
         streamSubscriberJob = if (startStreamSubscriber) {
             loopScope.launch { runStreamSubscriber() }
         } else {

@@ -325,7 +325,6 @@ class DesktopChatController(
         if (outcome == RemoteSendOutcome.Failed) _thinkingConversationId.compareAndSet(conversationId, null)
     }
 
-    private fun RemoteSendAttempt.turnIdentity() = ActiveTurnIdentity(localMessageId.value, "runtime:${localMessageId.value}")
 
     private fun bindGateway(next: DesktopChatGateway?) {
         if (gateway !== next) {

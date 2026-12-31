@@ -27,6 +27,29 @@ class TimelineDraftLifetimeTest {
         assertEquals(null, port.composer.value.error)
     }
 
+    @Test
+    fun closeBeforeQueuedAppendReleasesCallerAndReturnsOnlyDraft() = runTest {
+        val loop = ca.oculair.baken.data.timeline.TimelineSyncLoop(
+            ca.oculair.baken.data.timeline.EmptyTimelineTransport, "conv-1", backgroundScope, startStreamSubscriber = false,
+        )
+        val memory = MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState())
+        val owner = kotlinx.coroutines.Job()
+        val scope = kotlinx.coroutines.CoroutineScope(owner + kotlinx.coroutines.test.UnconfinedTestDispatcher(testScheduler))
+        val options = TimelineChatSessionOptions(memory = memory)
+        val port = TimelineChatSessionPort(TimelineSyncLoopSession(loop), target, scope, options)
+        port.actions.updateComposerText("mine")
+        port.actions.send()
+        assertTrue(memory.value.inFlight.isNotEmpty())
+        loop.close()
+        owner.cancel()
+        runCurrent()
+        assertTrue(owner.isCompleted)
+        assertTrue(loop.state.value.events.isEmpty())
+        assertTrue(memory.value.inFlight.isEmpty())
+        assertTrue(memory.value.parked.isEmpty())
+        assertEquals("mine", memory.value.composer.text)
+    }
+
     private val target = TimelineChatTarget("agent-1", "Nora", "conv-1")
     private fun image() = MessageContentPart.Image(base64 = "AAAA", mediaType = "image/png")
 

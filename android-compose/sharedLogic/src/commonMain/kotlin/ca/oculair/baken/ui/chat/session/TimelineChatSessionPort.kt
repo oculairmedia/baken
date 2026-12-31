@@ -413,9 +413,9 @@ class TimelineChatSessionPort(
         }
         job.invokeOnCompletion { cause ->
             // After local acceptance only the processor knows when the transport has finished.
-            if (tracked == null || cause != null && memory.value.inFlight[id] == ca.oculair.baken.data.chat.runtime.SendPhase.Reserved) {
-                receipt.complete(Unit)
-            }
+            val notAdmitted = memory.value.inFlight[id] == ca.oculair.baken.data.chat.runtime.SendPhase.Reserved
+            val interrupted = cause != null && notAdmitted
+            if (tracked == null || interrupted) receipt.complete(Unit)
         }
     }
 
