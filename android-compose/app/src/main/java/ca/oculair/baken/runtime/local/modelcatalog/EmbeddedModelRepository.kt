@@ -187,7 +187,9 @@ class AssetEmbeddedModelRepository @Inject constructor(
 
     override fun localPathFor(entry: EmbeddedModelCatalogEntry): String? {
         val target = File(File(context.filesDir, MODEL_DIRECTORY), entry.modelFile)
-        return target.takeIf { it.isFile && it.length() == entry.sizeInBytes }?.absolutePath
+        return target.takeIf { it.isFile && it.length() > 0 &&
+            (entry.checksumSha256.isNullOrBlank() || it.length() == entry.sizeInBytes)
+         }?.absolutePath
     }
 
     private suspend fun streamDownloadToFile(
