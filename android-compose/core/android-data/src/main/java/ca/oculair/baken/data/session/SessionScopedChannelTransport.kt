@@ -75,6 +75,11 @@ class SessionScopedChannelTransport internal constructor(
         .flatMapLatest { it.channelTransport.toolsetStates }
         .stateIn(proxyScope, SharingStarted.Eagerly, sessionManager.current.channelTransport.toolsetStates.value)
 
+    /** Forward the full snapshot, not just picker preferences, across session changes. */
+    override val deviceStatuses = sessionManager.currentGraph
+        .flatMapLatest { it.channelTransport.deviceStatuses }
+        .stateIn(proxyScope, SharingStarted.Eagerly, sessionManager.current.channelTransport.deviceStatuses.value)
+
     private val seenIncidents = mutableSetOf<Pair<Long, Long>>()
     private val seenIncidentOrder = ArrayDeque<Pair<Long, Long>>()
     private val seenIncidentsMutex = Mutex()
@@ -351,7 +356,11 @@ class SessionScopedChannelTransport internal constructor(
         bound?.cancel(conversationId)
     override fun bye(): Boolean = bound?.bye() ?: false
     override fun subscribe(runId: String, cursor: Long): Boolean = bound?.subscribe(runId, cursor) ?: false
-    override suspend fun adminRpc(method: String, path: String, body: String?): ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse =
+    override suspend fun adminRpc(
+        method: String,
+        path: String,
+        body: String?,
+    ): ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse =
         sessionManager.withBoundSession { it.channelTransport.adminRpc(method, path, body) }
     override fun adminRpcStream(
         method: String,
@@ -372,7 +381,9 @@ class SessionScopedChannelTransport internal constructor(
         agentId: String?,
         conversationId: String?,
         timeoutMs: Long,
-    ): ServerFrame.CronListResponse = sessionManager.withBoundSession { it.channelTransport.sendCronList(agentId, conversationId, timeoutMs) }
+    ): ServerFrame.CronListResponse = sessionManager.withBoundSession {
+        it.channelTransport.sendCronList(agentId, conversationId, timeoutMs)
+    }
 
     override suspend fun sendCronAdd(
         agentId: String,
