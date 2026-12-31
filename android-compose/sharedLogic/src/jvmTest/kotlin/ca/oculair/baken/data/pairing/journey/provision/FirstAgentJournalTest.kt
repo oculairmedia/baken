@@ -2,6 +2,7 @@ package ca.oculair.baken.data.pairing.journey.provision
 
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.pairing.journey.SetUpModel
+import ca.oculair.baken.data.runtime.host.LocalAppServerHost
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -13,6 +14,30 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 class FirstAgentJournalTest {
+    @Test
+    fun homeDoesNotRequireTheMissingDeviceFileAfterRestore() = runTest {
+        val dir = Files.createTempDirectory("deleted-model").toFile()
+        val host = LocalAppServerHost({ _, _, _ -> error("no launch") }, { error("no launch") }, { false }, backgroundScope)
+        try {
+            val journal = FirstAgentJournal(dir.resolve("setup-agent.json"))
+            val model = SetUpModel("local/file", "Model", 0, SetUpModel.State.Ready)
+            val id = journal.create("Atlas", model, true, { JsonArray(emptyList()) }) { AgentId("existing") }
+            var home: AgentId? = null
+            val setup = LocalFirstAgent(host, { dir }, dir.resolve("setup-provider"), { _, _ -> error("deleted") }) { agent, chat ->
+                assertEquals(null, chat)
+                home = agent
+            }
+            assertEquals(id, setup.pendingChat())
+            assertFailsWith<IllegalStateException> { setup.openChat(id) }
+            setup.goHome(id)
+            assertEquals(id, home)
+            assertEquals(null, journal.read())
+        } finally {
+            host.close()
+            dir.deleteRecursively()
+        }
+    }
+
     @Test
     fun malformedOrOutdatedStateIsSetAsideAndTheIntentStillRecoversATaggedAgent() = runTest {
         val dir = Files.createTempDirectory("damaged-setup").toFile()

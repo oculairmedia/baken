@@ -52,7 +52,7 @@ class AndroidFirstOpenPorts @Inject constructor(
                 }
             },
             finish = { agent, conversation ->
-                settings.saveConfig(checkNotNull(pending))
+                settings.saveConfig(pending ?: providerConfig())
                 chat = conversation?.let { agent to it }
             },
         )

@@ -111,7 +111,7 @@ class LocalFirstAgent(
     }
 
     override suspend fun goHome(id: AgentId) {
-        restoreModel(id)
+        // Home needs the bundled server, not a model file or an open conversation.
         activate(id, null)
     }
 
