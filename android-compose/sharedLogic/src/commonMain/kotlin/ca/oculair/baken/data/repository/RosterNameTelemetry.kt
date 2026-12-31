@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.repository
 
+import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.util.TelemetryValue
 
@@ -322,38 +323,38 @@ class RosterNameResolver<T>(
                 completed[agentId]?.let { return it }
                 inFlight[agentId].also { if (it == null) inFlight[agentId] = request }
             }
-            if (running == null) return runResolve(agentId, request).getOrNull()
+            if (running == null) return runResolve(AgentId(agentId), request).getOrNull()
             running.awaitUnlessAbandoned()?.let { return it.getOrNull() }
         }
     }
 
-    private suspend fun runResolve(agentId: String, request: CompletableDeferred<Result<T?>>): Result<T?> {
-        val result = runCatching { fetch(agentId) }
+    private suspend fun runResolve(agent: AgentId, request: CompletableDeferred<Result<T?>>): Result<T?> {
+        val result = runCatching { fetch(agent.value) }
         val abandoned = result.isFailure && !currentCoroutineContext().isActive
         // Even when cancelled: a request left in flight would be waited on forever.
         withContext(NonCancellable) {
             mutex.withLock {
-                result.getOrNull()?.let { completed[agentId] = it }
-                inFlight.remove(agentId)
+                result.getOrNull()?.let { completed[agent.value] = it }
+                inFlight.remove(agent.value)
                 if (abandoned) request.cancel() else request.complete(result)
             }
         }
         if (abandoned) currentCoroutineContext().ensureActive()
-        report(agentId, result)
+        report(agent, result)
         return result
     }
 
-    private fun report(agentId: String, result: Result<T?>) = result.fold(
+    private fun report(agent: AgentId, result: Result<T?>) = result.fold(
         onSuccess = { value ->
             RosterNameTelemetry.resolveOutcome(
-                agentId,
+                agent.value,
                 if (value == null) RosterNameTelemetry.ResolveOutcome.NOT_FOUND else RosterNameTelemetry.ResolveOutcome.SUCCESS,
                 source,
             )
         },
         onFailure = { error ->
             RosterNameTelemetry.resolveOutcome(
-                agentId,
+                agent.value,
                 RosterNameTelemetry.ResolveOutcome.FAILURE,
                 source,
                 error::class.simpleName,
