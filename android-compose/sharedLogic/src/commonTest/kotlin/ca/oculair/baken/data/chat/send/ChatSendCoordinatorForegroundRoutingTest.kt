@@ -34,16 +34,19 @@ internal class ChatSendCoordinatorForegroundRoutingTest : ChatSendCoordinatorCon
 
     @Test fun retireDuringDrainCannotReturnCapturedHead() = runTest {
         val writer = RecordingTimelineWriter()
-        val transport = FakeChannelTransport(mutableListOf(true, true))
+        val transport = FakeChannelTransport(mutableListOf(true, true), activeChatTurn = true)
         val sender = coordinator(writer, RecordingUiSink(), transport, backgroundScope) { CONV_A }
         sender.send("first").join()
         sender.handleEvent(WsTimelineEvent.TurnStarted("turn-a", AGENT_ID, CONV_A, "run-a"))
         var dropped = false
         sender.sendTracked("second", emptyList(), {}, { dropped = true }).join()
+        assertEquals(listOf("first"), transport.sentTexts)
+        writer.appendStarted = CompletableDeferred()
         writer.appendRelease = CompletableDeferred()
         val status = ca.oculair.baken.data.transport.BridgeTurnStatus.Completed
         backgroundScope.launch { sender.handleEvent(WsTimelineEvent.TurnDone("turn-a", "run-a", status)) }
         runCurrent()
+        assertTrue(writer.appendStarted?.isCompleted == true)
         sender.retireDrafts()
         writer.appendRelease?.complete(Unit)
         runCurrent()
@@ -52,7 +55,7 @@ internal class ChatSendCoordinatorForegroundRoutingTest : ChatSendCoordinatorCon
     }
 
     @Test fun replacingCoordinatorRetiresQueuedInputOnce() = runTest {
-        val old = FakeChannelTransport(mutableListOf(true))
+        val old = FakeChannelTransport(mutableListOf(true), activeChatTurn = true)
         val sender = coordinator(RecordingTimelineWriter(), RecordingUiSink(), old, backgroundScope) { CONV_A }
         sender.send("first").join()
         sender.handleEvent(WsTimelineEvent.TurnStarted("turn-a", AGENT_ID, CONV_A, "run-a"))
