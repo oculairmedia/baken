@@ -131,7 +131,6 @@ class ChatComposerErrorMessagesTest {
         val state = ChatSessionState(
             selectedConversationId = "conv-x",
             isRemoteBacked = true,
-            isSending = false,
             isLoading = false,
             connectionState = ChatConnectionState.SendFailed,
             composer = ChatComposerState(

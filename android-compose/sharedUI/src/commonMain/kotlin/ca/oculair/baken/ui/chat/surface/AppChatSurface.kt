@@ -62,13 +62,13 @@ internal fun PointerCanvasFrame(frame: ChatSurfaceFrame, content: @Composable (M
 }
 
 @Composable
-internal fun AppContextChip(state: AppSelectionState?) {
-    val selection = state?.selection ?: return
+internal fun AppContextChip(state: AppSelectionState?, recovered: String = "", discard: () -> Unit = {}) {
+    val title = state?.selection?.title ?: recovered.takeIf { it.isNotEmpty() }?.let { "App selection" } ?: return
     Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.secondaryContainer) {
         Row(Modifier.padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(selection.title, modifier = Modifier.weight(1f, fill = false), maxLines = 1)
-            IconButton(onClick = state::clear, modifier = Modifier.size(32.dp)) {
-                Icon(LettaIcons.Close, contentDescription = "Don't include ${selection.title}", modifier = Modifier.size(14.dp))
+            Text(title, modifier = Modifier.weight(1f, fill = false), maxLines = 1)
+            IconButton(onClick = { state?.clear(); discard() }, modifier = Modifier.size(32.dp)) {
+                Icon(LettaIcons.Close, contentDescription = "Don't include ${title}", modifier = Modifier.size(14.dp))
             }
         }
     }
@@ -85,8 +85,9 @@ private fun ChatActions.withAppSelection(selection: AppSelectionState): ChatActi
     val actions = this
     return object : ChatActions by actions {
         override fun send(appContext: String): Boolean {
-            val context = if (selection.selection == null) appContext else selection.markedContext()
-            return actions.send(context).also { if (it) selection.clear() }
+            val taken = selection.selection
+            val context = if (taken == null) appContext else selection.markedContext()
+            return actions.send(context).also { if (it && selection.selection === taken) selection.clear() }
         }
     }
 }

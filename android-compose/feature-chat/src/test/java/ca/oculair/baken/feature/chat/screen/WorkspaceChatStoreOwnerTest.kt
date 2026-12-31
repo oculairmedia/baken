@@ -86,6 +86,25 @@ class WorkspaceChatStoreOwnerTest {
     }
 
     @Test
+    fun composerFollowsTheRetainedConversation() {
+        val drawer = viewModel()
+        val owner = ShellWorkspaceState().apply { bindSource("source", 1L) }
+        class Editor : ViewModel() {
+            val composer = ca.oculair.baken.feature.chat.coordination.ChatComposerController()
+        }
+        fun open(id: String): Editor {
+            owner.navigate(ShellDestination.Chat("agent-a", id))
+            val route = AgentChatRoute("agent-a", conversationId = id)
+            val store = drawer.chatStore(WorkspaceChatStoreOwner.retain(owner, route, drawer))
+            return store["editor"] as? Editor ?: Editor().also { store.put("editor", it) }
+        }
+        open("a").composer.updateText("first")
+        open("b").composer.updateText("second")
+        assertEquals("first", open("a").composer.state.value.inputText)
+        assertEquals("second", open("b").composer.state.value.inputText)
+    }
+
+    @Test
     fun backendSwitchClearsEveryAliasAndCancelsTheOldVmJob() {
         val drawer = viewModel()
         val owner = ShellWorkspaceState().apply {

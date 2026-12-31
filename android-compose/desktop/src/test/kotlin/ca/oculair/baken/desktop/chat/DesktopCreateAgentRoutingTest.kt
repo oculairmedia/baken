@@ -24,6 +24,26 @@ import kotlin.test.assertNull
 @OptIn(ExperimentalCoroutinesApi::class)
 class DesktopCreateAgentRoutingTest {
     @Test
+    fun firstNewDraftOpensThroughCallbackOnce() = runTest {
+        val opens = mutableListOf<String>()
+        val controller = DesktopChatController(defaultDesktopBootstrapState(), this, rosterProvider = TEST_ROSTER,
+            gatewayFactory = { RoutingGateway() }, loopFactory = { _, row, _ ->
+                opens += row.id
+                FakeDesktopTimelineLoop(row.id).also { it.completeHydrate() }
+            })
+        controller.start()
+        runCurrent()
+        controller.clearSelection { true }
+        controller.updateComposerText("first")
+        controller.createConversationForAgent("created-agent") { controller.selectConversation(it) }
+        runCurrent()
+        assertEquals(1, opens.count { it == "created-conversation" })
+        assertEquals("created-agent", controller.state.value.draftKey.agent)
+        assertEquals("first", controller.state.value.composerText)
+        controller.close()
+    }
+
+    @Test
     fun blankAgentDefaultsAndExplicitChoicesSurviveCreation() = runTest {
         val gateway = RoutingGateway()
         val controller = routingController(gateway)

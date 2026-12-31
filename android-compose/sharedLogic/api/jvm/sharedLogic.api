@@ -13886,6 +13886,19 @@ public final class ca/oculair/baken/data/chat/display/TranscriptMarkdown {
 	public final fun fileName (Ljava/lang/String;)Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/data/chat/drafts/DraftKey {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/chat/drafts/DraftKey;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/chat/drafts/DraftKey;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/chat/drafts/DraftKey;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAgent ()Ljava/lang/String;
+	public final fun getConversation ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class ca/oculair/baken/data/chat/layout/ChatViews {
 	public static final field INSTANCE Lca/oculair/baken/data/chat/layout/ChatViews;
 	public final fun getCOMPOSER-jGYAEsY ()Ljava/lang/String;
@@ -14516,13 +14529,16 @@ public final class ca/oculair/baken/data/chat/runtime/ChatComposerPolicy {
 }
 
 public final class ca/oculair/baken/data/chat/runtime/ChatComposerSendDraft {
-	public fun <init> (Ljava/lang/String;Ljava/util/List;Lca/oculair/baken/data/chat/runtime/ChatComposerState;)V
+	public fun <init> (Ljava/lang/String;Ljava/util/List;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/util/List;
 	public final fun component3 ()Lca/oculair/baken/data/chat/runtime/ChatComposerState;
-	public final fun copy (Ljava/lang/String;Ljava/util/List;Lca/oculair/baken/data/chat/runtime/ChatComposerState;)Lca/oculair/baken/data/chat/runtime/ChatComposerSendDraft;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/chat/runtime/ChatComposerSendDraft;Ljava/lang/String;Ljava/util/List;Lca/oculair/baken/data/chat/runtime/ChatComposerState;ILjava/lang/Object;)Lca/oculair/baken/data/chat/runtime/ChatComposerSendDraft;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/util/List;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Ljava/lang/String;)Lca/oculair/baken/data/chat/runtime/ChatComposerSendDraft;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/chat/runtime/ChatComposerSendDraft;Ljava/lang/String;Ljava/util/List;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/chat/runtime/ChatComposerSendDraft;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAppContext ()Ljava/lang/String;
 	public final fun getAttachments ()Ljava/util/List;
 	public final fun getNextState ()Lca/oculair/baken/data/chat/runtime/ChatComposerState;
 	public final fun getText ()Ljava/lang/String;
@@ -14532,14 +14548,16 @@ public final class ca/oculair/baken/data/chat/runtime/ChatComposerSendDraft {
 
 public final class ca/oculair/baken/data/chat/runtime/ChatComposerState {
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;Ljava/util/List;Lca/oculair/baken/data/chat/runtime/ChatComposerError;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Lca/oculair/baken/data/chat/runtime/ChatComposerError;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/util/List;Lca/oculair/baken/data/chat/runtime/ChatComposerError;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Lca/oculair/baken/data/chat/runtime/ChatComposerError;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/util/List;
 	public final fun component3 ()Lca/oculair/baken/data/chat/runtime/ChatComposerError;
-	public final fun copy (Ljava/lang/String;Ljava/util/List;Lca/oculair/baken/data/chat/runtime/ChatComposerError;)Lca/oculair/baken/data/chat/runtime/ChatComposerState;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/chat/runtime/ChatComposerState;Ljava/lang/String;Ljava/util/List;Lca/oculair/baken/data/chat/runtime/ChatComposerError;ILjava/lang/Object;)Lca/oculair/baken/data/chat/runtime/ChatComposerState;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/util/List;Lca/oculair/baken/data/chat/runtime/ChatComposerError;Ljava/lang/String;)Lca/oculair/baken/data/chat/runtime/ChatComposerState;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/chat/runtime/ChatComposerState;Ljava/lang/String;Ljava/util/List;Lca/oculair/baken/data/chat/runtime/ChatComposerError;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/chat/runtime/ChatComposerState;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAppContext ()Ljava/lang/String;
 	public final fun getError ()Lca/oculair/baken/data/chat/runtime/ChatComposerError;
 	public final fun getHasPayload ()Z
 	public final fun getPendingImageAttachments ()Ljava/util/List;
@@ -14757,8 +14775,8 @@ public final class ca/oculair/baken/data/chat/runtime/ChatSessionReducer {
 	public static synthetic fun beginConversationLoad$default (Lca/oculair/baken/data/chat/runtime/ChatSessionReducer;Lca/oculair/baken/data/chat/runtime/ChatSessionState;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
 	public final fun beginSelectedConversationHydrate (Lca/oculair/baken/data/chat/runtime/ChatSessionState;JLjava/lang/String;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
 	public static synthetic fun beginSelectedConversationHydrate$default (Lca/oculair/baken/data/chat/runtime/ChatSessionReducer;Lca/oculair/baken/data/chat/runtime/ChatSessionState;JLjava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
-	public final fun beginSend (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Lca/oculair/baken/data/chat/runtime/ChatComposerSendDraft;Ljava/lang/String;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
-	public static synthetic fun beginSend$default (Lca/oculair/baken/data/chat/runtime/ChatSessionReducer;Lca/oculair/baken/data/chat/runtime/ChatSessionState;Lca/oculair/baken/data/chat/runtime/ChatComposerSendDraft;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+	public final fun beginSend (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Lca/oculair/baken/data/chat/runtime/ChatComposerSendDraft;Ljava/lang/String;Lca/oculair/baken/data/chat/runtime/SendId;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+	public static synthetic fun beginSend$default (Lca/oculair/baken/data/chat/runtime/ChatSessionReducer;Lca/oculair/baken/data/chat/runtime/ChatSessionState;Lca/oculair/baken/data/chat/runtime/ChatComposerSendDraft;Ljava/lang/String;Lca/oculair/baken/data/chat/runtime/SendId;ILjava/lang/Object;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
 	public final fun canSend (Lca/oculair/baken/data/chat/runtime/ChatSessionState;)Z
 	public final fun configNeeded (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
 	public static synthetic fun configNeeded$default (Lca/oculair/baken/data/chat/runtime/ChatSessionReducer;Lca/oculair/baken/data/chat/runtime/ChatSessionState;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
@@ -14793,13 +14811,15 @@ public final class ca/oculair/baken/data/chat/runtime/ChatSessionReducer {
 
 public final class ca/oculair/baken/data/chat/runtime/ChatSessionState {
 	public fun <init> ()V
-	public fun <init> (Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Lca/oculair/baken/data/chat/runtime/ChatConnectionState;Lca/oculair/baken/data/chat/runtime/SnapshotAvailability;Lca/oculair/baken/data/chat/runtime/RemoteSyncState;ZZZLjava/lang/String;Ljava/lang/String;J)V
-	public synthetic fun <init> (Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Lca/oculair/baken/data/chat/runtime/ChatConnectionState;Lca/oculair/baken/data/chat/runtime/SnapshotAvailability;Lca/oculair/baken/data/chat/runtime/RemoteSyncState;ZZZLjava/lang/String;Ljava/lang/String;JILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Lca/oculair/baken/data/chat/runtime/ChatConnectionState;Lca/oculair/baken/data/chat/runtime/SnapshotAvailability;Lca/oculair/baken/data/chat/runtime/RemoteSyncState;ZZLjava/lang/String;Ljava/lang/String;JLjava/util/Map;Lca/oculair/baken/data/chat/drafts/DraftKey;Ljava/util/Map;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Lca/oculair/baken/data/chat/runtime/ChatConnectionState;Lca/oculair/baken/data/chat/runtime/SnapshotAvailability;Lca/oculair/baken/data/chat/runtime/RemoteSyncState;ZZLjava/lang/String;Ljava/lang/String;JLjava/util/Map;Lca/oculair/baken/data/chat/drafts/DraftKey;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/util/List;
-	public final fun component10 ()Z
+	public final fun component10 ()Ljava/lang/String;
 	public final fun component11 ()Ljava/lang/String;
-	public final fun component12 ()Ljava/lang/String;
-	public final fun component13 ()J
+	public final fun component12 ()J
+	public final fun component13 ()Ljava/util/Map;
+	public final fun component14 ()Lca/oculair/baken/data/chat/drafts/DraftKey;
+	public final fun component15 ()Ljava/util/Map;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/util/Map;
 	public final fun component4 ()Lca/oculair/baken/data/chat/runtime/ChatComposerState;
@@ -14808,14 +14828,17 @@ public final class ca/oculair/baken/data/chat/runtime/ChatSessionState {
 	public final fun component7 ()Lca/oculair/baken/data/chat/runtime/RemoteSyncState;
 	public final fun component8 ()Z
 	public final fun component9 ()Z
-	public final fun copy (Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Lca/oculair/baken/data/chat/runtime/ChatConnectionState;Lca/oculair/baken/data/chat/runtime/SnapshotAvailability;Lca/oculair/baken/data/chat/runtime/RemoteSyncState;ZZZLjava/lang/String;Ljava/lang/String;J)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Lca/oculair/baken/data/chat/runtime/ChatConnectionState;Lca/oculair/baken/data/chat/runtime/SnapshotAvailability;Lca/oculair/baken/data/chat/runtime/RemoteSyncState;ZZZLjava/lang/String;Ljava/lang/String;JILjava/lang/Object;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+	public final fun copy (Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Lca/oculair/baken/data/chat/runtime/ChatConnectionState;Lca/oculair/baken/data/chat/runtime/SnapshotAvailability;Lca/oculair/baken/data/chat/runtime/RemoteSyncState;ZZLjava/lang/String;Ljava/lang/String;JLjava/util/Map;Lca/oculair/baken/data/chat/drafts/DraftKey;Ljava/util/Map;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Ljava/util/List;Ljava/lang/String;Ljava/util/Map;Lca/oculair/baken/data/chat/runtime/ChatComposerState;Lca/oculair/baken/data/chat/runtime/ChatConnectionState;Lca/oculair/baken/data/chat/runtime/SnapshotAvailability;Lca/oculair/baken/data/chat/runtime/RemoteSyncState;ZZLjava/lang/String;Ljava/lang/String;JLjava/util/Map;Lca/oculair/baken/data/chat/drafts/DraftKey;Ljava/util/Map;ILjava/lang/Object;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getComposer ()Lca/oculair/baken/data/chat/runtime/ChatComposerState;
 	public final fun getConnectionState ()Lca/oculair/baken/data/chat/runtime/ChatConnectionState;
 	public final fun getConversations ()Ljava/util/List;
+	public final fun getDraftKey ()Lca/oculair/baken/data/chat/drafts/DraftKey;
 	public final fun getErrorMessage ()Ljava/lang/String;
+	public final fun getInFlight ()Ljava/util/Map;
 	public final fun getMessagesByConversationId ()Ljava/util/Map;
+	public final fun getParked ()Ljava/util/Map;
 	public final fun getRemoteSyncState ()Lca/oculair/baken/data/chat/runtime/RemoteSyncState;
 	public final fun getSelectedConversationId ()Ljava/lang/String;
 	public final fun getSelectedMessages ()Ljava/util/List;
@@ -15098,6 +15121,31 @@ public final class ca/oculair/baken/data/chat/runtime/SecureTokenStore$DefaultIm
 	public static fun clearToken (Lca/oculair/baken/data/chat/runtime/SecureTokenStore;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class ca/oculair/baken/data/chat/runtime/SendId {
+	public fun <init> (Lca/oculair/baken/data/chat/drafts/DraftKey;Lca/oculair/baken/data/chat/runtime/ChatComposerState;)V
+	public final fun getDraft ()Lca/oculair/baken/data/chat/runtime/ChatComposerState;
+	public final fun getOrigin ()Lca/oculair/baken/data/chat/drafts/DraftKey;
+	public final fun handOver (Lca/oculair/baken/data/chat/runtime/ChatSessionState;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+	public final fun reserve (Lca/oculair/baken/data/chat/runtime/ChatSessionState;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+	public final fun settle (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Ljava/lang/String;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+	public static synthetic fun settle$default (Lca/oculair/baken/data/chat/runtime/SendId;Lca/oculair/baken/data/chat/runtime/ChatSessionState;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+}
+
+public final class ca/oculair/baken/data/chat/runtime/SendPhase : java/lang/Enum {
+	public static final field HandedOver Lca/oculair/baken/data/chat/runtime/SendPhase;
+	public static final field Reserved Lca/oculair/baken/data/chat/runtime/SendPhase;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/data/chat/runtime/SendPhase;
+	public static fun values ()[Lca/oculair/baken/data/chat/runtime/SendPhase;
+}
+
+public final class ca/oculair/baken/data/chat/runtime/SessionDraftsKt {
+	public static final fun forgetDrafts (Lca/oculair/baken/data/chat/runtime/ChatSessionState;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+	public static final fun handOverDraft (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Ljava/lang/String;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+	public static final fun recoverDraft (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Lca/oculair/baken/data/chat/drafts/DraftKey;Lca/oculair/baken/data/chat/runtime/ChatComposerState;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+	public static final fun switchDraft (Lca/oculair/baken/data/chat/runtime/ChatSessionState;Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/chat/runtime/ChatSessionState;
+}
+
 public final class ca/oculair/baken/data/chat/runtime/SharedChatSessionResolver {
 	public static final field Companion Lca/oculair/baken/data/chat/runtime/SharedChatSessionResolver$Companion;
 	public static final field DEFAULT_SHIM_CONVERSATION_PREFIX Ljava/lang/String;
@@ -15236,8 +15284,10 @@ public final class ca/oculair/baken/data/chat/send/ChatSendCoordinator {
 	public final fun getSendQueue ()Lca/oculair/baken/data/chat/send/ChatSendQueueControls;
 	public final fun getStopRunningReply ()Lkotlin/jvm/functions/Function2;
 	public final fun handleEvent (Lca/oculair/baken/data/transport/WsTimelineEvent;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun retireDrafts ()V
 	public final fun send (Ljava/lang/String;Ljava/util/List;)Lkotlinx/coroutines/Job;
 	public static synthetic fun send$default (Lca/oculair/baken/data/chat/send/ChatSendCoordinator;Ljava/lang/String;Ljava/util/List;ILjava/lang/Object;)Lkotlinx/coroutines/Job;
+	public final fun sendTracked (Ljava/lang/String;Ljava/util/List;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)Lkotlinx/coroutines/Job;
 	public final fun setStopRunningReply (Lkotlin/jvm/functions/Function2;)V
 }
 
@@ -74757,6 +74807,7 @@ public abstract interface class ca/oculair/baken/ui/chat/session/ChatActions : c
 }
 
 public final class ca/oculair/baken/ui/chat/session/ChatActions$DefaultImpls {
+	public static fun discardRecoveredContext (Lca/oculair/baken/ui/chat/session/ChatActions;)V
 	public static fun dismissRecompileStatus (Lca/oculair/baken/ui/chat/session/ChatActions;)V
 	public static fun editAndResend (Lca/oculair/baken/ui/chat/session/ChatActions;Lca/oculair/baken/data/model/UiMessage;)V
 	public static fun forkFromMessage (Lca/oculair/baken/ui/chat/session/ChatActions;Lca/oculair/baken/data/model/UiMessage;Ljava/lang/String;)V
@@ -74858,6 +74909,7 @@ public final class ca/oculair/baken/ui/chat/session/ChatBranchingSource$DefaultI
 public abstract interface class ca/oculair/baken/ui/chat/session/ChatComposerActions {
 	public abstract fun attachImage (Lca/oculair/baken/data/model/MessageContentPart$Image;)V
 	public abstract fun clearComposerError ()V
+	public fun discardRecoveredContext ()V
 	public abstract fun removeAttachment (I)V
 	public abstract fun reportComposerError (Ljava/lang/String;)V
 	public abstract fun send (Ljava/lang/String;)Z
@@ -74867,6 +74919,7 @@ public abstract interface class ca/oculair/baken/ui/chat/session/ChatComposerAct
 }
 
 public final class ca/oculair/baken/ui/chat/session/ChatComposerActions$DefaultImpls {
+	public static fun discardRecoveredContext (Lca/oculair/baken/ui/chat/session/ChatComposerActions;)V
 	public static synthetic fun send$default (Lca/oculair/baken/ui/chat/session/ChatComposerActions;Ljava/lang/String;ILjava/lang/Object;)Z
 }
 
@@ -74945,8 +74998,8 @@ public final class ca/oculair/baken/ui/chat/session/ChatComposerHostInputs {
 
 public final class ca/oculair/baken/ui/chat/session/ChatComposerUiState {
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;ZZZLjava/lang/String;ILca/oculair/baken/data/attachment/AttachmentLimits;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/ui/chat/session/ChatModelUiState;Lca/oculair/baken/data/context/ContextWindowUsageState;Lca/oculair/baken/ui/chat/session/ChatWorkingDirectoryUiState;Lca/oculair/baken/ui/chat/session/ChatPermissionModeUiState;Lkotlinx/collections/immutable/ImmutableList;Lkotlin/jvm/functions/Function1;)V
-	public synthetic fun <init> (Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;ZZZLjava/lang/String;ILca/oculair/baken/data/attachment/AttachmentLimits;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/ui/chat/session/ChatModelUiState;Lca/oculair/baken/data/context/ContextWindowUsageState;Lca/oculair/baken/ui/chat/session/ChatWorkingDirectoryUiState;Lca/oculair/baken/ui/chat/session/ChatPermissionModeUiState;Lkotlinx/collections/immutable/ImmutableList;Lkotlin/jvm/functions/Function1;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;ZZZLjava/lang/String;ILca/oculair/baken/data/attachment/AttachmentLimits;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/ui/chat/session/ChatModelUiState;Lca/oculair/baken/data/context/ContextWindowUsageState;Lca/oculair/baken/ui/chat/session/ChatWorkingDirectoryUiState;Lca/oculair/baken/ui/chat/session/ChatPermissionModeUiState;Lkotlinx/collections/immutable/ImmutableList;Lkotlin/jvm/functions/Function1;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;ZZZLjava/lang/String;ILca/oculair/baken/data/attachment/AttachmentLimits;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/ui/chat/session/ChatModelUiState;Lca/oculair/baken/data/context/ContextWindowUsageState;Lca/oculair/baken/ui/chat/session/ChatWorkingDirectoryUiState;Lca/oculair/baken/ui/chat/session/ChatPermissionModeUiState;Lkotlinx/collections/immutable/ImmutableList;Lkotlin/jvm/functions/Function1;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component10 ()Lkotlinx/collections/immutable/ImmutableList;
 	public final fun component11 ()Lkotlinx/collections/immutable/ImmutableList;
@@ -74956,6 +75009,7 @@ public final class ca/oculair/baken/ui/chat/session/ChatComposerUiState {
 	public final fun component15 ()Lca/oculair/baken/ui/chat/session/ChatPermissionModeUiState;
 	public final fun component16 ()Lkotlinx/collections/immutable/ImmutableList;
 	public final fun component17 ()Lkotlin/jvm/functions/Function1;
+	public final fun component18 ()Ljava/lang/String;
 	public final fun component2 ()Lkotlinx/collections/immutable/ImmutableList;
 	public final fun component3 ()Ljava/lang/String;
 	public final fun component4 ()Z
@@ -74964,8 +75018,8 @@ public final class ca/oculair/baken/ui/chat/session/ChatComposerUiState {
 	public final fun component7 ()Ljava/lang/String;
 	public final fun component8 ()I
 	public final fun component9 ()Lca/oculair/baken/data/attachment/AttachmentLimits;
-	public final fun copy (Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;ZZZLjava/lang/String;ILca/oculair/baken/data/attachment/AttachmentLimits;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/ui/chat/session/ChatModelUiState;Lca/oculair/baken/data/context/ContextWindowUsageState;Lca/oculair/baken/ui/chat/session/ChatWorkingDirectoryUiState;Lca/oculair/baken/ui/chat/session/ChatPermissionModeUiState;Lkotlinx/collections/immutable/ImmutableList;Lkotlin/jvm/functions/Function1;)Lca/oculair/baken/ui/chat/session/ChatComposerUiState;
-	public static synthetic fun copy$default (Lca/oculair/baken/ui/chat/session/ChatComposerUiState;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;ZZZLjava/lang/String;ILca/oculair/baken/data/attachment/AttachmentLimits;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/ui/chat/session/ChatModelUiState;Lca/oculair/baken/data/context/ContextWindowUsageState;Lca/oculair/baken/ui/chat/session/ChatWorkingDirectoryUiState;Lca/oculair/baken/ui/chat/session/ChatPermissionModeUiState;Lkotlinx/collections/immutable/ImmutableList;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Lca/oculair/baken/ui/chat/session/ChatComposerUiState;
+	public final fun copy (Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;ZZZLjava/lang/String;ILca/oculair/baken/data/attachment/AttachmentLimits;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/ui/chat/session/ChatModelUiState;Lca/oculair/baken/data/context/ContextWindowUsageState;Lca/oculair/baken/ui/chat/session/ChatWorkingDirectoryUiState;Lca/oculair/baken/ui/chat/session/ChatPermissionModeUiState;Lkotlinx/collections/immutable/ImmutableList;Lkotlin/jvm/functions/Function1;Ljava/lang/String;)Lca/oculair/baken/ui/chat/session/ChatComposerUiState;
+	public static synthetic fun copy$default (Lca/oculair/baken/ui/chat/session/ChatComposerUiState;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;ZZZLjava/lang/String;ILca/oculair/baken/data/attachment/AttachmentLimits;Lkotlinx/collections/immutable/ImmutableList;Lkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/ui/chat/session/ChatModelUiState;Lca/oculair/baken/data/context/ContextWindowUsageState;Lca/oculair/baken/ui/chat/session/ChatWorkingDirectoryUiState;Lca/oculair/baken/ui/chat/session/ChatPermissionModeUiState;Lkotlinx/collections/immutable/ImmutableList;Lkotlin/jvm/functions/Function1;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/ui/chat/session/ChatComposerUiState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAcceptsInput ()Z
 	public final fun getAttachmentLimits ()Lca/oculair/baken/data/attachment/AttachmentLimits;
@@ -74982,6 +75036,7 @@ public final class ca/oculair/baken/ui/chat/session/ChatComposerUiState {
 	public final fun getModel ()Lca/oculair/baken/ui/chat/session/ChatModelUiState;
 	public final fun getPermissionMode ()Lca/oculair/baken/ui/chat/session/ChatPermissionModeUiState;
 	public final fun getPlaceholder ()Ljava/lang/String;
+	public final fun getRecoveredContext ()Ljava/lang/String;
 	public final fun getStopScopedBackgroundProcess ()Lkotlin/jvm/functions/Function1;
 	public final fun getText ()Ljava/lang/String;
 	public final fun getWorkingDirectory ()Lca/oculair/baken/ui/chat/session/ChatWorkingDirectoryUiState;
@@ -75163,6 +75218,7 @@ public abstract class ca/oculair/baken/ui/chat/session/ChatExtensionActions : ca
 	public fun clearError ()V
 	public fun clearSearch ()V
 	public fun continueGoal ()V
+	public fun discardRecoveredContext ()V
 	public fun dismissA2uiSurface-0hKXo4s (Ljava/lang/String;)V
 	public fun dismissRecompileStatus ()V
 	public fun editAndResend (Lca/oculair/baken/data/model/UiMessage;)V
@@ -75905,8 +75961,8 @@ public final class ca/oculair/baken/ui/chat/session/TimelineChatSessionMappingKt
 
 public final class ca/oculair/baken/ui/chat/session/TimelineChatSessionOptions {
 	public fun <init> ()V
-	public fun <init> (Lca/oculair/baken/ui/chat/session/TimelineChatRunControls;Lca/oculair/baken/ui/chat/session/ChatApprovalStateSource;Lca/oculair/baken/ui/chat/session/ChatWorkingDirectorySource;Lca/oculair/baken/ui/chat/session/ChatPermissionModeSource;Lca/oculair/baken/ui/chat/session/ChatModelSource;Lca/oculair/baken/ui/chat/session/ChatSendQueueSource;Lkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/flow/StateFlow;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/ui/chat/session/ChatBranchingSource;Lca/oculair/baken/data/chat/recompile/ConversationRecompileController;Lkotlinx/coroutines/flow/Flow;Lca/oculair/baken/data/attachment/AttachmentLimits;Lca/oculair/baken/data/presence/ActiveTurnCoordinator;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/data/shellstate/HostComposerDrafts;)V
-	public synthetic fun <init> (Lca/oculair/baken/ui/chat/session/TimelineChatRunControls;Lca/oculair/baken/ui/chat/session/ChatApprovalStateSource;Lca/oculair/baken/ui/chat/session/ChatWorkingDirectorySource;Lca/oculair/baken/ui/chat/session/ChatPermissionModeSource;Lca/oculair/baken/ui/chat/session/ChatModelSource;Lca/oculair/baken/ui/chat/session/ChatSendQueueSource;Lkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/flow/StateFlow;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/ui/chat/session/ChatBranchingSource;Lca/oculair/baken/data/chat/recompile/ConversationRecompileController;Lkotlinx/coroutines/flow/Flow;Lca/oculair/baken/data/attachment/AttachmentLimits;Lca/oculair/baken/data/presence/ActiveTurnCoordinator;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/data/shellstate/HostComposerDrafts;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lca/oculair/baken/ui/chat/session/TimelineChatRunControls;Lca/oculair/baken/ui/chat/session/ChatApprovalStateSource;Lca/oculair/baken/ui/chat/session/ChatWorkingDirectorySource;Lca/oculair/baken/ui/chat/session/ChatPermissionModeSource;Lca/oculair/baken/ui/chat/session/ChatModelSource;Lca/oculair/baken/ui/chat/session/ChatSendQueueSource;Lkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/flow/StateFlow;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/ui/chat/session/ChatBranchingSource;Lca/oculair/baken/data/chat/recompile/ConversationRecompileController;Lkotlinx/coroutines/flow/Flow;Lca/oculair/baken/data/attachment/AttachmentLimits;Lca/oculair/baken/data/presence/ActiveTurnCoordinator;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/data/shellstate/HostComposerDrafts;Lkotlinx/coroutines/flow/MutableStateFlow;)V
+	public synthetic fun <init> (Lca/oculair/baken/ui/chat/session/TimelineChatRunControls;Lca/oculair/baken/ui/chat/session/ChatApprovalStateSource;Lca/oculair/baken/ui/chat/session/ChatWorkingDirectorySource;Lca/oculair/baken/ui/chat/session/ChatPermissionModeSource;Lca/oculair/baken/ui/chat/session/ChatModelSource;Lca/oculair/baken/ui/chat/session/ChatSendQueueSource;Lkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/flow/StateFlow;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/ui/chat/session/ChatBranchingSource;Lca/oculair/baken/data/chat/recompile/ConversationRecompileController;Lkotlinx/coroutines/flow/Flow;Lca/oculair/baken/data/attachment/AttachmentLimits;Lca/oculair/baken/data/presence/ActiveTurnCoordinator;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/data/shellstate/HostComposerDrafts;Lkotlinx/coroutines/flow/MutableStateFlow;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lca/oculair/baken/ui/chat/session/TimelineChatRunControls;
 	public final fun component10 ()Lca/oculair/baken/ui/chat/session/ChatBranchingSource;
 	public final fun component11 ()Lca/oculair/baken/data/chat/recompile/ConversationRecompileController;
@@ -75916,6 +75972,7 @@ public final class ca/oculair/baken/ui/chat/session/TimelineChatSessionOptions {
 	public final fun component15 ()Lkotlin/jvm/functions/Function2;
 	public final fun component16 ()Lkotlin/jvm/functions/Function1;
 	public final fun component17 ()Lca/oculair/baken/data/shellstate/HostComposerDrafts;
+	public final fun component18 ()Lkotlinx/coroutines/flow/MutableStateFlow;
 	public final fun component2 ()Lca/oculair/baken/ui/chat/session/ChatApprovalStateSource;
 	public final fun component3 ()Lca/oculair/baken/ui/chat/session/ChatWorkingDirectorySource;
 	public final fun component4 ()Lca/oculair/baken/ui/chat/session/ChatPermissionModeSource;
@@ -75924,8 +75981,8 @@ public final class ca/oculair/baken/ui/chat/session/TimelineChatSessionOptions {
 	public final fun component7 ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun component8 ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun component9 ()Lkotlin/jvm/functions/Function1;
-	public final fun copy (Lca/oculair/baken/ui/chat/session/TimelineChatRunControls;Lca/oculair/baken/ui/chat/session/ChatApprovalStateSource;Lca/oculair/baken/ui/chat/session/ChatWorkingDirectorySource;Lca/oculair/baken/ui/chat/session/ChatPermissionModeSource;Lca/oculair/baken/ui/chat/session/ChatModelSource;Lca/oculair/baken/ui/chat/session/ChatSendQueueSource;Lkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/flow/StateFlow;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/ui/chat/session/ChatBranchingSource;Lca/oculair/baken/data/chat/recompile/ConversationRecompileController;Lkotlinx/coroutines/flow/Flow;Lca/oculair/baken/data/attachment/AttachmentLimits;Lca/oculair/baken/data/presence/ActiveTurnCoordinator;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/data/shellstate/HostComposerDrafts;)Lca/oculair/baken/ui/chat/session/TimelineChatSessionOptions;
-	public static synthetic fun copy$default (Lca/oculair/baken/ui/chat/session/TimelineChatSessionOptions;Lca/oculair/baken/ui/chat/session/TimelineChatRunControls;Lca/oculair/baken/ui/chat/session/ChatApprovalStateSource;Lca/oculair/baken/ui/chat/session/ChatWorkingDirectorySource;Lca/oculair/baken/ui/chat/session/ChatPermissionModeSource;Lca/oculair/baken/ui/chat/session/ChatModelSource;Lca/oculair/baken/ui/chat/session/ChatSendQueueSource;Lkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/flow/StateFlow;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/ui/chat/session/ChatBranchingSource;Lca/oculair/baken/data/chat/recompile/ConversationRecompileController;Lkotlinx/coroutines/flow/Flow;Lca/oculair/baken/data/attachment/AttachmentLimits;Lca/oculair/baken/data/presence/ActiveTurnCoordinator;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/data/shellstate/HostComposerDrafts;ILjava/lang/Object;)Lca/oculair/baken/ui/chat/session/TimelineChatSessionOptions;
+	public final fun copy (Lca/oculair/baken/ui/chat/session/TimelineChatRunControls;Lca/oculair/baken/ui/chat/session/ChatApprovalStateSource;Lca/oculair/baken/ui/chat/session/ChatWorkingDirectorySource;Lca/oculair/baken/ui/chat/session/ChatPermissionModeSource;Lca/oculair/baken/ui/chat/session/ChatModelSource;Lca/oculair/baken/ui/chat/session/ChatSendQueueSource;Lkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/flow/StateFlow;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/ui/chat/session/ChatBranchingSource;Lca/oculair/baken/data/chat/recompile/ConversationRecompileController;Lkotlinx/coroutines/flow/Flow;Lca/oculair/baken/data/attachment/AttachmentLimits;Lca/oculair/baken/data/presence/ActiveTurnCoordinator;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/data/shellstate/HostComposerDrafts;Lkotlinx/coroutines/flow/MutableStateFlow;)Lca/oculair/baken/ui/chat/session/TimelineChatSessionOptions;
+	public static synthetic fun copy$default (Lca/oculair/baken/ui/chat/session/TimelineChatSessionOptions;Lca/oculair/baken/ui/chat/session/TimelineChatRunControls;Lca/oculair/baken/ui/chat/session/ChatApprovalStateSource;Lca/oculair/baken/ui/chat/session/ChatWorkingDirectorySource;Lca/oculair/baken/ui/chat/session/ChatPermissionModeSource;Lca/oculair/baken/ui/chat/session/ChatModelSource;Lca/oculair/baken/ui/chat/session/ChatSendQueueSource;Lkotlinx/coroutines/flow/StateFlow;Lkotlinx/coroutines/flow/StateFlow;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/ui/chat/session/ChatBranchingSource;Lca/oculair/baken/data/chat/recompile/ConversationRecompileController;Lkotlinx/coroutines/flow/Flow;Lca/oculair/baken/data/attachment/AttachmentLimits;Lca/oculair/baken/data/presence/ActiveTurnCoordinator;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function1;Lca/oculair/baken/data/shellstate/HostComposerDrafts;Lkotlinx/coroutines/flow/MutableStateFlow;ILjava/lang/Object;)Lca/oculair/baken/ui/chat/session/TimelineChatSessionOptions;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getActiveTurnCoordinator ()Lca/oculair/baken/data/presence/ActiveTurnCoordinator;
 	public final fun getApprovals ()Lca/oculair/baken/ui/chat/session/ChatApprovalStateSource;
@@ -75937,6 +75994,7 @@ public final class ca/oculair/baken/ui/chat/session/TimelineChatSessionOptions {
 	public final fun getDrafts ()Lca/oculair/baken/data/shellstate/HostComposerDrafts;
 	public final fun getGoalStatus ()Lkotlin/jvm/functions/Function1;
 	public final fun getLiveStatus ()Lkotlinx/coroutines/flow/Flow;
+	public final fun getMemory ()Lkotlinx/coroutines/flow/MutableStateFlow;
 	public final fun getModels ()Lca/oculair/baken/ui/chat/session/ChatModelSource;
 	public final fun getOnA2uiAction ()Lkotlin/jvm/functions/Function1;
 	public final fun getPermissionModes ()Lca/oculair/baken/ui/chat/session/ChatPermissionModeSource;

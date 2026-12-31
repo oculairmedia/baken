@@ -2,6 +2,7 @@ package ca.oculair.baken.data.chat.send
 
 import ca.oculair.baken.data.model.AssistantMessage
 import ca.oculair.baken.data.transport.WsTimelineEvent
+import ca.oculair.baken.data.transport.api.ActiveTurnSteeringOutcome
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -21,6 +22,137 @@ import kotlinx.serialization.json.JsonPrimitive
 /** Foreground UI follows the current selection; timeline ownership follows the frame. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ChatSendCoordinatorForegroundRoutingTest : ChatSendCoordinatorConversationFixture() {
+    @Test fun retryDuringAcceptedFollowUp() = retryFollowUp(ActiveTurnSteeringOutcome.Accepted)
+    @Test fun retryDuringUnknownFollowUp() = retryFollowUp(ActiveTurnSteeringOutcome.Unknown("lost"))
+    @Test fun retryDuringRejectedFollowUp() = retryFollowUp(ActiveTurnSteeringOutcome.Rejected)
+    @Test fun retryDuringCancelledFollowUp() = retryFollowUp(null)
+
+    private fun retryFollowUp(outcome: ActiveTurnSteeringOutcome?) = runTest {
+        val transport = FakeChannelTransport(mutableListOf(true), activeChatTurn = true)
+        val chat = coordinator(RecordingTimelineWriter(), RecordingUiSink(), transport, backgroundScope) { CONV_A }
+        chat.send("first").join()
+        chat.handleEvent(WsTimelineEvent.TurnStarted("turn", AGENT_ID, CONV_A, "run"))
+        transport.steeringStarted = CompletableDeferred()
+        transport.steeringRelease = CompletableDeferred()
+        transport.steeringOutcome = outcome
+        var state = ca.oculair.baken.data.chat.runtime.ChatSessionState()
+        val draft = ca.oculair.baken.data.chat.runtime.ChatComposerState("follow")
+        val id = ca.oculair.baken.data.chat.runtime.SendId(state.draftKey, draft)
+        state = id.reserve(state)
+        val job = chat.sendTracked(draft.text, emptyList(), { state = id.handOver(state) }, { error("not queued") })
+        job.invokeOnCompletion { state = id.settle(state) }
+        runCurrent()
+        assertTrue(transport.steeringStarted!!.isCompleted)
+        chat.retireDrafts()
+        if (outcome == null) job.cancel() else transport.steeringRelease!!.complete(Unit)
+        job.join()
+        assertTrue(state.inFlight.isEmpty() && state.parked.isEmpty())
+        assertEquals(if (outcome == ActiveTurnSteeringOutcome.Rejected) "follow" else "", state.composer.text)
+        assertEquals(1, transport.steered.size)
+    }
+
+    @Test fun acceptedAppendFailureIsReportedNotRestored() = runTest {
+        val writer = RecordingTimelineWriter()
+        writer.appendRelease = CompletableDeferred<Unit>().also { it.completeExceptionally(IllegalStateException("append")) }
+        val ui = RecordingUiSink()
+        val sender = coordinator(writer, ui, FakeChannelTransport(mutableListOf(true)), backgroundScope) { CONV_A }
+        var visible = false
+        sender.sendTracked("mine", emptyList(), { visible = true }, { error("returned") }).join()
+        assertTrue(visible)
+        assertTrue(ui.currentError()?.contains("accepted") == true)
+    }
+
+    @Test fun retireDuringDrainCannotReturnCapturedHead() = runTest {
+        val writer = RecordingTimelineWriter()
+        val transport = FakeChannelTransport(mutableListOf(true, false, true), activeChatTurn = true)
+        val sender = coordinator(writer, RecordingUiSink(), transport, backgroundScope) { CONV_A }
+        sender.send("first").join()
+        sender.handleEvent(WsTimelineEvent.TurnStarted("turn-a", AGENT_ID, CONV_A, "run-a"))
+        var dropped = false
+        sender.sendTracked("second", emptyList(), {}, { dropped = true }).join()
+        assertEquals(listOf("first", "second"), transport.sentTexts)
+        assertTrue(sender.sendQueue.state.value.values.any { !it.isEmpty })
+        writer.appendStarted = CompletableDeferred()
+        writer.appendRelease = CompletableDeferred()
+        transport.activeChatTurn = false
+        val status = ca.oculair.baken.data.transport.BridgeTurnStatus.Completed
+        backgroundScope.launch { sender.handleEvent(WsTimelineEvent.TurnDone("turn-a", "run-a", status)) }
+        runCurrent()
+        assertTrue(writer.appendStarted?.isCompleted == true)
+        sender.retireDrafts()
+        writer.appendRelease?.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("first", "second", "second"), transport.sentTexts)
+        assertFalse(dropped)
+    }
+
+    @Test fun replacingCoordinatorCallsDropOnceForQueuedInput() = runTest {
+        val old = FakeChannelTransport(mutableListOf(true, false), activeChatTurn = true)
+        val sender = coordinator(RecordingTimelineWriter(), RecordingUiSink(), old, backgroundScope) { CONV_A }
+        sender.send("first").join()
+        sender.handleEvent(WsTimelineEvent.TurnStarted("turn-a", AGENT_ID, CONV_A, "run-a"))
+        var drops = 0
+        sender.sendTracked("second", emptyList(), {}, { drops++ }).join()
+        assertTrue(sender.sendQueue.state.value.values.any { !it.isEmpty })
+        sender.retireDrafts()
+        sender.retireDrafts()
+        val replacement = FakeChannelTransport(mutableListOf(true, false))
+        coordinator(RecordingTimelineWriter(), RecordingUiSink(), replacement, backgroundScope) { CONV_A }
+        runCurrent()
+        assertEquals(1, drops)
+        assertEquals(listOf("first", "second"), old.sentTexts)
+        assertTrue(replacement.sentTexts.isEmpty())
+    }
+
+    @Test fun queueDropsOnlyUndeliveredDrafts() {
+        for (reason in listOf("refused", "retired", "removed", "dispatched")) {
+            val queue = ChatSendQueue()
+            val key = QueuedSendId("otid")
+            val item = QueuedChatSend(key, QueueConversationId(CONV_A), "queued")
+            var visible = false
+            var dropped = 0
+            queue.watch(key, { visible = true } to { dropped++; Unit })
+            assertFalse(visible)
+            queue.enqueue(item)
+            assertTrue(visible)
+            when (reason) {
+                "refused" -> queue.refuse(key)
+                "removed" -> { queue.remove(key); queue.forget(key) }
+                "dispatched" -> queue.dispatched(key)
+                else -> queue.retireDrafts()
+            }
+            queue.retireDrafts()
+            assertEquals(if (reason == "refused" || reason == "retired") 1 else 0, dropped)
+        }
+    }
+
+    @Test fun noBackendDoesNotAdmitInput() = runTest {
+        configAvailable = false
+        assertNotAdmitted()
+    }
+
+    @Test fun failedCreationDoesNotAdmitInput() = runTest {
+        failCreate = true
+        assertNotAdmitted(target = null)
+    }
+
+    @Test fun failedPreparationDoesNotAdmitInput() = runTest {
+        prepareConversation = { error("not ready") }
+        assertNotAdmitted()
+    }
+
+    @Test fun disconnectedTransportDoesNotAdmitInput() = runTest { assertNotAdmitted(offline = true) }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.assertNotAdmitted(target: String? = CONV_A, offline: Boolean = false) {
+        val transport = FakeChannelTransport(mutableListOf(true))
+        if (offline) transport.state.value = ca.oculair.baken.data.transport.ChannelTransportState.Disconnected(1000, "drop")
+        val sender = coordinator(RecordingTimelineWriter(), RecordingUiSink(), transport, backgroundScope) { target }
+        var visible = false
+        sender.sendTracked("mine", emptyList(), { visible = true }, { error("never queued") }).join()
+        assertFalse(visible)
+        assertTrue(transport.sentTexts.isEmpty())
+    }
+
     @Test
     fun observerDoesNotFollowSelectionChangedReentrantlyDuringAdoption() = runTest(UnconfinedTestDispatcher()) {
         val ui = RecordingUiSink()
