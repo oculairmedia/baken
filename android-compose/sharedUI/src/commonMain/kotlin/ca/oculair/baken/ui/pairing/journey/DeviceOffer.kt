@@ -41,12 +41,18 @@ import kotlin.math.roundToLong
 
 /** One device page's collaborators: they stay the same while the person moves through it. */
 private class DeviceActions(private val agent: FirstAgentJourney, val local: SetUpModels, val path: DevicePath) {
+    private var mobile: String? = null
+
+    fun acceptsWifiLoss(model: SetUpModel) = mobile != model.id
+
     fun start(model: SetUpModel) {
+        mobile = null
         path.request(model, local.metered())
         if (path.stage.value == DeviceStage.TRANSFER && model.state != SetUpModel.State.Ready) local.downloadOnWifi(model)
     }
 
     fun onMobileData(model: SetUpModel) {
+        mobile = model.id
         path.request(model, false)
         local.download(model)
     }
@@ -139,7 +145,7 @@ private fun Transfer(model: SetUpModel, actions: DeviceActions) {
     when (val state = model.state) {
         SetUpModel.State.Ready -> LaunchedEffect(model.id) { actions.use(model) }
         is SetUpModel.State.Failed -> {
-            if (state.message == WIFI_LOST) {
+            if (state.message == WIFI_LOST && actions.acceptsWifiLoss(model)) {
                 LaunchedEffect(model) { actions.start(model) }
                 return
             }
