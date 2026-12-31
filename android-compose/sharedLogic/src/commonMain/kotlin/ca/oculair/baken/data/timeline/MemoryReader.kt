@@ -1,0 +1,29 @@
+package ca.oculair.baken.data.timeline
+
+/** Read-only view over one published or staged scope. */
+internal class MemoryReader(private val state: MemoryLedger, private val onBodyRead: () -> Unit) : TimelineStoreReader {
+    private val tools get() = state.tools
+    private val rows get() = state.rows
+    private val evidence get() = state.evidence
+    private val current get() = state.current
+
+    override suspend fun toolCall(callId: String) = tools.entries[callId]
+    override suspend fun unresolvedTools(afterCallId: String?, maxRows: Int) = tools.unresolved(afterCallId, maxRows)
+    override suspend fun toolSweepGeneration() = tools.generation
+    override suspend fun checkpoint() = current
+    override suspend fun locate(identity: TimelineMessageId) = rows.keys.singleOrNull { it.identity == identity }
+
+    override suspend fun metadata(position: TimelineReadPosition, maxRows: Int) =
+        state.index.page(position, maxRows, current.revision)
+
+    override suspend fun body(pointer: TimelineBodyPointer, offset: Long, maxBytes: Int): ByteArray {
+        require(maxBytes in 0..65_536)
+        onBodyRead()
+        val bytes = rows.values.single { it.key.identity.value == pointer.value }.body
+        require(offset in 0..bytes.size.toLong())
+        return bytes.copyOfRange(offset.toInt(), minOf(bytes.size.toLong(), offset + maxBytes).toInt())
+    }
+
+    override suspend fun evidence(key: String, maxBytes: Int): ByteArray? =
+        evidence[key]?.also { check(it.size <= maxBytes) }?.copyOf()
+}
