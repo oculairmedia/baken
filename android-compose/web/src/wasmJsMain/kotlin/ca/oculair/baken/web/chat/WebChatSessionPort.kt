@@ -43,16 +43,12 @@ class WebChatBinding(
      * gateway); null keeps the port's own in-flight tracking only.
      */
     val hostApprovals: IrohAdminRpcChatGateway? = null,
-    /** The shared conversation owner (fork, edit, rerun, `/recompile`) and the shell's `/` palette; null: neither. */
     val conversations: TimelineConversationChat? = null,
     val beginHistory: () -> (() -> Unit) = { {} },
     val slashCommands: SlashCommandBinding,
 )
 
-/**
- * The browser's chat host: binds its timeline, chips and shared command submission to one
- * conversation and page scope. Closing the host stops its in-memory timeline loop.
- */
+/** Browser chat host for one conversation and page scope. */
 class WebChatSessionPort private constructor(
     binding: WebChatBinding,
     scope: CoroutineScope,
