@@ -2,7 +2,9 @@ package ca.oculair.baken.runtime.local
 
 import android.content.Context
 import android.os.SystemClock
-import android.util.Log
+import ca.oculair.baken.data.transport.appserver.AppServerClient
+import ca.oculair.baken.data.transport.appserver.AppServerCommand
+import java.util.UUID
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.runtime.host.LocalAppServerHost
 import ca.oculair.baken.data.runtime.host.LocalAppServerLaunch
@@ -39,6 +41,7 @@ class AndroidLocalAppServerLaunchSource @Inject constructor(
     private val lock = Mutex()
     private var bridge: AndroidNetworkBridgeSession? = null
     private var model: ActiveModel? = null
+    private var configured: ProviderEndpoint? = null
 
     suspend fun launch(): LocalAppServerLaunch {
         check(LocalLettaCodeService.start(context)) { "Embedded LettaCode foreground service could not start." }
@@ -52,17 +55,13 @@ class AndroidLocalAppServerLaunchSource @Inject constructor(
         )
     }
 
-    /**
-     * Writes `providers/auth.json` for [config]'s model selection, starting (or swapping) the
-     * on-device bridge when the model runs on this phone. Returns the backend directory.
-     */
-    suspend fun prepareModel(config: LettaConfig?): File {
+    /** After launch only Node may write its provider file, including during OAuth refresh. */
+    suspend fun prepareModel(config: LettaConfig?, client: AppServerClient? = null): File {
         val project = assetExtractor.prepare()
         val selection = config?.let(EmbeddedLettaCodeModelSelection::from) ?: return project.storageDirectory
         lock.withLock {
+            if (bridge != null && client == null) return@withLock
             val endpoint = if (selection.routesToOpenAiCompatibleProvider) {
-                model?.close()
-                model = null
                 ProviderEndpoint(
                     baseUrl = requireNotNull(selection.effectiveProviderBaseUrl),
                     apiKey = selection.effectiveProviderApiKey ?: EmbeddedLettaCodeModelSelection.DEFAULT_LM_STUDIO_API_KEY,
@@ -70,10 +69,28 @@ class AndroidLocalAppServerLaunchSource @Inject constructor(
             } else {
                 onDeviceEndpoint(selection)
             }
-            project.storageDirectory.writeLocalProviderAuth(endpoint)
+            if (endpoint == configured) return@withLock
+            if (client == null) project.storageDirectory.writeLocalProviderAuth(endpoint) else client.connectBridge(endpoint)
+            configured = endpoint
+            if (selection.isCustomProvider) {
+                model?.close()
+                model = null
+            }
         }
-        Log.i(TAG, "local provider: model=${selection.lettaCodeModelHandle} custom=${selection.isCustomProvider}")
         return project.storageDirectory
+    }
+
+    private suspend fun AppServerClient.connectBridge(endpoint: ProviderEndpoint) {
+        val response = connectProvider(
+            AppServerCommand.ConnectProvider(
+                requestId = UUID.randomUUID().toString(),
+                target = "local",
+                providerId = "lmstudio",
+                providerName = "lc-lmstudio",
+                fields = mapOf("baseUrl" to endpoint.baseUrl, "apiKey" to endpoint.apiKey),
+            ),
+        )
+        check(response.success) { "Could not connect the model server. Check its address and key." }
     }
 
     /** Caller holds [lock]. Keeps the running bridge while the selection is unchanged. */

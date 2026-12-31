@@ -33,13 +33,25 @@ export function applyLcpPatches(raw, patchBundle, bootSummary) {
   return { source: result.source, summary };
 }
 
+// connect_provider accepts provider_name but ignores it for API credentials. Keep the
+// Android bridge distinct from a user's LM Studio login, including for model lookup.
+export function patchDeviceProvider(source) {
+  const before = 'const provider2 = resolveProvider(getProviderConfigs(input2.target), input2.providerId);';
+  const after = `const configured = resolveProvider(getProviderConfigs(input2.target), input2.providerId);
+  const provider2 = input2.target === "local" && input2.providerId === "lmstudio" && input2.providerName === "lc-lmstudio"
+    ? { ...configured, providerName: "lc-lmstudio" } : configured;`;
+  const start = source.indexOf('async function connectProvider(input2) {');
+  if (start < 0 || !source.slice(start).split('\n')[1].includes(before)) throw new Error('Missing connectProvider anchor');
+  return source.slice(0, start) + source.slice(start).replace(before, after);
+}
+
 const invoked = process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (invoked) {
   const { patchTarget } = await import('./patch-target.mjs');
   const { patchLettaCodeBundle, bootSummary } = await import('./letta-code-patch-loader.mjs');
   const file = patchTarget();
   const { source, summary } = applyLcpPatches(readFileSync(file, 'utf8'), patchLettaCodeBundle, bootSummary);
-  writeFileSync(file, source);
+  writeFileSync(file, patchDeviceProvider(source));
   writeFileSync(join(dirname(file), STATUS_FILE), `${summary}\n`);
   console.log(`[embedded-lettacode] ${summary}`);
 }

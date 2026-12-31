@@ -39,11 +39,9 @@ class AndroidLocalRuntimeDialer @Inject constructor(
     override suspend fun dial(config: IrohConnectConfig): DirectAppServerDial {
         // Once node's one launch is over the host refuses without launching (a terminal failure:
         // the channel supervisor stops redialling, letta-mobile-by4vm.121.11).
-        val lease = host.acquire()
         val config = settingsRepository.activeConfig.value
-        val backendDir = runCatching { launchSource.prepareModel(config) }
-            .onFailure { lease.close() }
-            .getOrThrow()
+        val backendDir = launchSource.prepareModel(config)
+        val lease = host.acquire()
         val dial = openDirectAppServerDial(
             target = AppServerWebSocketDial(
                 serverUrl = lease.serverUrl,
@@ -57,6 +55,9 @@ class AndroidLocalRuntimeDialer @Inject constructor(
             }),
             release = lease::close,
         )
+        runCatching { launchSource.prepareModel(config, dial.client) }
+            .onFailure { dial.close("Model setup failed") }
+            .getOrThrow()
         config?.let(EmbeddedLettaCodeModelSelection::from)?.let { followDeviceModel(dial, it) }
         return dial
     }

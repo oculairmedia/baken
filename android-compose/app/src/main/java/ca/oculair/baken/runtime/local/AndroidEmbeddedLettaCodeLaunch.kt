@@ -5,12 +5,12 @@ import android.util.Log
 import ca.oculair.baken.data.runtime.host.LettaCodeRuntimePatches
 import ca.oculair.baken.data.runtime.host.LocalAppServerLaunch
 import java.io.File
-import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
-
-private val embeddedProviderAuthJson = Json { prettyPrint = true }
+import ca.oculair.baken.data.runtime.LocalRuntimeProviderConfig
+import ca.oculair.baken.data.runtime.mergeLocalRuntimeProviderAuth
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermissions
+import java.time.Instant
 
 /** Where letta.js reaches [AndroidNetworkBridge] (`/fetch`, `/dns/lookup` for android-network-polyfill.cjs). */
 data class AndroidNetworkBridgeEndpoint(val baseUrl: String, val token: String)
@@ -213,28 +213,28 @@ data class ProviderEndpoint(val baseUrl: String, val apiKey: String)
  * agents' handle (by4vm.121.1). Vision stays with `LETTA_CODE_VISION_MODEL_IDS` (by4vm.110.2).
  */
 fun File.writeLocalProviderAuth(endpoint: ProviderEndpoint) {
-    val root = buildJsonObject {
-        put("version", 1)
-        put(
-            "providers",
-            buildJsonObject {
-                put(
-                    LOCAL_PROVIDER_NAME,
-                    buildJsonObject {
-                        put("id", "local-provider-$LOCAL_PROVIDER_NAME")
-                        put("name", LOCAL_PROVIDER_NAME)
-                        put("provider_type", "lmstudio")
-                        put("provider_category", "byok")
-                        put("auth", buildJsonObject { put("type", "api"); put("key", endpoint.apiKey) })
-                        put("base_url", endpoint.baseUrl)
-                    },
-                )
-            },
-        )
+    val path = resolve("providers/auth.json").toPath()
+    Files.createDirectories(path.parent)
+    val previous = if (Files.notExists(path)) null else path.toFile().readText()
+    check(previous == null || previous.isNotBlank()) { "The provider store is empty. Check providers/auth.json." }
+    val merged = mergeLocalRuntimeProviderAuth(
+        previous,
+        LocalRuntimeProviderConfig(endpoint.baseUrl, endpoint.apiKey),
+        Instant.now().toString(),
+        LOCAL_PROVIDER_NAME,
+    )
+    val privateMode = PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rw-------"))
+    val pending = if ("posix" in path.fileSystem.supportedFileAttributeViews()) {
+        Files.createTempFile(path.parent, "auth", ".tmp", privateMode)
+    } else {
+        Files.createTempFile(path.parent, "auth", ".tmp")
     }
-    val authFile = File(this, "providers/auth.json")
-    authFile.parentFile?.mkdirs()
-    authFile.writeText(embeddedProviderAuthJson.encodeToString(JsonObject.serializer(), root))
+    try {
+        pending.toFile().writeText(merged)
+        Files.move(pending, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+    } finally {
+        Files.deleteIfExists(pending)
+    }
 }
 
 private const val LOCAL_PROVIDER_NAME = "lc-lmstudio"

@@ -93,4 +93,4 @@ internal fun List<EmbeddedModelCatalogItem>.downloadedModelHandles(): Set<String
 
 /** The on-device runtime's `lc-lmstudio` handle for the configured model, unless the editor picked one. */
 private fun AgentCreateParams.withOnDeviceModel(config: LettaConfig): AgentCreateParams =
-    copy(model = model?.trim()?.takeIf { it.isNotBlank() } ?: EmbeddedLettaCodeModelSelection.from(config).lettaCodeModelHandle)
+    copy(model = model?.trim()?.takeIf { it.isNotBlank() } ?: EmbeddedLettaCodeModelSelection.from(config)?.lettaCodeModelHandle)

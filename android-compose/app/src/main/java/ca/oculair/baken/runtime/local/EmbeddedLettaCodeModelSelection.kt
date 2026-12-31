@@ -55,13 +55,14 @@ data class EmbeddedLettaCodeModelSelection(
         const val DEFAULT_ACCELERATOR = "gpu"
         const val DEFAULT_MAX_TOKENS = 4096
         const val DEFAULT_LM_STUDIO_API_KEY = "not-needed"
-        fun from(config: LettaConfig): EmbeddedLettaCodeModelSelection {
+        fun from(config: LettaConfig): EmbeddedLettaCodeModelSelection? {
             val localModelPath = config.localModelPath?.trim()?.takeIf { it.isNotBlank() }
             val localModelHandle = config.localModelHandle?.trim()?.takeIf { it.isNotBlank() }
             val providerModel = config.localProviderModel?.trim()?.takeIf { it.isNotBlank() }
             val customBaseUrl = config.localProviderBaseUrl?.trim()?.trimEnd('/')?.takeIf {
                 it.isNotBlank() && localModelPath == null
             }
+            if (customBaseUrl == null && localModelPath == null && (localModelHandle == null || localModelHandle == DEFAULT_MODEL_HANDLE)) return null
             return EmbeddedLettaCodeModelSelection(
                 modelHandle = if (customBaseUrl != null) {
                     providerModel.normalizedOr(DEFAULT_MODEL_HANDLE)

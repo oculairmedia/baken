@@ -88,7 +88,11 @@ private object LocalRuntimeProviderAuth {
         providerName: String = LOCAL_RUNTIME_PROVIDER_NAME,
     ): String {
         val root = parseAuthRoot(existingJson)
-        val providers = (root["providers"] as? JsonObject) ?: JsonObject(emptyMap())
+        val providers = when (val stored = root["providers"]) {
+            null -> JsonObject(emptyMap())
+            is JsonObject -> stored
+            else -> throw LocalRuntimeProviderAuthFileCorruptException("Invalid provider store. Check providers/auth.json.")
+        }
         val existingProvider = providers[providerName] as? JsonObject
 
         val newProvider = buildProviderObject(
@@ -128,7 +132,7 @@ private object LocalRuntimeProviderAuth {
             }
             put("id", JsonPrimitive(id))
             put("name", JsonPrimitive(providerName))
-            put("provider_type", JsonPrimitive(LOCAL_RUNTIME_PROVIDER_TYPE))
+            put("provider_type", JsonPrimitive(if (providerName == "lc-lmstudio") "lmstudio" else LOCAL_RUNTIME_PROVIDER_TYPE))
             put("provider_category", JsonPrimitive(LOCAL_RUNTIME_PROVIDER_CATEGORY))
             put(
                 "auth",
@@ -161,9 +165,9 @@ private object LocalRuntimeProviderAuth {
         if (trimmed.isNullOrEmpty()) return JsonObject(emptyMap())
         val element = try {
             json.parseToJsonElement(trimmed)
-        } catch (error: Exception) {
+        } catch (_: Exception) {
             throw LocalRuntimeProviderAuthFileCorruptException(
-                "providers/auth.json is not valid JSON: ${error.message}",
+                "providers/auth.json is not valid JSON. Check the provider store.",
             )
         }
         return element as? JsonObject
