@@ -11,6 +11,7 @@ import ca.oculair.baken.data.timeline.TimelineTransport
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.data.chat.routing.SlashCommandSessionPort
 import ca.oculair.baken.data.chat.routing.SlashCommandBinding
+import ca.oculair.baken.data.chat.runtime.ChatSessionState
 import ca.oculair.baken.ui.chat.session.ChatActions
 import ca.oculair.baken.ui.chat.session.ChatApprovalStateSource
 import ca.oculair.baken.ui.chat.session.ChatComposerHostInputs
@@ -52,7 +53,7 @@ class WebChatBinding(
 class WebChatSessionPort private constructor(
     binding: WebChatBinding,
     scope: CoroutineScope,
-    memory: MutableStateFlow<ca.oculair.baken.data.chat.runtime.ChatSessionState>?,
+    memory: MutableStateFlow<ChatSessionState>?,
     private val settled: () -> Unit,
 ) : ChatSessionPort {
     private val loop = TimelineSyncLoop(
@@ -97,15 +98,9 @@ class WebChatSessionPort private constructor(
     fun close() = try { loop.close() } finally { settled() }
 
     companion object {
-        /**
-         * Opens the page with history ahead of any secondary reads started by its chips. [memory] keeps the unsent
-         * drafts of all chats across pages; null keeps them only for this page.
-         */
-        operator fun invoke(
-            binding: WebChatBinding,
-            scope: CoroutineScope,
-            memory: MutableStateFlow<ca.oculair.baken.data.chat.runtime.ChatSessionState>? = null,
-        ): WebChatSessionPort = OpeningHistory.open(binding, scope) { WebChatSessionPort(binding, scope, memory, it) }
+        /** Opens the page, history ahead of its chips' reads. [memory] keeps all chats' drafts across pages; null: this page's only. */
+        operator fun invoke(binding: WebChatBinding, scope: CoroutineScope, memory: MutableStateFlow<ChatSessionState>? = null): WebChatSessionPort =
+            OpeningHistory.open(binding, scope) { WebChatSessionPort(binding, scope, memory, it) }
 
         private const val LOG_TAG = "WebChat"
 
