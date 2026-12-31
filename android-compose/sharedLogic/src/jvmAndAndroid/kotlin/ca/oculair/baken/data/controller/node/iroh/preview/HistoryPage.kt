@@ -42,9 +42,8 @@ internal class HistoryInputs(
 
         suspend fun readMissing(source: JsonArray, fetch: suspend (JsonObject, Int) -> JsonObject?) {
             withTimeoutOrNull(2.seconds) {
-                for (row in targets.values) {
+                for (row in targets.values.filter { it !in ready }) {
                     if (remaining < 0) break
-                    if (row in ready) continue
                     val index = source.indexOfFirst { (it as? JsonObject)?.get("id") == row["id"] }
                     val original = if (index >= 0) fetch(row, index) else null
                     // No suspension between a successful fetch and publishing its preview, even if rendering overruns.
