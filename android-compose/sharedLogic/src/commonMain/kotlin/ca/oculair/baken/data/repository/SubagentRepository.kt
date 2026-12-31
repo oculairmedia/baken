@@ -14,8 +14,8 @@ import ca.oculair.baken.data.transport.api.SubagentScopeAwareChannelTransport
 import ca.oculair.baken.data.transport.api.receivesSubagentPushesFor
 import ca.oculair.baken.data.transport.api.sendSubagentListFor
 import ca.oculair.baken.util.Telemetry
+import ca.oculair.baken.util.awaitUnlessAbandoned
 import kotlinx.atomicfu.atomic
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -235,32 +235,35 @@ open class SubagentRepository(
      */
     override suspend fun refresh(): Result<List<SubagentEntry>> {
         while (true) {
-            val current = inFlightRefresh.value
-            if (current != null && !current.isCompleted) {
-                try {
-                    return current.await()
-                } catch (_: CancellationException) {
-                    // Ours propagates; otherwise only the caller that was asking is gone, so ask again.
-                    currentCoroutineContext().ensureActive()
-                    continue
-                }
-            }
-            val deferred = CompletableDeferred<Result<List<SubagentEntry>>>()
-            if (inFlightRefresh.compareAndSet(current, deferred)) {
-                val result = runCatching {
-                    applyListResponse(transport.sendSubagentList(all = includeAll), scope = null)
-                }
-                val context = currentCoroutineContext()
-                if (result.isFailure && !context.isActive) {
-                    deferred.cancel()
-                    inFlightRefresh.compareAndSet(deferred, null)
-                    context.ensureActive()
-                }
-                deferred.complete(result)
-                inFlightRefresh.compareAndSet(deferred, null)
-                return result
-            }
+            val request = CompletableDeferred<Result<List<SubagentEntry>>>()
+            val running = claimRefresh(request) ?: return runRefresh(request)
+            running.awaitUnlessAbandoned()?.let { return it }
         }
+    }
+
+    /** The refresh already running, or null once [request] is the running one. */
+    private fun claimRefresh(
+        request: CompletableDeferred<Result<List<SubagentEntry>>>,
+    ): CompletableDeferred<Result<List<SubagentEntry>>>? {
+        while (true) {
+            val current = inFlightRefresh.value
+            if (current != null && !current.isCompleted) return current
+            if (inFlightRefresh.compareAndSet(current, request)) return null
+        }
+    }
+
+    private suspend fun runRefresh(
+        request: CompletableDeferred<Result<List<SubagentEntry>>>,
+    ): Result<List<SubagentEntry>> {
+        val result = runCatching {
+            applyListResponse(transport.sendSubagentList(all = includeAll), scope = null)
+        }
+        val context = currentCoroutineContext()
+        val abandoned = result.isFailure && !context.isActive
+        if (abandoned) request.cancel() else request.complete(result)
+        inFlightRefresh.compareAndSet(request, null)
+        if (abandoned) context.ensureActive()
+        return result
     }
 
     /**

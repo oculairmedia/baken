@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.canvas
 
+import ca.oculair.baken.data.model.CanvasOpId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.storage.AssetRef
 import ca.oculair.baken.data.storage.AssetStore
@@ -54,12 +55,16 @@ class CanvasRelayClientCancellationTest {
     }
 
     private val topic = CanvasRelayProtocol.conversationTopic(ConversationId("conv-1"))
+    private val first = CanvasOpId("op-first")
+    private val next = CanvasOpId("op-next")
     private val hostLog = InMemoryCanvasRelayStore()
     private val hostAssets = TestAssets()
     private val phoneAssets = TestAssets()
 
-    private fun element(id: String, lamport: Long, content: String) = CanvasOp.AddElementOp(
-        id, CanvasSession.LOCAL_USER_ACTOR_ID, lamport, "el-$id", """{"id":"el-$id","type":"Text","text":"$content"}""",
+    /** Adds an element that shows [image], or plain text without one. */
+    private fun element(op: CanvasOpId, lamport: Long, image: AssetRef? = null) = CanvasOp.AddElementOp(
+        op.value, CanvasSession.LOCAL_USER_ACTOR_ID, lamport, "el-${op.value}",
+        """{"id":"el-${op.value}","type":"Text","text":"${image?.ref ?: op.value}"}""",
     )
 
     private suspend fun hostOps(): List<String> = hostLog.readAfter(topic, 0L, 100).map { it.op.opId }
@@ -87,8 +92,8 @@ class CanvasRelayClientCancellationTest {
     fun editsReachTheHostWhenNothingIsCancelled() = runTest {
         val (phone, _) = connectedPhone { false }
         val image = phoneAssets.put("image/png", ByteArray(CanvasRelayHost.ASSET_CHUNK_BYTES * 2) { it.toByte() })
-        phone.edit(element("op-first", 5, image.ref))
-        phone.edit(element("op-next", 6, image.ref))
+        phone.edit(element(first, 5, image))
+        phone.edit(element(next, 6, image))
         runCurrent()
         assertEquals(listOf("op-first", "op-next"), hostOps())
         assertTrue(hostAssets.has(image.ref))
@@ -97,10 +102,10 @@ class CanvasRelayClientCancellationTest {
     @Test
     fun anEditCutOffByLeavingTheBoardStillReachesTheHost() = runTest {
         val (phone, connection) = connectedPhone { it is CanvasRelayMessage.Publish && it.op.opId == "op-first" }
-        editThenLeave(phone, connection, element("op-first", 5, "first"))
+        editThenLeave(phone, connection, element(first, 5))
         assertTrue("op-first" in phone.opIds(), "the edit was saved on this device")
 
-        phone.edit(element("op-next", 6, "next"))
+        phone.edit(element(next, 6))
         advanceTimeBy(10.minutes)
         runCurrent()
 
@@ -111,9 +116,9 @@ class CanvasRelayClientCancellationTest {
     fun anImageCutOffByLeavingTheBoardIsSentWithTheNextEditThatUsesIt() = runTest {
         val (phone, connection) = connectedPhone { it is CanvasRelayMessage.AssetPut && it.index == 1 }
         val image = phoneAssets.put("image/png", ByteArray(CanvasRelayHost.ASSET_CHUNK_BYTES * 2) { it.toByte() })
-        editThenLeave(phone, connection, element("op-first", 5, image.ref))
+        editThenLeave(phone, connection, element(first, 5, image))
 
-        phone.edit(element("op-next", 6, image.ref))
+        phone.edit(element(next, 6, image))
         advanceTimeBy(10.minutes)
         runCurrent()
 
