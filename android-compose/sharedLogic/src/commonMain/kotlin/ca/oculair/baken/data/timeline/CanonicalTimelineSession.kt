@@ -22,6 +22,7 @@ class CanonicalTimelineCoordinator(
 ) {
     internal val pendingStorage: TimelineBoundedStore get() = store
     private val mutex = kotlinx.coroutines.sync.Mutex()
+    internal var recoverPagedImages = false
     private val owners = mutableMapOf<TimelineScope, Owner>()
     // Mirrors [owners] for [queuedRetries]; written only under [mutex] alongside it.
     private val ownerState = kotlinx.coroutines.flow.MutableStateFlow<Map<TimelineScope, Owner>>(emptyMap())
@@ -141,6 +142,7 @@ class CanonicalTimelineCoordinator(
         check(!revoked) { "Canonical runtime generation revoked" }
         owners[scope]?.let { return@withLock it }
         val session = CanonicalTimelineSession(store, transport, scope, enabled = true)
+        session.recoverPagedImages = recoverPagedImages
         val opened = session.open() as TimelineEngineOpen.Opened
         Owner(session, opened.selection).also {
             owners[scope] = it
@@ -343,6 +345,7 @@ class CanonicalTimelineSession(
     enabled: Boolean = false,
     budget: TimelinePageBudget = TimelinePageBudget(64, 2L * 1024 * 1024),
 ) {
+    internal var recoverPagedImages = false
     val engine = CanonicalTimelineEngine(
         store, TimelineExactCanonicalWriter(scope, minOf(budget.maxDecodedBodyBytes, Int.MAX_VALUE.toLong()).toInt()),
         budget, enabled,

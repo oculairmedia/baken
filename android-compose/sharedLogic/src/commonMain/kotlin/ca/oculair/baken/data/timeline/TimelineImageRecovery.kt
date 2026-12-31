@@ -5,6 +5,7 @@ import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaMessage
 import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.util.Telemetry
+import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -80,6 +81,22 @@ internal class TimelineImageRecovery(
     internal data class Target(val serverId: String, val otid: String, val afterServerId: String?)
 
     internal companion object {
+        /** One pass for a resident page. Nothing is written back, so a miss cannot invalidate the pager. */
+        suspend fun pageImages(
+            conversation: String,
+            transport: TimelineTransport,
+            rows: List<TimelineEvent.Confirmed>,
+        ): Map<String, List<MessageContentPart.Image>> {
+            val restored = mutableMapOf<String, List<MessageContentPart.Image>>()
+            val page = Timeline(conversation, rows.toPersistentList())
+            TimelineImageRecovery(
+                conversation, transport, { page },
+                restore = { id, images -> restored.put(id, images) == null },
+                maxAttempts = rows.size,
+            ).recover()
+            return restored
+        }
+
         /** Rows with a placeholder, newest first, each with the server id of the confirmed row before it. */
         fun Timeline.imageRecoveryTargets(): List<Target> {
             val targets = ArrayList<Target>()

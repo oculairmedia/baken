@@ -83,6 +83,20 @@ class TimelineImageRecoveryTest {
         }
     }
 
+    @Test
+    fun evictedImagesReturnOncePerPageShowingWithoutLedgerWrites() = runTest {
+        val page = listOf(textRow("a", 1.0), placeholderRow("b", 2.0, 18_000), placeholderRow("c", 3.0, 15_000))
+        val transport = PageTransport { after, _ ->
+            if (after == "a") listOf(serverImageMessage("b", image)) else listOf(serverImageMessage("c", otherImage))
+        }
+        repeat(2) {
+            val restored = TimelineImageRecovery.pageImages("conv", transport, page)
+            assertEquals(image, restored.getValue("b").single().base64)
+            assertEquals(otherImage, restored.getValue("c").single().base64)
+        }
+        assertEquals(listOf("b", "a", "b", "a"), transport.requests.map { it.first })
+    }
+
     // ---- shared merge helpers ----
 
     @Test
