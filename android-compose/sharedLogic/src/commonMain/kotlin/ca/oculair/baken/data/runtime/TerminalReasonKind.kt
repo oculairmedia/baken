@@ -50,13 +50,20 @@ private val TERMINAL_REASON_FAMILIES = listOf(
     ReasonFamily(TurnFailureNotices.OTHER_DEVICE_BUSY_KIND, anyOf = listOf("already active", "already busy")),
     ReasonFamily("conversation_busy", allOf = listOf("conversation", "busy")),
     ReasonFamily("empty_response", anyOf = listOf("empty content in", "empty response")),
+    ReasonFamily(
+        "provider_login",
+        anyOf = listOf(
+            "authentication_error", "invalid x-api-key", "invalid_api_key", "invalid api key", "incorrect api key",
+            "invalid api-key", "invalid bearer token", "api_key_invalid", "401 unauthorized",
+        ),
+    ),
     // letta-mobile-bzvro.9 (F09): the actionable families. Credit before rate limiting: an
     // exhausted quota is often sent as a 429 too, and the fix is different (top up, not wait).
     ReasonFamily(
         "credit_limit",
         anyOf = listOf(
             "credit_limit", "credit limit", "insufficient credit", "insufficient_quota",
-            "out of credits", "billing", "payment required",
+            "out of credits", "billing", "payment required", "credit balance is too low",
         ),
     ),
     ReasonFamily(
@@ -71,6 +78,7 @@ private val TERMINAL_REASON_FAMILIES = listOf(
         anyOf = listOf(
             "model_not_supported", "model not supported", "unsupported model", "model_not_found",
             "model not found", "not a supported model", "does not support this model",
+            "access to this model", "access to the model", "permission_error", "model_access_denied",
         ),
     ),
     ReasonFamily("rate_limited", anyOf = listOf("rate limit", "rate_limit", "429", "overloaded", "529")),
@@ -78,7 +86,7 @@ private val TERMINAL_REASON_FAMILIES = listOf(
         "network_error",
         anyOf = listOf(
             "network_error", "network error", "econnreset", "econnrefused", "enotfound", "etimedout",
-            "socket hang up", "fetch failed", "connection reset", "connection refused",
+            "socket hang up", "fetch failed", "connection reset", "connection refused", "connection error.",
         ),
     ),
     ReasonFamily("timeout", anyOf = listOf("timed out", "timeout")),

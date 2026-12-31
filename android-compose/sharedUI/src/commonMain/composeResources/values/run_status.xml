@@ -33,6 +33,7 @@
     <string name="run_status_compacted_counts">Conversation compacted · %1$d → %2$d messages</string>
     <!-- letta-mobile-bzvro.9: the one action an error card offers. -->
     <string name="run_error_action_retry">Retry</string>
+    <string name="run_error_action_login">Update API key</string>
     <string name="run_error_action_switch_model">Switch model</string>
     <string name="run_error_action_compact">Compact</string>
 </resources>

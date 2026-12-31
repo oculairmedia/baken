@@ -4431,6 +4431,31 @@ function providerAbort(state) {
   state.appliedPatches += 1;
 }
 
+// A rejected key cannot improve with backoff. Stop before either the local model adapter
+// or the post-stream run loop can promote an authentication failure to a retry.
+const providerLoginFailure = exactOncePatch("lcp-provider-login-failure", [
+  {
+    token: "function isRetryableLocalProviderError(error65) {",
+    replacement: `function __lcpRejectedLogin(detail) {
+  return typeof detail === "string" && /authentication_error|invalid x-api-key|invalid_api_key|invalid api[ -]key|incorrect api key|api_key_invalid|401 unauthorized/i.test(detail);
+}
+function isRetryableLocalProviderError(error65) {
+  if (statusCode(error65) === 401 || __lcpRejectedLogin(localProviderErrorDetail(error65))) return false;`,
+  },
+  {
+    token: "function shouldRetryPostStreamRunError(opts) {",
+    replacement: `function shouldRetryPostStreamRunError(opts) {
+  if (__lcpRejectedLogin(opts.detail)) return false;`,
+  },
+  {
+    token: "function normalizeLocalProviderError(error65) {",
+    replacement: `function normalizeLocalProviderError(error65) {
+  if (statusCode(error65) === 401 || __lcpRejectedLogin(localProviderErrorDetail(error65))) {
+    return { message: "authentication_error", detail: "authentication_error", error_type: "llm_error", retryable: false, stop_reason: "error" };
+  }`,
+  },
+], "invalid provider keys may be retried");
+
 // Preserve the original doubling windows, including the discarded partial first row.
 const messagePaging = exactOncePatch("lcp-message-paging", [{
   token: "function readJsonlFileSuffix(path33, maxBytes) {",
@@ -4805,6 +4830,7 @@ const PATCH_STEPS = {
   liveTokens,
   abortOrphanedRun,
   providerAbort,
+  providerLoginFailure,
   turnIdentity,
   conditionalTurnAbort,
   detachedCronTurn,

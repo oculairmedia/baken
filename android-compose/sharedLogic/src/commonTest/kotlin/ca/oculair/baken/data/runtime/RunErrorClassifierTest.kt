@@ -10,6 +10,25 @@ import kotlin.test.assertNull
  */
 class RunErrorClassifierTest {
     @Test
+    fun rejectedKeysAndProviderFailuresNeverEchoTheResponse() {
+        val failures = mapOf(
+            "401 authentication_error invalid x-api-key" to RunErrorKind.ProviderLogin,
+            "invalid_api_key" to RunErrorKind.ProviderLogin,
+            "credit balance is too low" to RunErrorKind.CreditLimit,
+            "permission_error" to RunErrorKind.ModelNotSupported,
+            "fetch failed" to RunErrorKind.Network,
+        )
+        for ((reason, kind) in failures) {
+            val body = """{"error":"$reason", "trace":"fake-secret"}"""
+            val copy = TurnFailureNotices.messageFor(kind.family)
+            assertEquals(copy, RunErrorClassifier.displayMessage(body))
+            assertEquals(copy, TurnFailureNotices.forFailedTerminal(body, false)?.message)
+            assertEquals(kind, RunErrorClassifier.classifyDisplayed(copy))
+        }
+        assertEquals(RunErrorAction.ProviderLogin, RunErrorKind.ProviderLogin.action)
+    }
+
+    @Test
     fun recordedErrorPayloadsClassify() {
         val table = listOf(
             // Anthropic overloaded / OpenAI rate limit, as loop_error messages carry them.

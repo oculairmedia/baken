@@ -135,6 +135,7 @@ object TurnFailureNotices {
 
     /** Fixed per-family copy. Never interpolates the raw reason. */
     fun messageFor(kind: String?): String = when (kind) {
+        "provider_login" -> "Your model provider rejected the login. Update your API key, then send your message again."
         "content_filter" ->
             "The model provider refused this request, so no reply was generated. " +
                 "Try rephrasing, or switch the conversation to a different model."
@@ -199,6 +200,7 @@ object TurnFailureNotices {
         "network_error",
         "timeout",
         "provider_error",
+        "provider_login",
         "aborted",
         CONNECTION_LOST_KIND,
         CANCELLED_KIND,
