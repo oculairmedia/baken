@@ -21,6 +21,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.SendChannel
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,6 +54,9 @@ internal class IrohLinkCore(
 
     /** The link's coroutines (stream readers, the close watcher); cancelled when the link ends. */
     @Suppress("NoDetachedCoroutineLifecycle") // A child of the caller's scope; the link's end cancels its job.
+    /** Negotiated separately for every connection, shared across its lanes. */
+    @Volatile var gzip = false
+
     val scope: CoroutineScope = CoroutineScope(parent.coroutineContext + job)
 
     /** Null while the link is open; then why it ended. */
@@ -100,9 +105,11 @@ internal class IrohLinkCore(
         NodeCarrierException(NodeCarrierFailure.Closed(closureState.value ?: NodeLinkClosure.LOST))
 
     /** Writes [frame] on [send] under [mutex]; [frameParts] lets a frame over one Iroh frame go as `frame_part`s. */
-    suspend fun write(send: SendStream, mutex: Mutex, frame: NodeFrame, frameParts: Boolean) =
+    suspend fun write(send: SendStream, mutex: Mutex, frame: NodeFrame, frameParts: Boolean, method: String? = null) =
         writeTo(mutex, permanent = false) {
-            IrohFrameCodec.write(send, frame.encode(), MAX_FRAME_BYTES, allowFrameParts = frameParts)
+            IrohFrameCodec.writeLogical(
+                send, frame.encode(), frameParts, gzip && frame.type != "auth_response", method ?: frame.type.orEmpty(),
+            )
         }
 
     /** Publish a broken permanent writer before another queued write can enter the same stream. */
@@ -143,7 +150,7 @@ internal class IrohLinkCore(
     ): Job {
         val reader = scope.launch {
             val failure = runCatchingCancellable {
-                readFrames(source, maxReassembledBytes) { text ->
+                readFrames(source, maxReassembledBytes, { gzip }) { text ->
                     val frame = decode(text) ?: return@readFrames close(MALFORMED_FRAME)
                     sink.send(frame)
                 }
@@ -201,9 +208,10 @@ internal class IrohLinkCore(
         private suspend fun readFrames(
             source: suspend (UInt) -> ByteArray,
             maxReassembledBytes: () -> Int,
+            gzip: () -> Boolean,
             onFrame: suspend (String) -> Unit,
         ) {
-            val decoder = IrohFrameCodec.Decoder(MAX_FRAME_BYTES, maxReassembledBytes)
+            val decoder = IrohFrameCodec.Decoder(MAX_FRAME_BYTES, maxReassembledBytes).apply { gzipAllowed = gzip }
             while (true) {
                 val chunk = source(READ_CHUNK_BYTES.toUInt())
                 if (chunk.isEmpty()) break
@@ -240,11 +248,14 @@ internal class IrohCallLane(
 
     val reader: Job = core.read(stream.recv(), received, maxReassembledBytes, closeAtEnd = true)
 
-    override val incoming: Flow<NodeFrame> = received.receiveAsFlow()
+    private var method: String? = null
+    override val incoming: Flow<NodeFrame> = received.receiveAsFlow().onEach { frame ->
+        if (frame.type == "admin_rpc") method = (frame.json["method"] as? JsonPrimitive)?.content
+    }
 
     override suspend fun send(frame: NodeFrame) {
         if (finished) throw NodeCarrierException(NodeCarrierFailure.Closed(core.closure.value ?: NodeLinkClosure.NORMAL))
-        core.write(send, writeLock, frame, frameParts())
+        core.write(send, writeLock, frame, frameParts(), method ?: (frame.json["method"] as? JsonPrimitive)?.content)
     }
 
     override suspend fun finishSending() {

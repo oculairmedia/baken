@@ -237,6 +237,21 @@ class IrohAppServerTransport(
         return adminRpcOverStream(requestId, method, path, params)
     }
 
+    private fun gzipEnabled() = IrohFrameCodec.GZIP_CAPABILITY in authCapabilities
+
+    private fun logicalDecoder() = IrohFrameCodec.Decoder().apply { gzipAllowed = ::gzipEnabled }
+
+    private suspend fun readResponse(stream: computer.iroh.RecvStream): String? {
+        val decoder = logicalDecoder()
+        while (true) {
+            val chunk = stream.read(READ_CHUNK_SIZE.toUInt())
+            if (chunk.isEmpty()) break
+            decoder.feed(chunk).firstOrNull()?.let { return it }
+        }
+        decoder.finish()
+        return null
+    }
+
     private suspend fun adminRpcOverStream(
         requestId: String,
         method: String,
@@ -249,10 +264,10 @@ class IrohAppServerTransport(
         Telemetry.event("IrohTransport", "admin_rpc.stream.open", "method" attr method, "path" attr path, "requestId" attr requestId)
         try {
             val request = protocol.encodeCommand(AppServerCommand.AdminRpc(requestId = requestId, method = method, params = params))
-            IrohFrameCodec.write(sendStream, request, MAX_FRAME_BYTES, allowFrameParts = true)
+            IrohFrameCodec.writeLogical(sendStream, request, true, gzipEnabled(), method)
             sendStream.finish()
             sendFinished = true
-            val rawResponse = IrohFrameCodec.readOne(biStream.recv(), MAX_FRAME_BYTES)
+            val rawResponse = readResponse(biStream.recv())
                 ?: error("admin_rpc stream closed before response for method=$method path=$path")
             val response = decodeFrame(rawResponse, AppServerChannel.Control).frame
             val adminResponse = response as? AppServerInboundFrame.AdminRpcResponse
@@ -300,8 +315,8 @@ class IrohAppServerTransport(
         Telemetry.event("IrohTransport", "admin_rpc.streamed.open", "method" attr method, "requestId" attr requestId)
         try {
             val request = protocol.encodeCommand(AppServerCommand.AdminRpc(requestId = requestId, method = method, params = params))
-            IrohFrameCodec.write(sendStream, request, MAX_FRAME_BYTES, allowFrameParts = true)
-            val decoder = IrohFrameCodec.Decoder(MAX_FRAME_BYTES, IrohFrameCodec.DEFAULT_MAX_REASSEMBLED_BYTES)
+            IrohFrameCodec.writeLogical(sendStream, request, true, gzipEnabled(), method)
+            val decoder = logicalDecoder()
             val recv = biStream.recv()
             var open = true
             while (open && !answered) {
@@ -399,7 +414,7 @@ class IrohAppServerTransport(
             for ((command, json) in sender) {
                 val bytes = json.encodeToByteArray()
                 Telemetry.event("IrohTransport", "control.write", "command" attr command, "bytes" attr bytes.size)
-                IrohFrameCodec.write(sendStream, json, allowFrameParts = true)
+                IrohFrameCodec.writeLogical(sendStream, json, true, gzipEnabled() && command != "Auth", command)
             }
         }
 
@@ -435,11 +450,13 @@ class IrohAppServerTransport(
     ) {
         Telemetry.event("IrohTransport", "frame.reader_start", "channel" attr channel.name)
         try {
-            IrohFrameCodec.readAll(
-                recvStream = recvStream,
-                maxFrameBytes = MAX_FRAME_BYTES,
-                chunkBytes = READ_CHUNK_SIZE,
-            ) { json -> receiveFrame(decodeFrame(json, channel), sink) }
+            val decoder = logicalDecoder()
+            while (true) {
+                val chunk = recvStream.read(READ_CHUNK_SIZE.toUInt())
+                if (chunk.isEmpty()) break
+                decoder.feed(chunk).forEach { json -> receiveFrame(decodeFrame(json, channel), sink) }
+            }
+            decoder.finish()
         } catch (error: IrohFrameCodec.ProtocolException) {
             reportProtocolError(channel, error)
             throw error

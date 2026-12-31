@@ -3,6 +3,7 @@ package ca.oculair.baken.data.node.attach
 import ca.oculair.baken.data.controller.extras.relay.AppToolRelay
 import ca.oculair.baken.data.node.carrier.NodeAddress
 import ca.oculair.baken.data.node.carrier.NodeCarrier
+import ca.oculair.baken.data.transport.iroh.IrohFrameCodec
 import ca.oculair.baken.data.node.carrier.NodeCarrierWire
 import ca.oculair.baken.data.node.carrier.NodeCredential
 import ca.oculair.baken.data.node.carrier.NodeOpenRequest
@@ -89,6 +90,7 @@ class NodeSessionDialer(
         /** What the shell's client stack advertises to any node, as its Iroh dial does. */
         val SHELL_CAPABILITIES = setOf(
             NodeCarrierWire.FRAME_PART_CAPABILITY,
+            IrohFrameCodec.GZIP_CAPABILITY,
             ServerFrame.ConversationActivity.CAPABILITY,
             AppToolRelay.CAPABILITY,
         )

@@ -48,6 +48,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -174,14 +176,25 @@ internal class IrohNodeLink private constructor(
     override val node: NodePeerIdentity = NodePeerIdentity(connection.authenticatedShell())
 
     override val inbound: Flow<NodeInbound> = merge(
-        controlFrames.receiveAsFlow().map { NodeInbound(NodeLane.CONTROL, it) },
+        controlFrames.receiveAsFlow().map {
+            if (it.type == "auth_response" && it.json["success"] == JsonPrimitive(true)) {
+                core.gzip = offered && it.offersGzip()
+            }
+            NodeInbound(NodeLane.CONTROL, it)
+        },
         pushFrames.receiveAsFlow().map { NodeInbound(NodeLane.PUSH, it) },
     )
 
     override val closure: StateFlow<NodeLinkClosure?> get() = core.closure
 
+    @Volatile private var offered = false
+
+    private fun NodeFrame.offersGzip() =
+        (json["capabilities"] as? JsonArray)?.contains(JsonPrimitive(IrohFrameCodec.GZIP_CAPABILITY)) == true
+
     override suspend fun sendControl(frame: NodeFrame) = core.writeTo(controlLock, permanent = true) {
-        IrohFrameCodec.write(controlSend, frame.encode(), allowFrameParts = true)
+        if (frame.type == "auth") offered = frame.offersGzip()
+        IrohFrameCodec.writeLogical(controlSend, frame.encode(), true, core.gzip && frame.type != "auth", frame.type.orEmpty())
     }
 
     override suspend fun openCall(request: NodeFrame): NodeCallLane {

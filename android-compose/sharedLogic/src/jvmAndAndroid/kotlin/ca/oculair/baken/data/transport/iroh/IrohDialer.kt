@@ -297,6 +297,7 @@ internal class IrohDialer(
                 token = token,
                 capabilities = listOf(
                     IrohFrameCodec.FRAME_PART_CAPABILITY,
+                    IrohFrameCodec.GZIP_CAPABILITY,
                     ca.oculair.baken.data.transport.ServerFrame.ConversationActivity.CAPABILITY,
                 ),
             ),
