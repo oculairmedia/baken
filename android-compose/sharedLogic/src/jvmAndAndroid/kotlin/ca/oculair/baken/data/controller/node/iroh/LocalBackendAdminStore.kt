@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.preview.ImageProjection
+
 import ca.oculair.baken.data.controller.node.listcache.recordFilesSignature
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.BlockId
@@ -137,8 +139,12 @@ open class LocalBackendAdminStore(
     internal var countImageBytes: (Int) -> Unit = {}
 
     /** The stored rows [ids] of a conversation with their pictures, found in one pass from the transcript's end. */
-    internal fun imageRows(conversation: ConversationId, ids: Set<String>): Map<String, JsonObject> =
-        messageReader.findImageRows(conversation, ids, countImageBytes)
+    internal fun imageRows(
+        conversation: ConversationId,
+        ids: Set<String>,
+        project: (JsonObject) -> JsonObject = { it },
+        full: () -> Boolean = { false },
+    ): Map<String, JsonObject> = messageReader.findImageRows(conversation, ids, countImageBytes, ImageProjection(project, full))
 
     /** The newest [count] messages' ids, types and content, read from the transcript's end; null on error. */
     fun newestMessageContents(conversationId: ConversationId, count: Int): JsonArray? =

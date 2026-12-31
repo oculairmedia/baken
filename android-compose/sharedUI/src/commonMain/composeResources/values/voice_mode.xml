@@ -99,7 +99,7 @@
     <string name="voice_settings_pipeline_cascade">Speech server</string>
     <string name="voice_settings_pipeline_cascade_help">Your agent answers each thing you say; a speech server speaks the reply.</string>
     <string name="voice_settings_pipeline_host">Host triage</string>
-    <string name="voice_settings_pipeline_host_help">This device hears you; your host decides who answers, creates the turn in the conversation and speaks the reply.</string>
+    <string name="voice_settings_pipeline_host_help">This device hears you; your host decides who answers and creates the turn in the conversation. Your host speaks the reply, or this device does if the host sends no speech.</string>
     <string name="voice_settings_wake_word">Start with the wake phrase</string>
     <string name="voice_settings_wake_word_help">While voice mode is off and the app is open, listen on this device for the wake phrase your host assigned. Nothing leaves the device until it is heard.</string>
     <string name="voice_settings_speaker">Only my voice interrupts</string>

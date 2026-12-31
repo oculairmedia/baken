@@ -27,6 +27,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -58,6 +59,16 @@ class LiveRoutesDefaultTest {
             asked += "conversation_messages_list"
             return AppServerInboundFrame.ConversationMessagesListResponse(command.requestId, true, JsonArray(emptyList()))
         }
+        override suspend fun conversationList(
+            command: AppServerCommand.ConversationList,
+        ): AppServerInboundFrame.ConversationListResponse {
+            asked += "conversation_list"
+            val dedicated = buildJsonObject {
+                put("id", "voice-chat"); put("agent_id", "agent")
+                put("tags", JsonArray(listOf(JsonPrimitive(AppServerVoiceConversations.DEDICATED_TAG))))
+            }
+            return AppServerInboundFrame.ConversationListResponse(command.requestId, true, JsonArray(listOf(dedicated)))
+        }
         override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart) = error("unused")
         override suspend fun input(command: AppServerCommand.Input): Unit = error("unused")
         override suspend fun sync(command: AppServerCommand.Sync) = error("unused")
@@ -71,6 +82,7 @@ class LiveRoutesDefaultTest {
     private suspend fun TestScope.liveStart(
         capabilities: Set<String>,
         seeded: Boolean = false,
+        focused: Boolean = true,
     ): List<String> {
         val server = Server()
         val devices = ActiveVoiceDevices().also { it.select("peer", false) }
@@ -96,7 +108,7 @@ class LiveRoutesDefaultTest {
         val params = buildJsonObject {
             putJsonObject("target") {
                 put("agent_id", "agent")
-                putJsonObject("focus") { put("agent_id", "agent"); put("conversation_id", "chat") }
+                if (focused) putJsonObject("focus") { put("agent_id", "agent"); put("conversation_id", "chat") }
             }
             if (seeded) put("turn_id", "voice-turn")
         }
@@ -110,6 +122,18 @@ class LiveRoutesDefaultTest {
         val asked = liveStart(readAndSend)
         assertTrue("conversation_messages_list" in asked, "the focused chat is read by default: $asked")
         assertTrue("agent_retrieve" in asked, "the agent's name is read by default: $asked")
+    }
+
+    /** A call opened by a wake phrase has no chat on screen: it goes to the agent's voice conversation and remembers it. */
+    @Test fun aCallWithNoFocusedChatReadsTheVoiceConversation() = runTest {
+        val asked = liveStart(readAndSend, focused = false)
+        assertTrue("conversation_list" in asked, "the voice conversation is looked up: $asked")
+        assertTrue("conversation_messages_list" in asked, "and its earlier calls are read: $asked")
+    }
+
+    @Test fun aCallWithNoFocusedChatStillNeedsChatRead() = runTest {
+        val asked = liveStart(setOf(IrohPeerCapabilities.CHAT_SEND), focused = false)
+        assertTrue("conversation_messages_list" !in asked, "$asked")
     }
 
     @Test fun peerWithoutChatReadGetsIdentityButNoTranscript() = runTest {

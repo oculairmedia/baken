@@ -110,6 +110,7 @@ fun MessageContentPart.Image.toUiMediaAttachment(): UiMediaAttachment = UiMediaA
     storedByteSize = storedByteSize,
     unavailableReason = unavailableReason,
     url = url,
+    original = original,
 )
 
 @Immutable

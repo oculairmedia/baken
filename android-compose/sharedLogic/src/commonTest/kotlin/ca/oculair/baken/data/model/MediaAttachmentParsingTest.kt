@@ -17,6 +17,15 @@ class MediaAttachmentParsingTest {
     private fun parts(json: String) = AssistantMessage(id = "m1", contentRaw = Json.parseToJsonElement(json)).attachments
 
     @Test
+    fun previewKeepsOriginalAddress() {
+        val image = parts(
+            """[{"type":"image","data":"YWJj","mimeType":"image/jpeg","original_image":{"message_id":"m1","part_index":2,"bytes":7}}]""",
+        ).single()
+        assertEquals("m1", image.original?.messageId)
+        assertEquals(2, image.original?.partIndex)
+    }
+
+    @Test
     fun imagesParseAsBefore() {
         val parsed = parts(
             """[{"type":"image","data":"AAAA","mimeType":"image/png"},

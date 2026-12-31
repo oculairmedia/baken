@@ -1,18 +1,18 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.preview.HistoryInputs
 import ca.oculair.baken.util.Telemetry
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.time.Duration.Companion.seconds
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
+internal const val PREVIEW_PAGE_BYTES = 1_490_000
 internal val IMAGE_LIMIT_QUERY = "lcp_inline_image_limit" to "16384"
 private val imageFields = setOf("content", "tool_return", "tool_returns")
 
@@ -40,27 +40,18 @@ internal fun JsonElement.imagePayloadBytes(): Int {
 internal suspend fun restoreHistoryImages(
     page: JsonElement,
     source: JsonArray,
-    local: (Set<String>) -> Map<String, JsonObject>,
+    local: (Set<String>, (JsonObject) -> JsonObject, () -> Boolean) -> Map<String, JsonObject>,
     fetch: suspend (Int) -> JsonObject?,
 ): JsonElement {
     val rows = page as? JsonArray ?: (page as? JsonObject)?.get("messages") as? JsonArray ?: return page
-    if (rows.none { it.hasImagePointer() }) return page
-    val ids = rows.filter { it.hasImagePointer() }.mapNotNull { (it as JsonObject)["id"]?.stringOrNull() }.toSet()
-    val pictures = local(ids)
-    val fallback = mutableMapOf<String, JsonObject>()
-    withTimeoutOrNull(2.seconds) {
-        for (row in rows.filterIsInstance<JsonObject>()) {
-            val id = row["id"]?.stringOrNull() ?: continue
-            if (id !in ids || id in pictures || !row.fitsNativeReply()) continue
-            val index = source.indexOfFirst { (it as? JsonObject)?.get("id") == row["id"] }
-            if (index >= 0) rowOrNull { fetch(index) }?.let { fallback[id] = it }
-        }
+    val targets = rows.filterIsInstance<JsonObject>().filter { it.hasImagePointer() && it["id"] != null }
+        .associateBy { it.getValue("id") }
+    val inputs = HistoryInputs(rows, targets, PREVIEW_PAGE_BYTES) { row, original ->
+        if (row.hasImagePointer()) row.restoreParts(original) else null
     }
-    val restored = JsonArray(rows.map { row ->
-        if (row !is JsonObject || !row.hasImagePointer()) return@map row
-        val id = row["id"]?.stringOrNull()
-        row.restoreParts(pictures[id] ?: fallback[id])
-    })
+    val restored = inputs.render(source, local) { row, index ->
+        if (row.fitsNativeReply()) rowOrNull { fetch(index) } else null
+    }
     return if (page is JsonObject) JsonObject(page + ("messages" to restored)) else restored
 }
 

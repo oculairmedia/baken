@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.transport.appserver
 
+import ca.oculair.baken.data.media.OriginalImage
 import ca.oculair.baken.data.timeline.TimelineRemotePageRequest
 import ca.oculair.baken.data.timeline.TimelineRemotePageResult
 import ca.oculair.baken.data.timeline.TimelineContinuation
@@ -185,6 +186,21 @@ class AppServerTimelineTransportTest {
         val page = host.listConversationMessagePage(window()) as TimelineRemotePageResult.Page
         assertEquals(TimelineContinuation.Before(TimelineMessageId("host-edge")), page.nextContinuation)
         assertEquals(true, page.hasMore)
+    }
+
+    /** Without this the viewer shows every picture as a preview whose original is unavailable. */
+    @Test fun originalImageIsReadFromItsMessage() = runTest {
+        val asked = mutableListOf<Pair<String, JsonObject>>()
+        val host = transport(admin = { method, params ->
+            asked += method.value to params
+            Json.parseToJsonElement("""{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AAAA"}}""")
+        })
+        val picture = host.originalImage("conv-1", OriginalImage("message-7", 2, 3))
+        assertEquals("message.get", asked.single().first)
+        assertEquals(listOf("conv-1", "message-7", "2"),
+            listOf("conversation_id", "message_id", "part_index").map { asked.single().second.getValue(it).jsonPrimitive.content })
+        assertEquals("image/png", picture?.mediaType)
+        assertEquals(null, host.originalImage("conv-1", OriginalImage("message-7", 2, 999)), "another picture is not shown for it")
     }
 
     @Test fun oversizedTailRetriesHalfWindow() = runTest {

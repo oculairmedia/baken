@@ -2,6 +2,9 @@
 
 package ca.oculair.baken.data.transport.appserver
 
+import ca.oculair.baken.data.model.originalAttachment
+import ca.oculair.baken.data.media.UiMediaAttachment
+import ca.oculair.baken.data.media.OriginalImage
 import ca.oculair.baken.data.timeline.retrySmallerPages
 import ca.oculair.baken.data.timeline.TimelineRemotePageRequest
 import ca.oculair.baken.data.timeline.TimelineRemotePageResult
@@ -215,6 +218,16 @@ class AppServerTimelineTransport(
             ?: (next != null || messages.size >= limit)
         val page = TimelineRemotePageAdapter.fromMessages(request, messages, more, next.takeIf { more })
         return progress?.let { TimelineRemotePageProgressClassifier.classify(request, page, it) } ?: page
+    }
+
+    /** One picture in full, from the message the host named with its preview; null when it does not answer with that picture. */
+    override suspend fun originalImage(conversation: String, ref: OriginalImage): UiMediaAttachment? {
+        val part = connection.admin.call(MESSAGE_GET, buildJsonObject {
+            put("conversation_id", conversation)
+            put("message_id", ref.messageId)
+            put("part_index", ref.partIndex.toString())
+        })
+        return (part as? JsonObject)?.let { originalAttachment(it, ref) }
     }
 
     private suspend fun readPage(conversation: ConversationId, page: AppServerMessagePage): JsonElement? {
@@ -441,6 +454,7 @@ data class AppServerMessagePage(
 }
 
 private val MESSAGE_LIST = AppServerAdminMethod("message.list")
+private val MESSAGE_GET = AppServerAdminMethod("message.get")
 
 private const val APP_SERVER_TIMELINE_BACKEND_ID: String = "app-server"
 

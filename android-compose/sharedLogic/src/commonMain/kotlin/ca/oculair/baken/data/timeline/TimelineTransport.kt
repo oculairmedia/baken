@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.timeline
 
+import ca.oculair.baken.data.media.OriginalImage
+import ca.oculair.baken.data.media.UiMediaAttachment
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaMessage
@@ -8,6 +10,8 @@ import ca.oculair.baken.data.model.MessageCreateRequest
 import kotlinx.coroutines.flow.Flow
 
 interface TimelineTransport {
+    suspend fun originalImage(conversation: String, ref: OriginalImage): UiMediaAttachment? = null
+
     suspend fun sendConversationMessage(
         conversationId: ConversationId,
         request: MessageCreateRequest,
@@ -38,17 +42,19 @@ interface TimelineTransport {
         request: TimelineRemotePageRequest,
         progress: TimelinePageProgress? = null,
     ): TimelineRemotePageResult {
-        val page = TimelineRemotePageAdapter.load(request) { limit, before, after, order ->
-            if (before != null) {
-                listConversationMessagesBefore(ConversationId(request.scope.conversationId), limit, before, order)
-                    ?: throw TimelineRemotePageException.InvalidRequest(
-                        "this transport does not implement before-continuation pages",
-                    )
-            } else {
-                listConversationMessages(ConversationId(request.scope.conversationId), limit, after, order)
+        return request.retrySmallerPages { window ->
+            val page = TimelineRemotePageAdapter.load(window) { limit, before, after, order ->
+                if (before != null) {
+                    listConversationMessagesBefore(ConversationId(request.scope.conversationId), limit, before, order)
+                        ?: throw TimelineRemotePageException.InvalidRequest(
+                            "this transport does not implement before-continuation pages",
+                        )
+                } else {
+                    listConversationMessages(ConversationId(request.scope.conversationId), limit, after, order)
+                }
             }
+            progress?.let { TimelineRemotePageProgressClassifier.classify(window, page, it) } ?: page
         }
-        return progress?.let { TimelineRemotePageProgressClassifier.classify(request, page, it) } ?: page
     }
 
     suspend fun listAgentMessages(
@@ -90,7 +96,8 @@ sealed interface TimelineStreamFrame {
     ) : TimelineStreamFrame
 }
 
-internal suspend fun TimelineRemotePageRequest.retrySmallerPages(
+/** A failed page has not advanced the cursor. Preserve both ownership and the byte cap. */
+suspend fun TimelineRemotePageRequest.retrySmallerPages(
     read: suspend (TimelineRemotePageRequest) -> TimelineRemotePageResult,
 ): TimelineRemotePageResult {
     var window = this

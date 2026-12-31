@@ -24,6 +24,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
+import ca.oculair.baken.data.media.OriginalImage
+import ca.oculair.baken.sharedui.resources.rows_original_failed
+import kotlinx.coroutines.CancellationException
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -71,6 +75,8 @@ import ca.oculair.baken.ui.components.foundation.LettaClickTarget
 import ca.oculair.baken.ui.components.foundation.lettaClickable
 
 /** The viewed page's zoom, for tests (the legacy viewer's ChatImageViewerScale). */
+internal val LocalOriginalImage = staticCompositionLocalOf<suspend (OriginalImage) -> UiMediaAttachment?> { { null } }
+
 internal val ChatImageViewerScaleKey = SemanticsPropertyKey<Float>("ChatImageViewerScale")
 private var SemanticsPropertyReceiver.chatImageViewerScale by ChatImageViewerScaleKey
 
@@ -95,7 +101,11 @@ internal fun ChatImageViewerContent(
     val scope = rememberCoroutineScope()
     val focusRequester = remember { FocusRequester() }
     val touch = touchStyle()
-    val imageActions = LocalChatImageActions.current
+    val current = pagerState.currentPage
+    val preview = images[current]
+    val (original, failed) = rememberOriginal(preview)
+    val displayed = images.withOriginal(current, original)
+    val imageActions = LocalChatImageActions.current.takeIf { preview.original == null || original != null }
     val closeLabel = stringResource(Res.string.rows_close_viewer)
     Dialog(
         onDismissRequest = onDismiss,
@@ -125,15 +135,44 @@ internal fun ChatImageViewerContent(
             contentAlignment = Alignment.Center,
         ) {
             HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
-                ViewerPage(images[page], page, inset = !touch, onDismiss = onDismiss)
+                ViewerPage(displayed[page], page, inset = !touch, onDismiss = onDismiss)
+            }
+            if (failed) {
+                Text(
+                    stringResource(Res.string.rows_original_failed),
+                    modifier = Modifier.align(Alignment.BottomCenter).background(Color.Black).padding(LettaDimens.Space.md),
+                    color = Color.White,
+                )
             }
             if (touch) {
-                TouchViewerChrome(ViewerChromeState(pagerState, images, imageActions), onDismiss)
+                TouchViewerChrome(ViewerChromeState(pagerState, displayed, imageActions), onDismiss)
             } else {
                 ViewerChrome(pagerState = pagerState, count = images.size, onDismiss = onDismiss)
             }
         }
     }
+}
+
+private fun List<UiMediaAttachment>.withOriginal(current: Int, original: UiMediaAttachment?): List<UiMediaAttachment> =
+    if (original == null) this else mapIndexed { index, image -> if (index == current) original else image }
+
+@Composable
+private fun rememberOriginal(preview: UiMediaAttachment): Pair<UiMediaAttachment?, Boolean> {
+    val load = LocalOriginalImage.current
+    val original = remember(preview, load) { mutableStateOf<UiMediaAttachment?>(null) }
+    val failed = remember(preview, load) { mutableStateOf(false) }
+    LaunchedEffect(preview, load) {
+        val ref = preview.original ?: return@LaunchedEffect
+        original.value = try {
+            load(ref)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        failed.value = original.value == null
+    }
+    return original.value to failed.value
 }
 
 private class ViewerKeyTarget(
