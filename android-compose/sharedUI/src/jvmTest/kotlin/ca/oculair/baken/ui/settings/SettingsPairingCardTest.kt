@@ -16,6 +16,7 @@ import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
@@ -125,7 +126,7 @@ class SettingsPairingCardTest {
         onNodeWithTag(PairingTags.PASTE_FIELD).assertIsNotEnabled()
         assertEquals(emptyList(), dials)
 
-        onNodeWithTag(PairingTags.TRUST_CONNECT).performClick()
+        onNodeWithTag(PairingTags.TRUST_CONNECT).performScrollTo().assertIsDisplayed().performClick()
         waitForIdle()
         assertEquals(listOf(nodeId), dials)
     }

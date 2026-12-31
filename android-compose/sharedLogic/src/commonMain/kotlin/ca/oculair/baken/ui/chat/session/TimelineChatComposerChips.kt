@@ -60,7 +60,7 @@ fun timelineModelSource(
         recents = modelControl.recents,
     )
     return TimelineModelSource(
-        backend = checkNotNull(ConversationModelBackend.of(gateway)),
+        backend = checkNotNull(ConversationModelBackend.of(gateway)).usingCatalog(modelControl.catalog),
         conversation = { gateway.getConversation(it.value) },
         agentModel = agentModel,
         catalog = modelControl.catalog,
@@ -102,7 +102,8 @@ internal fun timelineConversationModels(
     val host = TargetConversationModelHost(conversation, AgentId(target.agentId), source.backend, source.recents)
     return ConversationModels(scope, host).also { models ->
         models.load(source.backend)
-        models.bindCatalog(source.catalog, scope)
+        // The session catalog supplied this load; do not immediately fetch it a second time.
+        models.followCatalog(source.catalog, null)
         scope.launch {
             readRecordedConversation(source, conversation)?.let { models.picks.seedFromHost(listOf(it)) }
             models.showModel(conversation, source.agentModel)

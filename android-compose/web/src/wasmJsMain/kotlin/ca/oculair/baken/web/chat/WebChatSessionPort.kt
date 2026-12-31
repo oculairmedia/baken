@@ -23,7 +23,6 @@ import ca.oculair.baken.ui.chat.session.TimelineChatSessionOptions
 import ca.oculair.baken.ui.chat.session.TimelineChatSessionPort
 import ca.oculair.baken.ui.chat.session.TimelineChatTarget
 import ca.oculair.baken.ui.chat.session.TimelineChipSources
-import ca.oculair.baken.ui.chat.session.TimelineSyncLoopSession
 import ca.oculair.baken.ui.chat.session.backgroundProcessHost
 import ca.oculair.baken.ui.chat.session.withChips
 import kotlinx.coroutines.CoroutineScope
@@ -44,19 +43,17 @@ class WebChatBinding(
      * gateway); null keeps the port's own in-flight tracking only.
      */
     val hostApprovals: IrohAdminRpcChatGateway? = null,
-    /** The shared conversation owner (fork, edit, rerun, `/recompile`) and the shell's `/` palette; null: neither. */
     val conversations: TimelineConversationChat? = null,
+    val beginHistory: () -> (() -> Unit) = { {} },
     val slashCommands: SlashCommandBinding,
 )
 
-/**
- * The browser's chat host: binds its timeline, chips and shared command submission to one
- * conversation and page scope. Closing the host stops its in-memory timeline loop.
- */
-class WebChatSessionPort(
+/** Browser chat host for one conversation and page scope. */
+class WebChatSessionPort private constructor(
     binding: WebChatBinding,
     scope: CoroutineScope,
-    memory: MutableStateFlow<ca.oculair.baken.data.chat.runtime.ChatSessionState>? = null,
+    memory: MutableStateFlow<ca.oculair.baken.data.chat.runtime.ChatSessionState>?,
+    private val settled: () -> Unit,
 ) : ChatSessionPort {
     private val loop = TimelineSyncLoop(
         messageApi = binding.transport,
@@ -73,7 +70,7 @@ class WebChatSessionPort(
         backgroundProcesses = binding.hostApprovals?.let { backgroundProcessHost(scope, it, binding.target) },
     ).withChips(scope, binding.target, binding.chips).withConversations(binding.conversations)
     private val port = SlashCommandSessionPort(TimelineChatSessionPort(
-        session = TimelineSyncLoopSession(loop),
+        session = OpeningHistory(loop, settled),
         target = binding.target,
         scope = scope,
         options = options,
@@ -97,13 +94,23 @@ class WebChatSessionPort(
     override val recompileStatus: StateFlow<RecompileStatus> get() = port.recompileStatus
 
     /** Stops the conversation's timeline (its stream subscriber and send pipeline). */
-    fun close() = loop.close()
+    fun close() = try { loop.close() } finally { settled() }
 
-    private companion object {
-        const val LOG_TAG = "WebChat"
+    companion object {
+        /**
+         * Opens the page with history ahead of any secondary reads started by its chips. [memory] keeps the unsent
+         * drafts of all chats across pages; null keeps them only for this page.
+         */
+        operator fun invoke(
+            binding: WebChatBinding,
+            scope: CoroutineScope,
+            memory: MutableStateFlow<ca.oculair.baken.data.chat.runtime.ChatSessionState>? = null,
+        ): WebChatSessionPort = OpeningHistory.open(binding, scope) { WebChatSessionPort(binding, scope, memory, it) }
+
+        private const val LOG_TAG = "WebChat"
 
         /** The host's outbox and parked requests, mirrored for as long as [scope] (the chat) lives. */
-        fun hostApprovalState(binding: WebChatBinding, scope: CoroutineScope): ChatApprovalStateSource? {
+        private fun hostApprovalState(binding: WebChatBinding, scope: CoroutineScope): ChatApprovalStateSource? {
             val host = binding.hostApprovals ?: return null
             return ChatApprovalAnswerer(scope).apply { bind(host.queuedApprovalRequestIds, host.pendingApprovalDetails) }
         }

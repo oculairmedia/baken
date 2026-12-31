@@ -104,7 +104,10 @@ class WasmAppServerClientGateway(
     fun hostCapabilities(): Set<String> = liveTransport()?.hostCapabilities.orEmpty()
 
     /** The provider and model catalog over the live session's `admin_rpc`, as desktop's Providers reads them; recents in the browser. */
-    val modelControl: ModelControlSession = ca.oculair.baken.data.repository.modelcontrol.modelControlSession(
+    var modelControl: ModelControlSession = newModelControl()
+        private set
+
+    private fun newModelControl() = ca.oculair.baken.data.repository.modelcontrol.modelControlSession(
         liveTransport, recents = RecentModelsStore(SettingsStoreRecentModels(settings)),
     )
 
@@ -168,7 +171,7 @@ class WasmAppServerClientGateway(
                     ),
                 )
             }
-            bounded(REQUEST_TIMEOUT_MS, "Agent list timed out") { graph.agentRepository.refreshAgents() }
+            session.graphClient.initialRoster { graph.agentRepository.refreshAgents() }
             mutableState.value = BackendConnectionStatus.Connected(session.label)
             mutableCanvasRelay.value = session.canvasRelay
             monitor(session)
@@ -201,6 +204,7 @@ class WasmAppServerClientGateway(
         val session = activeSession ?: return null
         return WebChatBinding(
             target = target,
+            beginHistory = session.graphClient::begin,
             slashCommands = { sessionGraphProvider.current.takeIf { activeSession === session }?.slashCommands?.let { api ->
                 api to AppServerRuntimeScope(target.agentId, target.conversationId)
             } },
@@ -215,12 +219,7 @@ class WasmAppServerClientGateway(
         )
     }
 
-    /**
-     * The shared Iroh chat gateway over the live session's channel, as desktop binds it: its models
-     * (`model.list` / `model.update`), and through the shared [ca.oculair.baken.data.runtime.IrohApprovalControls] the host's parked
-     * approvals (`pending_approvals`, replayed when the chat hydrates), `approval.submit` answers
-     * through the durable outbox, and the mode chip over `permission_mode.get/set`.
-     */
+    /** Shared Iroh models, approvals and permission modes on this session's channel. */
     private fun irohChatGateway(): IrohAdminRpcChatGateway {
         val channel = sessionGraphProvider.current.channelTransport
         return IrohAdminRpcChatGateway(
@@ -275,7 +274,8 @@ class WasmAppServerClientGateway(
         session: WasmAppServerSession,
         hostCapabilities: Set<String>,
     ): SharedSessionRepositoryGraph {
-        nextBinding = webSessionBinding(config, session.client, scope, hostCapabilities)
+        modelControl = newModelControl()
+        nextBinding = webSessionBinding(config, session.graphClient, scope, hostCapabilities)
         return sessionGraphProvider.rebuild()
     }
 

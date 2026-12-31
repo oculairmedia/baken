@@ -5,6 +5,7 @@ import ca.oculair.baken.data.chat.runtime.ChatGatewayExtras
 import ca.oculair.baken.data.model.Conversation
 import ca.oculair.baken.data.model.LlmModel
 import ca.oculair.baken.data.repository.appserver.AppServerLocalAdminGateway
+import ca.oculair.baken.data.repository.modelcontrol.ModelCatalogRepository
 import ca.oculair.baken.data.repository.modelcontrol.ConversationEffortGateway
 import ca.oculair.baken.data.repository.modelcontrol.ConversationModelChange
 import ca.oculair.baken.data.repository.modelcontrol.ReasoningEffortChoice
@@ -36,6 +37,16 @@ class ConversationModelBackend(
         check(change.effort == ReasoningEffortChoice.Unchanged) { "This backend cannot change a conversation's reasoning effort" }
         return setModel(change)
     }
+
+    /** The session catalog already carries the visible models as well as their effort variants. */
+    internal fun usingCatalog(catalog: ModelCatalogRepository) = ConversationModelBackend(
+        list = {
+            if (catalog.models.value.isEmpty()) catalog.refresh()
+            catalog.exposedModels.map { it.model }
+        },
+        setModel = setModel,
+        efforts = efforts,
+    )
 
     companion object {
         /** A chat gateway's models, or null when it cannot list or switch them. */
