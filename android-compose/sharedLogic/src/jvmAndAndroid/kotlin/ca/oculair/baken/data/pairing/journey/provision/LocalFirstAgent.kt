@@ -23,6 +23,7 @@ import ca.oculair.baken.data.transport.iroh.directDialRouter
 import ca.oculair.baken.data.transport.iroh.openDirectAppServerDial
 import java.io.File
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -48,10 +49,19 @@ class LocalFirstAgent(
     private val journal = FirstAgentJournal(checkpoint.resolveSibling("setup-agent.json"))
     private var prepared: AgentId? = null
 
-    override suspend fun pendingChat(): AgentId? = journal.read()?.id?.let(::AgentId)
+    override suspend fun pendingChat(): AgentId? = try {
+        journal.resume {
+            dial { connection -> DefaultAppServerLocalRepositoryTransport({ connection.client }, ::requestId).listAgents() }
+        }
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        // Leave the intent for create() to reconcile when the server can be reached again.
+        null
+    }
 
     override suspend fun resumeProvider(): String? = withContext(Dispatchers.IO) {
-        runCatching { checkpoint.readText().takeIf(String::isNotBlank) }.getOrNull()
+        checkpoint.setupProvider()
     }
 
     override fun signIn(scope: CoroutineScope): ProviderSignInController? = defaultProviderOAuthHttp()?.let {

@@ -14,6 +14,36 @@ import kotlinx.serialization.json.put
 
 class FirstAgentJournalTest {
     @Test
+    fun malformedOrOutdatedStateIsSetAsideAndTheIntentStillRecoversATaggedAgent() = runTest {
+        val dir = Files.createTempDirectory("damaged-setup").toFile()
+        try {
+            val file = dir.resolve("receipt.json")
+            val provider = dir.resolve("setup-provider")
+            val journal = FirstAgentJournal(file)
+            for (bad in listOf("", "{", "{\"unexpected\":true}", "{\"version\":0}")) {
+                file.writeText(bad)
+                provider.writeText(bad)
+                assertEquals(null, journal.read())
+                assertEquals(null, provider.setupProvider())
+                assertEquals(false, file.exists() || provider.exists())
+            }
+            val model = SetUpModel("p/m", "Model", 0, SetUpModel.State.Ready)
+            journal.create("Atlas", model, false, { JsonArray(emptyList()) }) { AgentId("created") }
+            val tag = checkNotNull(journal.read()?.params(model.id)?.tags).single()
+            file.writeText("broken")
+            val recovered = journal.resume {
+                JsonArray(listOf(buildJsonObject {
+                    put("id", "created")
+                    put("tags", JsonArray(listOf(JsonPrimitive(tag))))
+                }))
+            }
+            assertEquals(AgentId("created"), recovered)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun interruptedCreationReconcilesTheIntentBeforeSendingAgain() = runTest {
         val dir = Files.createTempDirectory("first-agent").toFile()
         try {

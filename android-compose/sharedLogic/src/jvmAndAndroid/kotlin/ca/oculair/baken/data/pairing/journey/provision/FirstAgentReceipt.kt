@@ -27,6 +27,7 @@ internal data class FirstAgentReceipt(
     val model: String,
     val local: Boolean,
     val id: String? = null,
+    val version: Int = 1,
 ) {
     private val tag: String get() = "baken:first-setup:$key"
 
@@ -40,8 +41,23 @@ internal data class FirstAgentReceipt(
 
 /** A crash before the result is stored leaves an intent to reconcile against the bundled server. */
 internal class FirstAgentJournal(private val file: File) {
+    private val backup = file.resolveSibling("${file.name}.intent")
+
     suspend fun read(): FirstAgentReceipt? = withContext(Dispatchers.IO) {
-        if (file.isFile) Json.decodeFromString<FirstAgentReceipt>(file.readText()) else null
+        readReceipt(file) ?: readReceipt(backup)
+    }
+
+    private fun readReceipt(source: File) = source.readSetup { text ->
+        Json.decodeFromString<FirstAgentReceipt>(text).also {
+            require(it.version == 1 && UUID.fromString(it.key).toString() == it.key)
+            require(it.name.isNotBlank() && it.model.isNotBlank() && it.id?.isBlank() != true)
+        }
+    }
+
+    suspend fun resume(roster: suspend () -> JsonArray): AgentId? = lock.withLock {
+        val pending = read() ?: return@withLock null
+        pending.id?.let { return@withLock AgentId(it) }
+        pending.find(roster())?.let { complete(pending, AgentId(it)) }
     }
 
     suspend fun create(
@@ -56,6 +72,7 @@ internal class FirstAgentJournal(private val file: File) {
         val rows = roster()
         pending?.find(rows)?.let { return@withLock complete(pending, AgentId(it)) }
         val intent = pending ?: FirstAgentReceipt(UUID.randomUUID().toString(), name, model.id, local)
+        write(intent, backup)
         write(intent)
         complete(intent, send(intent))
     }
@@ -65,17 +82,20 @@ internal class FirstAgentJournal(private val file: File) {
         return id
     }
 
-    private suspend fun write(value: FirstAgentReceipt) = withContext(Dispatchers.IO) {
-        file.parentFile?.mkdirs()
-        val temp = file.resolveSibling("${file.name}.tmp")
+    private suspend fun write(value: FirstAgentReceipt, target: File = file) = withContext(Dispatchers.IO) {
+        target.parentFile?.mkdirs()
+        val temp = target.resolveSibling("${target.name}.tmp")
         temp.outputStream().use {
             it.write(Json.encodeToString(FirstAgentReceipt.serializer(), value).toByteArray())
             it.fd.sync()
         }
-        Files.move(temp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        Files.move(temp.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
     }
 
-    suspend fun clear() = withContext(Dispatchers.IO) { file.delete() }
+    suspend fun clear() = withContext(Dispatchers.IO) {
+        backup.delete()
+        file.delete()
+    }
 
     private companion object {
         val lock = Mutex()
