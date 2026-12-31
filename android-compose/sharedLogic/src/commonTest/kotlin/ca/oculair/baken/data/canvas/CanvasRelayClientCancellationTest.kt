@@ -4,6 +4,7 @@ import ca.oculair.baken.data.model.CanvasOpId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.storage.AssetRef
 import ca.oculair.baken.data.storage.AssetStore
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.launch
@@ -110,6 +111,41 @@ class CanvasRelayClientCancellationTest {
         runCurrent()
 
         assertEquals(setOf("op-first", "op-next"), hostOps().toSet())
+    }
+
+    /** The board is closed after the edit was queued and before it was claimed for the connection. */
+    @Test
+    fun anEditCutOffRightAfterItWasQueuedStillReachesTheHost() = runTest {
+        val queued = CompletableDeferred<Unit>()
+        val goOn = CompletableDeferred<Unit>()
+        val store = InMemoryCanvasDeliveryStore()
+        val held = object : CanvasDeliveryStore by store {
+            override suspend fun enqueue(topic: String, opIds: Collection<CanvasOpId>) {
+                store.enqueue(topic, opIds)
+                queued.complete(Unit)
+                goOn.await()
+            }
+        }
+        val opLog = InMemoryCanvasOpLog()
+        val documents = InMemoryCanvasDocumentStore()
+        val client = CanvasRelayClient(opLog, held, topicOf = { documents.relayTopicOf(it) }, assets = phoneAssets, closedBoard = null)
+        val session = CanvasSession.getOrCreateForConversation(
+            documents, ConversationId("conv-1"), CanvasConversationOptions(opLog = opLog, syncTransport = client),
+        )
+        session.startSync(backgroundScope)
+        client.expectHost(true)
+        val host = CanvasRelayHost(hostLog, hostId = { "host-1" }, assets = hostAssets)
+        backgroundScope.launch { client.run(TestConnection.to(host, "phone")) }
+        runCurrent()
+
+        val board = backgroundScope.launch { session.applyLocal(element(first, 5)) }
+        queued.await()
+        board.cancel()
+        goOn.complete(Unit)
+        advanceTimeBy(10.minutes)
+        runCurrent()
+
+        assertEquals(listOf("op-first"), hostOps(), "sent over the same connection, without another edit")
     }
 
     @Test
