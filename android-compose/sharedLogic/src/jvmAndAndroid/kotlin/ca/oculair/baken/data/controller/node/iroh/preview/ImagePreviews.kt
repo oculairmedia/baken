@@ -44,8 +44,6 @@ internal object ImagePreviews {
         return if (fitted.wireBytes() <= PAGE_LIMIT) fitted else trimLongText(value)
     }
 
-    private fun JsonElement.wireBytes() = toString().encodeToByteArray().size
-
     /** How many more bytes of pictures a page takes. A picture that does not fit leaves the room to smaller ones after it. */
     private class PictureRoom(private var left: Int) {
         fun admits(picture: JsonObject): Boolean {
@@ -78,15 +76,9 @@ internal object ImagePreviews {
         val reference = Reference(place, bytes.size, mediaType(source, part))
         // A format this host cannot draw (WebP, say) may be fine for the client: it travels as it is while it fits.
         val preview = scaled(bytes, edge)
-            ?: return if (travelsAsItIs(text, UNREADABLE_LIMIT, edge)) part else encode(null, reference)
-        return if (preview.jpeg.size >= bytes.size) part else encode(preview, reference)
+        val untouched = if (preview == null) travelsAsItIs(text, UNREADABLE_LIMIT, edge) else preview.jpeg.size >= bytes.size
+        return if (untouched) part else encode(preview, reference)
     }
-
-    /** An [edge] of 0 is the last resort of a page that is still too large: no picture travels then. */
-    private fun travelsAsItIs(base64: String, limit: Int, edge: Int) = edge > 0 && base64.length <= limit
-
-    private fun mediaType(source: JsonObject, part: JsonObject) =
-        source.text("media_type") ?: part.text("mimeType") ?: "image/png"
 
     private fun scaled(bytes: ByteArray, edge: Int): Preview? {
         if (edge == 0) return null
@@ -111,6 +103,14 @@ internal object ImagePreviews {
 }
 
 private fun JsonObject.text(key: String) = (get(key) as? JsonPrimitive)?.content
+
+private fun JsonElement.wireBytes() = toString().encodeToByteArray().size
+
+/** An [edge] of 0 is the last resort of a page that is still too large: no picture travels then. */
+private fun travelsAsItIs(base64: String, limit: Int, edge: Int) = edge > 0 && base64.length <= limit
+
+private fun mediaType(source: JsonObject, part: JsonObject) =
+    source.text("media_type") ?: part.text("mimeType") ?: "image/png"
 
 private fun jpegPart(bytes: ByteArray) = buildJsonObject {
     put("type", "image")
