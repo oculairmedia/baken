@@ -314,7 +314,9 @@ class AppServerClientTest {
 
         assertFailsWith<IllegalArgumentException> { client.inputAwaitingAcceptance(input) }
         client.input(input)
-        client.changeDeviceState(AppServerCommand.ChangeDeviceState(runtime, AppServerDeviceStatePayload(mode = AppServerPermissionMode.Strict)))
+        client.changeDeviceState(
+            AppServerCommand.ChangeDeviceState(runtime, AppServerDeviceStatePayload(mode = AppServerPermissionMode.Strict))
+        )
 
         assertEquals(null, assertIs<AppServerCommand.Input>(transport.sentControlCommands[0]).requestId)
         assertIs<AppServerCommand.ChangeDeviceState>(transport.sentControlCommands[1])

@@ -2,22 +2,17 @@ package ca.oculair.baken.runtime.local.modelcatalog
 
 import android.app.ActivityManager
 import android.content.Context
-import android.net.ConnectivityManager
 import ca.oculair.baken.data.pairing.journey.DeviceCapacity
 import ca.oculair.baken.data.repository.api.ISettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
-import java.security.MessageDigest
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,36 +29,6 @@ sealed interface EmbeddedModelDownloadState {
     data class Failed(val message: String) : EmbeddedModelDownloadState
     data object Cancelled : EmbeddedModelDownloadState
 }
-
-fun shouldPublishEmbeddedModelProgress(
-    previousBytesDownloaded: Long?,
-    bytesDownloaded: Long,
-    totalBytes: Long?,
-): Boolean {
-    val minDelta = totalBytes?.takeIf { it > 0L }?.let {
-        (it / EMBEDDED_MODEL_PROGRESS_UPDATE_STEPS).coerceAtLeast(MIN_EMBEDDED_MODEL_PROGRESS_UPDATE_BYTES)
-    } ?: MIN_EMBEDDED_MODEL_PROGRESS_UPDATE_BYTES
-    return previousBytesDownloaded == null ||
-        bytesDownloaded >= (totalBytes ?: Long.MAX_VALUE) ||
-        bytesDownloaded - previousBytesDownloaded >= minDelta
-}
-
-fun sanitizeEmbeddedModelDownloadFailure(message: String?): String {
-    val firstLine = message
-        ?.lineSequence()
-        ?.firstOrNull()
-        ?.takeIf { it.isNotBlank() }
-        ?: return "Download failed."
-    val lower = firstLine.lowercase()
-    if (lower.contains("outofmemory") || lower.contains("out of memory") || lower.contains("failed to allocate")) {
-        return "Download failed because the app ran out of memory. Please retry after closing other apps."
-    }
-    return firstLine.take(MAX_EMBEDDED_MODEL_FAILURE_MESSAGE_CHARS)
-}
-
-private const val MIN_EMBEDDED_MODEL_PROGRESS_UPDATE_BYTES = 1L * 1024L * 1024L
-private const val EMBEDDED_MODEL_PROGRESS_UPDATE_STEPS = 100L
-private const val MAX_EMBEDDED_MODEL_FAILURE_MESSAGE_CHARS = 160
 
 data class EmbeddedModelCatalogItem(
     val entry: EmbeddedModelCatalogEntry,
@@ -95,21 +60,9 @@ class AssetEmbeddedModelRepository @Inject constructor(
     override val capacity: DeviceCapacity
         get() = DeviceCapacity(totalRam, context.filesDir.usableSpace, entries.associate { it.modelId to it.estimatedPeakMemoryInBytes })
 
-    override fun metered(): Boolean = wifiNetwork() == null
+    override fun metered(): Boolean = context.wifiNetwork() == null
 
-    override suspend fun awaitWifi() {
-        val manager = context.getSystemService(ConnectivityManager::class.java) ?: kotlinx.coroutines.awaitCancellation()
-        callbackFlow {
-            val callback = object : ConnectivityManager.NetworkCallback() {
-                override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
-                    if (!metered()) trySend(Unit)
-                }
-            }
-            manager.registerDefaultNetworkCallback(callback)
-            if (!metered()) trySend(Unit)
-            awaitClose { manager.unregisterNetworkCallback(callback) }
-        }.first()
-    }
+    override suspend fun awaitWifi() = context.awaitModelWifi()
 
     private val parser = EmbeddedModelCatalogParser()
     private val entries: List<EmbeddedModelCatalogEntry> by lazy {
@@ -131,23 +84,14 @@ class AssetEmbeddedModelRepository @Inject constructor(
     override suspend fun download(entry: EmbeddedModelCatalogEntry) = transfer(entry, null)
 
     override suspend fun downloadOnWifi(entry: EmbeddedModelCatalogEntry) {
-        val network = checkNotNull(wifiNetwork()) { "wifi_lost" }
+        val network = checkNotNull(context.wifiNetwork()) { "wifi_lost" }
         transfer(entry, network)
-    }
-
-    private fun wifiNetwork(): android.net.Network? {
-        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return null
-        return manager.activeNetwork?.takeIf {
-            val caps = manager.getNetworkCapabilities(it)
-            caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true &&
-                caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
-        }
     }
 
     private suspend fun transfer(entry: EmbeddedModelCatalogEntry, network: android.net.Network?) = withContext(Dispatchers.IO) {
         cleaned
         require(entry.isSupported) { entry.unsupportedReason ?: "Model is not supported by the embedded runtime." }
-        val url = entry.downloadUrl?.takeIf { it.isNotBlank() }
+        entry.downloadUrl?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("No download URL is configured for ${entry.name}.")
         val targetDirectory = File(context.filesDir, MODEL_DIRECTORY).apply { mkdirs() }
         val target = File(targetDirectory, entry.modelFile)
@@ -161,9 +105,8 @@ class AssetEmbeddedModelRepository @Inject constructor(
         try {
             streamDownloadToFile(
                 network = network,
-                url = url,
+                entry = entry,
                 target = temp,
-                expectedTotalBytes = entry.sizeInBytes,
                 state = state,
             )
             if (!currentCoroutineContext().isActive || state.value == EmbeddedModelDownloadState.Cancelled) throw CancellationException()
@@ -183,7 +126,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
             throw e
         } catch (e: Exception) {
             temp.delete()
-            val reason = if (network != null && network != wifiNetwork()) "wifi_lost" else sanitizeEmbeddedModelDownloadFailure(e.message)
+            val reason = if (network != null && network != context.wifiNetwork()) "wifi_lost" else sanitizeEmbeddedModelDownloadFailure(e.message)
             state.value = EmbeddedModelDownloadState.Failed(reason)
         } finally {
             publishCatalog()
@@ -202,11 +145,11 @@ class AssetEmbeddedModelRepository @Inject constructor(
 
     private suspend fun streamDownloadToFile(
         network: android.net.Network?,
-        url: String,
+        entry: EmbeddedModelCatalogEntry,
         target: File,
-        expectedTotalBytes: Long?,
         state: MutableStateFlow<EmbeddedModelDownloadState>,
     ) {
+        val url = checkNotNull(entry.downloadUrl)
         val connection = ((network?.openConnection(URL(url)) ?: URL(url).openConnection()) as HttpURLConnection).apply {
             connectTimeout = 30_000
             readTimeout = 30_000
@@ -219,14 +162,18 @@ class AssetEmbeddedModelRepository @Inject constructor(
             if (status !in 200..299) {
                 throw IllegalStateException(embeddedModelDownloadFailureMessage(url, status))
             }
-            val totalBytes = connection.contentLengthLong.takeIf { it > 0L } ?: expectedTotalBytes
+            val totalBytes = connection.contentLengthLong.takeIf { it > 0L } ?: entry.sizeInBytes
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
             var downloaded = 0L
+            var nextCheck = 0L
             connection.inputStream.use { input ->
                 target.outputStream().use { output ->
                     while (currentCoroutineContext().isActive) {
                         if (state.value == EmbeddedModelDownloadState.Cancelled) throw CancellationException()
-                        if (network != null && downloaded % (1024 * 1024) == 0L) check(network == wifiNetwork()) { "wifi_lost" }
+                        if (downloaded >= nextCheck) {
+                            checkModelRoute(network)
+                            nextCheck = downloaded + MIN_EMBEDDED_MODEL_PROGRESS_UPDATE_BYTES
+                        }
                         val read = input.read(buffer)
                         if (read == -1) break
                         output.write(buffer, 0, read)
@@ -238,6 +185,10 @@ class AssetEmbeddedModelRepository @Inject constructor(
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun checkModelRoute(network: android.net.Network?) {
+        if (network != null) check(network == context.wifiNetwork()) { "wifi_lost" }
     }
 
     private val totalRam by lazy { ActivityManager.MemoryInfo().apply {
@@ -273,29 +224,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
     private fun huggingFaceTokenFor(url: String): String? =
         settingsRepository.huggingFaceToken.value?.takeIf { it.isNotBlank() && url.isHuggingFaceUrl() }
 
-    private fun File.sha256(): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        inputStream().use { input ->
-            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-            while (true) {
-                val read = input.read(buffer)
-                if (read == -1) break
-                digest.update(buffer, 0, read)
-            }
-        }
-        return digest.digest().joinToString(separator = "") { byte -> "%02x".format(byte) }
-    }
-
     private companion object {
         private const val MODEL_DIRECTORY = "embedded-lettacode/models"
-    }
-}
-
-internal fun cleanPartialModels(directory: File, names: Set<String>) {
-    directory.listFiles()?.forEach { file ->
-        val base = file.name.removeSuffix(".tmp")
-        if (file.extension == "tmp" && base.substringBeforeLast('.') in names && base.substringAfterLast('.').toLongOrNull() != null) {
-            file.delete()
-        }
     }
 }

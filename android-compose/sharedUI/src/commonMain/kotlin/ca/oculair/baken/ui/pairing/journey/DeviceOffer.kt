@@ -46,7 +46,8 @@ internal fun DeviceOffer(agent: FirstAgentJourney, local: SetUpModels, path: Dev
         active != null -> ActiveModel(active, path, local, agent, start)
         capacity != null && choices.none { capacity.missing(it) == 0L } -> {
             val missing = models.filter(capacity::runnable).minOfOrNull(capacity::missing)
-            Heading(Copy(missing?.let { stringResource(Res.string.device_space, gb(it, true)) } ?: stringResource(Res.string.device_memory)))
+            Heading(Copy(missing?.let { stringResource(Res.string.device_space, gb(it, true)) }
+                ?: stringResource(Res.string.device_memory)))
             PrimaryAction(Action(FirstOpenStrings.PROVIDER, "device_provider") { scope.launch { agent.listProviders() } })
         }
         stage == DeviceStage.CHOICES -> choices.forEach { model ->
@@ -59,7 +60,8 @@ internal fun DeviceOffer(agent: FirstAgentJourney, local: SetUpModels, path: Dev
             Heading(Copy(model.name, stringResource(Res.string.device_recommended, gb(model.sizeBytes))))
             if (model.name.contains("Gemma")) Hint(stringResource(Res.string.device_help))
             capacity?.let { Hint(stringResource(Res.string.device_free, gb(it.free))) }
-            val label = if (model.state == SetUpModel.State.Ready) FirstOpenStrings.USE_MODEL else stringResource(Res.string.device_download)
+            val label = if (model.state == SetUpModel.State.Ready) FirstOpenStrings.USE_MODEL
+                else stringResource(Res.string.device_download)
             PrimaryAction(Action(label, "first_open_model_${model.id}-download") { start(model) })
             if (choices.size > 1) QuietAction(Action(stringResource(Res.string.device_choose), "device_choose", onClick = path::choose))
         }
