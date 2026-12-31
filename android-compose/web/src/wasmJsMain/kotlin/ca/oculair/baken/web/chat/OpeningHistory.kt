@@ -1,12 +1,17 @@
 package ca.oculair.baken.web.chat
 
+import ca.oculair.baken.data.timeline.TimelineSyncEvent
 import ca.oculair.baken.data.timeline.TimelineSyncLoop
 import ca.oculair.baken.ui.chat.session.TimelineChatSession
 import ca.oculair.baken.ui.chat.session.TimelineSyncLoopSession
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 
-/** Release the graph on completion of the first hydrate, including failure or cancellation. */
+/** Releases the graph once the first messages are shown, or when loading them ends in any other way. */
 internal class OpeningHistory(
     private val history: TimelineChatSession,
     private val settled: () -> Unit,
@@ -15,7 +20,15 @@ internal class OpeningHistory(
 
     override suspend fun hydrate() {
         try {
-            history.hydrate()
+            coroutineScope {
+                // Loading goes on after the messages are there (it looks for lost tool results); the lists need not wait.
+                val shown = launch(start = CoroutineStart.UNDISPATCHED) {
+                    history.events.first { it is TimelineSyncEvent.Hydrated }
+                    settled()
+                }
+                history.hydrate()
+                shown.cancel()
+            }
         } finally {
             settled()
         }
