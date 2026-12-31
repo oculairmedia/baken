@@ -128,11 +128,12 @@ internal class IrohAgentRepository(
         return agentsFlow.value.map { AgentSummary(id = it.id, name = it.name, description = it.description) }
     }
 
-    override suspend fun refreshAgentsIfStale(maxAgeMs: Long): Boolean {
+    override suspend fun refreshAgentsIfStale(maxAgeMs: Long): Boolean = refreshMutex.withLock {
+        // Another reader may have populated the whole paged roster while we waited.
         val now = Clock.System.now().toEpochMilliseconds()
-        if (agentsFlow.value.isNotEmpty() && now - lastRefreshMs <= maxAgeMs) return false
-        refreshAgents()
-        return true
+        if (agentsFlow.value.isNotEmpty() && now - lastRefreshMs <= maxAgeMs) return@withLock false
+        refreshAgentsLocked()
+        true
     }
 
     override fun getCachedAgent(id: AgentId): Agent? = agentsFlow.value.firstOrNull { it.id == id }

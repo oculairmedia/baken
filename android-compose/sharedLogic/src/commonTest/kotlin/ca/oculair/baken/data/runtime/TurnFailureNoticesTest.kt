@@ -14,6 +14,12 @@ import kotlin.test.assertTrue
  * per-family copy that replaces the silent dead turn.
  */
 class TurnFailureNoticesTest {
+    @Test fun spentIsNotAnInvitationToResend() {
+        val reason = "delivery spent"
+        val kind = DeliveryFailureNotices.holderRefusalKind(reason)
+        assertEquals("Outcome unknown. Check the agent's work first.", DeliveryFailureNotices.copyFor(kind, reason))
+    }
+
     @Test
     fun holderRefusalsSurviveTheSanitizedFailurePath() {
         val cases = mapOf(

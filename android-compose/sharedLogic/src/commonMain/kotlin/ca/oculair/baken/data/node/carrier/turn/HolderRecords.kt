@@ -58,7 +58,7 @@ internal sealed interface HolderImport {
 
 /** The checked way into the server's conversation feed for records of another device. */
 internal interface HolderRecordSink {
-    fun notice(agent: AgentId, id: String, device: String): Boolean = false
+    fun notice(key: HolderRecordKey, peer: String, device: String): Boolean = false
     fun import(key: HolderRecordKey, records: List<HolderRecord>): HolderImport
 
     /** The last imported sequence, 0 for a key it has never seen. */
