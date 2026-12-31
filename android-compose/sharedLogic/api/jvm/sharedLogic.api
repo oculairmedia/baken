@@ -57636,13 +57636,13 @@ public final class ca/oculair/baken/data/timeline/headless/TimelineAssertionRepo
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/data/timeline/memory/InMemoryTimelineStoreKt {
+	public static final fun memoryTimelineCoordinator (Lca/oculair/baken/data/timeline/TimelineTransport;)Lca/oculair/baken/data/timeline/CanonicalTimelineCoordinator;
+}
+
 public final class ca/oculair/baken/data/timeline/presentation/FeedFrame {
 	public final fun getLive ()Ljava/lang/Object;
 	public final fun getSettled ()Lkotlinx/coroutines/flow/Flow;
-}
-
-public final class ca/oculair/baken/data/timeline/memory/InMemoryTimelineStoreKt {
-	public static final fun memoryTimelineCoordinator (Lca/oculair/baken/data/timeline/TimelineTransport;)Lca/oculair/baken/data/timeline/CanonicalTimelineCoordinator;
 }
 
 public abstract interface class ca/oculair/baken/data/timeline/snapshot/ConfirmedTimelineReadResult {

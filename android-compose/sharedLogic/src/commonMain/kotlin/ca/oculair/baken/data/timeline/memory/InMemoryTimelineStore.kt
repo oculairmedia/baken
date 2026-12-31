@@ -20,7 +20,7 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Session-local ledger. Published snapshots never change; writers stage private maps and share
- * immutable payloads. A 5,000-message conversation stays resident. Beyond 10,000 records or
+ * immutable payloads. A 5,000-message conversation stays resident. Beyond 32,000 records or
  * 64 MiB of bodies and evidence across all scopes, the entire write fails rather than evicting
  * a row behind the pager's cursor. Release the store with the session.
  */
@@ -115,7 +115,7 @@ internal class InMemoryTimelineStore(
     }
 }
 
-private const val MAX_RECORDS = 10_000
+private const val MAX_RECORDS = 32_000
 private const val MAX_BYTES = 64L * 1024 * 1024
 private const val MAX_SCOPES = 128
 private const val MAX_ENTRIES = 100_000
