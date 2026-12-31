@@ -8633,6 +8633,8 @@ abstract interface ca.oculair.baken.ui.chat.session/TimelineChatSession { // ca.
         open fun <get-acceptsFollowUps>(): kotlin/Boolean // ca.oculair.baken.ui.chat.session/TimelineChatSession.acceptsFollowUps.<get-acceptsFollowUps>|<get-acceptsFollowUps>(){}[0]
     abstract val events // ca.oculair.baken.ui.chat.session/TimelineChatSession.events|{}events[0]
         abstract fun <get-events>(): kotlinx.coroutines.flow/SharedFlow<ca.oculair.baken.data.timeline/TimelineSyncEvent> // ca.oculair.baken.ui.chat.session/TimelineChatSession.events.<get-events>|<get-events>(){}[0]
+    open val replyStreaming // ca.oculair.baken.ui.chat.session/TimelineChatSession.replyStreaming|{}replyStreaming[0]
+        open fun <get-replyStreaming>(): kotlinx.coroutines.flow/Flow<kotlin/Boolean> // ca.oculair.baken.ui.chat.session/TimelineChatSession.replyStreaming.<get-replyStreaming>|<get-replyStreaming>(){}[0]
     abstract val timeline // ca.oculair.baken.ui.chat.session/TimelineChatSession.timeline|{}timeline[0]
         abstract fun <get-timeline>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.timeline/Timeline> // ca.oculair.baken.ui.chat.session/TimelineChatSession.timeline.<get-timeline>|<get-timeline>(){}[0]
 

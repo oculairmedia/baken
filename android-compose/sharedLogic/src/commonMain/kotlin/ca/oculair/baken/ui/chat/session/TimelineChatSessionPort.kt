@@ -75,6 +75,8 @@ data class TimelineChatTarget(
 interface TimelineChatSession {
     /** This host accepts further input while a reply is running. */
     val acceptsFollowUps: Boolean get() = false
+    /** Active reply lifetime is independent of the most recent prompt’s delivery state. */
+    val replyStreaming: Flow<Boolean> get() = flowOf(false)
     val timeline: StateFlow<Timeline>
     val events: SharedFlow<TimelineSyncEvent>
 
@@ -321,8 +323,9 @@ class TimelineChatSessionPort(
     }
 
     private fun timelineInputs(): Flow<TimelineInputs> =
-        combine(session.timeline, run, local, options.approvals.hostApprovals()) { timeline, runState, localState, approvals ->
-            TimelineInputs(timeline, runState, localState, approvals)
+        combine(session.timeline, run, local, options.approvals.hostApprovals(), session.replyStreaming) {
+                timeline, runState, localState, approvals, streaming ->
+            TimelineInputs(timeline, runState, localState, approvals, streaming)
         }
 
     private fun present(inputs: TimelineInputs, previous: ChatUiState?): ChatUiState {
@@ -331,10 +334,10 @@ class TimelineChatSessionPort(
             timeline = inputs.timeline,
             prefix = emptyList(),
             previousState = prior,
-            isActiveRunStreaming = false,
+            isActiveRunStreaming = inputs.streaming,
             ownAgentId = target.agentId,
         )
-        val presentation = presenter.present(projection, IdlePresenceSignals)
+        val presentation = presenter.present(projection, IdlePresenceSignals.copy(replyStreaming = inputs.streaming))
         return timelineChatUiState(target, presentation, inputs.run, inputs.local)
             .withHostApprovals(inputs.approvals, inputs.run.submittingApprovals)
     }
@@ -635,6 +638,7 @@ class TimelineChatSessionPort(
         val run: TimelineRunState,
         val local: TimelineLocalState,
         val approvals: TimelineHostApprovals,
+        val streaming: Boolean,
     )
 
     private companion object {

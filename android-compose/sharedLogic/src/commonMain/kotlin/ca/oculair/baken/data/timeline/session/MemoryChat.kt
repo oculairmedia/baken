@@ -48,6 +48,7 @@ private class MemoryChat(
     presentation: MutableStateFlow<CanonicalTimelinePresentation?>,
 ) : TimelineChatSession {
     override val acceptsFollowUps = true
+    override val replyStreaming = MutableStateFlow(false)
     override val timeline = MutableStateFlow(Timeline(target.conversationId))
     override val events = MutableSharedFlow<TimelineSyncEvent>()
 
@@ -57,7 +58,7 @@ private class MemoryChat(
             Telemetry.error("MemoryChat", "repair.failed", it)
         }
         val writer = CanonicalExternalTransportWriter(coordinator, { _, _ -> target }, maintenance)
-        val receiver = CanonicalTurnReceiver(coordinator, owner, writer)
+        val receiver = CanonicalTurnReceiver(coordinator, owner, writer, replyStreaming)
         val transport = owner.session.transport
         val conversation = ConversationId(target.conversationId)
         val sender = CanonicalTimelineSend { key, send ->

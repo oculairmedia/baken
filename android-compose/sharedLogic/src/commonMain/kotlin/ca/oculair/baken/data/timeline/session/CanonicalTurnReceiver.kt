@@ -14,6 +14,7 @@ internal class CanonicalTurnReceiver(
     private val coordinator: CanonicalTimelineCoordinator,
     private val owner: CanonicalTimelineCoordinator.Owner,
     private val writer: TimelineExternalTransportWriter,
+    private val streaming: kotlinx.coroutines.flow.MutableStateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(false),
 ) {
     private val scope = owner.selection.scope
     private val active = mutableSetOf<String>()
@@ -30,6 +31,7 @@ internal class CanonicalTurnReceiver(
         lock.withLock {
             if (active.isNotEmpty()) coordinator.completeExternal(owner)
             active.clear()
+            streaming.value = false
         }
     }
 
@@ -52,10 +54,12 @@ internal class CanonicalTurnReceiver(
     private suspend fun start(key: String) {
         if (active.isEmpty()) writer.turnStarted(scope.agentId, scope.conversationId, key, null)
         active.add(key)
+        streaming.value = true
     }
 
     private suspend fun finish(signal: TimelineTurnSignal.Finished) {
         if (active.remove(signal.key) && active.isEmpty()) {
+            streaming.value = false
             writer.turnEnded(scope.agentId, scope.conversationId, signal.clean)
             repair()
         }
@@ -65,6 +69,7 @@ internal class CanonicalTurnReceiver(
         if (active.isNotEmpty()) {
             writer.turnEnded(scope.agentId, scope.conversationId, false)
             active.clear()
+            streaming.value = false
         }
         repair()
     }

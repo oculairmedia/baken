@@ -397,6 +397,7 @@ class WebWrapperControlsTest {
         port.actions.updateComposerText("beta")
         port.actions.send()
         awaitState(port) { ui -> server.followUps.size == 1 && ui.messages.any { it.content == "beta" } }
+        assertTrue(port.uiState.value.isStreaming, "host accepted beta but alpha is still streaming")
         port.actions.stopRun()
         withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { release.await() } }
         awaitState(port) { !it.isRunInFlight }
