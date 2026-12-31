@@ -132,12 +132,37 @@ class LiveIdentityTest {
         assertTrue(context.enqueue(fresh))
         assertTrue(Json.parseToJsonElement((fresh.receive() as Frame.Text).readText()).jsonObject.containsKey("evidence"))
 
-        clock += 1.seconds
+        clock += 30.seconds
         assertFalse(context.canRelease())
         val stale = Channel<Frame>(1)
         assertTrue(context.enqueue(stale), "an identity-only frame still goes out")
         val frame = Json.parseToJsonElement((stale.receive() as Frame.Text).readText()).jsonObject
         assertEquals("Lester", frame.getValue("agent_name").jsonPrimitive.content)
+        assertTrue("evidence" !in frame && "summary" !in frame)
+    }
+
+    @Test fun chatReadWithdrawnAtTwentySeconds() = runTest {
+        val clock = TestTimeSource()
+        var readsChat = true
+        val context = assertNotNull(
+            LiveContextPreparation(request, { readsChat }, clock, callAuthorized = { true })
+                .prepare(lester(chat("Please remember the Thursday deadline."))),
+        )
+        clock += 20.seconds
+        assertTrue(context.canRelease())
+        readsChat = false
+        val channel = Channel<Frame>(1)
+        assertTrue(context.enqueue(channel))
+        val frame = Json.parseToJsonElement((channel.receive() as Frame.Text).readText()).jsonObject
+        assertEquals("Lester", frame.getValue("agent_name").jsonPrimitive.content)
+        assertTrue("evidence" !in frame && "summary" !in frame)
+    }
+
+    @Test fun wakeWithoutChatReadHasNoHistory() = runTest {
+        val context = assertNotNull(
+            LiveContextPreparation(request.copyWith(chat = false), { true }).prepare(lester { error("voice history") }),
+        )
+        val frame = Json.parseToJsonElement(context.frame()).jsonObject
         assertTrue("evidence" !in frame && "summary" !in frame)
     }
 

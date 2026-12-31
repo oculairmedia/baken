@@ -236,7 +236,7 @@ class LiveContextTest {
         assertEquals(1, readCount)
     }
 
-    @Test fun preparedFrameRequiresCurrentAuthorizationAndFreshness() = runTest {
+    @Test fun preparedChatOutlastsASlowConnectionButNotARevocation() = runTest {
         val clock = TestTimeSource()
         var canRead = true
         val handoff = assertNotNull(LiveContextPreparation(request, { canRead }, clock).prepare { rows })
@@ -244,11 +244,16 @@ class LiveContextTest {
         canRead = false
         assertFalse(handoff.canRelease())
         canRead = true
-        clock += 1.seconds
+        clock += 21.seconds
+        assertTrue(handoff.canRelease(), "a call that took its whole setup time to connect still knows the chat")
+        canRead = false
+        assertFalse(handoff.canRelease(), "a peer that lost access meanwhile is told nothing, however recent the read")
+        canRead = true
+        clock += 9.seconds
         assertFalse(handoff.canRelease())
     }
 
-    @Test fun omitsChangedOrSlowSnapshot() = runTest {
+    @Test fun omitsUnreadableOrSlowSnapshot() = runTest {
         var count = 0
         assertNull(LiveContextPreparation(request, { true }).prepare { if (++count == 1) rows else null })
         assertNull(LiveContextPreparation(request, { true }).prepare { delay(2_000); rows })
@@ -282,12 +287,15 @@ class LiveContextTest {
         assertTrue(estimateTokens(evidenceOf(plain)) <= HandoffBudget.DEFAULT.evidence.count)
         var reads = 0
         val changing = LiveSources({ if (++reads == 1) fixture else rows }, selection = fake.evidenceSelection(request.agent))
-        assertNull(LiveContextPreparation(request, { true }).prepare(changing))
+        val changed = assertNotNull(LiveContextPreparation(request, { true }).prepare(changing))
+        assertTrue("Windows" in evidenceOf(changed), evidenceOf(changed))
+        assertFalse("Copper" in evidenceOf(changed), "the chat as it is now, not as it was first read")
+        assertEquals(2, reads, "read once more, never in a loop")
     }
 
     @Test fun typedSelectionStillKeepsTheUnnumberedOptionsAndTheChoiceTogether() = runTest {
         // The original scenario of typedSelectionBeatsKeywordOnSyntheticUnnumberedOptions, under the token budget: the options
-        // and the user's choice are both retained, with the judgment asked once and a changed snapshot refused.
+        // and the user's choice are both retained, with the judgment asked once, and not again for a chat that changed.
         val fixture = Json.parseToJsonElement(
             """[{"id":"noise","role":"assistant","content":"Unrelated weather aside"},
                 {"id":"choice","role":"user","content":"Defer Copper; keep Indigo first."},
@@ -317,7 +325,8 @@ class LiveContextTest {
         assertEquals(1, calls)
         var reads = 0
         val changing = LiveSources({ if (++reads == 1) fixture else rows }, selection = fake.evidenceSelection(request.agent))
-        assertNull(prepared.prepare(changing))
+        assertNotNull(prepared.prepare(changing))
+        assertEquals(2, calls, "asked once per preparation, not again for the newer rows")
     }
 
     @Test fun slowDecisionFallsBackToKeyword() = runTest {

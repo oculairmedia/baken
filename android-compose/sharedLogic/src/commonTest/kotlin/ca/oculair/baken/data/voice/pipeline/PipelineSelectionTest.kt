@@ -2,6 +2,13 @@ package ca.oculair.baken.data.voice.pipeline
 
 import ca.oculair.baken.data.storage.InMemorySecureSettingsStore
 import ca.oculair.baken.data.voice.AudioLevel
+import ca.oculair.baken.data.voice.audio.port.DeviceSpeech
+import ca.oculair.baken.data.voice.endpoint.SpeechSpeed
+import ca.oculair.baken.data.voice.engine.SpeechSegment
+import ca.oculair.baken.data.voice.engine.SpeechSegmentId
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flow
 import ca.oculair.baken.data.voice.SpeechEndpointUrl
 import ca.oculair.baken.data.voice.VoiceEndpointSettings
 import ca.oculair.baken.data.voice.VoiceText
@@ -53,13 +60,29 @@ class PipelineSelectionTest {
     private val microphone = ScriptedSource(emptyList())
     private val host = HostSimulator()
 
-    private class Audio(private val mic: AudioFrameSource, private val local: LocalSpeechRecognizer?) : VoiceAudio {
+    private var closes = 0
+    private var speaking = false
+
+    private inner class Audio(private val mic: AudioFrameSource, private val local: LocalSpeechRecognizer?) : VoiceAudio {
+        override fun openSpeech(owner: CoroutineScope) = object : DeviceSpeech {
+            override fun stream(text: VoiceText, speed: SpeechSpeed): Flow<PcmChunk> = flow {
+                speaking = true
+                try {
+                    awaitCancellation()
+                } finally {
+                    speaking = false
+                }
+            }
+
+            override fun close() { closes++ }
+        }
+
         override fun microphone(format: AudioFrameFormat): AudioFrameSource = mic
 
         override fun deviceChanges(): Flow<Unit> = emptyFlow()
 
         override fun speaker(): AudioPlayer = object : AudioPlayer {
-            override suspend fun play(chunks: Flow<PcmChunk>, onLevel: (AudioLevel) -> Unit) = Unit
+            override suspend fun play(chunks: Flow<PcmChunk>, onLevel: (AudioLevel) -> Unit) = chunks.collect { }
         }
 
         override fun localRecognizer(): LocalSpeechRecognizer? = local
@@ -82,6 +105,19 @@ class PipelineSelectionTest {
         backgroundScope.launch { set.engines.ear.listen().collect { } }
         runCurrent()
         return set
+    }
+
+    @Test
+    fun sessionStopsAndClosesDeviceVoice() = runTest {
+        val set = build(VoicePipeline.HOST_TRIAGE, FakeLocalRecognizer(), host)
+        set.engines.mouth.speak(SpeechSegment(SpeechSegmentId(1), VoiceText("Hello.")))
+        runCurrent()
+        assertTrue(speaking)
+        set.engines.mouth.stop()
+        set.release()
+        runCurrent()
+        assertTrue(!speaking)
+        assertEquals(1, closes)
     }
 
     @Test

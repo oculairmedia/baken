@@ -116,9 +116,10 @@ internal data class VoiceCallRecord(val call: VoiceCallId, val startedAtMs: Long
 
 /**
  * A journaled call as the next call may be told of it: where it fell in the chat ([after] that many turns) and what the person
- * [raised] on it. Never what the voice said, and never quoted as turns: only summarised as history.
+ * [raised] on it. Never quoted as turns: only summarised as history. [told] is the last of what the voice said, for a voice
+ * backend that can be told its own earlier words without copying them; empty for any other.
  */
-internal data class VoiceCallNote(val after: Int, val raised: List<String>)
+internal data class VoiceCallNote(val after: Int, val raised: List<String>, val told: List<String> = emptyList())
 
 /**
  * What a live call said, collected from the plugin's events as the device was shown them: each final user transcript, and each
