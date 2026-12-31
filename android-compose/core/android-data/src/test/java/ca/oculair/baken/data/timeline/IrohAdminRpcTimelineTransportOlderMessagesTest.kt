@@ -33,6 +33,7 @@ import org.junit.Test
  * the LettaApiClient purity choke-point.
  */
 @org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [34], manifest = org.robolectric.annotation.Config.NONE)
 @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 class IrohAdminRpcTimelineTransportOlderMessagesTest {
     private fun transport(fake: FakeChannelTransport): IrohAdminRpcTimelineTransport {

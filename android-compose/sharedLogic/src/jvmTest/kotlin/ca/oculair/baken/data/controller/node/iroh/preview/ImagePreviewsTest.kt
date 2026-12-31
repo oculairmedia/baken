@@ -93,6 +93,22 @@ class ImagePreviewsTest {
     }
 
     @Test
+    fun aFormatTheHostCannotDrawTravelsAsItIsWhileItFits() {
+        fun row(length: Int) = buildJsonObject {
+            put("id", "test")
+            put("content", JsonArray(listOf(buildJsonObject {
+                put("type", "image")
+                put("source", buildJsonObject { put("type", "base64"); put("media_type", "image/webp"); put("data", "A".repeat(length)) })
+            })))
+        }
+        val small = row(400_000)
+        assertEquals(small, ImagePreviews.row(small))
+        val marked = ImagePreviews.original(ImagePreviews.row(row(1_200_000)), 0)
+        assertEquals("too_large", marked.getValue("unavailable_reason").jsonPrimitive.content)
+        assertTrue(marked.containsKey("original_image"))
+    }
+
+    @Test
     fun previewNeverChangesOriginal() {
         val data = Base64.getEncoder().encodeToString(png(2))
         val part = buildJsonObject {

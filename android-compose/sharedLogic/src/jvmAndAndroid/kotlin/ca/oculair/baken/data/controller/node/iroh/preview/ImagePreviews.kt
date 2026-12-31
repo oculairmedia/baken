@@ -11,6 +11,9 @@ import kotlinx.serialization.json.put
 
 private const val INLINE = 150 * 1024
 private const val PAGE_LIMIT = 1_500_000
+
+/** The most base64 characters of a picture without a preview that are still sent. */
+private const val UNREADABLE_LIMIT = 1_000_000
 private val fields = setOf("content", "tool_return", "tool_returns")
 
 internal object ImagePreviews {
@@ -50,6 +53,8 @@ internal object ImagePreviews {
         if (text.length <= INLINE * 4 / 3 && edge > 0) return part
         val bytes = runCatching { Base64.getDecoder().decode(text) }.getOrNull() ?: return unavailable()
         val preview = scaled(bytes, edge)
+        // A format this host cannot draw (WebP, say) may be fine for the client: it travels as it is while it fits.
+        if (preview == null && edge > 0 && text.length <= UNREADABLE_LIMIT) return part
         val mime = mediaType(source, part)
         return if (preview != null && preview.jpeg.size >= bytes.size) part
         else encode(preview, Reference(id, index, bytes.size, mime))
