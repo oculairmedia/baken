@@ -227,7 +227,7 @@ class AppServerTimelineTransport(
 
     /** Independent of the legacy observer: an overlapping local send never hides a foreign terminal. */
     internal fun turnSignals(conversation: ConversationId): Flow<TimelineTurnSignal<LettaMessage>> = flow {
-        val running = mutableSetOf<String>()
+        val running = TurnSignals()
         var generation: Long? = null
         connection.events.collect { received ->
             val next = received.connectionGeneration ?: generation
@@ -243,7 +243,7 @@ class AppServerTimelineTransport(
     private fun signalsFor(
         conversation: ConversationId,
         received: AppServerReceivedFrame,
-        running: MutableSet<String>,
+        running: TurnSignals,
     ): List<TimelineTurnSignal<LettaMessage>> {
         val frame = received.frame
         if (frame.runtime?.conversationId != conversation.value) return emptyList()
@@ -256,25 +256,26 @@ class AppServerTimelineTransport(
 
     private fun finished(
         frame: AppServerInboundFrame.TurnFinished,
-        running: MutableSet<String>,
+        running: TurnSignals,
     ): List<TimelineTurnSignal<LettaMessage>> {
-        val key = frame.runId ?: frame.turnId?.value ?: running.singleOrNull() ?: return emptyList()
-        running.remove(key)
-        return listOf(TimelineTurnSignal.Finished(key, frame.error == null && frame.stopReason != "error"))
+        val key = running.finish(frame.runId, frame.turnId?.value) ?: return emptyList()
+        val clean = frame.error == null && AppServerStopReason.boundaryOf(frame.stopReason) == AppServerTurnBoundary.Completed
+        return listOf(TimelineTurnSignal.Finished(key, clean))
     }
 
     private fun deltaSignals(
         frame: AppServerInboundFrame.StreamDelta,
         received: AppServerReceivedFrame,
         conversation: ConversationId,
-        running: MutableSet<String>,
+        running: TurnSignals,
     ): List<TimelineTurnSignal<LettaMessage>> {
         if (frame.subagentId != null) return emptyList()
-        val key = received.turnKey(frame) ?: running.singleOrNull() ?: return emptyList()
+        val first = running.idle
+        val key = running.delta(received.turnKey(frame)) ?: return emptyList()
         val ids = observerIds(conversation, AgentId(frame.runtime.agentId)).copy(turnId = key, fallbackRunId = key)
         val command = turnCommand(ids, TurnInput.UserMessage(localMessageId = key, text = ""))
         return buildList {
-            if (running.add(key)) add(TimelineTurnSignal.Started(key))
+            if (first) add(TimelineTurnSignal.Started(key))
             observerMapper.map(command, received).flatMap { it.toLettaMessages(ids) }.forEach {
                 add(TimelineTurnSignal.Delta(it, key))
             }
@@ -457,4 +458,31 @@ private fun JsonObject.nextCursor(): TimelineContinuation? {
         ?.let { TimelineMessageId(it.content) }
     return cursor("next_before")?.let { TimelineContinuation.Before(it) }
         ?: cursor("next_after")?.let { TimelineContinuation.After(it) }
+}
+
+/** A tool turn may advance through several run IDs before its single terminal. */
+private class TurnSignals {
+    private val aliases = linkedSetOf<String>()
+    private val retired = linkedSetOf<String>()
+    val idle get() = aliases.isEmpty()
+
+    fun delta(name: String?): String? {
+        if (name in retired) return null
+        if (name != null) aliases.add(name)
+        return aliases.firstOrNull()
+    }
+
+    fun finish(run: String?, turn: String?): String? {
+        if (run in retired || turn in retired) return null
+        val key = aliases.firstOrNull() ?: run ?: turn ?: return null
+        retired.addAll(aliases)
+        retired.addAll(listOfNotNull(run, turn))
+        while (retired.size > MAX_RETIRED) retired.remove(retired.first())
+        clear()
+        return key
+    }
+
+    fun clear() = aliases.clear()
+
+    private companion object { const val MAX_RETIRED = 256 }
 }

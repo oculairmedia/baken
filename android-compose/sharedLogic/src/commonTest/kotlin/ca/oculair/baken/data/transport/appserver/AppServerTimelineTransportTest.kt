@@ -164,14 +164,17 @@ class AppServerTimelineTransportTest {
         val raw = delta.raw.toMutableMap()
         raw["run_id"] = kotlinx.serialization.json.JsonPrimitive("foreign")
         events.emit(delta.copy(raw = kotlinx.serialization.json.JsonObject(raw)))
+        raw["run_id"] = kotlinx.serialization.json.JsonPrimitive("second-run")
+        events.emit(delta.copy(raw = kotlinx.serialization.json.JsonObject(raw)))
         val frame = delta.frame as AppServerInboundFrame.StreamDelta
         events.emit(delta.copy(frame = AppServerInboundFrame.TurnFinished(
-            frame.runtime, 2, frame.emittedAt, "end", stopReason = "end_turn", runId = "foreign",
+            frame.runtime, 2, frame.emittedAt, "end", stopReason = "end_turn", runId = "second-run",
         )))
+        events.emit(delta.copy(raw = kotlinx.serialization.json.JsonObject(raw)))
         runCurrent()
         collector.cancel()
         assertEquals(TimelineTurnSignal.Started("foreign"), received.first())
-        assertEquals("foreign", received.filterIsInstance<TimelineTurnSignal.Delta<*>>().single().key)
+        assertEquals(1, received.filterIsInstance<TimelineTurnSignal.Started>().size)
         assertEquals(TimelineTurnSignal.Finished("foreign", true), received.last())
     }
 
