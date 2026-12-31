@@ -94,7 +94,9 @@ class AppServerTimelineTransportTest {
     @Test
     fun aSendMapsTheTurnsReplyToMessages() = runTest {
         val transport = transport(turns = { command ->
-            val frame = RuntimeEventPayload.RemoteStreamFrame(frameId = "frame-1", messageType = "assistant_message", body = ASSISTANT_DELTA)
+            val frame = RuntimeEventPayload.RemoteStreamFrame(
+                frameId = "frame-1", messageType = "assistant_message", body = ASSISTANT_DELTA,
+            )
             flowOf(draft(command, frame))
         })
 

@@ -965,6 +965,10 @@ The live overlay's hold on a sent prompt between leaving the pending store and i
 
 Headless timeline storage, replay and streaming-reveal state. Semantic behavior can be exercised without a Compose viewport or platform application shell. Keep replay diagnostics from becoming a second product timeline writer; supply replay inputs and backing through [HeadlessTimelineReplaySession](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.timeline.headless/-headless-timeline-replay-session/index.html) and [HeadlessTimelineStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.timeline.headless/-headless-timeline-store/index.html) to [HeadlessTimelineReplayer](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.timeline.headless/-headless-timeline-replayer/index.html).
 
+# Package ca.oculair.baken.data.timeline.memory
+
+Session-local storage for canonical timeline pages on hosts without a database. Transactions publish a complete scope snapshot or fail without evicting older rows. The store does not survive a process restart.
+
 # Package ca.oculair.baken.data.timeline.snapshot
 
 Stored envelopes, scope keys, snapshot codecs and incremental persistence planning. Persistence formats stay separate from live rendering so storage preserves scoped identities and replayable rows. Keep rendering and connection policy outside storage encoding; implement [ConfirmedTimelineStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.timeline.snapshot/-confirmed-timeline-store/index.html) and image-body effects through [TimelineImageBodyReader](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.timeline.snapshot/-timeline-image-body-reader/index.html) and [TimelineImageBodyWriter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.timeline.snapshot/-timeline-image-body-writer/index.html).
