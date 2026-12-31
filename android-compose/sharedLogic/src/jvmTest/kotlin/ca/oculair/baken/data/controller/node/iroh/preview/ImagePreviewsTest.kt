@@ -1,5 +1,12 @@
 package ca.oculair.baken.data.controller.node.iroh.preview
 
+import ca.oculair.baken.data.controller.node.iroh.restoreHistoryImages
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import ca.oculair.baken.data.controller.node.iroh.LocalBackendAdminStore
+import ca.oculair.baken.data.model.ConversationId
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
@@ -15,6 +22,46 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 class ImagePreviewsTest {
+    @Test
+    fun nativeToolResultUsesTranscriptIdAndOriginalPartOrder() {
+        val dir = Files.createTempDirectory("native-tool").toFile()
+        try {
+            val key = Base64.getUrlEncoder().withoutPadding().encodeToString("conversation:local-conv-1".encodeToByteArray())
+            val folder = dir.resolve("conversations/$key").apply { mkdirs() }
+            folder.resolve("conversation.json").writeText("""{"id":"local-conv-1","agent_id":"agent-local-1"}""")
+            folder.resolve("messages.jsonl").writeText(
+                """{"id":"ui-msg-643","role":"toolResult","toolCallId":"call641","content":[
+                    {"type":"image","mimeType":"image/png","data":"YWJj"},{"type":"text","text":"caption"}]}
+                """.trimIndent().replace("\n", ""),
+            )
+            val rows = LocalBackendAdminStore(dir).imageRows(ConversationId("local-conv-1"), setOf("ui-msg-643"))
+            val original = ImagePreviews.original(rows.getValue("ui-msg-643"), 0)
+            assertEquals("YWJj", original.getValue("source").jsonObject.getValue("data").jsonPrimitive.content)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun fallbackSkipsOversizedRowsAndSharesOneDeadline() = runTest {
+        val rows = JsonArray(listOf(4_000_000, 200_000, 200_000).mapIndexed { id, bytes ->
+            Json.parseToJsonElement(
+                """{"id":"$id","content":[{"lcp_image":{"message_id":"$id","part_index":0,"bytes":$bytes}},"keep"]}""",
+            )
+        })
+        val calls = mutableListOf<Int>()
+        val result = restoreHistoryImages(rows, rows, { emptyMap() }) {
+            calls += it
+            delay(5.seconds)
+            null
+        } as JsonArray
+        assertEquals(listOf(1), calls)
+        assertEquals(2000L, testScheduler.currentTime)
+        assertEquals(listOf("0", "1", "2"), result.map { it.jsonObject.getValue("id").jsonPrimitive.content })
+        assertTrue(result.all { "too_large" in it.toString() && "keep" in it.toString() })
+    }
+
     private fun png(seed: Int): ByteArray {
         val image = BufferedImage(1800, 650, BufferedImage.TYPE_INT_ARGB)
         val random = java.util.Random(seed.toLong())

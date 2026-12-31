@@ -4,6 +4,7 @@ import ca.oculair.baken.data.model.ConversationId
 import java.io.File
 import java.io.RandomAccessFile
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonArray
 
 private const val BLOCK = 64 * 1024
 private const val MAX_IMAGE_LINE = 32 * 1024 * 1024
@@ -33,6 +34,15 @@ internal fun LocalBackendMessageReader.findImageRows(
 private fun LocalBackendMessageReader.projectedImage(line: String, ids: Set<String>): JsonObject? {
     val entry = runCatching { support.json.parseToJsonElement(line) }.getOrNull() as? JsonObject ?: return null
     val message = normalizeMessage(entry) ?: return null
+    // Native pointers address the transcript id and original part offsets. The legacy
+    // projection synthesizes toolreturn-<callId> and moves text ahead of all images.
+    if (message["role"]?.stringOrNull() == "toolResult" && message["id"]?.stringOrNull() in ids) {
+        val parts = message["parts"] as? JsonArray ?: return null
+        val body = JsonArray(parts.map { part ->
+            (part as? JsonObject)?.let(projection::normalizeImagePart) ?: part
+        })
+        return JsonObject(mapOf("id" to message.getValue("id"), "tool_return" to body))
+    }
     val sidecars = MessageSidecars(emptyMap(), emptyMap(), emptyMap(), emptyMap())
     return projection.localMessageToConversationMessages(message, sidecars).firstOrNull { it["id"]?.stringOrNull() in ids }
 }
