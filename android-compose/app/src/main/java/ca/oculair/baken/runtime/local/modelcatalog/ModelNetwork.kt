@@ -8,7 +8,6 @@ import android.net.NetworkCapabilities
 import android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET
 import android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED
 import android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN
-import android.os.Build
 
 /** Observe both layers, but always open the download on the active route, never around the VPN. */
 internal class ModelNetwork(private val changed: () -> Unit) : NetworkCallback() {
@@ -21,7 +20,7 @@ internal class ModelNetwork(private val changed: () -> Unit) : NetworkCallback()
             val active = manager.activeNetwork ?: return null
             val caps = manager.getNetworkCapabilities(active) ?: return null
             val vpn = !caps.hasCapability(NET_CAPABILITY_NOT_VPN)
-            val costs = if (vpn) manager.underlyingCosts(caps) else emptyList()
+            val costs = if (vpn) manager.underlyingCosts() else emptyList()
             return active.takeIf { accepts(vpn, caps.hasCapability(NET_CAPABILITY_NOT_METERED), costs) }
         }
 
@@ -29,10 +28,9 @@ internal class ModelNetwork(private val changed: () -> Unit) : NetworkCallback()
             if (vpn && underlying.isNotEmpty()) underlying.all { it } else free
 
         @Suppress("DEPRECATION")
-        private fun ConnectivityManager.underlyingCosts(caps: NetworkCapabilities): List<Boolean> {
-            val routes = if (Build.VERSION.SDK_INT >= 31) caps.underlyingNetworks else null
-            // Older Android hides VPN associations. Do not guess between differently priced links.
-            return (routes ?: allNetworks.toList()).mapNotNull { getNetworkCapabilities(it) }
+        private fun ConnectivityManager.underlyingCosts(): List<Boolean> {
+            // Android hides VPN associations. Do not guess between differently priced links.
+            return allNetworks.mapNotNull { getNetworkCapabilities(it) }
                 .filter { it.hasCapability(NET_CAPABILITY_NOT_VPN) && it.hasCapability(NET_CAPABILITY_INTERNET) }
                 .map { it.hasCapability(NET_CAPABILITY_NOT_METERED) }
         }
