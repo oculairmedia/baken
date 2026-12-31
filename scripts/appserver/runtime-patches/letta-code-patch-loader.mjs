@@ -3370,6 +3370,140 @@ const TURN_LOCK_CURRENT = [
   },
 ];
 
+// A private local transport into the normal App Server connection handler. Pin retries to
+// one server generation: a replacement may not have the old process's admission ledger.
+export async function lcpMessageEndpoint(publish, storage = getLocalBackendStorageDir(), serve = () => createServer8()) {
+  const fs = await import('node:fs');
+  const path = await import('node:path');
+  const os = await import('node:os');
+  const crypto = await import('node:crypto');
+  const uid = process.getuid();
+  const digest = crypto.createHash('sha256').update(path.resolve(storage)).digest('hex').slice(0,24);
+  const dir = path.join(os.tmpdir(), 'letta-msg-' + uid + '-' + digest);
+  if (publish) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const st = fs.lstatSync(dir);
+  if (!st.isDirectory() || st.uid !== uid || (st.mode & 0o777) !== 0o700) throw Error('Unsafe turn socket directory');
+  // Per-generation names double as discovery records: no shared pointer to race on close.
+  const entries = fs.readdirSync(dir, {withFileTypes:true})
+    .filter(e => e.isSocket() && /^[0-9]{13}-[a-f0-9]{16}$/.test(e.name))
+    .map(e => path.join(dir,e.name)).sort().reverse();
+  const net = await import('node:net');
+  for (const entry of entries) {
+    const dead = await new Promise(resolve => {
+      const probe = net.createConnection(entry);
+      probe.setTimeout(500, () => { probe.destroy(); resolve(false); });
+      probe.once('connect', () => { probe.destroy(); resolve(false); });
+      probe.once('error', err => resolve(err.code === 'ECONNREFUSED' || err.code === 'ENOENT'));
+    });
+    if (!dead && !publish) return entry;
+    if (dead && publish) fs.rmSync(entry, {force:true});
+  }
+  if (!publish) throw Error('No turn socket');
+  const name = Date.now() + '-' + crypto.randomBytes(8).toString('hex');
+  const endpoint = path.join(dir, name);
+  if (Buffer.byteLength(endpoint) > 100) throw Error('Socket path too long');
+  const listener = serve();
+  listener.on('upgrade', publish.upgrade);
+  await new Promise((resolve, reject) => listener.once('error', reject).listen(endpoint, resolve));
+  publish.owner.once('close', () => listener.close());
+}
+
+export async function lcpTarget(backend, destination) {
+  const { agentId, conversationId } = destination;
+  if (conversationId === 'default') {
+    const agent = await backend.retrieveAgent(agentId, { include: ["agent.tags"] });
+    if (agent.tags?.includes("role:subagent")) return null;
+    return agentId;
+  }
+  const target = await backend.retrieveConversation(conversationId);
+  if (target.is_subagent || !target.agent_id) return null;
+  if (agentId && agentId !== target.agent_id) throw Error('Target agent does not own conversation');
+  return target.agent_id;
+}
+
+// Reject before sending if the target differs from an ordinary detached launch.
+export function lcpModeMatches(headers, actual) {
+  return headers['x-turn-mode'] === actual;
+}
+
+export function lcpReadFrame(data) {
+  try { return JSON.parse(data.toString()); } catch { return null; }
+}
+
+async function lcpSendMessage(agentId, conversationId, text, files) {
+  let endpoint;
+  try { endpoint = await lcpMessageEndpoint(); } catch { return null; }
+  const id = globalThis.crypto.randomUUID();
+  const mode = await loadPermissionMode(getCurrentWorkingDirectory()) ?? DEFAULT_PERMISSION_MODE;
+  const headers = {'x-turn-agent':agentId, 'x-turn-conversation':conversationId, 'x-turn-mode':mode};
+  const content = await agentFileContent(text, files);
+  const input = JSON.stringify({type:'input', request_id:id,
+    runtime:{agent_id:agentId, conversation_id:conversationId},
+    payload:{kind:'create_message', messages:[{role:'user', content, client_message_id:id, otid:id}]}});
+  const until = Date.now() + 30000;
+  let sent = false;
+  let delay = 100;
+  do {
+    const ack = await new Promise(resolve => {
+      const ws = new WebSocket15('ws+unix://' + endpoint + ':/ws', {headers});
+      let done = false;
+      const finish = result => {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        resolve(result);
+        ws.terminate();
+      };
+      const timer = setTimeout(() => finish(null), Math.min(5000, until - Date.now()));
+      ws.on('error', () => finish(null));
+      ws.on('close', () => finish(null));
+      ws.on('open', () => {
+        if (done) return;
+        sent = true;
+        ws.send(input);
+      });
+      ws.on('message', data => {
+        const frame = lcpReadFrame(data);
+        if (frame?.request_id === id && frame.type === 'input_accepted') finish(frame);
+      });
+    });
+    if (ack) return ack.accepted ? {status:'queued', conversation_id:conversationId} :
+      {status:'error', error:ack.error ?? 'Input refused', conversation_id:conversationId};
+    if (!sent) return null;
+    await new Promise(resolve => setTimeout(resolve, Math.min(delay, until - Date.now())));
+    delay = Math.min(delay * 2, 2000);
+  } while (Date.now() < until);
+  return {status:'unconfirmed', conversation_id:conversationId, note:'The message may have arrived; check the recipient messages before sending again.'};
+}
+
+function agentMessageTurns(state) {
+  if (state.patched.includes('async function lcpMessageEndpoint(')) return;
+  const edits = [
+    ['  const baseUrl = `ws://${listen.host}:${address.port}`;', `
+  if (isLocalBackendEnabled() && process.platform !== 'win32') {
+    await lcpMessageEndpoint({owner:server2, upgrade:(request, socket, head) => {
+      if (request.headers.origin !== undefined) return socket.destroy();
+      const headers = request.headers;
+      const target = getConversationPermissionModeState(runtime, headers['x-turn-agent'], headers['x-turn-conversation']);
+      if (!lcpModeMatches(headers, target.mode)) return socket.destroy();
+      wss.handleUpgrade(request, socket, head, handleWebSocketConnection);
+    }}).catch(() => options.onLog?.('Local turn socket unavailable'));
+  }`],
+    ['    if (!backend.capabilities.environmentRouting) {\n      const launcher = resolveLettaCliLauncher(buildLocalSendArgs(destination, buildAgentSendReminder(sender, true) + args.message));', `
+      const recipient = await lcpTarget(backend, destination);
+      const receipt = recipient && await lcpSendMessage(recipient, destination.conversationId, buildAgentSendReminder(sender, true) + args.message, files);
+      if (receipt) return {content:JSON.stringify(receipt), status:receipt.status === 'error' ? 'error' : 'success'};`],
+  ];
+  if (edits.some(([token]) => countOccurrences(state.patched, token) !== 1)) {
+    state.skippedPatches++;
+    if (state.warn) process.stderr.write('[letta-code-patch] WARN: agentMessageTurns anchors changed\n');
+    return;
+  }
+  for (const [token, addition] of edits) state.patched = state.patched.replace(token, () => token + addition);
+  state.patched = injectHelperAfterShebang(state.patched, `${lcpReadFrame}\n${lcpModeMatches}\n${lcpTarget}\n${lcpMessageEndpoint}\n${lcpSendMessage}\n`);
+  state.appliedPatches++;
+}
+
 function conversationTurnLock(state) {
   if (state.patched.includes(TURN_LOCK_MARK)) return;
   const sites = state.patched.includes("function newExecutionState(agentId, conversationId, parentAgentId) {") ? TURN_LOCK_CURRENT : TURN_LOCK_SITES;
@@ -4870,6 +5004,7 @@ const PATCH_STEPS = {
   subagentNoTools,
   memoryBatchedRead,
   cronPlacement,
+  agentMessageTurns,
 };
 
 /**

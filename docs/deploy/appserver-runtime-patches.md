@@ -77,8 +77,20 @@ LETTA_CLI_PATH_REAL=/root/letta-code-<version>/node_modules/@letta-ai/letta-code
 
 ## Live turn identity and conditional stop
 
-The 0.34.98 pin with this patch set reports `applied=61 skipped=0` and
-`ids_sha256=0d96798fa6751266d57b7ca00de0b398d2a2597d0b6a40cfe6a9ba9c9dc080b9`.
+The 0.34.98 pin with this patch set reports `applied=62 skipped=0` and
+`ids_sha256=13249896e6ebad7cc3c8e99d65c206f4dd526be682be01a537241f57403dfd3d`.
+
+`agentMessageTurns` routes local SendAgentMessage calls through the App Server's normal
+WebSocket handler. Both processes must run as the same uid with the same temporary directory
+and backend path. Each generation has its own socket in a private directory below `os.tmpdir()`.
+Retries use the original socket and message ID only. After sending, an uncertain result is
+`unconfirmed`, never detached retry. Before sending, connection failure uses the existing launcher.
+
+A target whose permission mode differs from the detached launch (default `unrestricted`,
+unless overridden in settings) also falls back before sending. This preserves the old permission
+behavior but open apps may miss these turns. Worker targets and plain `-p --conv` remain
+headless. Restart the server with the new loader before updating workers. Roll back workers
+first, then restore the old loader and restart the App Server.
 
 `firstSetupIdentity` recognizes repeated setup tags before inserting a local agent.
 
@@ -123,6 +135,7 @@ tokens while a local subagent ran (external coding-agent workers already report 
 
 | Patch | Effect |
 | --- | --- |
+| `agentMessageTurns` | Admit local agent messages through the serving process with generation-pinned retries. |
 | `lcp-live-tokens` | The per-step `usage_statistics` messages in the subagent child's stream-json (one per model call, `step_count: 1`, that call's tokens) are summed into a `usageTokens` field on the per-subagent stream state and published through the same `updateSubagent(subagentId, { totalTokens })` call the result envelope uses, so the card shows a running total while the subagent runs. Only the number is read; the event object is never stored. The store write never goes below the reported total (a retried subagent reuses the id with fresh state), and the final result envelope still overwrites unconditionally at completion. |
 
 | `lcp-abort-orphaned-run` | Allows aborting a backend run when the listener has lost its turn lifecycle. Cancellation is scoped to the conversation and optional run ID; an unconfirmed cancellation returns false. |
