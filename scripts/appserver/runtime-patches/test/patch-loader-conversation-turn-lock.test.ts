@@ -255,8 +255,8 @@ test("lcp-conversation-turn-lock: the receipt says queued for a busy target and 
     assert.ok(to > from);
     const spawned: string[][] = [];
     const run = new Function(backend, "destination", "deps", launcher, "buildLocalSendArgs", "buildAgentSendReminder", "sender", "args",
-      `const files = []; let submissionAttempted = false;\n${s.patched.slice(from, to)}\n    }\n return null;`);
-    const receipt = (agentId: string, conversationId: string) => JSON.parse(run(
+      `return (async () => { const lcpTarget = async () => null; const files = []; let submissionAttempted = false;\n${s.patched.slice(from, to)}\n    }\n return null; })();`);
+    const receipt = async (agentId: string, conversationId: string) => JSON.parse((await run(
       { ...s.backend, capabilities: { environmentRouting: false } },
       { agentId, conversationId },
       { spawnLocal: (command: string, args: string[]) => spawned.push([command, ...args]) },
@@ -265,12 +265,12 @@ test("lcp-conversation-turn-lock: the receipt says queued for a busy target and 
       () => "",
       {},
       { message: "hello" },
-    ).content);
-    const busy = receipt("agent-a", "default");
+    )).content);
+    const busy = await receipt("agent-a", "default");
     assert.equal(busy.status, "queued", "the sender is told the message waits for the current turn");
     assert.equal(busy.delivery, "after_current_turn");
-    assert.equal(receipt("agent-b", "default").status, "spawned", "an idle default conversation is reported as spawned");
-    assert.equal(receipt("agent-a", "local-conv-idle").status, "spawned", "an idle conversation is reported as spawned");
+    assert.equal((await receipt("agent-b", "default")).status, "spawned", "an idle default conversation is reported as spawned");
+    assert.equal((await receipt("agent-a", "local-conv-idle")).status, "spawned", "an idle conversation is reported as spawned");
     assert.equal(spawned.length, 3, "every message is still delivered");
   } finally {
     holder.kill("SIGKILL");
