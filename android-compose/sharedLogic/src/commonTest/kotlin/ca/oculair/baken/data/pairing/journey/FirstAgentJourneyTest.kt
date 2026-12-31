@@ -54,6 +54,45 @@ class FirstAgentJourneyTest {
     }
 
     @Test
+    fun lostResponseOpensRecoveredAgentBeforeEditingIsPossible() = runTest {
+        var opened = false
+        val ports = object : FirstAgentPorts by Fake() {
+            override suspend fun create(name: String, model: SetUpModel, onDevice: Boolean, committing: () -> Unit): AgentId {
+                committing()
+                error("lost reply")
+            }
+            override suspend fun pendingChat() = AgentId("saved")
+            override suspend fun openChat(id: AgentId) { opened = id == AgentId("saved") }
+        }
+        val setup = FirstAgentJourney(ports) {}
+        setup.local()
+        setup.select(SetUpModel("local", "Test", 0, SetUpModel.State.Ready))
+        setup.submit()
+        assertTrue(opened)
+        assertEquals(Page.FINISHED, setup.draft.value.page)
+    }
+
+    @Test
+    fun unreachableRosterPreventsEditingAnUnconfirmedWrite() = runTest {
+        val ports = object : FirstAgentPorts by Fake() {
+            override suspend fun create(name: String, model: SetUpModel, onDevice: Boolean, committing: () -> Unit): AgentId {
+                committing()
+                error("lost reply")
+            }
+            override suspend fun pendingChat(): AgentId? = error("offline")
+        }
+        val setup = FirstAgentJourney(ports) {}
+        setup.local()
+        setup.select(SetUpModel("local", "Test", 0, SetUpModel.State.Ready))
+        setup.submit()
+        setup.rename("Changed")
+        setup.back()
+        assertEquals(Page.NAME, setup.draft.value.page)
+        assertEquals("Atlas", setup.draft.value.name)
+        assertFalse(setup.busy.value)
+    }
+
+    @Test
     fun createDuringBackCleanupLeavesNameEditable() = runTest {
         val release = CompletableDeferred<Unit>()
         val entered = CompletableDeferred<Unit>()

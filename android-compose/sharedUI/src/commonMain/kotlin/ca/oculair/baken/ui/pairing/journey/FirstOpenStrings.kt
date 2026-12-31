@@ -95,6 +95,7 @@ internal object FirstOpenStrings {
     const val NO_PROVIDERS = "Could not load providers. Try again or go back."
     const val REJECTED = "The provider did not accept the connection. Check your login and try again."
     const val NO_MODELS = "No models were returned. Try again or choose another provider."
+    const val UNKNOWN_CREATE = "Could not confirm whether your agent was created. Try again to check."
     const val NOT_CREATED = "Could not create your agent. Try again or choose another model."
     const val NOT_OPEN = "Your agent is ready, but the chat could not open. Try again or go to Home."
 

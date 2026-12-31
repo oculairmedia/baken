@@ -77,7 +77,14 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
     suspend fun resumeAgent() {
         if (!ports.canSetUpHere || step.value != FirstOpenStep.Welcome) return
         val setup = ports.firstAgent ?: return
-        val chat = setup.pendingChat()
+        val chat = try {
+            setup.pendingChat()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            // Never prevent startup because the previous host could not be reached.
+            return
+        }
         val provider = setup.resumeProvider()
         if (chat == null && provider == null) return
         if (!_step.compareAndSet(FirstOpenStep.Welcome, FirstOpenStep.BuildAgent)) return

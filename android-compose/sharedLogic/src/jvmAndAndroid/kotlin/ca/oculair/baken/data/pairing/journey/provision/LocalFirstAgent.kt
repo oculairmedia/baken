@@ -23,7 +23,6 @@ import ca.oculair.baken.data.transport.iroh.directDialRouter
 import ca.oculair.baken.data.transport.iroh.openDirectAppServerDial
 import java.io.File
 import java.util.UUID
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -49,15 +48,8 @@ class LocalFirstAgent(
     private val journal = FirstAgentJournal(checkpoint.resolveSibling("setup-agent.json"))
     private var prepared: AgentId? = null
 
-    override suspend fun pendingChat(): AgentId? = try {
-        journal.resume {
-            dial { connection -> DefaultAppServerLocalRepositoryTransport({ connection.client }, ::requestId).listAgents() }
-        }
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (_: Exception) {
-        // Leave the intent for create() to reconcile when the server can be reached again.
-        null
+    override suspend fun pendingChat(): AgentId? = journal.resume {
+        dial { connection -> DefaultAppServerLocalRepositoryTransport({ connection.client }, ::requestId).listAgents() }
     }
 
     override suspend fun resumeProvider(): String? = withContext(Dispatchers.IO) {
@@ -90,6 +82,7 @@ class LocalFirstAgent(
     }
 
     override suspend fun create(name: String, model: SetUpModel, onDevice: Boolean, committing: () -> Unit): AgentId {
+        prepared = null
         return dial { connection ->
             val transport = DefaultAppServerLocalRepositoryTransport({ connection.client }, ::requestId)
             val admin = AppServerLocalAdminGateway(connection.client, ::requestId)
@@ -119,6 +112,7 @@ class LocalFirstAgent(
         if (prepared == id) return
         val pending = checkNotNull(journal.read())
         check(pending.id == id.value)
+        prepared = null
         prepare(SetUpModel(pending.model, pending.model, 0, SetUpModel.State.Ready), pending.local)
         prepared = id
     }

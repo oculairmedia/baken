@@ -37,7 +37,7 @@ internal fun FirstAgentScreen(agent: FirstAgentJourney, ports: FirstAgentPorts, 
     val back = setupBack(agent, scope, leave)
     SystemBackHandler(enabled = true) { back?.invoke() }
     FirstOpenPage {
-        draft.failure?.let { Hint(it.message()) }
+        draft.failure?.let { Hint(if (draft.committing) FirstOpenStrings.UNKNOWN_CREATE else it.message()) }
         when (draft.page) {
             Page.SOURCE -> ModelSource(local, agent::local) { scope.launch { agent.listProviders() } }
             Page.PROVIDERS -> Providers(agent, ports, scope)
@@ -151,7 +151,7 @@ private fun DeviceModels(agent: FirstAgentJourney, local: SetUpModels, busy: Boo
 
 @Composable
 private fun NameAgent(agent: FirstAgentJourney, draft: FirstAgentDraft, scope: CoroutineScope) {
-    if (draft.created == null) {
+    if (draft.created == null && !draft.committing) {
         Heading(Copy(FirstOpenStrings.NAME_AGENT, draft.model?.name))
         if (draft.provider != null) Hint(FirstOpenStrings.VERIFY_ON_SEND)
         LabelledField(Copy(FirstOpenStrings.AGENT_NAME), FieldState(draft.name, agent::rename), Modifier.testTag("setup_name"))

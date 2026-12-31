@@ -42,7 +42,7 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
         current.update { if (it.page == Page.CREATING) it.copy(page = Page.NAME) else it.back() }
     }
     /** Change the proposed name before creation. */
-    fun rename(name: String) = current.update { it.copy(name = name) }
+    fun rename(name: String) = current.update { if (it.committing) it else it.copy(name = name) }
     /** Select a model that is ready to run. */
     fun select(choice: SetUpModel) {
         if (!busy.value) current.update { it.select(choice) }
@@ -117,9 +117,18 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
     }
 
     private suspend fun create(draft: FirstAgentDraft) = attempt(Failure.CREATE) {
-        val id = ports.create(draft.name.trim(), checkNotNull(draft.model), draft.provider == null) {
-            request?.ensureActive()
-            current.update { it.copy(committing = true) }
+        val id = try {
+            ports.create(draft.name.trim(), checkNotNull(draft.model), draft.provider == null) {
+                request?.ensureActive()
+                current.update { it.copy(committing = true) }
+            }
+        } catch (error: Exception) {
+            if (!current.value.committing) throw error
+            withContext(NonCancellable) {
+                val recovered = ports.pendingChat()
+                if (recovered == null) current.update { it.copy(committing = false) }
+                recovered ?: throw error
+            }
         }
         current.update { it.copy(created = id, committing = false) }
     }
@@ -141,7 +150,7 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
             throw cancelled
         } catch (_: Exception) {
             val page = if (before.page == Page.CREATING) Page.NAME else before.page
-            current.update { it.copy(page = page, failure = reason, committing = false) }
+            current.update { it.copy(page = page, failure = reason) }
             false
         } finally {
             request = null

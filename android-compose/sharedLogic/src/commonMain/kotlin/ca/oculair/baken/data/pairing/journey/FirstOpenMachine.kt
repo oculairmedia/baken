@@ -12,6 +12,7 @@ import ca.oculair.baken.data.pairing.nearby.join.NearbyRequesterState
  * or making this device the first one.
  */
 sealed interface FirstOpenStep {
+    /** Choose a model source and create the first agent. */
     data object BuildAgent : FirstOpenStep
     /** "I already use Baken" or "Set up Baken here". */
     data object Welcome : FirstOpenStep
@@ -77,6 +78,7 @@ enum class FirstOpenFailure {
 
 /** What happens in a first open: the person's choices and what the join reports. */
 sealed interface FirstOpenEvent {
+    /** Continue to agent setup after choosing this device. */
     data object BuildAgent : FirstOpenEvent
     data object AlreadyUseBaken : FirstOpenEvent
     data object SetUpHere : FirstOpenEvent
