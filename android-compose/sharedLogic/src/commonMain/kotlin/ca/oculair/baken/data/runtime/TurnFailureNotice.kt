@@ -164,8 +164,8 @@ object TurnFailureNotices {
             "The model provider says this account is out of credit or over its quota, so no reply " +
                 "was generated. Top up or switch to another model, then send again.",
         "context_window_exceeded" to
-            "This conversation no longer fits in the model's context window. " +
-                "Compact the conversation, then send again.",
+            "This chat is too long for the current model. If you’re using the phone's model, " +
+                "start a New chat or choose another model.",
         "model_not_supported" to
             "The selected model is not available for this agent. Pick another model, then send again.",
         "network_error" to

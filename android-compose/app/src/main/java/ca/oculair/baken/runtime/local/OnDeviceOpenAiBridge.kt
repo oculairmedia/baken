@@ -82,7 +82,8 @@ class LocalOpenAiOnDeviceBridge internal constructor(
     override fun start(modelSelection: EmbeddedLettaCodeModelSelection): OnDeviceOpenAiBridgeSession {
         logLiteRtInfo(
             "bridge_start",
-            "handle=${modelSelection.modelHandle} routesToProvider=${modelSelection.routesToOpenAiCompatibleProvider} modelPath=${modelSelection.modelPath}",
+            "handle=${modelSelection.modelHandle} routesToProvider=${modelSelection.routesToOpenAiCompatibleProvider} " +
+                "modelPath=${modelSelection.modelPath}",
         )
         val serverSocket = ServerSocket(0, 50, InetAddress.getByName(LOOPBACK_HOST))
         val authToken = newSessionToken()
@@ -128,7 +129,7 @@ class LocalOpenAiOnDeviceBridge internal constructor(
         private val generationTimeoutMs: Long,
         private val json: Json,
         private val authToken: String,
-    ) : OpenAiCompletionWriter by OpenAiCompletions(json) {
+    ) {
         @Volatile private var closed = false
         private val guards = OnDeviceGenerationGuards(executor, timer)
 
@@ -222,7 +223,7 @@ class LocalOpenAiOnDeviceBridge internal constructor(
             when (request.route) {
                 "GET /v1/models" -> socket.outputStream.writeJsonResponse(200, modelsBody())
                 "GET $LM_STUDIO_MODELS_PATH" ->
-                    socket.outputStream.writeJsonResponse(200, lmStudioModelsBody(servedModelId, capability))
+                    socket.outputStream.writeJsonResponse(200, lmStudioModelsBody(servedModelId, capability, modelSelection.maxTokens))
                 "POST /v1/chat/completions" -> handleChatCompletion(socket, request)
                 else -> socket.outputStream.writeJsonResponse(
                     404,
@@ -277,17 +278,26 @@ class LocalOpenAiOnDeviceBridge internal constructor(
                 output.writeRejection(it)
                 return
             }
+            val target = OpenAiCompletions(json, output, ResponseModelId(responseModelId), generation)
+            if (stream) generation.onText = target::emit
             val result = guards.guard(socket, generation) {
                 engine.generate(modelSelection, chat, generation)
             }
             if (answeredStoppedGeneration(output, generation)) return
-            writeResult(output, result, ReplyTarget(stream, ResponseModelId(responseModelId), generation))
+            writeResult(target, result)
         }
 
-        /** How a reply goes out: streamed or as one body, the model id it names, the generation it ends. */
-        private class ReplyTarget(val stream: Boolean, val model: ResponseModelId, val generation: OnDeviceGeneration)
+        private fun OpenAiCompletions.rejectRepetition(reply: OnDeviceReply): Boolean {
+            val repeated = started && generation.stopReason == OnDeviceStopReason.Repetition
+            val degenerate = reply.toolCalls.isEmpty() && reply.text.isDegenerateLiteRtOutput()
+            if (!repeated && !degenerate) return false
+            val error = errorBody("on_device_degenerate_output", "On-device model produced degenerate repeated output.")
+            if (started) fail(error) else output.writeJsonResponse(NON_RETRYABLE_STATUS, error)
+            return true
+        }
 
-        private fun writeResult(output: OutputStream, result: Result<OnDeviceReply>, target: ReplyTarget) {
+        private fun writeResult(target: OpenAiCompletions, result: Result<OnDeviceReply>) {
+            val output = target.output
             result.fold(
                 onSuccess = { reply ->
                     logLiteRtInfo(
@@ -295,25 +305,19 @@ class LocalOpenAiOnDeviceBridge internal constructor(
                         "handle=${modelSelection.modelHandle} rawChars=${reply.text.length} toolCalls=${reply.toolCalls.size} " +
                             "toolCallNames=${reply.toolCalls.joinToString(",") { it.name }}",
                     )
-                    if (reply.toolCalls.isEmpty() && reply.text.isDegenerateLiteRtOutput()) {
-                        logLiteRtInfo(
-                            "bridge_repetition_guard",
-                            "handle=${modelSelection.modelHandle} rawChars=${reply.text.length} preview=${reply.text.take(80).lineSafe()}",
-                        )
-                        output.writeJsonResponse(
-                            NON_RETRYABLE_STATUS,
-                            errorBody("on_device_degenerate_output", "On-device model produced degenerate repeated output; try a shorter prompt or reset the conversation."),
-                        )
-                        return@fold
-                    }
+                    if (target.rejectRepetition(reply)) return@fold
                     val finishReason = finishReasonOf(reply, target.generation)
-                    if (target.stream) {
-                        output.writeStreamingCompletion(reply, target.model, finishReason)
+                    if (target.generation.onText != null) {
+                        target.finish(reply, finishReason)
                     } else {
-                        output.writeJsonResponse(200, completionBody(reply, target.model, finishReason))
+                        output.writeJsonResponse(200, target.completionBody(reply, finishReason))
                     }
                 },
                 onFailure = { error ->
+                    if (target.started) {
+                        target.fail(errorBody("on_device_runtime_unavailable", error.fullLiteRtErrorText()))
+                        return@fold
+                    }
                     if (error is OnDeviceRequestRejected) {
                         output.writeRejection(error)
                         return@fold

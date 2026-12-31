@@ -147,6 +147,9 @@ class ChatRowErrorActionUiTest {
     fun aFullContextWindowPutsCompactInTheDraft() = runComposeUiTest {
         val actions = RecordingChatActions()
         val notice = TurnFailureNotices.messageFor("context_window_exceeded")
+        assertTrue(notice.contains("phone's model"))
+        assertTrue(notice.contains("New chat"))
+        assertTrue(notice.contains("another model"))
         setContent {
             MaterialTheme {
                 ChatMessageRow(error(notice), newest(), callbacks(actions))
