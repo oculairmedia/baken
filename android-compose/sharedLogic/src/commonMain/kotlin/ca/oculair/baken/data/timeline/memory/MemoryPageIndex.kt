@@ -1,5 +1,11 @@
-package ca.oculair.baken.data.timeline
+package ca.oculair.baken.data.timeline.memory
 
+import ca.oculair.baken.data.timeline.TimelineBodyPointer
+import ca.oculair.baken.data.timeline.TimelineLedgerMetadata
+import ca.oculair.baken.data.timeline.TimelineMetadataPage
+import ca.oculair.baken.data.timeline.TimelinePageKey
+import ca.oculair.baken.data.timeline.TimelineReadPosition
+import ca.oculair.baken.data.timeline.TimelineStoredRecord
 /** Select only the requested metadata; payloads remain in the ledger. */
 internal class MemoryPageIndex(private val rows: Map<TimelinePageKey, TimelineStoredRecord>) {
     fun page(position: TimelineReadPosition, limit: Int, revision: Long): TimelineMetadataPage {

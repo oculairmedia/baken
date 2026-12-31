@@ -94,7 +94,8 @@ class AppServerTimelineTransportTest {
     @Test
     fun aSendMapsTheTurnsReplyToMessages() = runTest {
         val transport = transport(turns = { command ->
-            flowOf(draft(command, RuntimeEventPayload.RemoteStreamFrame(frameId = "frame-1", messageType = "assistant_message", body = ASSISTANT_DELTA)))
+            val frame = RuntimeEventPayload.RemoteStreamFrame(frameId = "frame-1", messageType = "assistant_message", body = ASSISTANT_DELTA)
+            flowOf(draft(command, frame))
         })
 
         val messages = transport.sendConversationMessage(ConversationId("conv-1"), MessageCreateRequest(input = "hi")).toList()
@@ -172,6 +173,7 @@ class AppServerTimelineTransportTest {
 
     private companion object {
         const val ASSISTANT_ROW = """{"message_type":"assistant_message","id":"msg-1","content":"hello","date":"2026-10-02T00:00:00Z"}"""
-        const val ASSISTANT_DELTA = """{"message_type":"assistant_message","id":"msg-1","logical_message_id":"lm-msg-1","content":"hello"}"""
+        const val ASSISTANT_DELTA =
+            """{"message_type":"assistant_message","id":"msg-1","logical_message_id":"lm-msg-1","content":"hello"}"""
     }
 }

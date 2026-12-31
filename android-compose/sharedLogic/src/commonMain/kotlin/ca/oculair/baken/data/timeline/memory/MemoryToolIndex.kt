@@ -1,5 +1,6 @@
-package ca.oculair.baken.data.timeline
+package ca.oculair.baken.data.timeline.memory
 
+import ca.oculair.baken.data.timeline.TimelineToolIndexEntry
 /** Copy-on-transaction tool state used by the session ledger. */
 internal class MemoryToolIndex(
     val entries: MutableMap<String, TimelineToolIndexEntry> = mutableMapOf(),

@@ -1,5 +1,8 @@
-package ca.oculair.baken.data.timeline
+package ca.oculair.baken.data.timeline.memory
 
+import ca.oculair.baken.data.timeline.TimelineDurableCheckpoint
+import ca.oculair.baken.data.timeline.TimelinePageKey
+import ca.oculair.baken.data.timeline.TimelineStoredRecord
 /** One scope’s state, copied before mutation. */
 internal class MemoryLedger(
     var current: TimelineDurableCheckpoint,

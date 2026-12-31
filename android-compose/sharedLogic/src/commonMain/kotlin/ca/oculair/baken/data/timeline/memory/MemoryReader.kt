@@ -1,5 +1,9 @@
-package ca.oculair.baken.data.timeline
+package ca.oculair.baken.data.timeline.memory
 
+import ca.oculair.baken.data.timeline.TimelineBodyPointer
+import ca.oculair.baken.data.timeline.TimelineMessageId
+import ca.oculair.baken.data.timeline.TimelineReadPosition
+import ca.oculair.baken.data.timeline.TimelineStoreReader
 /** Read-only view over one published or staged scope. */
 internal class MemoryReader(private val state: MemoryLedger, private val onBodyRead: () -> Unit) : TimelineStoreReader {
     private val tools get() = state.tools
@@ -7,8 +11,8 @@ internal class MemoryReader(private val state: MemoryLedger, private val onBodyR
     private val evidence get() = state.evidence
     private val current get() = state.current
 
-    override suspend fun toolCall(callId: String) = tools.entries[callId]
-    override suspend fun unresolvedTools(afterCallId: String?, maxRows: Int) = tools.unresolved(afterCallId, maxRows)
+    override suspend fun toolCall(callId: ToolLookupKey) = tools.entries[callId]
+    override suspend fun unresolvedTools(afterCallId: ToolLookupKey?, maxRows: Int) = tools.unresolved(afterCallId, maxRows)
     override suspend fun toolSweepGeneration() = tools.generation
     override suspend fun checkpoint() = current
     override suspend fun locate(identity: TimelineMessageId) = rows.keys.singleOrNull { it.identity == identity }
@@ -27,3 +31,6 @@ internal class MemoryReader(private val state: MemoryLedger, private val onBodyR
     override suspend fun evidence(key: String, maxBytes: Int): ByteArray? =
         evidence[key]?.also { check(it.size <= maxBytes) }?.copyOf()
 }
+
+/** The timeline reader contract exposes the exact persisted tool key. */
+private typealias ToolLookupKey = String
