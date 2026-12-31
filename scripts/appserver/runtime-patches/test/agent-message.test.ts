@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
 const bundle = process.env.LETTA_CLI_PATH_REAL;
-test('plain headless text, json and stream-json keep final answers', {skip: !bundle}, async () => {
+for (const delivery of [false,true]) test(delivery ? 'delivery' : 'plain headless text, json and stream-json keep final answers', {skip: !bundle}, async context => {
 const marker = randomUUID();
 const home = mkdtempSync(join(tmpdir(), 'agent-message-'));
 let decisions = 0, socket;
@@ -34,12 +34,14 @@ const provider = createServer(async (req, res) => {
 });
 provider.listen(0,'127.0.0.1');
 await once(provider,'listening');
-const opts = {cwd:home,env:{
+const opts = {cwd:home, stdio:delivery ? ['pipe','pipe','pipe','ipc'] : 'pipe', env:{
   HOME:home, PATH:process.env.PATH, LETTA_LOCAL_BACKEND_EXPERIMENTAL:'1', LETTA_LOCAL_BACKEND_DIR:join(home,'state'),
-  LETTA_CLI_PATH_REAL:bundle, DISABLE_AUTOUPDATER:'1', NODE_OPTIONS:`--import=${new URL('../letta-code-patch-register.mjs',import.meta.url)}`,
+  LETTA_CLI_PATH_REAL:bundle, DISABLE_AUTOUPDATER:'1', NODE_OPTIONS:`--import=${new URL(delivery ? './agent-message-probe.mjs' : '../letta-code-patch-register.mjs',import.meta.url)}`,
   OLLAMA_BASE_URL:`http://127.0.0.1:${provider.address().port}/v1`, LETTA_DISABLE_TELEMETRY:'1',
 }};
 const child = spawn(process.execPath,[bundle,'server','--listen'],opts);
+if(delivery)child.stderr.pipe(process.stderr);
+const frames=[];
 const send = data => socket.send(JSON.stringify(data));
 let timer, worker;
 try {
@@ -51,10 +53,11 @@ await new Promise((resolve,reject)=>{
  socket=new WebSocket(url[1]+'/ws');
  socket.onopen=()=>send({type:'runtime_start',request_id:'setup',create_agent:{body:{name:'probe',model:'ollama/bench-model'}},create_conversation:{body:{}},mode:'unrestricted'});
  socket.onmessage=async ({data})=>{
- const m=JSON.parse(data);
+ const m=JSON.parse(data);frames.push(m);
  if(m.type==='runtime_start_response'){
  if(!m.success)return reject(Error(data));
  try {
+ if(delivery){await exercise(context,home,child,m.runtime,frames,url[1]);resolve();return;}
  for (const format of ['text','json','stream-json']) {
    worker=spawn(process.execPath,[bundle,'--backend','local','-p','--conv',m.runtime.conversation_id,'--output-format',format,marker],opts);
    let answer='';
@@ -136,3 +139,34 @@ test('malformed frames ignored', () => {
   for (const frame of ['{', 'null', '\u0000']) assert.equal(routing.lcpReadFrame(Buffer.from(frame)), null);
   assert.equal(routing.lcpReadFrame('{}').type, undefined);
 });
+
+import {readdirSync,writeFileSync} from 'node:fs';
+import {setTimeout as pause} from 'node:timers/promises';
+async function exercise(context,home,child,runtime,frames,url) {
+  const attempts=[];
+  child.on('message',m=>{if(m.attempt)attempts.push(m);});
+  const send = (message, args={}) => new Promise(resolve=>{
+    const id=randomUUID();
+    const onReply=m=>{if(m.id===id){child.off('message',onReply);resolve(m);}};
+    child.on('message',onReply);
+    child.send({id,sender:{agentId:'agent-'+id,conversationId:'local-conv-'+id,workingDirectory:home},args:{message,conversation_id:runtime.conversation_id,...args}});
+  });
+  const transcript=()=>{
+    const path=readdirSync(home,{recursive:true}).find(p=>p.endsWith('messages.jsonl')&&p.includes(Buffer.from("conversation:"+runtime.conversation_id).toString("base64url")));
+    if(!path)return [];
+    return readFileSync(join(home,path),'utf8').trim().split('\n').filter(Boolean).map(line=>JSON.parse(line).message).filter(Boolean);
+  };
+  const check=async n=>{
+    for(let i=0;i<100 && transcript().filter(m=>m.role==='assistant').length<n;i++)await pause(50);
+    const rows=transcript();
+    assert.equal(rows.filter(m=>m.role==='user').length,n);
+    assert.equal(rows.filter(m=>m.role==='assistant').length,n);
+    return JSON.stringify(rows);
+  };
+  const file=join(home,'attached.txt');writeFileSync(file,'test attachment');
+  const first=await send('probe-first',{file_paths:[file]});
+  assert.equal(first.status,'queued',JSON.stringify(first));
+  const rows=await check(1);
+  assert(rows.includes(file));assert(rows.includes('local-conv-'+first.id));
+  assert(frames.some(f=>JSON.stringify(f).includes('DONE')));
+}
