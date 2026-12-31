@@ -77,14 +77,7 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
     suspend fun resumeAgent() {
         if (!ports.canSetUpHere || step.value != FirstOpenStep.Welcome) return
         val setup = ports.firstAgent ?: return
-        val chat = try {
-            setup.pendingChat()
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            // Never prevent startup because the previous host could not be reached.
-            return
-        }
+        val chat = setup.recoverChat()
         val provider = setup.resumeProvider()
         if (chat == null && provider == null) return
         if (!_step.compareAndSet(FirstOpenStep.Welcome, FirstOpenStep.BuildAgent)) return
@@ -307,4 +300,13 @@ private class LinkQueue(private val flow: PairingFlow, private val onShow: () ->
     }
 
     private fun PairingState.free() = this is PairingState.Idle || this is PairingState.Failed
+}
+
+/** An offline host must not stop the welcome screen from opening. */
+private suspend fun FirstAgentPorts.recoverChat() = try {
+    pendingChat()
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    null
 }

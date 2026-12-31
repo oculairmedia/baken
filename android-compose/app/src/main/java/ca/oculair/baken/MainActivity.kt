@@ -21,7 +21,7 @@ import ca.oculair.baken.ui.runtime.LocalAgentDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
+import ca.oculair.baken.ui.navigation.consumeLaunch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import android.content.ClipData
@@ -134,9 +134,7 @@ class MainActivity : ComponentActivity() {
                                             notificationTarget = firstOpen.get().chat.value?.let { (agent, chat) ->
                                                 NotificationNavigationTarget(agent.value, chat.value)
                                             } ?: launchTarget.value,
-                                            onNotificationTargetConsumed = {
-                                                consumeLaunch(firstOpen.get().chat, launchTarget)
-                                            },
+                                            onNotificationTargetConsumed = { consumeLaunch(firstOpen.get().chat, launchTarget) },
                                         ) }
                                     }
                                 }
@@ -246,9 +244,4 @@ class MainActivity : ComponentActivity() {
         internal fun rootDebugSemantics(debug: Boolean = BuildConfig.DEBUG, flavor: String = BuildConfig.FLAVOR): Modifier =
             if (debug && flavor == "root") Modifier.semantics { testTagsAsResourceId = true } else Modifier
     }
-}
-
-/** A setup conversation precedes a pending share. Only consume the displayed launch. */
-internal fun <T> consumeLaunch(setup: MutableState<T?>, pending: MutableState<AppLaunchTarget?>) {
-    if (setup.value != null) setup.value = null else pending.value = null
 }

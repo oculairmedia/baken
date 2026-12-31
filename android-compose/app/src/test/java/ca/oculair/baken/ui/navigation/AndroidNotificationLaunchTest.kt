@@ -12,7 +12,6 @@ import androidx.lifecycle.viewModelScope
 import ca.oculair.baken.AppLaunchTarget
 import ca.oculair.baken.NotificationNavigationTarget
 import ca.oculair.baken.ShareLaunchTarget
-import ca.oculair.baken.consumeLaunch
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaConfig
