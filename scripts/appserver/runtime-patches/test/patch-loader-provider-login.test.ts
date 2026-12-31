@@ -4,10 +4,12 @@ import { readFileSync } from "node:fs";
 import { patchLettaCodeSourceResultForTest } from "../letta-code-patch-loader.mjs";
 import { resolveDeployedLettaBundle } from "./bundle-fixtures.ts";
 
+const path = resolveDeployedLettaBundle();
+assert.ok(path);
+const raw = readFileSync(path, "utf8");
+const result = patchLettaCodeSourceResultForTest(raw);
+
 test("a rejected provider key is terminal at both retry boundaries and has no raw response", () => {
-  const path = resolveDeployedLettaBundle();
-  assert.ok(path);
-  const result = patchLettaCodeSourceResultForTest(readFileSync(path, "utf8"));
   assert.ok(result.appliedIds.includes("providerLoginFailure"));
   const functions = ["__lcpRejectedLogin", "isRetryableLocalProviderError", "normalizeLocalProviderError", "shouldRetryPostStreamRunError"];
   const code = functions.map(name => {
@@ -16,7 +18,7 @@ test("a rejected provider key is terminal at both retry boundaries and has no ra
     return result.source.slice(start, result.source.indexOf("\n}", start) + 2);
   }).join("\n");
   const load = new Function("statusCode", "localProviderErrorDetail", `${code}\nreturn {${functions.join(",")}}`);
-  const api = load((error: Error) => undefined, (error: Error) => error.message);
+  const api = load((error: {status?: number}) => error.status, (error: Error) => error.message);
   const failure = new Error('401 {"type":"authentication_error","message":"invalid x-api-key","request_id":"private"}');
   assert.equal(api.isRetryableLocalProviderError(failure), false);
   assert.equal(api.shouldRetryPostStreamRunError({ retryable: true, detail: failure.message }), false);
@@ -25,4 +27,43 @@ test("a rejected provider key is terminal at both retry boundaries and has no ra
   assert.equal(normalized.retryable, false);
   assert.equal(normalized.message, "authentication_error");
   assert.doesNotMatch(JSON.stringify(normalized), /private/);
+});
+
+test("401 wins over a retry flag; ordinary terminal 401s stay terminal", () => {
+  const classify = (source: string) => {
+    const start = source.indexOf("function isRetryableLocalProviderError(");
+    const end = source.indexOf("\n}", start);
+    return new Function("error", `
+      const isContextWindowOverflowError = () => false, isQuotaLimitErrorDetail = () => false;
+      const statusCode = e => e.status, localProviderErrorDetail = e => e.message;
+      const isRecord2 = () => true, hasRetryableLocalProviderDetail = () => false;
+      const shouldRetryPreStreamTransientError = ({status}) => status >= 500;
+      ${source.slice(start, end + 2)}
+      return isRetryableLocalProviderError(error);`);
+  };
+  const before = classify(raw), after = classify(result.source);
+  const refused = {status: 401, message: "Unauthorized"};
+  assert.equal(before(refused), false);
+  assert.equal(after(refused), false);
+  assert.equal(before({...refused, isRetryable: true}), true);
+  assert.equal(after({...refused, isRetryable: true}), false);
+});
+
+test("an expired OAuth access token renews before the provider request", async () => {
+  const start = result.source.indexOf("async function refreshStoredOAuthCredential(");
+  const end = result.source.indexOf("\n}", result.source.indexOf("async function resolveStoredOAuth("));
+  assert.ok(start >= 0 && end > start);
+  const resolve = new Function(`const DEFAULT_OAUTH_REFRESH_TIMEOUT_MS = 5000, DEFAULT_OAUTH_MINIMUM_VALIDITY_MS = 0;
+    ${result.source.slice(start, end + 2)}; return resolveStoredOAuth;`)();
+  const expired = { type: "oauth", expires: 1, access: "expired" };
+  const renewed = { type: "oauth", expires: Date.now() + 600000, access: "renewed" };
+  let refreshes = 0;
+  const credentials = { modify: async (_: string, change: (v: typeof expired) => Promise<unknown>) => change(expired) };
+  const oauth = {
+    refresh: async () => { refreshes++; return renewed; },
+    toAuth: async (v: typeof renewed) => ({ apiKey: v.access }),
+  };
+  const auth = await resolve(credentials, "example", oauth, expired, new AbortController().signal);
+  assert.equal(refreshes, 1);
+  assert.deepEqual(auth, { auth: { apiKey: "renewed" }, source: "OAuth" });
 });
