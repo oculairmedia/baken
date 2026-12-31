@@ -15,10 +15,13 @@ import ca.oculair.baken.data.transport.api.receivesSubagentPushesFor
 import ca.oculair.baken.data.transport.api.sendSubagentListFor
 import ca.oculair.baken.util.Telemetry
 import kotlinx.atomicfu.atomic
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,6 +29,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onCompletion
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.transformLatest
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -225,17 +229,32 @@ open class SubagentRepository(
      * Force a fresh `subagent_list` round-trip. Parallel callers (e.g. the
      * reconnect watcher racing the initial fetch) share the same in-flight
      * deferred so the shim never sees duplicate `subagent_list` frames.
+     *
+     * They share its answer, never its caller's cancellation: when the caller running the request is
+     * cancelled, one of those waiting asks again.
      */
     override suspend fun refresh(): Result<List<SubagentEntry>> {
         while (true) {
             val current = inFlightRefresh.value
             if (current != null && !current.isCompleted) {
-                return current.await()
+                try {
+                    return current.await()
+                } catch (_: CancellationException) {
+                    // Ours propagates; otherwise only the caller that was asking is gone, so ask again.
+                    currentCoroutineContext().ensureActive()
+                    continue
+                }
             }
             val deferred = CompletableDeferred<Result<List<SubagentEntry>>>()
             if (inFlightRefresh.compareAndSet(current, deferred)) {
                 val result = runCatching {
                     applyListResponse(transport.sendSubagentList(all = includeAll), scope = null)
+                }
+                val context = currentCoroutineContext()
+                if (result.isFailure && !context.isActive) {
+                    deferred.cancel()
+                    inFlightRefresh.compareAndSet(deferred, null)
+                    context.ensureActive()
                 }
                 deferred.complete(result)
                 inFlightRefresh.compareAndSet(deferred, null)
