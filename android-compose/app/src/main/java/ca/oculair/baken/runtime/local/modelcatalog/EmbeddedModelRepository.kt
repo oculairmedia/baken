@@ -95,11 +95,17 @@ class AssetEmbeddedModelRepository @Inject constructor(
     private val _catalog = MutableStateFlow<List<EmbeddedModelCatalogItem>>(emptyList())
     override val catalog: StateFlow<List<EmbeddedModelCatalogItem>> = _catalog.asStateFlow()
 
+    private val cleaned by lazy {
+        cleanPartialModels(File(context.filesDir, MODEL_DIRECTORY), entries.map { it.modelFile }.toSet())
+    }
+
     override suspend fun refresh() = withContext(Dispatchers.IO) {
+        cleaned
         publishCatalog()
     }
 
     override suspend fun download(entry: EmbeddedModelCatalogEntry) = withContext(Dispatchers.IO) {
+        cleaned
         require(entry.isSupported) { entry.unsupportedReason ?: "Model is not supported by the embedded runtime." }
         val url = entry.downloadUrl?.takeIf { it.isNotBlank() }
             ?: throw IllegalStateException("No download URL is configured for ${entry.name}.")
@@ -238,5 +244,14 @@ class AssetEmbeddedModelRepository @Inject constructor(
 
     private companion object {
         private const val MODEL_DIRECTORY = "embedded-lettacode/models"
+    }
+}
+
+internal fun cleanPartialModels(directory: File, names: Set<String>) {
+    directory.listFiles()?.forEach { file ->
+        val base = file.name.removeSuffix(".tmp")
+        if (file.extension == "tmp" && base.substringBeforeLast('.') in names && base.substringAfterLast('.').toLongOrNull() != null) {
+            file.delete()
+        }
     }
 }

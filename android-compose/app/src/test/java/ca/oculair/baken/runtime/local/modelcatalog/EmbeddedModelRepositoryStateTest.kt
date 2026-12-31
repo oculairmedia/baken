@@ -27,6 +27,18 @@ import org.robolectric.annotation.Config
 @Tag("unit")
 class EmbeddedModelRepositoryStateTest {
     @Test
+    fun removeOnlyAbandonedTransfers() {
+        val folder = java.nio.file.Files.createTempDirectory("model").toFile()
+        try {
+            val files = listOf("one.123.tmp", "one", "one.notes.tmp").map { File(folder, it).apply { createNewFile() } }
+            cleanPartialModels(folder, setOf("one"))
+            assertEquals(files.drop(1), files.filter { it.exists() })
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    @Test
     fun downloadStates_representProgressCancelFailureAndDownloaded() {
         val progress = EmbeddedModelDownloadState.Downloading(bytesDownloaded = 512L, totalBytes = 1024L)
         val cancelled = EmbeddedModelDownloadState.Cancelled
