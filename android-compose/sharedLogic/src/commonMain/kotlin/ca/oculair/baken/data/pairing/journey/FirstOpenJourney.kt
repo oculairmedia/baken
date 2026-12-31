@@ -30,6 +30,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  * joins with, and how it becomes the first device or connects to its own server. Everything else is shared.
  */
 interface FirstOpenPorts {
+    val firstAgent: FirstAgentPorts? get() = null
     /** True on a device that has never been set up: no Baken joined, no server chosen. */
     val firstOpen: Boolean
 
@@ -63,10 +64,18 @@ interface FirstOpenPorts {
  * (this device asks your other devices to let it in) and the invite link (scan with a camera when [canScan], or paste).
  */
 class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = true) {
+    val agent = ports.firstAgent?.let { FirstAgentJourney(it) { send(FirstOpenEvent.SetUpFinished) } }
     private val discovery: NearbyHostDiscovery? = ports.pairing.nearbyHostDiscovery?.let(::NearbyHostDiscovery)
     private val machine = FirstOpenMachine(canListen = discovery != null, canScan = canScan)
     private val _step = MutableStateFlow<FirstOpenStep>(FirstOpenStep.Welcome)
     val step: StateFlow<FirstOpenStep> = _step.asStateFlow()
+
+    suspend fun resumeAgent() {
+        if (!ports.canSetUpHere || step.value != FirstOpenStep.Welcome) return
+        val provider = ports.firstAgent?.resumeProvider() ?: return
+        if (!_step.compareAndSet(FirstOpenStep.Welcome, FirstOpenStep.BuildAgent)) return
+        agent?.connected(provider)
+    }
 
     /** Ticks for each pairing link that opens the app (the first one already there): take it with [takePendingLink]. */
     val linkArrivals: Flow<Int> = ports.linkArrivals.onStart { emit(0) }
@@ -139,7 +148,12 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
      * Continue goes to choosing a model and setup finishes only with a downloaded one ([setUpWith]).
      */
     suspend fun setUpHere() {
-        if (ports.models != null) send(FirstOpenEvent.ChooseModel) else finishSetUp { ports.setUpHere() }
+        when {
+            !ports.canSetUpHere -> return
+            agent != null -> send(FirstOpenEvent.BuildAgent)
+            ports.models != null -> send(FirstOpenEvent.ChooseModel)
+            else -> finishSetUp { ports.setUpHere() }
+        }
     }
 
     /** Finishes setting up here on [model]; a model not yet downloaded never completes setup. */
