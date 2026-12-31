@@ -21,7 +21,7 @@ class FirstAgentJournalTest {
         try {
             val journal = FirstAgentJournal(dir.resolve("setup-agent.json"))
             val model = SetUpModel("local/file", "Model", 0, SetUpModel.State.Ready)
-            val id = journal.create("Atlas", model, true, { JsonArray(emptyList()) }) { AgentId("existing") }
+            val id = journal.create(SetupRequest("Atlas", model, true), { JsonArray(emptyList()) }) { AgentId("existing") }
             var home: AgentId? = null
             val setup = LocalFirstAgent(host, { dir }, dir.resolve("setup-provider"), { _, _ -> error("deleted") }) { agent, chat ->
                 assertEquals(null, chat)
@@ -53,7 +53,7 @@ class FirstAgentJournalTest {
                 assertEquals(false, file.exists() || provider.exists())
             }
             val model = SetUpModel("p/m", "Model", 0, SetUpModel.State.Ready)
-            journal.create("Atlas", model, false, { JsonArray(emptyList()) }) { AgentId("created") }
+            journal.create(SetupRequest("Atlas", model, false), { JsonArray(emptyList()) }) { AgentId("created") }
             val tag = checkNotNull(journal.read()?.params(model.id)?.tags).single()
             file.writeText("broken")
             val recovered = journal.resume {
@@ -78,7 +78,7 @@ class FirstAgentJournalTest {
             val journal = FirstAgentJournal(file)
             var stored = ""
             assertFailsWith<IllegalStateException> {
-                journal.create("Atlas", model, false, { JsonArray(agents) }) { intent ->
+                journal.create(SetupRequest("Atlas", model, false), { JsonArray(agents) }) { intent ->
                     assertEquals(intent, journal.read())
                     stored = checkNotNull(intent.params(model.id).tags).single()
                     error("response lost before completion")
@@ -86,7 +86,8 @@ class FirstAgentJournalTest {
             }
             agents += buildJsonObject { put("id", "unrelated"); put("name", "Atlas") }
             assertFailsWith<IllegalStateException> {
-                journal.create("Changed", model.copy(id = "p/other"), true, { JsonArray(agents) }) { retry ->
+                val changes = SetupRequest("Changed", model.copy(id = "p/other"), true)
+                journal.create(changes, { JsonArray(agents) }) { retry ->
                     assertEquals(stored, checkNotNull(retry.params(model.id).tags).single())
                     assertEquals(model.id, retry.model)
                     error("still waiting")
@@ -98,7 +99,7 @@ class FirstAgentJournalTest {
                 put("tags", JsonArray(listOf(JsonPrimitive(stored))))
             }
             val restarted = FirstAgentJournal(file)
-            val id = restarted.create("Atlas", model, false, { JsonArray(agents) }) { error("duplicate create") }
+            val id = restarted.create(SetupRequest("Atlas", model, false), { JsonArray(agents) }) { error("duplicate create") }
             assertEquals(AgentId("new"), id)
             assertEquals("new", restarted.read()?.id)
         } finally {

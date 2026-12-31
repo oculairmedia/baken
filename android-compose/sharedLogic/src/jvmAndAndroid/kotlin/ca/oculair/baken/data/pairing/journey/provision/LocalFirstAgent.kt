@@ -93,7 +93,7 @@ class LocalFirstAgent(
         return dial { connection ->
             val transport = DefaultAppServerLocalRepositoryTransport({ connection.client }, ::requestId)
             val admin = AppServerLocalAdminGateway(connection.client, ::requestId)
-            journal.create(name, model, onDevice, transport::listAgents) { intent ->
+            journal.create(SetupRequest(name, model, onDevice), transport::listAgents) { intent ->
                 val choice = SetUpModel(intent.model, intent.model, 0, SetUpModel.State.Ready)
                 val handle = prepare(choice, intent.local)
                 committing()

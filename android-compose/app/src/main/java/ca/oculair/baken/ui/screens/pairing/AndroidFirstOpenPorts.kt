@@ -1,13 +1,12 @@
 package ca.oculair.baken.ui.screens.pairing
 
-import android.content.Context
+import ca.oculair.baken.di.clientstore.SetupFiles
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.pairing.journey.provision.LocalFirstAgent
 import ca.oculair.baken.data.runtime.host.LocalAppServerHost
 import ca.oculair.baken.data.pairing.journey.provision.FirstModelLaunch
-import dagger.hilt.android.qualifiers.ApplicationContext
 import ca.oculair.baken.data.pairing.journey.FirstOpenPorts
 import ca.oculair.baken.data.pairing.journey.SetUpModel
 import ca.oculair.baken.data.pairing.journey.SetUpModels
@@ -28,7 +27,7 @@ class AndroidFirstOpenPorts @Inject constructor(
     private val settings: SettingsRepository,
     override val pairing: AndroidPairingPorts,
     catalog: EmbeddedModelRepository,
-    @ApplicationContext context: Context,
+    files: SetupFiles,
     host: dagger.Lazy<LocalAppServerHost>,
     launch: dagger.Lazy<FirstModelLaunch>,
     @ProcessScope scope: CoroutineScope,
@@ -39,7 +38,7 @@ class AndroidFirstOpenPorts @Inject constructor(
         LocalFirstAgent(
             host = host.get(),
             directory = { launch.get().prepare(null).first },
-            checkpoint = context.filesDir.resolve("setup-provider"),
+            checkpoint = files.provider,
             prepare = { model, local ->
                 if (local) {
                     if (onDevice.itemOf(model) == null) onDevice.refresh()

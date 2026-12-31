@@ -39,6 +39,8 @@ internal data class FirstAgentReceipt(
 
 }
 
+internal data class SetupRequest(val name: String, val model: SetUpModel, val local: Boolean)
+
 /** A crash before the result is stored leaves an intent to reconcile against the bundled server. */
 internal class FirstAgentJournal(private val file: File) {
     private val backup = file.resolveSibling("${file.name}.intent")
@@ -61,9 +63,7 @@ internal class FirstAgentJournal(private val file: File) {
     }
 
     suspend fun create(
-        name: String,
-        model: SetUpModel,
-        local: Boolean,
+        request: SetupRequest,
         roster: suspend () -> JsonArray,
         send: suspend (FirstAgentReceipt) -> AgentId,
     ): AgentId = lock.withLock {
@@ -71,7 +71,7 @@ internal class FirstAgentJournal(private val file: File) {
         pending?.id?.let { return@withLock AgentId(it) }
         val rows = roster()
         pending?.find(rows)?.let { return@withLock complete(pending, AgentId(it)) }
-        val intent = pending ?: FirstAgentReceipt(UUID.randomUUID().toString(), name, model.id, local)
+        val intent = pending ?: FirstAgentReceipt(UUID.randomUUID().toString(), request.name, request.model.id, request.local)
         write(intent, backup)
         write(intent)
         complete(intent, send(intent))
