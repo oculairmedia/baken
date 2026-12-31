@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.transport.iroh
 
+import ca.oculair.baken.data.transport.iroh.framing.IrohClientFraming
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -255,7 +256,7 @@ class IrohFrameCodecTest {
 
     @Test
     fun transportCoalescedAuth() {
-        val framing = IrohAppServerTransport.Framing()
+        val framing = IrohClientFraming()
         val decoder = framing.decoder()
         framing.offer(listOf(IrohFrameCodec.GZIP_CAPABILITY))
         val answer = """{"type":"auth_response","success":true,"capabilities":["frame_gzip_v1"]}"""
@@ -267,7 +268,7 @@ class IrohFrameCodecTest {
 
     @Test
     fun reconnectOldHost() {
-        val framing = IrohAppServerTransport.Framing()
+        val framing = IrohClientFraming()
         val gzip = listOf(IrohFrameCodec.GZIP_CAPABILITY)
         framing.offer(gzip)
         framing.accept(gzip)

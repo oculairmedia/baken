@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.transport.iroh
 
+import ca.oculair.baken.data.transport.iroh.framing.IrohClientFraming
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.controller.extras.relay.AppToolRelay
 import ca.oculair.baken.data.controller.extras.relay.AppToolRelayResponder
@@ -117,27 +118,7 @@ class IrohAppServerTransport(
     private val connectionReady = CompletableDeferred<Unit>()
     private val streamReady = CompletableDeferred<Unit>()
 
-    private val framing = Framing()
-
-    /** Readers may decode coalesced frames and pushes before the control consumer observes the auth response. */
-    internal class Framing {
-        @Volatile private var receiveGzip = false
-        @Volatile var capabilities: Set<String> = emptySet()
-            private set
-
-        val canSend: Boolean get() = receiveGzip && IrohFrameCodec.GZIP_CAPABILITY in capabilities
-
-        fun offer(local: List<String>?) {
-            capabilities = emptySet()
-            receiveGzip = IrohFrameCodec.GZIP_CAPABILITY in local.orEmpty()
-        }
-
-        fun accept(remote: List<String>?) {
-            capabilities = remote.orEmpty().toSet()
-        }
-
-        fun decoder() = IrohFrameCodec.Decoder().apply { gzipAllowed = { receiveGzip } }
-    }
+    private val framing = IrohClientFraming()
 
     /**
      * Every capability the server advertised in its last successful
