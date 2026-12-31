@@ -23,6 +23,51 @@ import kotlinx.serialization.json.put
 
 class ImagePreviewsTest {
     @Test
+    fun boundedHistoryOriginals() {
+        val bytes = png(1, 350).copyOf(3_500_000)
+        val ids = (1..64).map(Int::toString)
+        val rows = JsonArray(ids.map { id ->
+            Json.parseToJsonElement(
+                """{"id":"$id","content":[{"type":"image","lcp_image":{"message_id":"$id","part_index":0,"bytes":${bytes.size}}}]}""",
+            )
+        })
+        fun request(): Int = kotlinx.coroutines.runBlocking {
+            val refs = mutableListOf<java.lang.ref.WeakReference<String>>()
+            var peak = 0
+            val previews = restoreHistoryImages(rows, rows, { keys ->
+                keys.associateWith { id ->
+                    val data = Base64.getEncoder().encodeToString(bytes)
+                    refs.add(java.lang.ref.WeakReference(data))
+                    System.gc()
+                    peak = maxOf(peak, refs.count { it.get() != null })
+                    buildJsonObject {
+                        put("id", id)
+                        put("content", JsonArray(listOf(buildJsonObject {
+                            put("type", "image")
+                            put("data", data)
+                        })))
+                    }
+                }
+            }) { error("unexpected fetch") } as JsonArray
+            assertEquals(ids, previews.map { it.jsonObject.getValue("id").jsonPrimitive.content })
+            assertTrue("original_image" in previews.first().toString())
+            peak
+        }
+        val peaks = listOf(1, 3).map { n ->
+            val pools = java.lang.management.ManagementFactory.getMemoryPoolMXBeans().filter {
+                it.type == java.lang.management.MemoryType.HEAP
+            }
+            System.gc()
+            pools.forEach { it.resetPeakUsage() }
+            val jobs = List(n) { java.util.concurrent.CompletableFuture.supplyAsync { request() } }
+            val peak = jobs.maxOf { it.join() }
+            println("requests=$n originals=$peak heap=${pools.sumOf { it.peakUsage.used }}")
+            peak
+        }
+        assertTrue(peaks.all { it <= 4 }, peaks.toString())
+    }
+
+    @Test
     fun rendersTwoDistinctPicturesConcurrentlyButNeverThree() {
         val dir = Files.createTempDirectory("renders").toFile()
         val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
