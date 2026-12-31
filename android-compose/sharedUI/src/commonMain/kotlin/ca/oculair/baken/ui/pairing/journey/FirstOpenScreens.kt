@@ -1,5 +1,8 @@
 package ca.oculair.baken.ui.pairing.journey
 
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -55,20 +58,25 @@ import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
 internal fun FirstOpenPage(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     // The page scaffold owns the edge-to-edge insets (system bars, cutouts, the keyboard on Advanced).
     LettaPageScaffold(modifier = modifier.testTag(FirstOpenTags.SCREEN)) { padding ->
-        Box(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()),
-            contentAlignment = Alignment.TopCenter,
-        ) {
-            Column(
-                Modifier.widthIn(max = LettaDimens.Pane.modalWidth).fillMaxWidth().padding(LettaDimens.Space.xl),
-                verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.lg),
-            ) {
-                BrandRow()
-                content()
+        BoxWithConstraints(Modifier.fillMaxSize().padding(padding)) {
+            val listHeight = (maxHeight - LettaDimens.Pane.setupAroundList).coerceAtLeast(LettaDimens.Pane.setupListMin)
+            CompositionLocalProvider(LocalListHeight provides listHeight) {
+                Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), contentAlignment = Alignment.TopCenter) {
+                    Column(
+                        Modifier.widthIn(max = LettaDimens.Pane.modalWidth).fillMaxWidth().padding(LettaDimens.Space.xl),
+                        verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.lg),
+                    ) {
+                        BrandRow()
+                        content()
+                    }
+                }
             }
         }
     }
 }
+
+/** How tall a list on a setup page may grow, so that what follows it stays on the screen. */
+internal val LocalListHeight = compositionLocalOf { LettaDimens.Pane.setupListMin }
 
 @Composable
 private fun BrandRow() {

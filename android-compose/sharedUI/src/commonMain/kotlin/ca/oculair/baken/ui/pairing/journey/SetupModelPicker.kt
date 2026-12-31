@@ -42,7 +42,7 @@ internal fun SetupProviderPicker(providers: List<ConnectableProvider>, choose: (
     )
     if (matches.isEmpty()) Hint(FirstOpenStrings.NO_MATCH)
     WheelColumn(
-        modifier = Modifier.fillMaxWidth().heightIn(max = LettaDimens.Pane.modalMaxHeight / 2).testTag("setup_providers"),
+        modifier = Modifier.fillMaxWidth().heightIn(max = LocalListHeight.current).testTag("setup_providers"),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
     ) {
         items(matches, key = { it.id }) { provider ->
@@ -64,7 +64,7 @@ internal fun SetupModelPicker(models: List<SetUpModel>, choose: (SetUpModel) -> 
     )
     if (matches.isEmpty()) Hint(ModelControlStrings.noMatch(query.trim()))
     WheelColumn(
-        modifier = Modifier.fillMaxWidth().heightIn(max = LettaDimens.Pane.modalMaxHeight / 2).testTag("setup_models"),
+        modifier = Modifier.fillMaxWidth().heightIn(max = LocalListHeight.current).testTag("setup_models"),
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
     ) {
         items(matches, key = { it.id }) { model ->
