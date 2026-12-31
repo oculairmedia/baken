@@ -17,12 +17,23 @@ internal data class HolderRecordRow(
     val json: String? = null,
     val terminal: Boolean? = null,
     val advance: Boolean = false,
+    // A damaged turn ends with a marker and a closure. Both fit in the reserved closure bytes.
+    val lost: Boolean? = null,
 ) {
     fun key() = HolderRecordKey(AgentId(agent), ConversationId(conversation), epoch)
     fun closure(seq: Long, terminal: Boolean) = copy(seq = seq, terminal = terminal)
+    fun validate() {
+        require(turn != null || advance || seq > 0)
+        require(seq in 0 until Long.MAX_VALUE - 3)
+        require(listOfNotNull(agent, conversation, turn, json).none { it.isBlank() })
+        val payloads = listOfNotNull(json, terminal, lost).size
+        if (turn == null || seq == 0L) require(payloads == 0)
+        else require(payloads == 1 && !advance)
+    }
+
     fun record(): HolderRecord {
         val id = RequestId(checkNotNull(turn))
-        return if (json != null) HolderRecord.Delta(seq, id, json) else HolderRecord.Closed(seq, id, checkNotNull(terminal))
+        return if (json != null) HolderRecord.Delta(seq, id, json) else HolderRecord.Closed(seq, id, requireNotNull(terminal))
     }
 
     companion object {
@@ -43,14 +54,15 @@ internal class HolderRecordState(private val closedLimit: Int) {
     var next = 1L
         private set
 
-    fun add(row: HolderRecordRow): HolderRecord {
-        val record = row.record()
+    fun add(row: HolderRecordRow): HolderRecord = add(row.record())
+
+    private fun add(record: HolderRecord): HolderRecord {
+        check(record.seq <= watermark || record.seq == next)
         if (record is HolderRecord.Closed) {
             closed[record.turn] = record
             if (closed.size > closedLimit) closed.remove(closed.keys.first())
         }
         if (record.seq > watermark) {
-            check(record.seq == next)
             next++
             records.add(record)
         }
@@ -68,32 +80,69 @@ internal class HolderRecordState(private val closedLimit: Int) {
 
     fun resetGarbage() { garbageBytes = 0 }
 
-    fun recover(row: HolderRecordRow): Long {
-        if (row.advance) {
-            acknowledge(row.key(), row.seq, row.line().size.toLong())
-            return 0
+    fun applyEntry(entry: RecoveryEntry.Valid): Long? {
+        val turn = entry.turn
+        return when {
+            entry.advance -> advance(entry)
+            turn == null -> restoreFloor(entry.seq)
+            entry.seq == 0L -> reserve(entry.key, turn)
+            else -> restoreRecords(entry.records, turn)
         }
-        val turn = row.turn ?: run {
-            watermark = row.seq
-            next = watermark + 1
-            return 0
-        }
-        val id = RequestId(turn)
-        if (row.seq == 0L) {
-            val room = row.closure(Long.MAX_VALUE, false).line().size.toLong()
-            open[id] = room
-            return room
-        }
-        if (row.seq > next) next = row.seq
-        add(row)
-        return if (row.terminal != null) -(open.remove(id) ?: 0L) else 0L
+    }
+
+    private fun advance(entry: RecoveryEntry.Valid): Long? {
+        if (entry.seq !in watermark until next) return null
+        acknowledge(entry.key, entry.seq, entry.bytes.size.toLong())
+        return 0
+    }
+
+    private fun restoreFloor(seq: Long): Long? {
+        if (next != 1L || open.isNotEmpty()) return null
+        watermark = seq
+        next = seq + 1
+        return 0
+    }
+
+    private fun reserve(key: HolderRecordKey, turn: RequestId): Long? {
+        if (turn in open || turn in closed) return null
+        val room = HolderRecordRow.start(key, turn).closure(Long.MAX_VALUE, false).line().size.toLong()
+        open[turn] = room
+        return room
+    }
+
+    fun affectedTurn(id: RequestId?): RequestId? = (id ?: open.keys.firstOrNull())?.takeIf { it in open }
+
+    private fun historicalClosure(record: HolderRecord) = record is HolderRecord.Closed && record.seq <= watermark
+
+    private fun restoreRecords(rows: List<HolderRecord>, turn: RequestId): Long? {
+        val first = rows.first()
+        val historic = historicalClosure(first)
+        if (first.seq < next && !historic) return null
+        if (turn in closed) return null
+        if (!historic) next = first.seq
+        rows.forEach { add(it) }
+        return if (rows.last() is HolderRecord.Closed) -(open.remove(turn) ?: 0L) else 0L
     }
 
     fun compacted(key: HolderRecordKey, floor: Long): Sequence<HolderRecordRow> = sequence {
         if (floor > 0) yield(HolderRecordRow.watermark(key, floor))
         for (record in closed.values) if (record.seq <= floor) yield(record.row(key))
         for (turn in open.keys) yield(HolderRecordRow.start(key, turn))
-        for (record in records) if (record.seq > floor) yield(record.row(key))
+        yieldAll(pendingRows(key, floor))
+    }
+
+    private fun pendingRows(key: HolderRecordKey, floor: Long): Sequence<HolderRecordRow> = sequence {
+        val pending = records.asSequence().dropWhile { it.seq <= floor }.iterator()
+        while (pending.hasNext()) {
+            val record = pending.next()
+            if (record.isLossMarker() && pending.hasNext()) {
+                val end = pending.next()
+                val paired = record.pairsWith(end)
+                if (!paired) yield(record.row(key))
+                val row = end.row(key)
+                yield(if (paired) row.copy(lost = row.terminal, terminal = null) else row)
+            } else yield(record.row(key))
+        }
     }
 }
 
@@ -101,3 +150,8 @@ internal fun HolderRecord.row(key: HolderRecordKey): HolderRecordRow = when (thi
     is HolderRecord.Delta -> HolderRecordRow.delta(key, turn, seq, json)
     is HolderRecord.Closed -> HolderRecordRow.start(key, turn).closure(seq, terminalObserved)
 }
+
+private fun HolderRecord?.isLossMarker() = this is HolderRecord.Delta && json == lossMarker(turn)
+
+private fun HolderRecord.pairsWith(end: HolderRecord) =
+    end is HolderRecord.Closed && turn == end.turn && seq + 1 == end.seq

@@ -65,6 +65,7 @@ internal class JoinedTurnJournal(
 
     @Synchronized
     fun finish(terminal: HolderTurnFrame, chunks: List<String> = emptyList()) {
+        if (terminal is HolderTurnFrame.Refused) return write(read() - terminal.id.value)
         val reason = when (terminal) {
             is HolderTurnFrame.Completed -> ""
             is HolderTurnFrame.Failed -> terminal.reason

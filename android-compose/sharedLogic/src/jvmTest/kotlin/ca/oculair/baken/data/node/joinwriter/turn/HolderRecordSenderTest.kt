@@ -51,6 +51,23 @@ internal class HolderRecordSenderTest {
     }
 
     @Test
+    fun repeatedGapRequiresNoticeAndUnavailableReportsRetry() = runTest {
+        val source = DiskHolderRecords(directory.resolve("records"))
+        source.close(key, RequestId("turn"), false)
+        var calls = 0
+        backgroundScope.launch {
+            sendPendingHolderRecords(source, { _, _ -> HolderImport.Unavailable }) { _, _ ->
+                calls++
+                HolderImport.Gap(1)
+            }
+        }
+        testScheduler.advanceTimeBy(3000)
+        assertEquals(3, calls)
+        assertEquals(ca.oculair.baken.data.controller.node.iroh.feed.notice.HolderHistoryText().text("retry"),
+            source.checkpointFailure(key.agent))
+    }
+
+    @Test
     fun unknownCodeCannotLoop() = runTest {
         val source = DiskHolderRecords(directory.resolve("records"))
         source.close(key, RequestId("turn"), false)
@@ -77,6 +94,31 @@ internal class HolderRecordSenderTest {
         source.close(key, turn, true)
         source.quarantine(key, 1)
         assertEquals(good, DiskHolderRecords(file).after(key, 1, 1).single())
+    }
+
+    @Test
+    fun damagedFinalDeltaIsArchivedAndMarkedBeforeClose() {
+        val path = directory.resolve("records")
+        DiskHolderRecords(path).begin(key, RequestId("turn"))
+        val bytes = byteArrayOf(-1, 10)
+        java.nio.file.Files.write(path, bytes, java.nio.file.StandardOpenOption.APPEND)
+        val source = DiskHolderRecords(path)
+        val rows = source.after(key, 0, 3)
+        assertEquals(true, (rows.first() as HolderRecord.Delta).json.contains("notice-"))
+        assertEquals(2L, rows.last().seq)
+        assertEquals("/wo=", java.nio.file.Files.readString(source.archive.list().single()))
+    }
+
+    @Test
+    fun incompleteRecordIsArchivedInsteadOfBreakingStartup() {
+        val path = directory.resolve("records")
+        val turn = RequestId("turn")
+        DiskHolderRecords(path).begin(key, turn)
+        val invalid = HolderRecordRow.start(key, turn).copy(seq = 1)
+        java.nio.file.Files.write(path, invalid.line(), java.nio.file.StandardOpenOption.APPEND)
+        val recovered = DiskHolderRecords(path)
+        assertEquals(1, recovered.archive.list().size)
+        assertEquals(2, recovered.after(key, 0, 2).size)
     }
 
     @Test
