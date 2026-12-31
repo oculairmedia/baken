@@ -196,6 +196,9 @@ class EmbeddedModelRepositoryStateTest {
             repository.refresh()
             val item = repository.catalog.value.single { it.entry.modelFile == file.name }
             assertTrue(item.state !is EmbeddedModelDownloadState.Downloaded)
+            assertEquals(file.absolutePath, repository.localPathFor(item.entry.copy(checksumSha256 = null)))
+            repository.download(item.entry.copy(estimatedPeakMemoryInBytes = Long.MAX_VALUE))
+            assertTrue(repository.catalog.value.first().state is EmbeddedModelDownloadState.Failed)
         } finally {
             file.delete()
         }

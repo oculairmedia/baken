@@ -109,9 +109,6 @@ class AssetEmbeddedModelRepository @Inject constructor(
     private suspend fun transfer(entry: EmbeddedModelCatalogEntry, wifi: Boolean) {
         val network = if (wifi) ModelNetwork.route(context) else null
         cleaned
-        require(entry.isSupported) { entry.unsupportedReason ?: "Model is not supported by the embedded runtime." }
-        entry.downloadUrl?.takeIf { it.isNotBlank() }
-            ?: throw IllegalStateException("No download URL is configured for ${entry.name}.")
         val targetDirectory = File(context.filesDir, MODEL_DIRECTORY).apply { mkdirs() }
         val target = File(targetDirectory, entry.modelFile)
         val temp = File(targetDirectory, "${entry.modelFile}.${System.nanoTime()}.tmp")
@@ -119,6 +116,8 @@ class AssetEmbeddedModelRepository @Inject constructor(
         state.value = EmbeddedModelDownloadState.Downloading(bytesDownloaded = 0L, totalBytes = entry.sizeInBytes)
         publishCatalog()
         try {
+            require(entry.isSupported) { entry.unsupportedReason ?: "Model is not supported by the embedded runtime." }
+            check(!entry.downloadUrl.isNullOrBlank()) { "No download URL is configured for ${entry.name}." }
             check(entry.fitsDevice(totalRam, context.filesDir.usableSpace)) {
                 "Not enough RAM or storage is available for ${entry.name}."
             }
@@ -193,7 +192,6 @@ class AssetEmbeddedModelRepository @Inject constructor(
             val totalBytes = connection.contentLengthLong.takeIf { it > 0L } ?: entry.sizeInBytes
             connection.inputStream.use { input ->
                 copyModelFile(input, target) { downloaded ->
-                    if (state.value == EmbeddedModelDownloadState.Cancelled) throw CancellationException()
                     if (network != null) check(network == ModelNetwork.route(context)) { "wifi_lost" }
                     publishProgress(state, downloaded, totalBytes)
                 }

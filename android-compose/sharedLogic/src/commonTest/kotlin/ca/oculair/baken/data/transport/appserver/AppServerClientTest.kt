@@ -211,6 +211,37 @@ class AppServerClientTest {
     }
 
     @Test
+    fun missingProfileDoesNotBlockStart() = runTest {
+        val transport = FakeAppServerTransport()
+        val client = DefaultAppServerClient(transport, parentScope = backgroundScope, vouchesForRuntimeScope = true)
+        val started = backgroundScope.async {
+            client.runtimeStart(AppServerCommand.RuntimeStart(requestId = "start", agentId = "agent-1"))
+        }
+        advanceTimeBy(5_000L)
+        runCurrent()
+        assertIs<AppServerCommand.RuntimeStart>(transport.sentControlCommands.last())
+        transport.emitControl(runtimeStartResponse("start", runtime))
+        started.await()
+    }
+
+    @Test
+    fun slowProfileCannotReplaceNewerRecord() = runTest {
+        val policy = CompactProfileRuntimePolicy()
+        val current = buildJsonObject {
+            put("id", "agent-1")
+            put("tags", buildJsonArray { add(CompactAgentProfile.TAG) })
+        }
+        policy.prepareLocal(AppServerCommand.RuntimeStart(requestId = "start", agentId = "agent-1")) { read ->
+            policy.learn(current)
+            AppServerInboundFrame.AgentRetrieveResponse(read.requestId, true, buildJsonObject {
+                put("id", "agent-1")
+                put("tags", buildJsonArray {})
+            })
+        }
+        assertEquals(true, policy.isCompact(AgentId("agent-1")))
+    }
+
+    @Test
     fun freshLocalClientsLoadTagsBeforeFirstStartAndInput() = runTest {
         val record = buildJsonObject {
             put("id", "agent-1")
