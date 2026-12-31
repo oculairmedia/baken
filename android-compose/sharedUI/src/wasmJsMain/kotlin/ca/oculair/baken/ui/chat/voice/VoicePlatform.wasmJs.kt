@@ -24,3 +24,9 @@ internal actual fun rememberVoiceAudio(): VoiceAudio? = null
 internal actual fun rememberMicrophoneAccess(): MicrophoneAccess = MicrophoneAccess.Granted
 
 internal actual val liveVoiceCodec: OpusCodec? = null
+
+@Composable
+internal actual fun voiceInstaller(): (() -> Unit)? = null
+
+@Composable
+internal actual fun phoneNetwork(): Boolean? = null

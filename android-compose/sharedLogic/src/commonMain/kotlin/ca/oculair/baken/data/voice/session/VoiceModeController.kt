@@ -413,7 +413,7 @@ class VoiceModeController(
         val set = built.getOrNull()
         if (set == null) {
             job.cancel()
-            mutableState.value = VoiceModeState.Error(VoiceErrorCode.PREPARATION_FAILED)
+            mutableState.value = VoiceModeState.Error(error.preparationCode())
             return null
         }
         deviceSession.begin(request.ownership.takeIf { set.usesHostDevice })
@@ -532,7 +532,8 @@ class VoiceModeController(
                 mutableState.value = VoiceModeState.NeedsSetup(gap)
                 return
             }
-            val started = launchLoop(session, setup, route, intent) ?: return
+            val selected = if (routing.phone) setup.copy(endpoint = ca.oculair.baken.data.voice.VoiceEndpointSettings()) else setup
+            val started = launchLoop(session, selected, route, intent) ?: return
             live = started
             mutableBargeInByVoice.value = started.set.bargeInByVoice
             telemetry.started(echoCancelled = started.set.echoCancelled, bargeInByVoice = started.set.bargeInByVoice)
@@ -733,7 +734,7 @@ class VoiceModeController(
         /** True while the loop has not failed: a start then leaves it running rather than restarting it. */
         val healthy: Boolean get() = loop.state.value.failure == null
 
-        /** The wake phrase while the loop rests between turns: it listens again (a phrase over a reply is not heard: the listener is held off while the app speaks). */
+        /** Resume wake listening between turns, never during a reply. */
         fun wake() {
             if (loop.state.value.phase == VoicePhase.IDLE) loop.activate(VoiceActivationKind.WAKE_WORD)
         }
@@ -790,17 +791,26 @@ private class SessionRouting(
     private val engines: VoiceEngineFactory,
     private val shared: SharedVoiceSetup?,
 ) {
+    val phone: Boolean get() = engines.deviceSpeech && store.phoneSpeech.value
+
     /** Whether a press cannot yet tell the route: the host's shared setup is still being read. */
     val pending: Boolean get() = shared?.pending == true
 
     /** Where a session would go now, by what is known without waiting. */
-    fun now(setup: VoiceSetup): VoiceRoute = shared?.route(setup.prefersDevice) ?: VoiceRoute.Direct
+    fun now(setup: VoiceSetup): VoiceRoute =
+        if (phone) VoiceRoute.Direct else shared?.route(setup.prefersDevice) ?: VoiceRoute.Direct
 
     /** Where a session goes, after reading the shared setup again. */
-    suspend fun resolve(setup: VoiceSetup): VoiceRoute = shared?.resolveRoute(setup.prefersDevice) ?: VoiceRoute.Direct
+    suspend fun resolve(setup: VoiceSetup): VoiceRoute =
+        if (phone) VoiceRoute.Direct else shared?.resolveRoute(setup.prefersDevice) ?: VoiceRoute.Direct
 
     /** What a session on [route] still lacks, given whether these engines would listen through the server. */
-    fun gap(setup: VoiceSetup, route: VoiceRoute): VoiceSetupGap? = setup.gapFor(route, engines.listensOnServer(setup))
+    fun gap(setup: VoiceSetup, route: VoiceRoute): VoiceSetupGap? {
+        val noEndpoint = route == VoiceRoute.Direct && setup.endpoint.baseUrl == null
+        if (phone) return null
+        if (noEndpoint && engines.deviceSpeech) return null
+        return setup.gapFor(route, engines.listensOnServer(setup))
+    }
 
     /**
      * What a live call on [route] still lacks. A call always sends the microphone to the host, so it
@@ -831,3 +841,6 @@ private class SessionRouting(
         return store.setup.value.gapFor(route, serverEar)
     }
 }
+
+private fun Throwable?.preparationCode(): VoiceErrorCode =
+    (this as? ca.oculair.baken.data.voice.CodedSpeechFailure)?.code ?: VoiceErrorCode.PREPARATION_FAILED

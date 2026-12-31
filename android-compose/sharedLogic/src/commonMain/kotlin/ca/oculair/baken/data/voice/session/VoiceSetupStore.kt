@@ -218,6 +218,19 @@ class VoiceSetupStore(
     /** The stored setup, updated by every [save]. */
     val setup: StateFlow<VoiceSetup> = state.asStateFlow()
 
+    private val phone = MutableStateFlow(settings.getString("voice.phone") == "true")
+
+    /** Explicit phone override, independent of saved host and endpoint credentials. */
+    val phoneSpeech: StateFlow<Boolean> = phone.asStateFlow()
+
+    /** Selects the phone for subsequent sessions without changing any server settings. */
+    var phoneSelected: Boolean
+        get() = phone.value
+        set(enabled) {
+            settings.putString("voice.phone", enabled.toString())
+            phone.value = enabled
+        }
+
     /** Whether this platform can keep an API key (in its secure store). */
     val keepsApiKey: Boolean get() = secrets != null
 

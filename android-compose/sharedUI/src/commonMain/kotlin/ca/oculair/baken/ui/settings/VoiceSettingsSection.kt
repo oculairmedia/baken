@@ -31,6 +31,11 @@ import ca.oculair.baken.data.voice.session.choice.VoicePipeline
 import ca.oculair.baken.data.voice.session.VoiceSetup
 import ca.oculair.baken.data.voice.session.VoiceSetupDraft
 import ca.oculair.baken.sharedui.resources.Res
+import ca.oculair.baken.sharedui.resources.voice_phone_help
+import ca.oculair.baken.sharedui.resources.voice_phone_title
+import ca.oculair.baken.sharedui.resources.voice_phone_network
+import ca.oculair.baken.ui.chat.voice.phoneNetwork
+import ca.oculair.baken.data.voice.local.LocalSpeechAvailability
 import ca.oculair.baken.sharedui.resources.voice_settings_consent
 import ca.oculair.baken.sharedui.resources.voice_settings_consent_help
 import ca.oculair.baken.sharedui.resources.voice_settings_interrupt
@@ -186,6 +191,7 @@ private fun VoiceSettingsContent(
         stringResource(Res.string.voice_settings_supporting),
     )
     VoiceSettingsLayout(header, modifier, providerPage) {
+        PhoneSpeechRow(access, host.configured || stored.endpoint.baseUrl != null)
         val mode = voiceSettingsMode(stored, host)
         when (mode) {
             VoiceSettingsMode.SHARED -> SharedVoiceRows(access, host, stored, onSaved)
@@ -409,4 +415,23 @@ internal fun VoiceSetupPane(access: VoiceSetupAccess, onDone: (ready: Boolean) -
     ) {
         VoiceSettingsSection(access, onSaved = { ready -> if (ready) onDone(true) })
     }
+}
+
+@Composable
+private fun SettingsScope.PhoneSpeechRow(access: VoiceSetupAccess, server: Boolean) {
+    val online = phoneNetwork() ?: return
+    val override by access.store.phoneSpeech.collectAsState()
+    val help = stringResource(Res.string.voice_phone_help)
+    val network = online || access.localListening == LocalSpeechAvailability.PLATFORM_SERVICE
+    val detail = if (network) "$help ${stringResource(Res.string.voice_phone_network)}" else help
+    ToggleRow(
+        SettingsRow.Toggle(
+            key = "voice-phone",
+            title = stringResource(Res.string.voice_phone_title),
+            checked = override || !server,
+            enabled = server,
+            onChange = { access.store.phoneSelected = it },
+        ),
+    )
+    NoteRow(SettingsRow.Note("voice-phone-help", SettingsStatus(detail)))
 }

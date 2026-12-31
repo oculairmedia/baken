@@ -129,6 +129,8 @@ private fun listeningState(loop: VoiceLoopState): VoiceModeState {
  */
 private fun failureState(error: VoiceError?, gap: VoiceSetupGap?): VoiceModeState = when {
     error == null -> VoiceModeState.Error(VoiceErrorCode.ENGINE_FAILED)
+    error.code == VoiceErrorCode.UNAVAILABLE && error.port == ca.oculair.baken.data.voice.VoicePort.EAR ->
+        VoiceModeState.Error(VoiceErrorCode.DEVICE_RECOGNITION)
     error.code != VoiceErrorCode.PERMISSION_REQUIRED -> VoiceModeState.Error(error.code)
     gap != null -> VoiceModeState.NeedsSetup(gap)
     else -> VoiceModeState.NeedsMicPermission

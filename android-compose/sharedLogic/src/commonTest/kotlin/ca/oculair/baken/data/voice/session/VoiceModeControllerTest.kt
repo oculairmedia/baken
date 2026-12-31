@@ -95,6 +95,7 @@ private class FakeWake : WakeActivations {
 private class ControllerHarness(
     private val test: TestScope,
     microphoneAllowed: Boolean = true,
+    device: Boolean = false,
     bargeInByVoice: Boolean = true,
 ) {
     val log = EngineLog()
@@ -116,6 +117,7 @@ private class ControllerHarness(
         sessions = VoiceChatSessions { chat },
         store = store,
         engines = object : VoiceEngineFactory {
+            override val deviceSpeech = device
             override fun create(request: VoiceEngineRequest): VoiceEngineSet {
                 intents += request.deviceIntent
                 lastRequest = request
@@ -157,6 +159,62 @@ private class ControllerHarness(
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class VoiceModeControllerTest {
+    @Test
+    fun configuredServerRemainsSelectedEvenIfUnreachable() = runTest {
+        val h = ControllerHarness(this, device = true)
+        h.configure()
+        h.press()
+        assertEquals(false, h.lastRequest?.onDevice)
+    }
+
+    @Test
+    fun phoneOverrideLeavesTheServerReadyToSwitchBack() = runTest {
+        val h = ControllerHarness(this, device = true)
+        h.configure()
+        val server = h.store.setup.value
+        h.store.phoneSelected = true
+        h.press()
+        assertEquals(true, h.lastRequest?.onDevice)
+        h.press()
+        h.store.phoneSelected = false
+        h.press()
+        assertEquals(false, h.lastRequest?.onDevice)
+        assertEquals(server, h.store.setup.value)
+    }
+
+    @Test
+    fun phoneFailuresAllowAnotherStart() = runTest {
+        val h = ControllerHarness(this, device = true)
+        h.press()
+        for (code in listOf(VoiceErrorCode.DEVICE_ENGINE, VoiceErrorCode.DEVICE_LANGUAGE,
+            VoiceErrorCode.DEVICE_SPEAKING, VoiceErrorCode.DEVICE_RECOGNITION, VoiceErrorCode.PERMISSION_REQUIRED)) {
+            h.ear.hear(VoiceEarEvent.Failed(VoiceError(code, VoicePort.EAR)))
+            h.settle()
+            assertTrue(!h.state.active)
+            h.press()
+            assertEquals(VoiceModeState.Listening, h.state)
+        }
+    }
+
+    @Test
+    fun deviceWakeKeepsHandsFreeIntent() = runTest {
+        val h = ControllerHarness(this, device = true)
+        h.settle()
+        h.wake.hits.emit(VoiceActivationEvent.Activated(VoiceActivationKind.WAKE_WORD))
+        h.settle()
+        assertEquals(true, h.lastRequest?.onDevice)
+        assertEquals(listOf(DeviceIntent.NONE), h.intents)
+    }
+
+    @Test
+    fun deviceSpeechStartsWithoutSetupAndReleases() = runTest {
+        val h = ControllerHarness(this, device = true)
+        h.press()
+        assertEquals(1, h.creates)
+        h.press()
+        assertEquals(1, h.releases)
+    }
+
     @Test
     fun explicitPressCarriesDeviceSelectionIntentIntoTheEngines() = runTest {
         val h = ControllerHarness(this)
@@ -264,7 +322,7 @@ class VoiceModeControllerTest {
 
     @Test
     fun withoutConsentAPressOpensSetup() = runTest {
-        val h = ControllerHarness(this)
+        val h = ControllerHarness(this, device = true)
         h.configure(consent = false)
         assertEquals(VoicePress.OPEN_SETUP, h.press())
         assertEquals(VoiceModeState.NeedsSetup(VoiceSetupGap.NO_CONSENT), h.state)

@@ -16,6 +16,9 @@ import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import ca.oculair.baken.data.voice.VoiceErrorCode
+import ca.oculair.baken.ui.chat.voice.LocalTestInstaller
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import ca.oculair.baken.data.model.UiMessage
@@ -63,18 +66,28 @@ import kotlin.test.Test
  * dim). Neutral demo text only; no audio.
  */
 class VoiceModeCardRenderTest {
-    private enum class Scene { Idle, Listening, Thinking, Speaking }
+    private enum class Scene { Idle, Listening, Thinking, Speaking, Permission, Recognition, Engine, Language, Failed }
+
+    private val expected = mapOf(
+            Scene.Permission to "Microphone access is off",
+            Scene.Recognition to "No speech recognition is available",
+            Scene.Engine to "No voice engine is installed",
+            Scene.Language to "No voice is installed for this language",
+            Scene.Failed to "Your phone couldn’t speak the reply",
+        )
 
     @Test
     fun theCardRendersAtEveryReviewWidthInBothThemes() {
         for (dark in listOf(true, false)) {
             for (width in WIDTHS) {
-                for (scene in Scene.entries) render(scene, width, dark)
+                val scenes = if (width == 360) Scene.entries else Scene.entries.takeWhile { it <= Scene.Speaking }
+                for (scene in scenes) render(scene, width, dark)
             }
         }
     }
 
-    private fun render(scene: Scene, width: Int, dark: Boolean) = runDesktopComposeUiTest(width = width, height = HEIGHT) {
+    private fun render(scene: Scene, width: Int, dark: Boolean) =
+        runDesktopComposeUiTest(width = width, height = if (scene > Scene.Speaking) 780 else HEIGHT) {
         // The agent's turn starts at 0 (the card shows from there); its pieces play from then on.
         val feed = FakeVoiceCardFeed(clock = 0)
         feed.spokenSegments.value = REPLY
@@ -84,6 +97,11 @@ class VoiceModeCardRenderTest {
                 Scene.Listening -> VoiceModeState.Hearing
                 Scene.Thinking -> VoiceModeState.WaitingForReply
                 Scene.Speaking -> VoiceModeState.Speaking
+                Scene.Permission -> VoiceModeState.NeedsMicPermission
+                Scene.Recognition -> VoiceModeState.Error(VoiceErrorCode.DEVICE_RECOGNITION)
+                Scene.Engine -> VoiceModeState.TurnFailed(VoiceErrorCode.DEVICE_ENGINE, false)
+                Scene.Language -> VoiceModeState.TurnFailed(VoiceErrorCode.DEVICE_LANGUAGE, false)
+                Scene.Failed -> VoiceModeState.TurnFailed(VoiceErrorCode.DEVICE_SPEAKING, false)
             },
         )
         val words = MutableStateFlow(VoiceText(HEARD).takeIf { scene == Scene.Listening || scene == Scene.Thinking })
@@ -112,7 +130,7 @@ class VoiceModeCardRenderTest {
                     pipelineStore = store,
                 )
             }
-            ScenePage(handle, touch, dark)
+            CompositionLocalProvider(LocalTestInstaller provides {}) { ScenePage(handle, touch, dark) }
         }
         feed.clock = SPOKEN_AT
         // Twice: string resources load off the frame clock, and their first frame may show the last scene's words.
@@ -122,6 +140,8 @@ class VoiceModeCardRenderTest {
             repeat(FRAMES) { mainClock.advanceTimeByFrame() }
             waitForIdle()
         }
+        expected[scene]?.let { onNodeWithText(it, substring = true).assertExists() }
+        if (scene == Scene.Language) onNodeWithText("Download voice").assertExists()
         val name = "${scene.name.lowercase()}-$width-${if (dark) "dark" else "light"}.png"
         val file = File("build/voice-card-render").apply { mkdirs() }.resolve(name)
         ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", file)

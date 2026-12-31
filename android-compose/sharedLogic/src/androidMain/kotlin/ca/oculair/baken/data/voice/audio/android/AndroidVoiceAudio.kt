@@ -9,6 +9,7 @@ import ca.oculair.baken.data.voice.audio.android.clientstore.wakeModelCache
 import ca.oculair.baken.data.voice.local.LocalSpeechRecognizer
 import ca.oculair.baken.data.voice.local.nucleus.androidLocalSpeechRecognizer
 import ca.oculair.baken.data.voice.session.choice.WakeWordEnvironment
+import ca.oculair.baken.data.voice.audio.port.DeviceSpeech
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
 import ca.oculair.baken.data.voice.speaker.AndroidSpeakerModels
 import ca.oculair.baken.data.voice.speaker.SpeakerModelEnvironment
@@ -47,9 +48,12 @@ class AndroidVoiceAudio(
 
     override fun speaker(owner: CoroutineScope): AudioPlayer = audio.heldPlayer(owner)
 
+    override val deviceSpeech: Boolean get() = true
+    override fun openSpeech(owner: CoroutineScope): DeviceSpeech = AndroidDeviceSpeech(appContext, owner)
+
     override fun localRecognizer(): LocalSpeechRecognizer = recognizer
 
-    /** Wake models in the app's own disposable wake model cache ([wakeModelCache]), run by ONNX Runtime; dev-only (non-commercial) models only in a dev build. */
+    /** Cached wake models run by ONNX Runtime; non-commercial models only in dev builds. */
     override fun wakeWords(): WakeWordEnvironment =
         WakeWordEnvironment(FileSystem.SYSTEM, models, AndroidOpenWakeWordInferenceFactory, allowDevOnly = devBuild)
 

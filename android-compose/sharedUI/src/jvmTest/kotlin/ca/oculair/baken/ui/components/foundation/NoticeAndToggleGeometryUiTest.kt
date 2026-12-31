@@ -9,6 +9,7 @@ import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -75,6 +76,30 @@ class NoticeAndToggleGeometryUiTest {
         assertTrue(close.right <= notice.right, "close $close inside notice $notice at $width")
     }
 
+    @Test
+    fun aLongMessageKeepsItsWidthAndTheButtonsGoBelowItOnAPhone() = atEveryWidth { width ->
+        setFoundationContent(width) {
+            LettaInlineNotice(
+                LettaNotice(LONG_MESSAGE, tone = LettaPanelTone.Error),
+                Modifier.testTag(PLAIN),
+                action = LettaNoticeAction("Retry", onClick = {}, tag = "retry"),
+                dismiss = LettaNoticeAction("Close voice mode", onClick = {}, tag = CLOSE),
+            )
+        }
+        val notice = onNodeWithTag(PLAIN).getUnclippedBoundsInRoot()
+        val text = onNodeWithText(LONG_MESSAGE).getUnclippedBoundsInRoot()
+        val retry = onNodeWithTag("retry").getUnclippedBoundsInRoot()
+        val close = onNodeWithTag(CLOSE).getUnclippedBoundsInRoot()
+        assertTrue(close.right <= notice.right && close.bottom <= notice.bottom, "close $close inside notice $notice at $width")
+        if (width == WIDTHS.first()) {
+            assertTrue(text.right - text.left > (notice.right - notice.left) / 2, "text $text in $notice on a phone")
+            assertTrue(retry.top >= text.bottom, "buttons $retry under the text $text on a phone")
+        } else {
+            // On one line beside its buttons, the message is as wide as its words.
+            assertTrue(retry.left >= text.right, "buttons $retry beside the text $text at $width")
+        }
+    }
+
     private fun atEveryWidth(assertion: ComposeUiTest.(Dp) -> Unit) {
         for (width in WIDTHS) {
             runDesktopComposeUiTest(FOUNDATION_WINDOW_WIDTH, FOUNDATION_WINDOW_HEIGHT) { assertion(width) }
@@ -93,6 +118,7 @@ class NoticeAndToggleGeometryUiTest {
         const val TITLE = "Let the paired device change settings"
         val LONG_HELPER = "It can change this device's agents, models and backends while the pairing lasts. ".repeat(2)
         const val MESSAGE = "Reconnected to the server"
+        const val LONG_MESSAGE = "Microphone access is off. Allow it in phone settings and try again."
         const val ONE_LINE = "one-line"
         const val WRAPPING = "wrapping"
         const val PLAIN = "plain-notice"
