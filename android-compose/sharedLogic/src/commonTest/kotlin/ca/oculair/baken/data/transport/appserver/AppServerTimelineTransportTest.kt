@@ -1,5 +1,14 @@
 package ca.oculair.baken.data.transport.appserver
 
+import ca.oculair.baken.data.timeline.TimelineRemotePageRequest
+import ca.oculair.baken.data.timeline.TimelineRemotePageResult
+import ca.oculair.baken.data.timeline.TimelineContinuation
+import ca.oculair.baken.data.timeline.TimelineMessageId
+import ca.oculair.baken.data.timeline.TimelineRequestId
+import ca.oculair.baken.data.timeline.TimelineSelectionGeneration
+import ca.oculair.baken.data.timeline.TimelineRemoteOrder
+import ca.oculair.baken.data.timeline.TimelinePageBudget
+import ca.oculair.baken.data.timeline.snapshot.TimelineScope
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.AssistantMessage
 import ca.oculair.baken.data.model.ConversationId
@@ -165,6 +174,20 @@ class AppServerTimelineTransportTest {
         assertEquals("foreign", received.filterIsInstance<TimelineTurnSignal.Delta<*>>().single().key)
         assertEquals(TimelineTurnSignal.Finished("foreign", true), received.last())
     }
+
+    @Test fun shortHostPagePreservesCursor() = runTest {
+        val host = transport(admin = { _, _ ->
+            Json.parseToJsonElement("""{"messages":[$ASSISTANT_ROW],"has_more":true,"next_before":"host-edge"}""")
+        })
+        val page = host.listConversationMessagePage(window()) as TimelineRemotePageResult.Page
+        assertEquals(TimelineContinuation.Before(TimelineMessageId("host-edge")), page.nextContinuation)
+        assertEquals(true, page.hasMore)
+    }
+
+    private fun window() = TimelineRemotePageRequest(
+        TimelineScope("host", "conv-1"), TimelineRequestId("first"), TimelineSelectionGeneration(1),
+        TimelineRemoteOrder.NewestFirst, TimelineContinuation.Initial, TimelinePageBudget(250, 2L * 1024 * 1024),
+    )
 
     private fun transport(
         admin: AppServerAdminCall = AppServerAdminCall { _, _ -> null },

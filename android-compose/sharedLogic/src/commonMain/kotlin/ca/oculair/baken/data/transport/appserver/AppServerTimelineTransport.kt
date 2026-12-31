@@ -2,6 +2,14 @@
 
 package ca.oculair.baken.data.transport.appserver
 
+import ca.oculair.baken.data.timeline.TimelineRemotePageRequest
+import ca.oculair.baken.data.timeline.TimelineRemotePageResult
+import ca.oculair.baken.data.timeline.TimelineContinuation
+import ca.oculair.baken.data.timeline.TimelineMessageId
+import ca.oculair.baken.data.timeline.TimelinePageProgress
+import ca.oculair.baken.data.timeline.TimelineRemotePageAdapter
+import ca.oculair.baken.data.timeline.TimelineRemotePageProgressClassifier
+import ca.oculair.baken.data.timeline.TimelineRemoteOrder
 import ca.oculair.baken.data.chat.send.OutboundMessageCreate
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.AssistantMessage
@@ -181,13 +189,39 @@ class AppServerTimelineTransport(
     }
 
     /** One `message.list` page of [conversation]. */
-    suspend fun list(conversation: ConversationId, page: AppServerMessagePage): List<LettaMessage> {
+    suspend fun list(conversation: ConversationId, page: AppServerMessagePage): List<LettaMessage> =
+        decodeAppServerMessageList(readPage(conversation, page))
+
+    override suspend fun listConversationMessagePage(
+        request: TimelineRemotePageRequest,
+        progress: TimelinePageProgress?,
+    ): TimelineRemotePageResult = readWindow(request, progress)
+
+    private suspend fun readWindow(request: TimelineRemotePageRequest, progress: TimelinePageProgress?): TimelineRemotePageResult {
+        val cursor = request.continuation
+        val limit = request.budget.maxMetadataRows
+        val query = AppServerMessagePage(
+            limit, (cursor as? TimelineContinuation.After)?.messageId?.value,
+            (cursor as? TimelineContinuation.Before)?.messageId?.value,
+            if (request.order == TimelineRemoteOrder.NewestFirst) "desc" else "asc",
+        )
+        val raw = readPage(ConversationId(request.scope.conversationId), query)
+        val messages = decodeAppServerMessageList(raw)
+        val envelope = raw as? JsonObject
+        val next = envelope?.nextCursor()
+        val more = (envelope?.get("has_more") as? JsonPrimitive)?.content?.toBooleanStrictOrNull()
+            ?: (next != null || messages.size >= limit)
+        val page = TimelineRemotePageAdapter.fromMessages(request, messages, more, next.takeIf { more })
+        return progress?.let { TimelineRemotePageProgressClassifier.classify(request, page, it) } ?: page
+    }
+
+    private suspend fun readPage(conversation: ConversationId, page: AppServerMessagePage): JsonElement? {
         val result = try {
             connection.admin.call(MESSAGE_LIST, page.params(conversation))
         } catch (failure: IllegalStateException) {
             throw TimelineTransportHttpException(502, failure.message ?: "${MESSAGE_LIST.value} failed", failure)
         }
-        return decodeAppServerMessageList(result)
+        return result
     }
 
     /** Independent of the legacy observer: an overlapping local send never hides a foreign terminal. */
@@ -415,4 +449,11 @@ private fun AppServerReceivedFrame.turnKey(frame: AppServerInboundFrame.StreamDe
     return listOf("run_id", "turn_id").firstNotNullOfOrNull { name ->
         ((payload?.get(name) ?: raw[name]) as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
     }
+}
+
+private fun JsonObject.nextCursor(): TimelineContinuation? {
+    fun cursor(field: String) = (get(field) as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotBlank() }
+        ?.let { TimelineMessageId(it.content) }
+    return cursor("next_before")?.let { TimelineContinuation.Before(it) }
+        ?: cursor("next_after")?.let { TimelineContinuation.After(it) }
 }
