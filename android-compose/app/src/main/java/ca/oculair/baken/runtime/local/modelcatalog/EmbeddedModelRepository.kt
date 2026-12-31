@@ -2,7 +2,8 @@ package ca.oculair.baken.runtime.local.modelcatalog
 
 import android.app.ActivityManager
 import android.content.Context
-import ca.oculair.baken.data.pairing.journey.device.DeviceCapacity
+import android.net.ConnectivityManager
+import ca.oculair.baken.data.pairing.journey.DeviceCapacity
 import ca.oculair.baken.data.repository.api.ISettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -66,7 +67,9 @@ data class EmbeddedModelCatalogItem(
     val state: EmbeddedModelDownloadState,
 )
 
-interface EmbeddedModelRepository : ModelEnvironment {
+interface EmbeddedModelRepository {
+    val capacity: DeviceCapacity? get() = null
+    fun metered(): Boolean = false
     val catalog: StateFlow<List<EmbeddedModelCatalogItem>>
     suspend fun refresh()
     suspend fun download(entry: EmbeddedModelCatalogEntry)
@@ -82,7 +85,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
     override val capacity: DeviceCapacity
         get() = DeviceCapacity(totalRam, context.filesDir.usableSpace, entries.associate { it.modelId to it.estimatedPeakMemoryInBytes })
 
-    override fun metered(): Boolean = context.requiresDataConsent()
+    override fun metered(): Boolean = context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true
 
     private val parser = EmbeddedModelCatalogParser()
     private val entries: List<EmbeddedModelCatalogEntry> by lazy {
@@ -133,7 +136,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
             throw e
         } catch (e: Exception) {
             temp.delete()
-            state.value = EmbeddedModelDownloadState.Failed(e.safeDownloadFailureMessage())
+            state.value = EmbeddedModelDownloadState.Failed(sanitizeEmbeddedModelDownloadFailure(e.message))
         } finally {
             publishCatalog()
         }
@@ -216,8 +219,6 @@ class AssetEmbeddedModelRepository @Inject constructor(
             publishCatalog()
         }
     }
-
-    private fun Throwable.safeDownloadFailureMessage(): String = sanitizeEmbeddedModelDownloadFailure(message)
 
     private fun huggingFaceTokenFor(url: String): String? =
         settingsRepository.huggingFaceToken.value?.takeIf { it.isNotBlank() && url.isHuggingFaceUrl() }

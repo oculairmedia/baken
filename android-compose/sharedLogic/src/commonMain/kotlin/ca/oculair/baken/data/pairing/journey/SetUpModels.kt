@@ -1,6 +1,5 @@
 package ca.oculair.baken.data.pairing.journey
 
-import ca.oculair.baken.data.pairing.journey.device.DeviceCapacity
 import kotlinx.coroutines.flow.StateFlow
 
 /** One on-device model "Set up Baken here" can run, and whether it is on this device yet. */
