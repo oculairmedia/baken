@@ -42,17 +42,19 @@ interface TimelineTransport {
         request: TimelineRemotePageRequest,
         progress: TimelinePageProgress? = null,
     ): TimelineRemotePageResult {
-        val page = TimelineRemotePageAdapter.load(request) { limit, before, after, order ->
-            if (before != null) {
-                listConversationMessagesBefore(ConversationId(request.scope.conversationId), limit, before, order)
-                    ?: throw TimelineRemotePageException.InvalidRequest(
-                        "this transport does not implement before-continuation pages",
-                    )
-            } else {
-                listConversationMessages(ConversationId(request.scope.conversationId), limit, after, order)
+        return request.retrySmallerPages { window ->
+            val page = TimelineRemotePageAdapter.load(window) { limit, before, after, order ->
+                if (before != null) {
+                    listConversationMessagesBefore(ConversationId(request.scope.conversationId), limit, before, order)
+                        ?: throw TimelineRemotePageException.InvalidRequest(
+                            "this transport does not implement before-continuation pages",
+                        )
+                } else {
+                    listConversationMessages(ConversationId(request.scope.conversationId), limit, after, order)
+                }
             }
+            progress?.let { TimelineRemotePageProgressClassifier.classify(window, page, it) } ?: page
         }
-        return progress?.let { TimelineRemotePageProgressClassifier.classify(request, page, it) } ?: page
     }
 
     suspend fun listAgentMessages(
@@ -92,4 +94,20 @@ sealed interface TimelineStreamFrame {
         val data: String,
         val id: String?,
     ) : TimelineStreamFrame
+}
+
+/** A failed page has not advanced the cursor. Preserve both ownership and the byte cap. */
+suspend fun TimelineRemotePageRequest.retrySmallerPages(
+    read: suspend (TimelineRemotePageRequest) -> TimelineRemotePageResult,
+): TimelineRemotePageResult {
+    var window = this
+    while (true) {
+        try {
+            return read(window)
+        } catch (_: TimelineRemotePageException.BudgetExceeded) {
+            val limit = window.budget.maxMetadataRows / 2
+            if (limit == 0) throw TimelineRemotePageException.BudgetExceeded("Older messages are too large to load.")
+            window = window.copy(budget = window.budget.copy(maxMetadataRows = limit))
+        }
+    }
 }

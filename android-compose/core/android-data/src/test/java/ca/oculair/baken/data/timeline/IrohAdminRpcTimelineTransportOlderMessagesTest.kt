@@ -206,6 +206,22 @@ class IrohAdminRpcTimelineTransportOlderMessagesTest {
     }
 
     @Test
+    fun oversizedPageRetriesAtSameCursor() = runTest {
+        val paths = mutableListOf<String>()
+        val fake = FakeChannelTransport().apply {
+            adminRpcHandler = { _, path, _ ->
+                paths += path
+                val text = if (paths.size == 1) "x".repeat(5000) else "ok"
+                ok("""[{"id":"a","message_type":"assistant_message","content":"$text"}]""")
+            }
+        }
+        transport(fake).listConversationMessagePage(typedRequest(TimelineContinuation.Before(TimelineMessageId("cursor"))))
+        assertEquals(2, paths.size)
+        assertTrue(paths.all { "before=cursor" in it })
+        assertTrue("limit=10" in paths.last())
+    }
+
+    @Test
     fun failedOlderPageUsesPlainLanguage() {
         val fake = FakeChannelTransport().apply {
             adminRpcHandler = { _, _, _ -> ok("[]").copy(success = false) }

@@ -123,6 +123,13 @@ class IrohAdminRpcTimelineTransport(
         request: TimelineRemotePageRequest,
         progress: TimelinePageProgress?,
     ): TimelineRemotePageResult {
+        return request.retrySmallerPages { readWindow(it, progress) }
+    }
+
+    private suspend fun readWindow(
+        request: TimelineRemotePageRequest,
+        progress: TimelinePageProgress?,
+    ): TimelineRemotePageResult {
         val params = buildList {
             add("limit=${request.budget.maxMetadataRows}")
             when (val continuation = request.continuation) {
