@@ -97,7 +97,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
         val targetDirectory = File(context.filesDir, MODEL_DIRECTORY).apply { mkdirs() }
         val target = File(targetDirectory, entry.modelFile)
         val temp = File(targetDirectory, "${entry.modelFile}.${System.nanoTime()}.tmp")
-        if (!entry.fitsDevice(totalRam, context.availableStorageBytes())) {
+        if (!entry.fitsDevice(totalRam, context.filesDir.usableSpace)) {
             throw IllegalStateException("Not enough RAM or storage is available for ${entry.name}.")
         }
         val state = stateFor(entry)
@@ -183,24 +183,18 @@ class AssetEmbeddedModelRepository @Inject constructor(
         }
     }
 
-    private val totalRam by lazy {
-        val info = ActivityManager.MemoryInfo()
-        context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(info)
-        info.totalMem
-    }
-
+    private val totalRam by lazy { ActivityManager.MemoryInfo().apply {
+        context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(this)
+    }.totalMem }
     private fun publishCatalog() {
-        val freeStorage = context.availableStorageBytes()
         _catalog.value = entries.mapNotNull { entry ->
             val downloadedPath = localPathFor(entry)
-            if (downloadedPath == null && stateFor(entry).value !is EmbeddedModelDownloadState.Downloading &&
-                !entry.fitsDevice(totalRam, freeStorage)
-            ) return@mapNotNull null
             val state = if (downloadedPath != null) {
                 EmbeddedModelDownloadState.Downloaded(downloadedPath)
             } else {
                 stateFor(entry).value
             }
+            if (state == EmbeddedModelDownloadState.Idle && !entry.fitsDevice(totalRam, context.filesDir.usableSpace)) return@mapNotNull null
             EmbeddedModelCatalogItem(entry = entry, state = state)
         }
     }
@@ -226,8 +220,6 @@ class AssetEmbeddedModelRepository @Inject constructor(
         settingsRepository.huggingFaceToken.value?.takeIf { it.isNotBlank() && url.isHuggingFaceUrl() }
 
     @Suppress("UnusedReceiverParameter")
-    private fun Context.availableStorageBytes(): Long = filesDir.usableSpace
-
     @Suppress("UnusedReceiverParameter")
     private fun File.sha256(): String {
         val digest = MessageDigest.getInstance("SHA-256")
