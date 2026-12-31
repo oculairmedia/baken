@@ -373,7 +373,22 @@ class IrohNodeEndpoint(
     /** Embedded hosts retry offline binds without pinning a generation to an unavailable relay. */
     internal suspend fun createWithRelayWait(bounded: Boolean, waitForRelay: Boolean = true) {
         require(endpoint == null) { "IrohNodeEndpoint already created" }
-        val relayMode = IrohRelayConfigMapper.toRelayMode(relayConfig)
+        val key = resolveSecretKeyStore().loadOrCreate()
+        val ep = withRelayFallback(relayConfig) { config ->
+            bindDialable(config, key, bounded, waitForRelay)
+        }
+        endpoint = ep
+        attachWatchers(ep)
+        emitEndpointStatus(ep, "online")
+    }
+
+    private suspend fun bindDialable(
+        config: IrohRelayConfig,
+        key: ByteArray,
+        bounded: Boolean,
+        waitForRelay: Boolean,
+    ): Endpoint? {
+        val relayMode = IrohRelayConfigMapper.toRelayMode(config)
         val ep = Endpoint.bind(
             EndpointOptions(
                 preset = object : Preset {
@@ -384,7 +399,7 @@ class IrohNodeEndpoint(
                     }
                 },
                 bindAddr = bindAddr,
-                secretKey = resolveSecretKeyStore().loadOrCreate(),
+                secretKey = key,
                 alpns = listOf(alpn) + canvasRelay?.alpns.orEmpty() + protocolHandlers.map { it.alpn },
                 relayMode = relayMode,
             )
@@ -392,8 +407,19 @@ class IrohNodeEndpoint(
         var dialable = false
         try {
             announceExternal(announce, ep::addExternalAddr)
-            if (waitForRelay || relayConfig is IrohRelayConfig.Disabled) awaitDialable(ep, bounded)
-            dialable = true
+            dialable = when {
+                config is IrohRelayConfig.Disabled -> {
+                    awaitDirect(ep)
+                    true
+                }
+                !waitForRelay -> true
+                bounded || config is IrohRelayConfig.Custom -> withTimeoutOrNull(RELAY_WAIT_MS.milliseconds) { ep.online() } != null
+                else -> {
+                    ep.online()
+                    true
+                }
+            }
+            return ep.takeIf { dialable }
         } finally {
             if (!dialable) {
                 withContext(NonCancellable) {
@@ -402,30 +428,12 @@ class IrohNodeEndpoint(
                 }
             }
         }
-        endpoint = ep
-        attachWatchers(ep)
-        emitEndpointStatus(ep, "online")
     }
 
-    /**
-     * Waits until [ep] can be dialed. With a relay that is [Endpoint.online] (a home relay is
-     * connected). A direct-only endpoint never gets a home relay, so `online()` would never return:
-     * it is dialable once it reports a direct address, which its ticket then carries.
-     */
-    private suspend fun awaitDialable(ep: Endpoint, bounded: Boolean) {
-        when (relayConfig) {
-            is IrohRelayConfig.Default, is IrohRelayConfig.Custom -> {
-                if (bounded) {
-                    withTimeoutOrNull(RELAY_WAIT_MS.milliseconds) { ep.online() }
-                        ?: error("Timed out waiting for a home relay")
-                } else {
-                    ep.online()
-                }
-            }
-            is IrohRelayConfig.Disabled -> withTimeoutOrNull(DIRECT_ADDRESS_WAIT_MS.milliseconds) {
-                while (ep.addr().directAddresses().isEmpty()) delay(DIRECT_ADDRESS_POLL_MS.milliseconds)
-            } ?: error("Timed out waiting for a direct Iroh address")
-        }
+    private suspend fun awaitDirect(ep: Endpoint) {
+        withTimeoutOrNull(DIRECT_ADDRESS_WAIT_MS.milliseconds) {
+            while (ep.addr().directAddresses().isEmpty()) delay(DIRECT_ADDRESS_POLL_MS.milliseconds)
+        } ?: error("Timed out waiting for a direct Iroh address")
     }
 
     private fun resolveSecretKeyStore(): IrohSecretKeyStore = secretKeyStore ?: when {
