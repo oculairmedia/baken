@@ -45,11 +45,11 @@ The first open on a new device: the journey's state machine (Welcome, listening 
 
 # Package ca.oculair.baken.data.pairing.journey.agent
 
-First-agent setup pages and recoverable errors.
+First-agent setup pages and recoverable errors shared between the phone and desktop. These values carry no credentials.
 
 # Package ca.oculair.baken.data.pairing.journey.provision
 
-First-agent provisioning against the bundled runtime before backend selection.
+First-agent provisioning against the bundled runtime before backend selection. The phone prepares a downloaded model only for on-device inference.
 
 # Package ca.oculair.baken.data.pairing.journey.approve
 

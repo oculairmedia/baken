@@ -6,7 +6,7 @@ import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.pairing.journey.provision.LocalFirstAgent
 import ca.oculair.baken.data.runtime.host.LocalAppServerHost
-import java.io.File
+import ca.oculair.baken.data.pairing.journey.provision.FirstModelLaunch
 import dagger.hilt.android.qualifiers.ApplicationContext
 import ca.oculair.baken.data.pairing.journey.FirstOpenPorts
 import ca.oculair.baken.data.pairing.journey.SetUpModel
@@ -104,9 +104,4 @@ class AndroidFirstOpenPorts @Inject constructor(
         const val LOCAL_RUNTIME_URL = "local-lettacode://device"
         const val LOCAL_MODEL_RUNTIME = "litert-lm"
     }
-}
-
-/** The local directory and (only for a download) the handle exposed by the device bridge. */
-fun interface FirstModelLaunch {
-    suspend fun prepare(config: LettaConfig?): Pair<File, String?>
 }

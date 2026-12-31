@@ -2,7 +2,7 @@ package ca.oculair.baken.di
 
 import ca.oculair.baken.data.local.LettaDatabase
 import ca.oculair.baken.runtime.local.EmbeddedLettaCodeModelSelection
-import ca.oculair.baken.ui.screens.pairing.FirstModelLaunch
+import ca.oculair.baken.data.pairing.journey.provision.FirstModelLaunch
 import ca.oculair.baken.data.local.RoomRuntimeEventOutbox
 import ca.oculair.baken.runtime.local.AndroidNetworkBridge
 import ca.oculair.baken.runtime.local.BuildConfigEmbeddedLettaCodeRuntimeStatusProvider
