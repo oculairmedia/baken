@@ -325,7 +325,7 @@ class CanonicalTimelineEngine(
     suspend fun applyPage(request: TimelineEngineRequest, page: TimelineRemotePageResult.Page): TimelineEnginePageOutcome =
         mutex.withLock {
             if (!accepts(pending, request, page)) return@withLock TimelineEnginePageOutcome.Stale
-            validate(page)
+            validate(page, request.remote.budget)
             // Refuse an unadvanced cursor even for empty pages; never persist false exhaustion.
             if (page.hasMore && page.nextContinuation == request.remote.continuation) {
                 pending = null
@@ -383,7 +383,7 @@ class CanonicalTimelineEngine(
         if (shouldDeferLiveReconcile(catchUp)) {
             return@withLock TimelineEngineReconcileResult(TimelineEnginePageOutcome.NoProgress)
         }
-        validate(page)
+        validate(page, request.remote.budget)
         val committed = mutableListOf<CommittedRow>()
         val (revision, appended) = reconcileRecords(request, page, committed)
         mutablePublication.value = TimelineEnginePublication(request.selection, revision)
@@ -422,6 +422,11 @@ class CanonicalTimelineEngine(
                 }
             }
             currentCoroutineContext().ensureActive()
+            // Only the first remote tail seeds the older cursor. Later catch-ups must not rewind it.
+            if (recentBudget != budget && checkpoint().continuation == TimelineContinuation.Initial) {
+                cursor(page.nextContinuation, page.hasMore)
+                changed = true
+            }
             (if (changed) nextRevision() else checkpoint().revision) to appended
         }
     }
@@ -692,7 +697,7 @@ class CanonicalTimelineEngine(
         return changed
     }
 
-    private fun validate(page: TimelineRemotePageResult.Page) {
+    private fun validate(page: TimelineRemotePageResult.Page, budget: TimelinePageBudget) {
         require(page.records.size <= budget.maxMetadataRows)
         require(page.hasMore == (page.nextContinuation != null))
         require(page.records.map { it.identity }.toSet().size == page.records.size)

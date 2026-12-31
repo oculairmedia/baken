@@ -51,18 +51,18 @@ internal class OpeningHistory(
             return runCatching { construct(settle) }.onFailure { settle() }.getOrThrow()
         }
     }
-}
 
-internal class WebChatHistory(binding: WebChatBinding, scope: CoroutineScope) {
-    val lifetime = SupervisorJob(scope.coroutineContext.job)
-    internal val presentation = MutableStateFlow<CanonicalTimelinePresentation?>(null)
-    val history = memoryChat(
-        binding.coordinator,
-        TimelineScope("web-app-server", binding.target.conversationId, binding.target.agentId),
-        CoroutineScope(scope.coroutineContext + lifetime),
-        presentation,
-    )
-}
+    internal class WebChatHistory(binding: WebChatBinding, scope: CoroutineScope) {
+        val lifetime = SupervisorJob(scope.coroutineContext.job)
+        internal val presentation = MutableStateFlow<CanonicalTimelinePresentation?>(null)
+        val history = memoryChat(
+            binding.coordinator,
+            TimelineScope("web-app-server", binding.target.conversationId, binding.target.agentId),
+            CoroutineScope(scope.coroutineContext + lifetime),
+            presentation,
+        )
 
-internal fun StateFlow<ChatSurfaceCapabilities>.withPaging(scope: CoroutineScope) =
-    map { it.copy(pagedHistory = true) }.stateIn(scope, SharingStarted.Eagerly, value.copy(pagedHistory = true))
+        fun withPaging(flow: StateFlow<ChatSurfaceCapabilities>, scope: CoroutineScope) =
+            flow.map { it.copy(pagedHistory = true) }.stateIn(scope, SharingStarted.Eagerly, flow.value.copy(pagedHistory = true))
+    }
+}

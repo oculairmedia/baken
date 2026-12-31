@@ -58,7 +58,7 @@ class WebChatSessionPort private constructor(
     memory: MutableStateFlow<ChatSessionState>?,
     private val settled: () -> Unit,
 ) : ChatSessionPort {
-    private val page = WebChatHistory(binding, scope)
+    private val page = OpeningHistory.WebChatHistory(binding, scope)
     internal val presentation get() = page.presentation
     private val hostInputs = MutableStateFlow(ChatComposerHostInputs())
     private val options = TimelineChatSessionOptions(
@@ -88,7 +88,7 @@ class WebChatSessionPort private constructor(
     override val uiState: StateFlow<ChatUiState> get() = port.uiState
     override val composer: StateFlow<ChatComposerUiState> get() = port.composer
     override val actions: ChatActions get() = port.actions
-    override val capabilities: StateFlow<ChatSurfaceCapabilities> = port.capabilities.withPaging(scope)
+    override val capabilities: StateFlow<ChatSurfaceCapabilities> = page.withPaging(port.capabilities, scope)
     override val recompileStatus: StateFlow<RecompileStatus> get() = port.recompileStatus
 
     /** Stops the conversation's timeline (its stream subscriber and send pipeline). */

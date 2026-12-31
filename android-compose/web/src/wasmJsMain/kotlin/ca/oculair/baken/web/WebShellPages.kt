@@ -6,6 +6,7 @@ import ca.oculair.baken.ui.chat.subagents.rememberSubagentDualView
 import ca.oculair.baken.ui.chat.subagents.rememberSubagentDualViewHost
 import ca.oculair.baken.ui.shell.workspace.ShellChatLook
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import ca.oculair.baken.data.desktopshell.ShellLayoutEvent
 import ca.oculair.baken.data.model.AgentId
