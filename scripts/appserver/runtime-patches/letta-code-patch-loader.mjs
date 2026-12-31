@@ -3400,7 +3400,8 @@ async function lcpMessageEndpoint(publish) {
 export async function lcpTarget(backend, destination) {
   const { agentId, conversationId } = destination;
   if (conversationId === 'default') {
-    await backend.retrieveAgent(agentId);
+    const agent = await backend.retrieveAgent(agentId, { include: ["agent.tags"] });
+    if (agent.tags?.includes("role:subagent")) return null;
     return agentId;
   }
   const target = await backend.retrieveConversation(conversationId);

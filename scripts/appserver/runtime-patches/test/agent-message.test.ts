@@ -80,3 +80,9 @@ import * as routing from '../letta-code-patch-loader.mjs';
 test('busy and idle subagents retain headless ownership',async()=>{
  for(const busy of [true,false]) assert.equal(await routing.lcpTarget({retrieveConversation:async()=>({is_subagent:true, busy, agent_id:'a'})},{conversationId:'c'}),null);
 });
+test('default worker ownership', async () => {
+  for (const busy of [true, false]) {
+    const backend = { retrieveAgent: async () => ({busy, tags:['role:subagent','git-memory-enabled']}) };
+    assert.equal(await routing.lcpTarget(backend, {agentId:'a',conversationId:'default'}), null);
+  }
+});
