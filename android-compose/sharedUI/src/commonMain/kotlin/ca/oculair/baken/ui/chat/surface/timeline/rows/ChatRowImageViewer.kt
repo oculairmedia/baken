@@ -103,22 +103,9 @@ internal fun ChatImageViewerContent(
     val touch = touchStyle()
     val current = pagerState.currentPage
     val preview = images[current]
-    val load = LocalOriginalImage.current
-    val original = remember(preview, load) { mutableStateOf<UiMediaAttachment?>(null) }
-    val failed = remember(preview, load) { mutableStateOf(false) }
-    LaunchedEffect(preview, load) {
-        val ref = preview.original ?: return@LaunchedEffect
-        original.value = try {
-            load(ref)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (_: Exception) {
-            null
-        }
-        failed.value = original.value == null
-    }
-    val displayed = original.value?.let { full -> images.mapIndexed { i, item -> if (i == current) full else item } } ?: images
-    val imageActions = LocalChatImageActions.current.takeIf { preview.original == null || original.value != null }
+    val (original, failed) = rememberOriginal(preview)
+    val displayed = images.withOriginal(current, original)
+    val imageActions = LocalChatImageActions.current.takeIf { preview.original == null || original != null }
     val closeLabel = stringResource(Res.string.rows_close_viewer)
     Dialog(
         onDismissRequest = onDismiss,
@@ -150,7 +137,7 @@ internal fun ChatImageViewerContent(
             HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
                 ViewerPage(displayed[page], page, inset = !touch, onDismiss = onDismiss)
             }
-            if (failed.value) {
+            if (failed) {
                 Text(
                     stringResource(Res.string.rows_original_failed),
                     modifier = Modifier.align(Alignment.BottomCenter).background(Color.Black).padding(LettaDimens.Space.md),
@@ -164,6 +151,28 @@ internal fun ChatImageViewerContent(
             }
         }
     }
+}
+
+private fun List<UiMediaAttachment>.withOriginal(current: Int, original: UiMediaAttachment?): List<UiMediaAttachment> =
+    if (original == null) this else mapIndexed { index, image -> if (index == current) original else image }
+
+@Composable
+private fun rememberOriginal(preview: UiMediaAttachment): Pair<UiMediaAttachment?, Boolean> {
+    val load = LocalOriginalImage.current
+    val original = remember(preview, load) { mutableStateOf<UiMediaAttachment?>(null) }
+    val failed = remember(preview, load) { mutableStateOf(false) }
+    LaunchedEffect(preview, load) {
+        val ref = preview.original ?: return@LaunchedEffect
+        original.value = try {
+            load(ref)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        failed.value = original.value == null
+    }
+    return original.value to failed.value
 }
 
 private class ViewerKeyTarget(

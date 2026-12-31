@@ -9,13 +9,17 @@ import kotlinx.serialization.json.JsonArray
 private const val BLOCK = 64 * 1024
 private const val MAX_IMAGE_LINE = 32 * 1024 * 1024
 
+internal class ImageProjection(
+    val project: (JsonObject) -> JsonObject,
+    val full: () -> Boolean,
+)
+
 /** One reverse scan for the retained page. Only decode lines containing a quoted target ID. */
 internal fun LocalBackendMessageReader.findImageRows(
     conversation: ConversationId,
     ids: Set<String>,
     countBytes: (Int) -> Unit,
-    project: (JsonObject) -> JsonObject,
-    full: () -> Boolean,
+    output: ImageProjection,
 ): Map<String, JsonObject> = runCatching {
     val (internalId, agent) = resolveConversation(conversation.value, null) ?: return emptyMap()
     val key = support.b64UrlEncode(support.conversationKey(internalId, agent))
@@ -25,9 +29,9 @@ internal fun LocalBackendMessageReader.findImageRows(
         for (line in input.matchingLines(ids, countBytes)) {
             projectedImage(line, ids)?.let { row ->
                 val id = checkNotNull(row["id"]?.stringOrNull())
-                if (id !in found) found[id] = project(row)
+                if (id !in found) found[id] = output.project(row)
             }
-            if (full() || found.size == ids.size) break
+            if (output.full() || found.size == ids.size) break
         }
     }
     found

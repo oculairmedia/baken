@@ -46,13 +46,40 @@ internal suspend fun restoreHistoryImages(
     fetch: suspend (Int) -> JsonObject?,
 ): JsonElement {
     val rows = page as? JsonArray ?: (page as? JsonObject)?.get("messages") as? JsonArray ?: return page
-    val targets = rows.filterIsInstance<JsonObject>().filter { it.hasImagePointer() && it["id"] != null }
+    val history = HistoryPage(rows)
+    history.readLocal(local)
+    history.readMissing(source, fetch)
+    val restored = history.result()
+    return if (page is JsonObject) JsonObject(page + ("messages" to restored)) else restored
+}
+
+private class HistoryPage(private val rows: JsonArray) {
+    private val targets = rows.filterIsInstance<JsonObject>().filter { it.hasImagePointer() && it["id"] != null }
         .associateBy { it.getValue("id") }
-    val ids = targets.keys.mapNotNull { it.stringOrNull() }.toSet()
-    val ready = mutableMapOf<JsonElement, JsonElement>()
-    var remaining = PREVIEW_PAGE_BYTES - 1
-    var next = 0
-    fun advance() {
+    private val ids = targets.keys.mapNotNull { it.stringOrNull() }.toSet()
+    private val ready = mutableMapOf<JsonElement, JsonElement>()
+    private var remaining = PREVIEW_PAGE_BYTES - 1
+    private var next = 0
+
+    fun readLocal(local: (Set<String>, (JsonObject) -> JsonObject, () -> Boolean) -> Map<String, JsonObject>) {
+        advance()
+        if (ids.isNotEmpty() && remaining >= 0) local(ids, ::project) { remaining < 0 }
+    }
+
+    suspend fun readMissing(source: JsonArray, fetch: suspend (Int) -> JsonObject?) {
+        withTimeoutOrNull(2.seconds) {
+            for (row in targets.values) {
+                if (remaining < 0) break
+                if (row in ready) continue
+                val index = source.indexOfFirst { (it as? JsonObject)?.get("id") == row["id"] }
+                val original = if (index >= 0 && row.fitsNativeReply()) rowOrNull { fetch(index) } else null
+                // No suspension between a successful fetch and publishing its preview, even if rendering overruns.
+                publish(row, original)
+            }
+        }
+    }
+
+    private fun advance() {
         while (next < rows.size && remaining >= 0) {
             val row = rows[next]
             val result = ready[row] ?: if (row in targets.values) return else previewRow(row)
@@ -61,26 +88,17 @@ internal suspend fun restoreHistoryImages(
             next++
         }
     }
-    fun project(original: JsonObject): JsonObject {
-        val target = targets.getValue(original.getValue("id"))
+
+    private fun project(original: JsonObject): JsonObject = publish(targets.getValue(original.getValue("id")), original)
+
+    private fun publish(target: JsonObject, original: JsonObject?): JsonObject {
         val result = previewRow(target.restoreParts(original)) as JsonObject
         ready[target] = result
         advance()
         return result
     }
-    advance()
-    if (ids.isNotEmpty() && remaining >= 0) local(ids, ::project) { remaining < 0 }
-    withTimeoutOrNull(2.seconds) {
-        for (row in targets.values) {
-            if (remaining < 0) break
-            if (row in ready) continue
-            val index = source.indexOfFirst { (it as? JsonObject)?.get("id") == row["id"] }
-            val original = if (index >= 0 && row.fitsNativeReply()) rowOrNull { fetch(index) } else null
-            ready[row] = previewRow(row.restoreParts(original))
-            advance()
-        }
-    }
-    val restored = JsonArray(rows.mapIndexed { index, row ->
+
+    fun result() = JsonArray(rows.mapIndexed { index, row ->
         when {
             index >= next && remaining < 0 -> row
             row in ready -> ready.getValue(row)
@@ -88,7 +106,6 @@ internal suspend fun restoreHistoryImages(
             else -> previewRow(row)
         }
     })
-    return if (page is JsonObject) JsonObject(page + ("messages" to restored)) else restored
 }
 
 private fun previewRow(row: JsonElement): JsonElement =

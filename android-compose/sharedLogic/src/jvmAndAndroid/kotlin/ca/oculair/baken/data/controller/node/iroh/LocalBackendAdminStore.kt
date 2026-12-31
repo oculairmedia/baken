@@ -142,7 +142,7 @@ open class LocalBackendAdminStore(
         ids: Set<String>,
         project: (JsonObject) -> JsonObject = { it },
         full: () -> Boolean = { false },
-    ): Map<String, JsonObject> = messageReader.findImageRows(conversation, ids, countImageBytes, project, full)
+    ): Map<String, JsonObject> = messageReader.findImageRows(conversation, ids, countImageBytes, ImageProjection(project, full))
 
     /** The newest [count] messages' ids, types and content, read from the transcript's end; null on error. */
     fun newestMessageContents(conversationId: ConversationId, count: Int): JsonArray? =
