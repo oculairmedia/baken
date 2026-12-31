@@ -2,6 +2,8 @@ package ca.oculair.baken.runtime.local.modelcatalog
 
 import android.app.ActivityManager
 import android.content.Context
+import android.net.ConnectivityManager
+import ca.oculair.baken.data.pairing.journey.DeviceCapacity
 import ca.oculair.baken.data.repository.api.ISettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -66,6 +68,12 @@ data class EmbeddedModelCatalogItem(
 )
 
 interface EmbeddedModelRepository {
+    /** Hardware snapshot for setup. */
+    val capacity: DeviceCapacity? get() = null
+
+    /** Whether starting a transfer requires user consent. */
+    fun metered(): Boolean = false
+
     val catalog: StateFlow<List<EmbeddedModelCatalogItem>>
     suspend fun refresh()
     suspend fun download(entry: EmbeddedModelCatalogEntry)
@@ -78,6 +86,14 @@ class AssetEmbeddedModelRepository @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val settingsRepository: ISettingsRepository,
 ) : EmbeddedModelRepository {
+    override val capacity: DeviceCapacity
+        get() = DeviceCapacity(totalRam, context.filesDir.usableSpace, entries.associate { it.modelId to it.estimatedPeakMemoryInBytes })
+
+    override fun metered(): Boolean {
+        val network = context.getSystemService(ConnectivityManager::class.java) ?: return true
+        return network.activeNetwork != null && network.isActiveNetworkMetered
+    }
+
     private val parser = EmbeddedModelCatalogParser()
     private val entries: List<EmbeddedModelCatalogEntry> by lazy {
         context.assets.open(EMBEDDED_MODEL_CATALOG_ASSET).bufferedReader().use { parser.parse(it.readText()) }
@@ -118,10 +134,8 @@ class AssetEmbeddedModelRepository @Inject constructor(
                     throw IllegalStateException("Downloaded checksum did not match the catalog metadata.")
                 }
             }
-            if (!temp.renameTo(target)) {
-                temp.copyTo(target, overwrite = true)
-                temp.delete()
-            }
+            if (state.value == EmbeddedModelDownloadState.Cancelled) throw CancellationException()
+            check(temp.renameTo(target)) { "Not enough storage to install the model." }
             state.value = EmbeddedModelDownloadState.Downloaded(target.absolutePath)
         } catch (e: CancellationException) {
             temp.delete()
@@ -142,7 +156,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
 
     override fun localPathFor(entry: EmbeddedModelCatalogEntry): String? {
         val target = File(File(context.filesDir, MODEL_DIRECTORY), entry.modelFile)
-        return target.takeIf { it.exists() && it.length() > 0L }?.absolutePath
+        return target.takeIf { it.isFile && it.length() == entry.sizeInBytes }?.absolutePath
     }
 
     private suspend fun streamDownloadToFile(
@@ -187,15 +201,13 @@ class AssetEmbeddedModelRepository @Inject constructor(
         context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(this)
     }.totalMem }
     private fun publishCatalog() {
-        _catalog.value = entries.mapNotNull { entry ->
+        _catalog.value = entries.map { entry ->
             val downloadedPath = localPathFor(entry)
             val state = if (downloadedPath != null) {
                 EmbeddedModelDownloadState.Downloaded(downloadedPath)
             } else {
                 stateFor(entry).value
             }
-            val fits = entry.fitsDevice(totalRam, context.filesDir.usableSpace)
-            if (state == EmbeddedModelDownloadState.Idle && !fits) return@mapNotNull null
             EmbeddedModelCatalogItem(entry = entry, state = state)
         }
     }
