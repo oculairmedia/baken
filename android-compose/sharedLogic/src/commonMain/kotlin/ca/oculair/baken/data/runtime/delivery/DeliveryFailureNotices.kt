@@ -74,6 +74,7 @@ internal object DeliveryFailureNotices {
      * echoed; the text is still trimmed to [MAX_ENQUEUE_ERROR_CHARS].
      */
     fun enqueueFailedMessage(error: String?): String {
+        if (error != null && '{' in error) return "$ENQUEUE_FAILED_PREFIX$ENQUEUE_UNKNOWN_ERROR$ENQUEUE_FAILED_SUFFIX"
         val trimmed = error?.trim()?.trimEnd('.')?.takeIf { it.isNotEmpty() } ?: ENQUEUE_UNKNOWN_ERROR
         val bounded = if (trimmed.length > MAX_ENQUEUE_ERROR_CHARS) {
             trimmed.take(MAX_ENQUEUE_ERROR_CHARS).trimEnd() + ELLIPSIS

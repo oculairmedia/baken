@@ -59,6 +59,8 @@ class AppServerVoiceTurnsTest {
         private val script: (String) -> List<AppServerInboundFrame>,
     ) : AppServerClient {
         override val events = MutableSharedFlow<AppServerReceivedFrame>(extraBufferCapacity = 64)
+        var beforeAck: suspend (String) -> Unit = {}
+        val inputs = CopyOnWriteArrayList<String>()
         val aborts = CopyOnWriteArrayList<AppServerCommand.AbortMessage>()
         val removed = CopyOnWriteArrayList<String>()
 
@@ -66,8 +68,10 @@ class AppServerVoiceTurnsTest {
             val requestId = requireNotNull(command.requestId)
             val ack = AppServerInboundFrame.InputAccepted(requestId, command.runtime, true, disposition)
             ahead.forEach { emit(it) }
-            emit(ack)
             val message = (command.payload as AppServerInputPayload.CreateMessage).messages.single()
+            inputs += requireNotNull(message.clientMessageId)
+            beforeAck(requestId)
+            emit(ack)
             script(requireNotNull(message.clientMessageId)).forEach { emit(it) }
             return ack
         }
@@ -82,7 +86,7 @@ class AppServerVoiceTurnsTest {
             return AppServerInboundFrame.RemoveQueueItemResponse(command.requestId, true, command.itemId)
         }
 
-        private suspend fun emit(frame: AppServerInboundFrame) =
+        suspend fun emit(frame: AppServerInboundFrame) =
             events.emit(AppServerReceivedFrame(AppServerChannel.Stream, frame, JsonObject(emptyMap())))
 
         override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart) = error("unused")
@@ -108,7 +112,7 @@ class AppServerVoiceTurnsTest {
         runtime, ++seq, NOW, "k$seq",
         AppServerLoopStatus(
             "PROCESSING_API_RESPONSE", listOf(mapping.last().first),
-            mapping.associate { (run, id) -> run to listOf(id) },
+            mapping.groupBy({ it.first }, { it.second }),
         ),
     )
 
@@ -119,6 +123,161 @@ class AppServerVoiceTurnsTest {
     private fun waiting(id: String, item: String) = AppServerInboundFrame.UpdateQueue(
         runtime, ++seq, NOW, "k$seq", listOf(buildJsonObject { put("id", item); put("client_message_id", id); put("kind", "message") }),
     )
+
+    @Test
+    fun updatesWaitForOwnQueuedTurnAndCannotEscapeAfterItsFinish() = runTest {
+        val server = Server("queued") { emptyList() }
+        val steering = VoiceSteering()
+        val collecting = launch(steering) { ask(server) }
+        val update = launch { assertEquals(true, steering.steer("Use tomorrow instead")) }
+        runCurrent()
+        server.emit(said(JOURNAL_RUN, "Noted."))
+        runCurrent()
+        assertEquals(listOf(DELEGATION), server.inputs.toList())
+        server.emit(runs(OWN_RUN to DELEGATION))
+        update.join()
+        assertEquals(2, server.inputs.distinct().size)
+        server.emit(dequeued(server.inputs.last()))
+        server.emit(runs(OWN_RUN to server.inputs.last()))
+        server.emit(finished(OWN_RUN))
+        collecting.join()
+        assertEquals(false, steering.steer("Too late"))
+        assertEquals(2, server.inputs.size)
+        assertEquals(emptyList(), server.aborts.toList())
+    }
+
+    // Reduced socket fixtures from letta-code 0.34.98: external tool continuation vs plain completion.
+    @Test fun correctionOnToolContinuation() = runTest {
+        assertEquals(listOf("corrected", "finished(failed=false)"), replayCorrection(tool = true))
+    }
+
+    @Test fun correctionStartsItsOwnTurn() = runTest {
+        assertEquals(listOf("corrected", "finished(failed=false)"), replayCorrection(tool = false))
+    }
+
+    @Test fun newestQueuedCorrectionOwnsTheReply() = runTest {
+        assertEquals(listOf("corrected", "finished(failed=false)"), replayCorrection(tool = false, twice = true))
+    }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.replayCorrection(tool: Boolean, twice: Boolean = false): List<String> {
+        val server = Server("queued") { emptyList() }
+        val steering = VoiceSteering()
+        val replies = mutableListOf<VoiceReply>()
+        val collecting = launch(steering) { replies += ask(server) }
+        runCurrent()
+        val first = "local-run-1"
+        val second = "local-run-2"
+        server.emit(dequeued(DELEGATION))
+        if (tool) server.emit(runs(first to DELEGATION))
+        assertEquals(true, steering.steer("change"))
+        if (twice) assertEquals(true, steering.steer("change again"))
+        if (!tool) {
+            server.emit(runs(first to DELEGATION))
+            server.emit(said(first, "old"))
+            server.emit(finished(first))
+        }
+        val updates = server.inputs.drop(1)
+        updates.forEach { server.emit(dequeued(it)) }
+        val owners = if (tool) server.inputs.toList() else updates
+        server.emit(runs(first to DELEGATION, *owners.map { second to it }.toTypedArray()))
+        server.emit(said(second, "corrected"))
+        server.emit(finished(second))
+        collecting.join()
+        return replies.described().filter(String::isNotEmpty)
+    }
+
+    @Test fun finishBeforeCorrectionAck() = runTest { assertEquals("new", finishRace(early = true)) }
+    @Test fun correctionAckBeforeFinish() = runTest { assertEquals("new", finishRace(early = false)) }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.finishRace(early: Boolean): String {
+        val server = Server("started") { emptyList() }
+        val steering = VoiceSteering()
+        val replies = mutableListOf<VoiceReply>()
+        val collecting = launch(steering) { replies += ask(server) }
+        runCurrent()
+        server.emit(runs(OWN_RUN to DELEGATION))
+        server.emit(said(OWN_RUN, "old"))
+        if (early) server.beforeAck = { server.emit(finished(OWN_RUN)) }
+        steering.steer("change")
+        if (!early) server.emit(finished(OWN_RUN))
+        server.emit(runs("next" to server.inputs.last()))
+        server.emit(said("next", "new"))
+        server.emit(finished("next"))
+        collecting.join()
+        return replies.filterIsInstance<VoiceReply.Text>().last().text
+    }
+
+    @Test fun hangupWithdrawsTwoUpdates() = runTest {
+        val server = Server("queued") { emptyList() }
+        val steering = VoiceSteering()
+        val collecting = launch(steering) { ask(server) }
+        runCurrent()
+        server.emit(runs(OWN_RUN to DELEGATION))
+        repeat(2) {
+            steering.steer("change")
+            server.emit(waiting(server.inputs.last(), "item-$it"))
+        }
+        runCurrent()
+        collecting.cancel()
+        collecting.join()
+        assertEquals(setOf("item-0", "item-1"), server.removed.toSet())
+    }
+
+    @Test fun sharedRunSurvivesStop() = runTest {
+        val server = Server("started") { own -> listOf(runs(OWN_RUN to own, OWN_RUN to "chat")) }
+        val steering = VoiceSteering().also { it.explicitStop = true }
+        val collecting = launch(steering) { ask(server) }
+        runCurrent()
+        collecting.cancel()
+        collecting.join()
+        assertEquals(emptyList(), server.aborts.toList())
+    }
+
+    @Test fun lateOwnRunIsAborted() = runTest {
+        assertEquals(listOf(OWN_RUN, "late"), lateAborts(shared = false))
+    }
+
+    @Test fun lateSharedRunSurvives() = runTest {
+        assertEquals(listOf(OWN_RUN), lateAborts(shared = true))
+    }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.lateAborts(shared: Boolean): List<String?> {
+        val server = Server("queued") { emptyList() }
+        val steering = VoiceSteering().also { it.explicitStop = true }
+        val collecting = launch(steering) { ask(server) }
+        runCurrent()
+        server.emit(runs(OWN_RUN to DELEGATION))
+        var delayed = ""
+        server.beforeAck = { request -> delayed = request; kotlinx.coroutines.awaitCancellation() }
+        launch { steering.steer("change") }
+        runCurrent()
+        collecting.cancel()
+        collecting.join()
+        server.emit(AppServerInboundFrame.InputAccepted(delayed, runtime, true, "started"))
+        runCurrent()
+        val own = "late" to server.inputs.last()
+        server.emit(if (shared) runs(own, "late" to "chat") else runs(own))
+        runCurrent()
+        return server.aborts.map { it.runId }
+    }
+
+    @Test fun lateAcceptanceIsWithdrawn() = runTest {
+        val server = Server("queued") { emptyList() }
+        val steering = VoiceSteering()
+        val collecting = launch(steering) { ask(server) }
+        runCurrent()
+        server.emit(runs(OWN_RUN to DELEGATION))
+        var delayed = ""
+        server.beforeAck = { request -> delayed = request; kotlinx.coroutines.awaitCancellation() }
+        launch { steering.steer("change") }
+        runCurrent()
+        collecting.cancel()
+        collecting.join()
+        server.emit(AppServerInboundFrame.InputAccepted(delayed, runtime, true, "queued"))
+        server.emit(waiting(server.inputs.last(), "late"))
+        runCurrent()
+        assertEquals(listOf("late"), server.removed.toList())
+    }
 
     private suspend fun ask(server: Server): List<VoiceReply> =
         AppServerVoiceTurns(server, server.events).submit(AgentId(AGENT), ConversationId(CHAT), VoiceTurnId(DELEGATION), "Weather?")

@@ -18,6 +18,8 @@ enum class RunErrorKind(val family: String, val action: RunErrorAction) {
     ConnectionLost(TurnFailureNotices.CONNECTION_LOST_KIND, RunErrorAction.None),
     ContentFilter("content_filter", RunErrorAction.SwitchModel),
     ProviderError("provider_error", RunErrorAction.Retry),
+    /** The provider rejected its saved credentials. */
+    ProviderLogin("provider_login", RunErrorAction.ProviderLogin),
     EmptyResponse("empty_response", RunErrorAction.Retry),
     ConversationBusy("conversation_busy", RunErrorAction.None),
     Other("other", RunErrorAction.None),
@@ -30,6 +32,8 @@ enum class RunErrorKind(val family: String, val action: RunErrorAction) {
 
 /** The one contextual action an error card offers. */
 enum class RunErrorAction {
+    /** Open the API key page to replace rejected credentials. */
+    ProviderLogin,
     /** Send the last prompt again. */
     Retry,
 
@@ -44,6 +48,14 @@ enum class RunErrorAction {
 }
 
 object RunErrorClassifier {
+    /** A provider may send an entire response body instead of a failure notice. */
+    fun displayMessage(text: String): String {
+        val kind = classifyDisplayed(text) ?: return text
+        if (kind == RunErrorKind.ProviderLogin) return TurnFailureNotices.messageFor(kind.family)
+        if ('{' !in text) return text
+        return TurnFailureNotices.messageFor(kind.family)
+    }
+
     /**
      * Classify a run failure from what the wire said: `loop_error.message`, its `stop_reason`, and
      * the provider's `api_error` code or message when present. Null inputs are ignored; nothing

@@ -134,45 +134,8 @@ object TurnFailureNotices {
     fun isKnownKind(kind: String?): Boolean = kind != null && kind in KNOWN_KINDS
 
     /** Fixed per-family copy. Never interpolates the raw reason. */
-    fun messageFor(kind: String?): String = when (kind) {
-        "content_filter" ->
-            "The model provider refused this request, so no reply was generated. " +
-                "Try rephrasing, or switch the conversation to a different model."
-        "rate_limited" ->
-            "The model provider is rate limited or overloaded right now. " +
-                "Wait a moment and send again."
-        "timeout" ->
-            "The model provider timed out before replying. Send again to retry."
-        "provider_error" ->
-            "The model provider returned an error, so this turn produced no reply."
-        "empty_response" ->
-            "The model returned an empty response, so this turn produced no reply."
-        "credit_limit" ->
-            "The model provider says this account is out of credit or over its quota, so no reply " +
-                "was generated. Top up or switch to another model, then send again."
-        "context_window_exceeded" ->
-            "This conversation no longer fits in the model's context window. " +
-                "Compact the conversation, then send again."
-        "model_not_supported" ->
-            "The selected model is not available for this agent. Pick another model, then send again."
-        "network_error" ->
-            "The agent host could not reach the model provider. Check the connection and send again."
-        OTHER_DEVICE_BUSY_KIND ->
-            "Another device is running a turn in this conversation; your message was not sent."
-        "conversation_busy" ->
-            "This conversation is still busy with another run. " +
-                "Wait for it to finish, then send again."
-        "approval_pending" ->
-            "The run ended while still waiting for a tool approval, so this turn produced no reply."
-        "invalid_tool_call_ids" ->
-            "The run ended on an unresolved tool call, so this turn produced no reply."
-        "aborted" ->
-            "This turn was interrupted before the assistant replied."
-        CONNECTION_LOST_KIND ->
-            "Connection lost. The turn may still be running on the host. Reconnect to check it or use Stop."
-        CANCELLED_KIND -> CANCELLED_MESSAGE
-        else -> DeliveryFailureNotices.copyFor(kind, reason = null) ?: GENERIC_MESSAGE
-    }
+    fun messageFor(kind: String?): String =
+        messages[kind] ?: DeliveryFailureNotices.copyFor(kind, reason = null) ?: GENERIC_MESSAGE
 
     const val CANCELLED_KIND: String = "cancelled"
 
@@ -183,25 +146,48 @@ object TurnFailureNotices {
     const val CONNECTION_LOST_KIND: String = "connection_lost"
     private const val OTHER_KIND = "other"
 
-    /** Families [terminalReasonKind] can produce. Keep in sync with it. */
-    private val KNOWN_KINDS = setOf(
-        "content_filter",
-        "approval_pending",
-        "invalid_tool_call_ids",
-        OTHER_DEVICE_BUSY_KIND,
+    private val messages = mapOf(
+        "provider_login" to "Your model provider rejected the login. Update your API key, then send your message again.",
+        "content_filter" to
+            "The model provider refused this request, so no reply was generated. " +
+                "Try rephrasing, or switch the conversation to a different model.",
+        "rate_limited" to
+            "The model provider is rate limited or overloaded right now. " +
+                "Wait a moment and send again.",
+        "timeout" to
+            "The model provider timed out before replying. Send again to retry.",
+        "provider_error" to
+            "The model provider returned an error, so this turn produced no reply.",
+        "empty_response" to
+            "The model returned an empty response, so this turn produced no reply.",
+        "credit_limit" to
+            "The model provider says this account is out of credit or over its quota, so no reply " +
+                "was generated. Top up or switch to another model, then send again.",
+        "context_window_exceeded" to
+            "This conversation no longer fits in the model's context window. " +
+                "Compact the conversation, then send again.",
+        "model_not_supported" to
+            "The selected model is not available for this agent. Pick another model, then send again.",
+        "network_error" to
+            "The agent host could not reach the model provider. Check the connection and send again.",
+        OTHER_DEVICE_BUSY_KIND to
+            "Another device is running a turn in this conversation; your message was not sent.",
+        "conversation_busy" to
+            "This conversation is still busy with another run. " +
+                "Wait for it to finish, then send again.",
+        "approval_pending" to
+            "The run ended while still waiting for a tool approval, so this turn produced no reply.",
+        "invalid_tool_call_ids" to
+            "The run ended on an unresolved tool call, so this turn produced no reply.",
+        "aborted" to
+            "This turn was interrupted before the assistant replied.",
+        CONNECTION_LOST_KIND to
+            "Connection lost. The turn may still be running on the host. Reconnect to check it or use Stop.",
+        CANCELLED_KIND to CANCELLED_MESSAGE,
+    )
+
+    private val KNOWN_KINDS = messages.keys + setOf(
         INPUT_REFUSED_TURN_ENDING_KIND,
-        "conversation_busy",
-        "empty_response",
-        "rate_limited",
-        "credit_limit",
-        "context_window_exceeded",
-        "model_not_supported",
-        "network_error",
-        "timeout",
-        "provider_error",
-        "aborted",
-        CONNECTION_LOST_KIND,
-        CANCELLED_KIND,
         DeliveryFailureNotices.DELIVERY_UNCONFIRMED_KIND,
         DeliveryFailureNotices.ENQUEUE_FAILED_KIND,
         OTHER_KIND,

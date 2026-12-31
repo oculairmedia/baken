@@ -56,7 +56,8 @@ internal object AgentSearchMatcher {
         query.trim().lowercase().split(WHITESPACE).filter { it.isNotEmpty() }
 
     private fun haystackOf(agent: Agent): String =
-        haystackOf(listOf(agent.name, agent.description, agent.model, agent.id.value) + agent.tags)
+        haystackOf(listOf(agent.name, agent.description, agent.model, agent.id.value) +
+            agent.tags.filterNot { it.startsWith("baken:first-setup:") })
 
     private fun haystackOf(fields: Iterable<String?>): String = buildString {
         fields.forEach { appendField(it) }

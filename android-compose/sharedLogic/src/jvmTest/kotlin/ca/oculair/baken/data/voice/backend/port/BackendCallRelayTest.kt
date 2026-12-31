@@ -62,7 +62,7 @@ class BackendCallRelayTest {
         val relay = relay(
             VoiceTurns { _, _, _, request ->
                 flow {
-                    emit(VoiceReply.Text("Answer to $request"))
+                    emit(VoiceReply.Text("Answer to ${request.substringBefore("\n\n<system-reminder>")}"))
                     emit(VoiceReply.Finished(false))
                 }
             },

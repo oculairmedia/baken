@@ -169,6 +169,8 @@ class FirstOpenScreensRenderTest {
     fun aDeviceThatCannotRunBakenOffersOnlyItsOwnServer() = renderOnce {
         FirstOpenStepScreen(FirstOpenStep.SetUpHere, FirstOpenInputs(inputs().scan, 0L, "Phone", canSetUpHere = false), actions)
     }.check {
+        onNodeWithText(FirstOpenStrings.NO_RUNTIME).assertIsDisplayed()
+        onNodeWithTag(FirstOpenTags.ALREADY_USE).assertIsDisplayed()
         assertEquals(0, onAllNodesWithText(FirstOpenStrings.CONTINUE).fetchSemanticsNodes().size)
         onNodeWithTag(FirstOpenTags.OWN_SERVER).assertIsDisplayed()
     }

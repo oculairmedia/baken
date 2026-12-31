@@ -15,6 +15,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** How one judgement of a live line ended; `wire` is its telemetry value. */
 internal enum class LiveLineOutcome(val wire: String) {
     /** The line needs a lookup or the agent: the host may delegate it. */
+    UPDATE("update"),
+    CANCEL("cancel"),
     DELEGATE("delegate"),
 
     /** The model answered and the line needs neither. */
@@ -51,9 +53,9 @@ internal class LiveLineJudge(
     private val clock: TimeSource = TimeSource.Monotonic,
 ) {
     /** The verdict on [line], said after [context] (the call's preceding turns, or null). */
-    suspend fun judge(line: String, context: String?): LiveLineVerdict {
+    suspend fun judge(line: String, context: String?, running: Boolean = false): LiveLineVerdict {
         val started = clock.markNow()
-        val verdict = ask(line, context)
+        val verdict = ask(line, context, running)
         Telemetry.event(
             TAG, EVENT, "callId" attr call, "outcome" attr verdict.outcome.wire,
             "latencyMs" attr started.elapsedNow().inWholeMilliseconds,
@@ -62,10 +64,10 @@ internal class LiveLineJudge(
         return verdict
     }
 
-    private suspend fun ask(line: String, context: String?): LiveLineVerdict {
+    private suspend fun ask(line: String, context: String?, running: Boolean = false): LiveLineVerdict {
         if (!mayRead()) return LiveLineVerdict(LiveLineOutcome.NOT_PERMITTED)
         val request = VoiceJudgementRequest(
-            VoiceText(line), context = context?.let(::VoiceText), agentId = agent, questions = QUESTIONS,
+            VoiceText(line), context = context?.let(::VoiceText), agentId = agent, questions = if (running) UPDATES else QUESTIONS,
         )
         val judgement = try {
             withTimeoutOrNull(JUDGE_TIMEOUT_MS) { model.judge(request) }
@@ -77,8 +79,20 @@ internal class LiveLineJudge(
         return when {
             judgement == null -> LiveLineVerdict(LiveLineOutcome.TIMEOUT)
             !mayRead() -> LiveLineVerdict(LiveLineOutcome.NOT_PERMITTED)
+            running -> updateVerdict(judgement)
             else -> verdictOf(judgement)
         }
+    }
+
+    private fun updateVerdict(judgement: VoiceJudgement): LiveLineVerdict {
+        val scores = (judgement as? VoiceJudgement.Answered)?.scores
+        val outcome = when {
+            scores == null -> LiveLineOutcome.UNAVAILABLE
+            (scores[CANCEL.id]?.value ?: 0.0) >= DELEGATE_MIN -> LiveLineOutcome.CANCEL
+            (scores[UPDATE.id]?.value ?: 0.0) >= DELEGATE_MIN -> LiveLineOutcome.UPDATE
+            else -> LiveLineOutcome.PASS
+        }
+        return LiveLineVerdict(outcome)
     }
 
     private fun verdictOf(judgement: VoiceJudgement): LiveLineVerdict {
@@ -106,6 +120,15 @@ internal class LiveLineJudge(
         const val EVENT = "live.jevGate"
         const val TAG = "VoiceLive"
 
+        private val UPDATE = HostVoiceQuestions.NEEDS_AGENT.copy(
+            id = "update_task", instructions = "A task is running. Does the user correct or add to it, rather than chat or ask for status?",
+            criteria = listOf("Correction or addition", "Unrelated or small talk"),
+        )
+        private val CANCEL = UPDATE.copy(
+            id = "cancel_task", instructions = "Does the user want the running task stopped, not just corrected?",
+            criteria = listOf("Stop task", "Keep task"),
+        )
+        private val UPDATES = listOf(UPDATE, CANCEL)
         private val QUESTIONS = listOf(HostVoiceQuestions.NEEDS_LOOKUP, HostVoiceQuestions.NEEDS_AGENT)
 
         /**

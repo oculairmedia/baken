@@ -37,7 +37,7 @@ class AgentEditorControllerTest {
         model = "openai/gpt-5",
         system = "You are Ada.",
         tools = persistentListOf(search),
-        tags = persistentListOf("team"),
+        tags = persistentListOf("team", "baken:first-setup:internal"),
         modelSettings = ModelSettings(providerType = "openai", reasoningEffort = "low"),
     )
 

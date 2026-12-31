@@ -3,6 +3,7 @@
 package ca.oculair.baken.ui.chat.surface.timeline.rows
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -17,6 +18,7 @@ import ca.oculair.baken.ui.chat.session.ChatSurfaceCapabilities
 import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
 import ca.oculair.baken.ui.chat.surface.RecordingChatActions
 import ca.oculair.baken.ui.modelcontrol.testModelPicker
+import ca.oculair.baken.ui.chat.surface.ambient.LocalOpenProviderLogin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -25,7 +27,49 @@ import kotlin.test.assertTrue
 class ChatRowErrorActionUiTest {
     private val prompt = message("u-1", "user", "summarise the repo")
 
-    private fun error(text: String) = UiMessage(id = ERROR_ID, role = "assistant", content = text, timestamp = "2026-10-08T10:00:00Z", isError = true)
+    private fun error(text: String) =
+        UiMessage(id = ERROR_ID, role = "assistant", content = text, timestamp = "2026-10-08T10:00:00Z", isError = true)
+
+    @Test
+    fun invalidKeyOpensLoginInsteadOfResendingOrShowingJson() {
+        checkLoginRow("""401 {"type":"authentication_error","message":"invalid x-api-key","request_id":"private"}""")
+    }
+
+    @Test
+    fun phoneAppServerFailureRendersLoginAction() {
+        val body = """
+            {
+              "error": {
+                "error": {
+                  "type": "llm_error",
+                  "message": "authentication_error",
+                  "detail": "authentication_error"
+                },
+                "run_id": "local-run-1"
+              }
+            }
+        """.trimIndent()
+        val notice = checkNotNull(TurnFailureNotices.forFailedTerminal(body, false, kindHint = "app_server_error"))
+        checkLoginRow(notice.message)
+    }
+
+    private fun checkLoginRow(body: String) = runComposeUiTest {
+        val actions = RecordingChatActions()
+        var logins = 0
+        val login: () -> Unit = { logins++ }
+        setContent {
+            CompositionLocalProvider(LocalOpenProviderLogin provides login) {
+                MaterialTheme { ChatMessageRow(error(body), newest(), callbacks(actions, lastPrompt = prompt)) }
+            }
+        }
+        awaitText(TurnFailureNotices.messageFor("provider_login"))
+        onNodeWithText("request_id", substring = true).assertDoesNotExist()
+        onNodeWithTag(ChatRowTestTags.ERROR_ACTION).assertTextEquals("Update API key").performClick()
+        runOnIdle {
+            assertEquals(1, logins)
+            assertTrue(actions.sent.isEmpty() && actions.reruns.isEmpty())
+        }
+    }
 
     @Test
     fun aRateLimitOffersRetryWhichRerunsTheLastPrompt() = runComposeUiTest {

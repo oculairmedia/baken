@@ -43,6 +43,14 @@ Requester and approver state machines for authenticated nearby pairing, includin
 
 The first open on a new device: the journey's state machine (Welcome, listening for your devices, comparing the code, the scan and paste fallbacks, setting up here, Advanced, and every failure with its one way forward), the journey over a platform's ports, and the watcher that shows a device with access, unprompted, that another one wants to join.
 
+# Package ca.oculair.baken.data.pairing.journey.agent
+
+First-agent setup pages and recoverable errors shared between the phone and desktop. These values carry no credentials.
+
+# Package ca.oculair.baken.data.pairing.journey.provision
+
+First-agent provisioning against the bundled runtime before backend selection. The phone prepares a downloaded model only for on-device inference.
+
 # Package ca.oculair.baken.data.pairing.journey.approve
 
 The device that already has access in the first-open journey: the watcher that shows, unprompted, that another device wants to join (only on a Baken that takes nearby joins), and the access the approver chooses for it.

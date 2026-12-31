@@ -1,6 +1,8 @@
 package ca.oculair.baken.runtime.local
 
 import android.util.Log
+import ca.oculair.baken.data.session.dialWithCurrentModel
+import java.io.File
 import ca.oculair.baken.data.controller.node.iroh.pins.AgentPinsRoutes
 import ca.oculair.baken.data.controller.node.iroh.shellstate.ShellStateRoutes
 import ca.oculair.baken.data.repository.api.ISettingsRepository
@@ -22,13 +24,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
-/**
- * letta-mobile-by4vm.110.6: how the session's App Server channel reaches the on-device runtime. Each
- * dial takes a lease on the one [LocalAppServerHost] (the first starts node: asset extraction on a
- * new install, then ~3 s to listen), points the runtime's model provider at the configured model,
- * and dials `ws://127.0.0.1:<port>` with the lease's capability token. Closing the dial releases
- * the lease; the in-process node keeps running for the app process (decision D3).
- */
+/** The local server lease spans the dial; the embedded process lives until app exit. */
 @Singleton
 class AndroidLocalRuntimeDialer @Inject constructor(
     private val host: LocalAppServerHost,
@@ -36,15 +32,19 @@ class AndroidLocalRuntimeDialer @Inject constructor(
     private val settingsRepository: ISettingsRepository,
     @param:ProcessScope private val scope: CoroutineScope,
 ) : LocalRuntimeDialer {
-    override suspend fun dial(config: IrohConnectConfig): DirectAppServerDial {
-        // Once node's one launch is over the host refuses without launching (a terminal failure:
-        // the channel supervisor stops redialling, letta-mobile-by4vm.121.11).
-        val lease = host.acquire()
-        val config = settingsRepository.activeConfig.value
-        val backendDir = runCatching { launchSource.prepareModel(config) }
-            .onFailure { lease.close() }
+    override suspend fun dial(config: IrohConnectConfig): DirectAppServerDial = dialWithCurrentModel(
+        settingsRepository.activeConfig,
+        connect = { open(launchSource.prepareModel(it)) },
+    ) { dial, current ->
+        runCatching { launchSource.prepareModel(current, dial.client) }
+            .onFailure { dial.close("Model setup failed") }
             .getOrThrow()
-        val dial = openDirectAppServerDial(
+        current?.let(EmbeddedLettaCodeModelSelection::from)?.let { followDeviceModel(dial, it) }
+    }
+
+    private suspend fun open(backendDir: File): DirectAppServerDial {
+        val lease = host.acquire()
+        return openDirectAppServerDial(
             target = AppServerWebSocketDial(
                 serverUrl = lease.serverUrl,
                 bearerToken = lease.bearerToken,
@@ -57,8 +57,6 @@ class AndroidLocalRuntimeDialer @Inject constructor(
             }),
             release = lease::close,
         )
-        config?.let(EmbeddedLettaCodeModelSelection::from)?.let { followDeviceModel(dial, it) }
-        return dial
     }
 
     /**

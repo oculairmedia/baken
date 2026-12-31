@@ -77,8 +77,13 @@ LETTA_CLI_PATH_REAL=/root/letta-code-<version>/node_modules/@letta-ai/letta-code
 
 ## Live turn identity and conditional stop
 
-The 0.34.98 pin with this patch set reports `applied=59 skipped=0` and
-`ids_sha256=ae36439cd67f49c1203042089c8ce436ac880b088f060911a881ad612ded0a46`.
+The 0.34.98 pin with this patch set reports `applied=61 skipped=0` and
+`ids_sha256=0d96798fa6751266d57b7ca00de0b398d2a2597d0b6a40cfe6a9ba9c9dc080b9`.
+
+`firstSetupIdentity` recognizes repeated setup tags before inserting a local agent.
+
+`providerLoginFailure` stops retries when the local provider rejects credentials, even when
+the adapter labels the 401 retryable. A known non-401 status always takes precedence over the body. Stored OAuth credentials still refresh before inference.
 
 On the 0.34.98 pin, `lcp-turn-identity` exposes the current lifecycle lease UUID as
 `loop_status.turn_id` (including the loop snapshot emitted during `sync`) and as the

@@ -72,7 +72,7 @@ internal fun FirstOpenStepScreen(step: FirstOpenStep, inputs: FirstOpenInputs, a
             FirstOpenStep.Done -> YoureIn(FirstOpenStep.YoureIn(), actions)
             FirstOpenStep.ScanCode -> Fallback(Copy(FirstOpenStrings.SCAN_TITLE, FirstOpenStrings.SCAN_BODY), inputs, actions)
             FirstOpenStep.PasteLink -> Fallback(Copy(FirstOpenStrings.PASTE_TITLE, FirstOpenStrings.PASTE_BODY), inputs, actions)
-            FirstOpenStep.SetUpHere -> SetUpHere(inputs, actions)
+            FirstOpenStep.BuildAgent, FirstOpenStep.SetUpHere -> SetUpHere(inputs, actions)
             FirstOpenStep.Advanced -> Advanced(actions)
             FirstOpenStep.ChooseModel -> ChooseModel(inputs.models, actions)
             is FirstOpenStep.Failed -> FailureScreen(step.failure, actions)
@@ -130,9 +130,14 @@ private fun Fallback(copy: Copy, inputs: FirstOpenInputs, actions: FirstOpenActi
 
 @Composable
 private fun SetUpHere(inputs: FirstOpenInputs, actions: FirstOpenActions) {
-    Heading(Copy(FirstOpenStrings.SET_UP_TITLE, FirstOpenStrings.SET_UP_BODY))
-    NamedCard(Copy(FirstOpenStrings.NAME_DEVICE, inputs.deviceName), Modifier.testTag(FirstOpenTags.DEVICE_NAME))
-    if (inputs.canSetUpHere) PrimaryAction(Action(FirstOpenStrings.CONTINUE, FirstOpenTags.CONTINUE, onClick = actions.onSetUpHere))
+    if (inputs.canSetUpHere) {
+        Heading(Copy(FirstOpenStrings.SET_UP_TITLE, FirstOpenStrings.SET_UP_BODY))
+        NamedCard(Copy(FirstOpenStrings.NAME_DEVICE, inputs.deviceName), Modifier.testTag(FirstOpenTags.DEVICE_NAME))
+        PrimaryAction(Action(FirstOpenStrings.CONTINUE, FirstOpenTags.CONTINUE, onClick = actions.onSetUpHere))
+    } else {
+        Heading(Copy(FirstOpenStrings.WELCOME_TITLE, FirstOpenStrings.NO_RUNTIME))
+        PrimaryAction(actions.event(FirstOpenStrings.ALREADY_USE, FirstOpenTags.ALREADY_USE, FirstOpenEvent.AlreadyUseBaken))
+    }
     QuietAction(actions.event(FirstOpenStrings.OWN_SERVER, FirstOpenTags.OWN_SERVER, FirstOpenEvent.OwnServer))
     QuietAction(actions.back())
 }
@@ -163,7 +168,7 @@ private fun ChooseModel(models: List<SetUpModel>, actions: FirstOpenActions) {
 }
 
 @Composable
-private fun ModelRow(model: SetUpModel, actions: ModelActions) {
+internal fun ModelRow(model: SetUpModel, actions: ModelActions) {
     val state = model.state
     val tag = FirstOpenTags.MODEL_ROW + model.id
     NamedCard(Copy(model.name, sizeLabel(model.sizeBytes)), Modifier.testTag(tag))
@@ -214,7 +219,7 @@ private fun FirstOpenActions.event(text: String, tag: String, event: FirstOpenEv
 private fun FirstOpenActions.back() = event(FirstOpenStrings.BACK, FirstOpenTags.BACK, FirstOpenEvent.Back)
 
 @Composable
-private fun Hint(text: String) {
+internal fun Hint(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,

@@ -4,6 +4,9 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.Conversation
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.shell.ShellDestination
+import ca.oculair.baken.data.shell.ShellRoute
+import ca.oculair.baken.data.shell.ShellWorkspaceNavigator
+import ca.oculair.baken.data.shell.backFromProvidersOrHome
 import ca.oculair.baken.data.shell.ShellWorkspaceState
 import ca.oculair.baken.feature.chat.route.AgentChatRoute
 import org.junit.Assert.assertEquals
@@ -26,6 +29,27 @@ class ChatRouteOpenedByShellTest {
     private val fleet = listOf(Conversation(id = conversation, agentId = agent))
     private val workspace = ShellWorkspaceState(ShellDestination.Home)
     private val port = AndroidShellChatPort(workspace, { fleet }, { listOf(agent) }, clock = { 7L })
+
+    @Test
+    fun `the provider tab survives Android rebuilding its navigator twice`() {
+        for (route in listOf("providers?section=keys", "providers?section=voice")) {
+            ShellWorkspaceNavigator(workspace, port).navigate(requireNotNull(ShellRoute.decode(route)))
+            repeat(2) {
+                val rebound = ShellWorkspaceNavigator(workspace, port)
+                assertEquals(route, ShellRoute.encode(rebound.state.destination))
+            }
+        }
+    }
+
+    @Test
+    fun `back from provider login restores the exact chat in the Android port`() {
+        val first = ShellWorkspaceNavigator(workspace, port)
+        first.openConversation(conversation)
+        first.navigate(ShellDestination.Providers.ApiKeys)
+        ShellWorkspaceNavigator(workspace, port).backFromProvidersOrHome()
+        assertEquals(ShellDestination.Chat(agent.value, conversation.value), workspace.destination)
+        assertEquals(conversation.value, openedRoute().conversationId)
+    }
 
     @Test
     fun `a selected conversation opens a route with no project`() {

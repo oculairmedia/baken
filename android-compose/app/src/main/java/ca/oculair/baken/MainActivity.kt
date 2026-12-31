@@ -1,5 +1,4 @@
 package ca.oculair.baken
-
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.Modifier
@@ -22,6 +21,7 @@ import ca.oculair.baken.ui.runtime.LocalAgentDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import ca.oculair.baken.ui.navigation.consumeLaunch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import android.content.ClipData
@@ -68,7 +68,6 @@ import ca.oculair.baken.ui.theme.LocalWindowSizeClass
 import ca.oculair.baken.ui.theme.LettaTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
-
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject
@@ -132,8 +131,10 @@ class MainActivity : ComponentActivity() {
                                         // Journey 1 (letta-mobile-fdkd9): a phone never set up opens on Welcome.
                                         FirstOpenGate(firstOpen.get(), { rememberAndroidScanCamera() }) { AppNavGraph(
                                             navController = navController,
-                                            notificationTarget = launchTarget.value,
-                                            onNotificationTargetConsumed = { launchTarget.value = null },
+                                            notificationTarget = firstOpen.get().chat.value?.let { (agent, chat) ->
+                                                NotificationNavigationTarget(agent.value, chat.value)
+                                            } ?: launchTarget.value,
+                                            onNotificationTargetConsumed = { consumeLaunch(firstOpen.get().chat, launchTarget) },
                                         ) }
                                     }
                                 }
@@ -196,7 +197,8 @@ class MainActivity : ComponentActivity() {
             val delivery = backgroundPushController()
             if (delivery.preference.value == ca.oculair.baken.data.push.policy.BackgroundPushPreference.Disabled) return@LaunchedEffect
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) !=
+                    PackageManager.PERMISSION_GRANTED
             ) {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 return@LaunchedEffect

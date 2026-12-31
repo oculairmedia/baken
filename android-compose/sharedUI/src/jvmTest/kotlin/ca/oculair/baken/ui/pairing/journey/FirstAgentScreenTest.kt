@@ -1,0 +1,295 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+
+package ca.oculair.baken.ui.pairing.journey
+
+import androidx.compose.ui.graphics.toAwtImage
+import androidx.compose.ui.test.ComposeUiTest
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.isRoot
+import ca.oculair.baken.data.pairing.PairingState
+import ca.oculair.baken.data.pairing.journey.FirstOpenEvent
+import ca.oculair.baken.data.pairing.journey.FirstOpenStep
+import ca.oculair.baken.ui.pairing.PairingScan
+import ca.oculair.baken.ui.pairing.PairingScanActions
+import ca.oculair.baken.ui.pairing.ScanCamera
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.runDesktopComposeUiTest
+import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.pairing.journey.FirstAgentJourney
+import ca.oculair.baken.data.pairing.journey.FirstAgentPorts
+import ca.oculair.baken.data.pairing.journey.SetUpModel
+import ca.oculair.baken.data.pairing.journey.SetUpModels
+import ca.oculair.baken.data.repository.modelcontrol.ConnectableProvider
+import ca.oculair.baken.data.repository.modelcontrol.ProviderAuthMethod
+import ca.oculair.baken.data.repository.modelcontrol.ProviderConnectRequest
+import ca.oculair.baken.data.repository.modelcontrol.ProviderField
+import ca.oculair.baken.ui.theme.SharedMaterialTheme
+import java.io.File
+import javax.imageio.ImageIO
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.yield
+
+class FirstAgentScreenTest {
+    private class Runtime(private val hasDownload: Boolean = true, private val failOpen: Boolean = false) : FirstAgentPorts, SetUpModels {
+        private val local = SetUpModel("device", "Gemma", 1_500_000_000, SetUpModel.State.NotDownloaded)
+        private val remote = SetUpModel("cloud/fast", "Cloud Fast", 0, SetUpModel.State.Ready)
+        override val models = MutableStateFlow<List<SetUpModel>>(emptyList())
+        override suspend fun refresh() {
+            suspendRequest()
+            if (hasDownload && models.value.isEmpty()) models.value = listOf(local)
+        }
+        var connected = false
+        var created = 0
+        var opened = false
+        var home = false
+        override fun download(model: SetUpModel) {
+            check(model == local)
+            models.value = listOf(local.copy(state = SetUpModel.State.Ready))
+        }
+        override fun cancel(model: SetUpModel) = Unit
+        override suspend fun providers(): List<ConnectableProvider> {
+            suspendRequest()
+            val key = ProviderField("apiKey", "API key", secret = true, required = true)
+            val method = ProviderAuthMethod("key", "Key", fields = listOf(key))
+            val cloud = ConnectableProvider("cloud", "Cloud", "", "cloud", "cloud", false, true, listOf(method), emptyList())
+            val others = List(50) { cloud.copy(id = "other$it", displayName = "A provider $it") }
+            return others + listOf(cloud, cloud.copy(id = "terminal", isOauth = true), cloud.copy(id = "openai", displayName = "OpenAI"))
+        }
+        override suspend fun connect(request: ProviderConnectRequest) {
+            suspendRequest()
+            check(request.fields["apiKey"] == "fixture" && request.providerId == "cloud")
+            connected = true
+        }
+        override suspend fun models(provider: String): List<SetUpModel> {
+            suspendRequest()
+            check(connected && provider == "cloud")
+            return List(299) { remote.copy(id = "cloud/$it", name = "Model $it") } + remote
+        }
+        override suspend fun create(name: String, model: SetUpModel, onDevice: Boolean, committing: () -> Unit): AgentId {
+            suspendRequest()
+            check(name == "Vega" && model.state == SetUpModel.State.Ready)
+            check(if (onDevice) model == models.value.single() else connected && model == remote)
+            committing()
+            created++
+            return AgentId("agent-one")
+        }
+        override suspend fun openChat(id: AgentId) {
+            suspendRequest()
+            check(id.value == "agent-one" && created == 1)
+            check(!failOpen)
+            opened = true
+        }
+        override suspend fun goHome(id: AgentId) {
+            suspendRequest()
+            check(id.value == "agent-one" && created == 1)
+            home = true
+        }
+        private suspend fun suspendRequest() {
+            yield()
+            delay(20)
+        }
+    }
+
+    @Test
+    fun systemAndVisibleBackUseTheSameSetupAction() {
+        for (system in listOf(true, false)) runDesktopComposeUiTest(width = 360, height = 780) {
+            val runtime = Runtime(hasDownload = false)
+            val journey = FirstAgentJourney(runtime) {}
+            val active = mutableStateOf(true)
+            var handler: (() -> Unit)? = null
+            setContent {
+                SharedMaterialTheme(darkTheme = false) {
+                    if (active.value) {
+                        FirstAgentScreen(journey, runtime, null, registerBack = { handler = it }) { active.value = false }
+                    } else {
+                        PrimaryAction(Action(FirstOpenStrings.CONTINUE, FirstOpenTags.CONTINUE) { active.value = true })
+                    }
+                }
+            }
+            waitForIdle()
+            // Deliberately retain the callback registered on SOURCE throughout every page change.
+            val initial = checkNotNull(handler)
+            fun back() {
+                if (system) runOnIdle { initial() } else click(FirstOpenTags.BACK)
+                waitForIdle()
+            }
+            click("setup_provider")
+            awaitTag("setup_openai")
+            back()
+            awaitTag("setup_provider")
+            chooseProviderModel(360)
+            awaitTag("setup_name")
+            back()
+            awaitTag("setup_search")
+            back()
+            awaitTag("setup_openai")
+            back()
+            awaitTag("setup_provider")
+            back()
+            click(FirstOpenTags.CONTINUE)
+            awaitTag("setup_provider")
+        }
+    }
+
+    @Test fun providerPath() = listOf(360, 1200).forEach { runPath(it, false) }
+    @Test fun devicePath() = listOf(360, 1200).forEach { runPath(it, true) }
+    @Test fun failedOpenPath() = listOf(360, 1200).forEach { runPath(it, false, failOpen = true) }
+
+    @Test
+    fun setupErrorsDoNotRequireKnowingHowTheAppWorks() {
+        for (message in listOf(FirstOpenStrings.NO_PROVIDERS, FirstOpenStrings.NOT_CREATED)) {
+            assertTrue(!message.contains("runtime", ignoreCase = true))
+            assertTrue(message.contains("Try again"))
+        }
+    }
+
+    @Test
+    fun initialPreparationIsExplainedAndCancellable() {
+        for (width in listOf(360, 1200)) runDesktopComposeUiTest(width = width, height = 780) {
+            val ports = object : FirstAgentPorts by Runtime() {
+                override suspend fun providers(): List<ConnectableProvider> = kotlinx.coroutines.awaitCancellation()
+            }
+            val journey = FirstAgentJourney(ports) {}
+            var handler: (() -> Unit)? = null
+            setContent {
+                SharedMaterialTheme(darkTheme = false) {
+                    FirstAgentScreen(journey, ports, null, registerBack = { handler = it }) { error("left while busy") }
+                }
+            }
+            click("setup_provider")
+            onNodeWithText(FirstOpenStrings.PREPARING).assertExists()
+            picture("preparing-$width")
+            if (width == 360) runOnIdle { checkNotNull(handler).invoke() } else click(FirstOpenTags.BACK)
+            awaitTag("setup_provider")
+        }
+    }
+
+    @Test
+    fun emptyCatalogDoesNotSuggestANetworkFailure() {
+        for (message in listOf(FirstOpenStrings.MODEL_NONE, FirstOpenStrings.NO_MODELS)) {
+            assertTrue(!message.contains("connection", ignoreCase = true))
+        }
+    }
+
+    @Test
+    fun providerListingDoesNotWaitForTheLocalCatalog() = runDesktopComposeUiTest {
+        val runtime = Runtime()
+        val slow = object : SetUpModels by runtime {
+            override suspend fun refresh(): Unit = kotlinx.coroutines.awaitCancellation()
+        }
+        val journey = FirstAgentJourney(runtime) {}
+        setContent { SharedMaterialTheme(darkTheme = false) { FirstAgentScreen(journey, runtime, slow) {} } }
+        click("setup_provider")
+        awaitTag("setup_openai")
+    }
+
+    private fun runPath(width: Int, device: Boolean, failOpen: Boolean = false) = runDesktopComposeUiTest(width = width, height = 780) {
+        val runtime = Runtime(hasDownload = device, failOpen = failOpen)
+        var done = false
+        val journey = FirstAgentJourney(runtime) { done = true }
+        val step = mutableStateOf<FirstOpenStep>(FirstOpenStep.Welcome)
+        val scan = PairingScan(PairingState.Idle, ScanCamera.Unavailable, PairingScanActions({}, {}, {}, {}, {}, {}))
+        val actions = FirstOpenActions(
+            send = { if (it == FirstOpenEvent.SetUpHere) step.value = FirstOpenStep.SetUpHere },
+            onCodesDiffer = {}, onSetUpHere = { step.value = FirstOpenStep.BuildAgent }, onConnect = {},
+        )
+        setContent {
+            SharedMaterialTheme(darkTheme = false) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    if (step.value == FirstOpenStep.BuildAgent) {
+                        FirstAgentScreen(journey, runtime, runtime) {}
+                    } else {
+                        FirstOpenStepScreen(step.value, FirstOpenInputs(scan, 0L, "My device"), actions)
+                    }
+                }
+            }
+        }
+        picture("welcome-$width")
+        click(FirstOpenTags.SET_UP_HERE)
+        picture("setup-$width")
+        click(FirstOpenTags.CONTINUE)
+        if (device) awaitTag("setup_local")
+        picture("source-$device-$width")
+        if (device) {
+            click("setup_local")
+            picture("download-$width")
+            click("first_open_model_device-download")
+            picture("ready-$width")
+            click("first_open_model_device-use")
+        } else {
+            chooseProviderModel(width)
+        }
+        picture("name-$device-$width")
+        onNodeWithTag("setup_name").performTextReplacement("Vega")
+        click("setup_create")
+        waitUntil(timeoutMillis = 5_000L) { done || journey.draft.value.failure != null }
+        if (failOpen) {
+            picture("failed-open-$width")
+            onNodeWithText(FirstOpenStrings.RETRY).assertExists()
+            click("setup_home")
+            waitUntil(timeoutMillis = 5_000L) { done }
+            assertTrue(done && runtime.home)
+        } else {
+            picture("opening-$width")
+            assertTrue(done && runtime.opened)
+        }
+        assertEquals(1, runtime.created)
+    }
+
+    private fun ComposeUiTest.chooseProviderModel(width: Int) {
+        onNodeWithTag("setup_local").assertDoesNotExist()
+        onNodeWithText(FirstOpenStrings.MODEL_NONE).assertDoesNotExist()
+        onNodeWithText(FirstOpenStrings.NO_MODELS).assertDoesNotExist()
+        click("setup_provider")
+        awaitTag("setup_openai")
+        onNodeWithText(FirstOpenStrings.MORE_PROVIDERS).assertExists()
+        onNodeWithTag("setup_terminal").assertDoesNotExist()
+        onNodeWithTag("setup_openai").assertExists()
+        picture("providers-$width")
+        onNodeWithTag("setup_provider_search").performTextReplacement("cloud")
+        onNodeWithTag("setup_openai").assertDoesNotExist()
+        click("setup_cloud")
+        picture("login-$width")
+        onNodeWithTag("provider_field_apiKey").performTextReplacement("fixture")
+        click("provider_connect_submit")
+        awaitTag("setup_search")
+        onNodeWithTag("setup_provider_search").assertDoesNotExist()
+        picture("catalog-$width")
+        onNodeWithTag("setup_models").performScrollToIndex(299)
+        onNodeWithTag("setup_model_cloud/fast").assertExists()
+        onNodeWithTag("setup_search").performTextReplacement("Cloud Fast")
+        onNodeWithText("cloud/fast", useUnmergedTree = true).assertExists()
+        onNodeWithTag("setup_search").performTextReplacement("cloud/fast")
+        onNodeWithText("Cloud Fast", useUnmergedTree = true).assertExists()
+        picture("filtered-$width")
+        click("setup_model_cloud/fast")
+    }
+
+    private fun ComposeUiTest.awaitTag(tag: String) = waitUntil(timeoutMillis = 5_000L) {
+        onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty()
+    }
+
+    private fun ComposeUiTest.click(tag: String) { onNodeWithTag(tag).performClick() }
+
+    private fun ComposeUiTest.picture(label: String) {
+        waitForIdle()
+        val file = File("build/reports/onboarding").apply { mkdirs() }.resolve("$label.png")
+        val layer = if (label.startsWith("login-")) 1 else 0
+        ImageIO.write(onAllNodes(isRoot())[layer].captureToImage().toAwtImage(), "png", file)
+    }
+}

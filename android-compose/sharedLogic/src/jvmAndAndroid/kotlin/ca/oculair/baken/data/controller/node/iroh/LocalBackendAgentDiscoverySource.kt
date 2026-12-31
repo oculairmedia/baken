@@ -50,7 +50,7 @@ class LocalBackendAgentDiscoverySource(
             agentId = id,
             name = name,
             description = this["description"]?.jsonPrimitive?.contentOrNull,
-            aliases = tags,
+            aliases = tags.filterNot { it.startsWith("baken:first-setup:") },
             role = this["role"]?.jsonPrimitive?.contentOrNull,
             capabilities = capabilities,
             available = true,

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.lifecycle.viewModelScope
 import ca.oculair.baken.AppLaunchTarget
 import ca.oculair.baken.NotificationNavigationTarget
+import ca.oculair.baken.ShareLaunchTarget
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaConfig
@@ -60,6 +61,18 @@ class AndroidNotificationLaunchTest {
     private lateinit var workspace: ShellWorkspaceState
 
     @After fun tearDown() = drawer.viewModelScope.cancel()
+
+    @Test
+    fun consumingSetupChatDoesNotDropAnEarlierShare() {
+        val chat = mutableStateOf<String?>("created")
+        val share = ShareLaunchTarget("text to share")
+        val pending = mutableStateOf<AppLaunchTarget?>(share)
+        consumeLaunch(chat, pending)
+        assertNull(chat.value)
+        assertEquals(share, pending.value)
+        consumeLaunch(chat, pending)
+        assertNull(pending.value)
+    }
 
     @Test
     fun coldStartTapOpensExactlyItsConversationAndIsConsumedOnce() {

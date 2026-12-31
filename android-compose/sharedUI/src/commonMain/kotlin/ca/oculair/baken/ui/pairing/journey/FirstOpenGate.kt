@@ -31,6 +31,7 @@ import ca.oculair.baken.ui.pairing.ScanCamera
 import ca.oculair.baken.ui.pairing.pairingScanActions
 import ca.oculair.baken.ui.pairing.rememberTickingNow
 import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.host.SystemBackHandler
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
 
@@ -88,7 +89,13 @@ private fun FirstOpenFlow(ports: FirstOpenPorts, camera: ScanCamera, onDone: () 
             onUse = { model -> scope.launch { journey.setUpWith(model) } },
         ),
     )
-    FirstOpenStepScreen(step, inputs, actions)
+    val agent = journey.agent
+    if (step == FirstOpenStep.BuildAgent && agent != null) {
+        FirstAgentScreen(agent, checkNotNull(ports.firstAgent), ports.models, scope) { journey.send(FirstOpenEvent.Back) }
+    } else {
+        SystemBackHandler(enabled = step != FirstOpenStep.Welcome) { journey.send(FirstOpenEvent.Back) }
+        FirstOpenStepScreen(step, inputs, actions)
+    }
 }
 
 /** What runs behind the screens: listening, following a link, noticing the camera, and leaving when done. */
@@ -98,8 +105,12 @@ private fun FirstOpenEffects(journey: FirstOpenJourney, step: FirstOpenStep, cam
     val joining = step == FirstOpenStep.Listening || step is FirstOpenStep.CheckCode
     LaunchedEffect(journey, joining) { if (joining) journey.listen() }
     LaunchedEffect(journey) { journey.followLink() }
+    LaunchedEffect(journey) { journey.resumeAgent() }
     // A link that opened the app, and any opened again while the journey shows: each taken once, at its trust prompt.
     LaunchedEffect(journey) { journey.linkArrivals.collect { journey.takePendingLink() } }
+    LaunchedEffect(journey.agent) {
+        journey.agent?.draft?.collect { journey.takePendingLink() }
+    }
     LaunchedEffect(step, camera) {
         val cameraOff = (step as? FirstOpenStep.Failed)?.failure == FirstOpenFailure.CAMERA_OFF
         when {

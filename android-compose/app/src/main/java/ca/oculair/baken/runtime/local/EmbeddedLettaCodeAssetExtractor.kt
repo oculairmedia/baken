@@ -7,6 +7,8 @@ import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 data class PreparedLettaCodeProject(
@@ -21,7 +23,9 @@ data class PreparedLettaCodeProject(
 class EmbeddedLettaCodeAssetExtractor @Inject constructor(
     @param:ApplicationContext private val context: Context,
 ) {
-    suspend fun prepare(): PreparedLettaCodeProject = withContext(Dispatchers.IO) {
+    private val extraction = Mutex()
+    suspend fun prepare(): PreparedLettaCodeProject = extraction.withLock { extract() }
+    private suspend fun extract(): PreparedLettaCodeProject = withContext(Dispatchers.IO) {
         if (!BuildConfig.EMBEDDED_LETTACODE_ASSETS_ENABLED) {
             throw IllegalStateException(
                 "Embedded LettaCode assets are not enabled in this build. " +

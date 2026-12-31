@@ -1,5 +1,8 @@
 package ca.oculair.baken.data.runtime
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import ca.oculair.baken.data.runtime.delivery.DeliveryFailureNotices
 import ca.oculair.baken.data.runtime.delivery.INPUT_DELIVERY_UNCONFIRMED_REASON
 import ca.oculair.baken.data.runtime.delivery.INPUT_NOT_ENQUEUED_MARKER
@@ -15,6 +18,7 @@ import ca.oculair.baken.data.runtime.delivery.INPUT_NOT_ENQUEUED_MARKER
 internal fun terminalReasonKind(reason: String?): String? {
     if (reason.isNullOrBlank()) return null
     DeliveryFailureNotices.holderRefusalKind(reason)?.let { return it }
+    if (rejectedProviderLogin(reason.trim())) return "provider_login"
     val r = reason.lowercase()
     return TERMINAL_REASON_FAMILIES.firstOrNull { r.isIn(it) }?.kind ?: "other"
 }
@@ -56,7 +60,7 @@ private val TERMINAL_REASON_FAMILIES = listOf(
         "credit_limit",
         anyOf = listOf(
             "credit_limit", "credit limit", "insufficient credit", "insufficient_quota",
-            "out of credits", "billing", "payment required",
+            "out of credits", "billing", "payment required", "credit balance is too low",
         ),
     ),
     ReasonFamily(
@@ -71,6 +75,7 @@ private val TERMINAL_REASON_FAMILIES = listOf(
         anyOf = listOf(
             "model_not_supported", "model not supported", "unsupported model", "model_not_found",
             "model not found", "not a supported model", "does not support this model",
+            "access to this model", "access to the model", "permission_error", "model_access_denied",
         ),
     ),
     ReasonFamily("rate_limited", anyOf = listOf("rate limit", "rate_limit", "429", "overloaded", "529")),
@@ -78,7 +83,7 @@ private val TERMINAL_REASON_FAMILIES = listOf(
         "network_error",
         anyOf = listOf(
             "network_error", "network error", "econnreset", "econnrefused", "enotfound", "etimedout",
-            "socket hang up", "fetch failed", "connection reset", "connection refused",
+            "socket hang up", "fetch failed", "connection reset", "connection refused", "connection error.",
         ),
     ),
     ReasonFamily("timeout", anyOf = listOf("timed out", "timeout")),
@@ -88,3 +93,30 @@ private val TERMINAL_REASON_FAMILIES = listOf(
     // provider error keeps its own actionable copy.
     ReasonFamily(DeliveryFailureNotices.ENQUEUE_FAILED_KIND, anyOf = listOf(INPUT_NOT_ENQUEUED_MARKER.trim().lowercase())),
 )
+
+/** A message mentioning authentication is not itself an authentication error. */
+private fun rejectedProviderLogin(reason: String): Boolean {
+    if (reason == "authentication_error") return true
+    val body = reason.removePrefix("401 ")
+    if (!body.startsWith('{')) return false
+    val root = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return false
+    return root.hasLoginError()
+}
+
+private fun JsonObject.hasLoginError(): Boolean {
+    var envelope = this
+    while (true) {
+        if (envelope.hasConflictingStatus()) return false
+        envelope = envelope["error"] as? JsonObject ?: break
+    }
+    return envelope.hasLoginCode() || envelope["message"] == NORMALIZED_LOGIN || envelope["detail"] == NORMALIZED_LOGIN
+}
+
+private fun JsonObject.hasConflictingStatus(): Boolean =
+    listOfNotNull(this["status"], this["statusCode"], this["status_code"]).any { (it as? JsonPrimitive)?.content != "401" }
+
+private fun JsonObject.hasLoginCode(): Boolean =
+    listOf(this["type"], this["code"]).any { (it as? JsonPrimitive)?.content in LOGIN_CODES }
+
+private val NORMALIZED_LOGIN = JsonPrimitive("authentication_error")
+private val LOGIN_CODES = setOf("authentication_error", "invalid_api_key", "api_key_invalid")

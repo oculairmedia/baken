@@ -631,7 +631,7 @@ class VoiceModeComposerUiTest {
                     LocalVoiceProviderPage provides { modifier -> VoiceProviderPage(access, modifier) },
                     LocalOpenVoiceSettings provides destination::open,
                 ) {
-                    if (workspace.page == ShellDestination.Providers) {
+                    if (workspace.page is ShellDestination.Providers) {
                         val initial = remember { destination.takeInitialPage() }
                         ProviderSettingsPane(ProviderManagementState(), actions, pages = ProviderSettingsPages(initial))
                     } else {
@@ -647,6 +647,16 @@ class VoiceModeComposerUiTest {
         onNodeWithText("voice setup pane").assertDoesNotExist()
         onNodeWithTag(ProviderSettingsTags.VOICE_BACK).performClick()
         onNodeWithTag(ProviderSettingsTags.CARD_PREFIX + "voice").assertExists()
+    }
+
+    @Test
+    fun providerRequestsAreNotConsumedByRecomposition() {
+        val workspace = ShellWorkspaceState()
+        fun rebound() = VoiceProviderDestination(ShellWorkspaceNavigator(workspace, SessionShellChatPort()))
+        rebound().openKeys()
+        repeat(2) { assertEquals("API_KEYS", rebound().takeInitialPage().name) }
+        rebound().open()
+        repeat(2) { assertEquals("VOICE", rebound().takeInitialPage().name) }
     }
 
     private fun stateDescription(text: String): SemanticsMatcher =

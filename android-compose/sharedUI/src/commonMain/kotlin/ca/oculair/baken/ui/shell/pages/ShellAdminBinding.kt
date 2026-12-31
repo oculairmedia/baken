@@ -153,14 +153,14 @@ internal fun shellProvidersPage(
     session: ModelControlSession,
     transport: IChannelTransport,
     initialPage: () -> ProviderSettingsPage,
-) = ShellPageContent<ShellDestination.Providers> { _, modifier ->
+) = ShellPageContent<ShellDestination.Providers> { destination, modifier ->
     val scope = rememberCoroutineScope()
     val controller = remember(session) { session.managementController(scope) }
     LaunchedEffect(controller) { controller.refresh() }
     val state by controller.state.collectAsState()
     val actions = remember(controller) { ProviderSettingsActions.bind(controller) }
     val services = rememberServiceCredentials(transport)
-    val initial = remember { initialPage() }
+    val initial = remember(destination) { initialPage() }
     ProviderSettingsPane(state = state, actions = actions, modifier = modifier, pages = ProviderSettingsPages(initial, services))
 }
 

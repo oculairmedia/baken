@@ -55,10 +55,16 @@ class LiveDelegationAnswerProgressTest {
         flow {
             while (true) {
                 val piece = pieces.receive() ?: break
-                emit(VoiceReply.Text(piece))
+                emit(VoiceReply.Text(piece, reset = piece.isEmpty()))
             }
             emit(VoiceReply.Finished(failed))
         }
+    }
+
+    @Test fun resetsShareOneOutputLimit() = runTest {
+        gate(answerProgress = true).modelCall(ToolCallId("delegate_1"), "lookup")
+        say("a".repeat(9000) + ". ", "", "b".repeat(9000), null)
+        assertEquals(16384, sent.sumOf { it.text.orEmpty().length })
     }
 
     private class AlwaysDelegate : VoiceDecisionModel {

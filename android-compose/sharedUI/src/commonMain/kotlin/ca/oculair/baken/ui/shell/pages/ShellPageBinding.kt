@@ -32,6 +32,7 @@ import ca.oculair.baken.ui.chat.voice.LocalVoiceSetupPane
 import ca.oculair.baken.ui.chat.voice.VoiceSetupAccess
 import ca.oculair.baken.ui.chat.voice.rememberVoiceSetupAccess
 import ca.oculair.baken.ui.modelcontrol.ProviderSettingsPage
+import ca.oculair.baken.ui.chat.surface.ambient.LocalOpenProviderLogin
 import ca.oculair.baken.ui.settings.VoiceProviderPage
 import ca.oculair.baken.ui.settings.VoiceSetupPane
 import ca.oculair.baken.ui.shell.ShellPageContent
@@ -129,7 +130,10 @@ private fun shellPageDeps(
         ShellPageContent<ShellDestination.Chat> { destination, modifier ->
             ProvideToolStepExpansions(host.settings) {
                 ProvideVoiceSetup(voice, openVoice) {
-                    ProvideShellMemoryPreview(controllers, host.navigator.state) { page.Content(destination, modifier) }
+                    val login = voiceDestination::openKeys.takeIf { host.modelControl != null }
+                    CompositionLocalProvider(LocalOpenProviderLogin provides login) {
+                        ProvideShellMemoryPreview(controllers, host.navigator.state) { page.Content(destination, modifier) }
+                    }
                 }
             }
         }
@@ -184,20 +188,16 @@ private fun ProvideVoiceSetup(voice: VoiceSetupAccess?, openVoice: (() -> Unit)?
     )
 }
 
-/** One-shot subpage request alongside the shell's normal Providers navigation. */
+/** Android recreates its host and navigator. The provider tab travels with the workspace route. */
 internal class VoiceProviderDestination(private val navigator: ShellWorkspaceNavigator) {
-    private var pending = false
+    fun open() = navigator.navigate(ShellDestination.Providers.Voice)
 
-    fun open() {
-        pending = true
-        navigator.navigate(ShellDestination.Providers)
-        if (navigator.state.page != ShellDestination.Providers) pending = false
-    }
+    fun openKeys() = navigator.navigate(ShellDestination.Providers.ApiKeys)
 
-    fun takeInitialPage(): ProviderSettingsPage {
-        val initial = if (pending) ProviderSettingsPage.VOICE else ProviderSettingsPage.ACCOUNTS
-        pending = false
-        return initial
+    fun takeInitialPage(): ProviderSettingsPage = when (navigator.state.page) {
+        ShellDestination.Providers.Voice -> ProviderSettingsPage.VOICE
+        ShellDestination.Providers.ApiKeys -> ProviderSettingsPage.API_KEYS
+        else -> ProviderSettingsPage.ACCOUNTS
     }
 }
 

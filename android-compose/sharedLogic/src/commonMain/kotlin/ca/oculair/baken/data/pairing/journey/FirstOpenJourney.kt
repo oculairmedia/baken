@@ -30,6 +30,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * joins with, and how it becomes the first device or connects to its own server. Everything else is shared.
  */
 interface FirstOpenPorts {
+    /** Optional setup service for this platform. */
+    val firstAgent: FirstAgentPorts? get() = null
     /** True on a device that has never been set up: no Baken joined, no server chosen. */
     val firstOpen: Boolean
 
@@ -67,6 +69,20 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
     private val machine = FirstOpenMachine(canListen = discovery != null, canScan = canScan)
     private val _step = MutableStateFlow<FirstOpenStep>(FirstOpenStep.Welcome)
     val step: StateFlow<FirstOpenStep> = _step.asStateFlow()
+
+    /** State machine shared by the setup screens. */
+    val agent = ports.firstAgent?.let { FirstAgentJourney(it) { _step.value = FirstOpenStep.Done } }
+
+    /** Restore an unfinished setup if first open is still on Welcome. */
+    suspend fun resumeAgent() {
+        if (!ports.canSetUpHere || step.value != FirstOpenStep.Welcome) return
+        val setup = ports.firstAgent ?: return
+        val chat = setup.recoverChat()
+        val provider = setup.resumeProvider()
+        if (chat == null && provider == null) return
+        if (!_step.compareAndSet(FirstOpenStep.Welcome, FirstOpenStep.BuildAgent)) return
+        if (chat != null) agent?.restore(chat) else agent?.connected(checkNotNull(provider))
+    }
 
     /** Ticks for each pairing link that opens the app (the first one already there): take it with [takePendingLink]. */
     val linkArrivals: Flow<Int> = ports.linkArrivals.onStart { emit(0) }
@@ -139,7 +155,12 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
      * Continue goes to choosing a model and setup finishes only with a downloaded one ([setUpWith]).
      */
     suspend fun setUpHere() {
-        if (ports.models != null) send(FirstOpenEvent.ChooseModel) else finishSetUp { ports.setUpHere() }
+        when {
+            !ports.canSetUpHere -> return
+            agent != null -> send(FirstOpenEvent.BuildAgent)
+            ports.models != null -> send(FirstOpenEvent.ChooseModel)
+            else -> finishSetUp { ports.setUpHere() }
+        }
     }
 
     /** Finishes setting up here on [model]; a model not yet downloaded never completes setup. */
@@ -182,6 +203,8 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
      * (nothing is dialled until the person confirms). Without one it stays on Welcome.
      */
     fun takePendingLink() {
+        if (agent?.draft?.value?.page == ca.oculair.baken.data.pairing.journey.agent.SetupPage.CREATING) return
+        if (step.value == FirstOpenStep.Done) return
         val pending = ports.takePendingLink() ?: return
         // A link after the pairing succeeded is only counted; "You're in" learns how many were ignored.
         if (!links.offer(pending)) send(FirstOpenEvent.LinkIgnored(links.ignored))
@@ -277,4 +300,13 @@ private class LinkQueue(private val flow: PairingFlow, private val onShow: () ->
     }
 
     private fun PairingState.free() = this is PairingState.Idle || this is PairingState.Failed
+}
+
+/** An offline host must not stop the welcome screen from opening. */
+private suspend fun FirstAgentPorts.recoverChat() = try {
+    pendingChat()
+} catch (cancelled: CancellationException) {
+    throw cancelled
+} catch (_: Exception) {
+    null
 }

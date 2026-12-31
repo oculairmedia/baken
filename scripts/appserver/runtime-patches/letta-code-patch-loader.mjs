@@ -4431,6 +4431,59 @@ function providerAbort(state) {
   state.appliedPatches += 1;
 }
 
+// Detached agent_create handlers can overlap. The local store checks and inserts without
+// an await, so even a late command cannot create a second member of the same setup.
+const firstSetupIdentity = exactOncePatch("lcp-first-setup-identity", [{
+  token: `  createAgent(body) {
+    const agent2 = this.createAgentRecord(body);`,
+  replacement: `  createAgent(body) {
+    const setupTag = Array.isArray(body?.tags) && body.tags.find(tag =>
+      typeof tag === "string" && /^baken:first-setup:[0-9a-f-]{36}$/.test(tag));
+    if (setupTag) {
+      for (const saved of this.agents.values()) {
+        if (saved.tags?.includes(setupTag)) return this.projectAgent(saved);
+      }
+    }
+    const agent2 = this.createAgentRecord(body);`,
+}], "setup retries may create duplicates");
+
+// A rejected key cannot improve with backoff. Stop before either the local model adapter
+// or the post-stream run loop can promote an authentication failure to a retry.
+const providerLoginFailure = exactOncePatch("lcp-provider-login-failure", [
+  {
+    token: "function isRetryableLocalProviderError(error65) {",
+    replacement: `function __lcpRejectedLogin(detail, status) {
+  if (status != null) return status === 401;
+  if (detail === "authentication_error") return true;
+  if (typeof detail !== "string") return false;
+  const match = /^(?:([0-9]{3}) +)?([{].*[}])$/s.exec(detail.trim());
+  if (!match || (match[1] && match[1] !== "401")) return false;
+  try {
+    const root = JSON.parse(match[2]);
+    const provider = root.error ?? root;
+    const code = root.status ?? root.statusCode ?? provider.status;
+    if (code != null && code !== 401) return false;
+    return [provider.type, provider.code].some(value =>
+      ["authentication_error", "invalid_api_key", "api_key_invalid"].includes(value));
+  } catch { return false; }
+}
+function isRetryableLocalProviderError(error65) {
+  if (__lcpRejectedLogin(localProviderErrorDetail(error65), statusCode(error65))) return false;`,
+  },
+  {
+    token: "function shouldRetryPostStreamRunError(opts) {",
+    replacement: `function shouldRetryPostStreamRunError(opts) {
+  if (__lcpRejectedLogin(opts.detail, opts.status ?? opts.statusCode)) return false;`,
+  },
+  {
+    token: "function normalizeLocalProviderError(error65) {",
+    replacement: `function normalizeLocalProviderError(error65) {
+  if (__lcpRejectedLogin(localProviderErrorDetail(error65), statusCode(error65))) {
+    return { message: "authentication_error", detail: "authentication_error", error_type: "llm_error", retryable: false, stop_reason: "error" };
+  }`,
+  },
+], "invalid provider keys may be retried");
+
 // Preserve the original doubling windows, including the discarded partial first row.
 const messagePaging = exactOncePatch("lcp-message-paging", [{
   token: "function readJsonlFileSuffix(path33, maxBytes) {",
@@ -4805,6 +4858,8 @@ const PATCH_STEPS = {
   liveTokens,
   abortOrphanedRun,
   providerAbort,
+  firstSetupIdentity,
+  providerLoginFailure,
   turnIdentity,
   conditionalTurnAbort,
   detachedCronTurn,
