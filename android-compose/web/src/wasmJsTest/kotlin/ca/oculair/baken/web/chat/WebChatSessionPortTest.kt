@@ -84,7 +84,7 @@ class WebChatSessionPortTest {
         var held = false
         val binding = openingBinding { held = true; { held = false } }
         kotlin.test.assertFailsWith<IllegalStateException> {
-            binding.open(scope) { check(held); error("failed construction") }
+            OpeningHistory.open(binding, scope) { check(held); error("failed construction") }
         }
         assertTrue(!held)
     }
@@ -94,7 +94,7 @@ class WebChatSessionPortTest {
         var held = false
         val binding = openingBinding { held = true; { held = false } }
         scope.cancel()
-        binding.open(scope) { Unit }
+        OpeningHistory.open(binding, scope) { Unit }
         assertTrue(!held)
     }
 

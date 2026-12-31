@@ -20,13 +20,15 @@ internal class OpeningHistory(
             settled()
         }
     }
-}
 
-/** Acquire before chip construction, but only for a port that has a page lifetime. */
-internal fun <T> WebChatBinding.open(scope: CoroutineScope, construct: (() -> Unit) -> T): T {
-    val owner = scope.coroutineContext.job
-    val release = beginHistory()
-    val cleanup = owner.invokeOnCompletion { release() }
-    val settle = { cleanup.dispose(); release() }
-    return runCatching { construct(settle) }.onFailure { settle() }.getOrThrow()
+    companion object {
+        /** Acquire before chip construction, but only for a port that has a page lifetime. */
+        fun <T> open(binding: WebChatBinding, scope: CoroutineScope, construct: (() -> Unit) -> T): T {
+            val owner = scope.coroutineContext.job
+            val release = binding.beginHistory()
+            val cleanup = owner.invokeOnCompletion { release() }
+            val settle = { cleanup.dispose(); release() }
+            return runCatching { construct(settle) }.onFailure { settle() }.getOrThrow()
+        }
+    }
 }

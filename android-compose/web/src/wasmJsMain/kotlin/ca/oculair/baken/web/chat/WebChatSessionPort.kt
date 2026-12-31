@@ -98,7 +98,7 @@ class WebChatSessionPort private constructor(
     companion object {
         /** Opens the page with history ahead of any secondary reads started by its chips. */
         operator fun invoke(binding: WebChatBinding, scope: CoroutineScope): WebChatSessionPort =
-            binding.open(scope) { WebChatSessionPort(binding, scope, it) }
+            OpeningHistory.open(binding, scope) { WebChatSessionPort(binding, scope, it) }
 
         private const val LOG_TAG = "WebChat"
 
