@@ -117,6 +117,7 @@ class IrohAppServerTransport(
     private val connectionReady = CompletableDeferred<Unit>()
     private val streamReady = CompletableDeferred<Unit>()
 
+    @Volatile private var offeredGzip = false
     @Volatile private var authCapabilities: Set<String> = emptySet()
 
     /**
@@ -201,6 +202,7 @@ class IrohAppServerTransport(
 
     override suspend fun sendControl(command: AppServerCommand) {
         Telemetry.event("IrohTransport", "control.enqueue", "command" attr command::class.simpleName)
+        if (command is AppServerCommand.Auth) offeredGzip = IrohFrameCodec.GZIP_CAPABILITY in command.capabilities.orEmpty()
         controlCommandQueue.send(command::class.simpleName.orEmpty() to protocol.encodeCommand(withAppToolRelay(command)))
     }
 
@@ -237,7 +239,7 @@ class IrohAppServerTransport(
         return adminRpcOverStream(requestId, method, path, params)
     }
 
-    private fun gzipEnabled() = IrohFrameCodec.GZIP_CAPABILITY in authCapabilities
+    private fun gzipEnabled() = offeredGzip && IrohFrameCodec.GZIP_CAPABILITY in authCapabilities
 
     private fun logicalDecoder() = IrohFrameCodec.Decoder().apply { gzipAllowed = ::gzipEnabled }
 

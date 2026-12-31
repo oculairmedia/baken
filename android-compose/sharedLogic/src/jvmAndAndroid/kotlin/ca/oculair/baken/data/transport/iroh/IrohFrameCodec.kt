@@ -124,7 +124,7 @@ object IrohFrameCodec {
             out[4] = if (fin) PART_FLAG_FIN.toByte() else 0
             encodeInt(out, 5, index)
             encodeInt(out, 9, partLen)
-            payload.copyInto(out, destinationOffset = LENGTH_PREFIX_BYTES + PART_HEADER_BYTES, startIndex = offset, endIndex = offset + partLen)
+            payload.copyInto(out, LENGTH_PREFIX_BYTES + PART_HEADER_BYTES, offset, offset + partLen)
             parts += out
             offset += partLen
             index++
