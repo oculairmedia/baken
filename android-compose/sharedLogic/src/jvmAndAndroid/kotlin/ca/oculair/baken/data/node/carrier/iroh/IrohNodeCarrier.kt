@@ -48,6 +48,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -174,14 +176,18 @@ internal class IrohNodeLink private constructor(
     override val node: NodePeerIdentity = NodePeerIdentity(connection.authenticatedShell())
 
     override val inbound: Flow<NodeInbound> = merge(
-        controlFrames.receiveAsFlow().map { NodeInbound(NodeLane.CONTROL, it) },
+        controlFrames.receiveAsFlow().map {
+            accept(core, it)
+            NodeInbound(NodeLane.CONTROL, it)
+        },
         pushFrames.receiveAsFlow().map { NodeInbound(NodeLane.PUSH, it) },
     )
 
     override val closure: StateFlow<NodeLinkClosure?> get() = core.closure
 
     override suspend fun sendControl(frame: NodeFrame) = core.writeTo(controlLock, permanent = true) {
-        IrohFrameCodec.write(controlSend, frame.encode(), allowFrameParts = true)
+        if (frame.type == "auth") offer(core, frame)
+        IrohFrameCodec.writeLogical(controlSend, frame.encode(), true, core.sendGzip, frame.type.orEmpty())
     }
 
     override suspend fun openCall(request: NodeFrame): NodeCallLane {
@@ -201,6 +207,22 @@ internal class IrohNodeLink private constructor(
 
     companion object {
         private const val MAX_REASSEMBLED_BYTES = IrohFrameCodec.DEFAULT_MAX_REASSEMBLED_BYTES
+
+        private fun NodeFrame.offersGzip() =
+            (json["capabilities"] as? JsonArray)?.contains(JsonPrimitive(IrohFrameCodec.GZIP_CAPABILITY)) == true
+
+        /** Arm every reader before writing auth; control and push readers run independently. */
+        internal fun offer(core: IrohLinkCore, frame: NodeFrame) {
+            core.sendGzip = false
+            core.receiveGzip = frame.offersGzip()
+        }
+
+        /** Only a successful reply with the matching offer enables compressed writes. */
+        internal fun accept(core: IrohLinkCore, frame: NodeFrame) {
+            if (frame.type == "auth_response" && frame.json["success"] == JsonPrimitive(true)) {
+                core.sendGzip = core.receiveGzip && frame.offersGzip()
+            }
+        }
 
         /** Opens the control and push lanes on [connection] and starts reading them. Sends no frame. */
         suspend fun open(connection: Connection, scope: CoroutineScope): IrohNodeLink {

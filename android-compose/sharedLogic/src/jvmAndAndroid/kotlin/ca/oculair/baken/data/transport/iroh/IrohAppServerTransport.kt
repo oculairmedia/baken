@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.transport.iroh
 
+import ca.oculair.baken.data.transport.iroh.framing.IrohClientFraming
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.controller.extras.relay.AppToolRelay
 import ca.oculair.baken.data.controller.extras.relay.AppToolRelayResponder
@@ -117,13 +118,13 @@ class IrohAppServerTransport(
     private val connectionReady = CompletableDeferred<Unit>()
     private val streamReady = CompletableDeferred<Unit>()
 
-    @Volatile private var authCapabilities: Set<String> = emptySet()
+    private val framing = IrohClientFraming(IrohFrameCodec.GZIP_CAPABILITY)
 
     /**
      * Every capability the server advertised in its last successful
      * auth_response (recorded before that response reaches the caller of `auth`); empty before.
      */
-    val serverCapabilities: Set<String> get() = authCapabilities
+    val serverCapabilities: Set<String> get() = framing.capabilities
 
     /**
      * Awaits the initial QUIC connection completion (success or failure).
@@ -201,6 +202,7 @@ class IrohAppServerTransport(
 
     override suspend fun sendControl(command: AppServerCommand) {
         Telemetry.event("IrohTransport", "control.enqueue", "command" attr command::class.simpleName)
+        if (command is AppServerCommand.Auth) framing.offer(command.capabilities)
         controlCommandQueue.send(command::class.simpleName.orEmpty() to protocol.encodeCommand(withAppToolRelay(command)))
     }
 
@@ -217,7 +219,7 @@ class IrohAppServerTransport(
     private fun answerAppToolCall(raw: JsonObject): Boolean {
         val relay = appToolRelay ?: return false
         if (!relay.isRequest(raw)) return false
-        if (AppToolRelay.CAPABILITY !in authCapabilities) {
+        if (AppToolRelay.CAPABILITY !in framing.capabilities) {
             Telemetry.event("IrohTransport", "app_tool.unnegotiated_request_dropped", level = Telemetry.Level.WARN)
             return true
         }
@@ -237,6 +239,21 @@ class IrohAppServerTransport(
         return adminRpcOverStream(requestId, method, path, params)
     }
 
+    private suspend fun readResponse(stream: computer.iroh.RecvStream): String? {
+        readLogicalFrames(stream) { return it }
+        return null
+    }
+
+    private suspend inline fun readLogicalFrames(stream: computer.iroh.RecvStream, onFrame: (String) -> Unit) {
+        val decoder = framing.decoder()
+        while (true) {
+            val chunk = stream.read(READ_CHUNK_SIZE.toUInt())
+            if (chunk.isEmpty()) break
+            decoder.feed(chunk).forEach(onFrame)
+        }
+        decoder.finish()
+    }
+
     private suspend fun adminRpcOverStream(
         requestId: String,
         method: String,
@@ -249,10 +266,10 @@ class IrohAppServerTransport(
         Telemetry.event("IrohTransport", "admin_rpc.stream.open", "method" attr method, "path" attr path, "requestId" attr requestId)
         try {
             val request = protocol.encodeCommand(AppServerCommand.AdminRpc(requestId = requestId, method = method, params = params))
-            IrohFrameCodec.write(sendStream, request, MAX_FRAME_BYTES, allowFrameParts = true)
+            IrohFrameCodec.writeLogical(sendStream, request, true, framing.canSend, method)
             sendStream.finish()
             sendFinished = true
-            val rawResponse = IrohFrameCodec.readOne(biStream.recv(), MAX_FRAME_BYTES)
+            val rawResponse = readResponse(biStream.recv())
                 ?: error("admin_rpc stream closed before response for method=$method path=$path")
             val response = decodeFrame(rawResponse, AppServerChannel.Control).frame
             val adminResponse = response as? AppServerInboundFrame.AdminRpcResponse
@@ -300,8 +317,8 @@ class IrohAppServerTransport(
         Telemetry.event("IrohTransport", "admin_rpc.streamed.open", "method" attr method, "requestId" attr requestId)
         try {
             val request = protocol.encodeCommand(AppServerCommand.AdminRpc(requestId = requestId, method = method, params = params))
-            IrohFrameCodec.write(sendStream, request, MAX_FRAME_BYTES, allowFrameParts = true)
-            val decoder = IrohFrameCodec.Decoder(MAX_FRAME_BYTES, IrohFrameCodec.DEFAULT_MAX_REASSEMBLED_BYTES)
+            IrohFrameCodec.writeLogical(sendStream, request, true, framing.canSend, method)
+            val decoder = framing.decoder()
             val recv = biStream.recv()
             var open = true
             while (open && !answered) {
@@ -399,7 +416,7 @@ class IrohAppServerTransport(
             for ((command, json) in sender) {
                 val bytes = json.encodeToByteArray()
                 Telemetry.event("IrohTransport", "control.write", "command" attr command, "bytes" attr bytes.size)
-                IrohFrameCodec.write(sendStream, json, allowFrameParts = true)
+                IrohFrameCodec.writeLogical(sendStream, json, true, framing.canSend && command != "Auth", command)
             }
         }
 
@@ -435,11 +452,7 @@ class IrohAppServerTransport(
     ) {
         Telemetry.event("IrohTransport", "frame.reader_start", "channel" attr channel.name)
         try {
-            IrohFrameCodec.readAll(
-                recvStream = recvStream,
-                maxFrameBytes = MAX_FRAME_BYTES,
-                chunkBytes = READ_CHUNK_SIZE,
-            ) { json -> receiveFrame(decodeFrame(json, channel), sink) }
+            readLogicalFrames(recvStream) { json -> receiveFrame(decodeFrame(json, channel), sink) }
         } catch (error: IrohFrameCodec.ProtocolException) {
             reportProtocolError(channel, error)
             throw error
@@ -531,7 +544,7 @@ class IrohAppServerTransport(
     private fun recordServerCapabilities(frame: AppServerReceivedFrame) {
         val auth = frame.frame as? AppServerInboundFrame.AuthResponse ?: return
         if (!auth.success) return
-        authCapabilities = auth.capabilities.orEmpty().toSet()
+        framing.accept(auth.capabilities)
     }
 
     // protocol.decodeFrame is total: malformed frames surface as
@@ -563,3 +576,6 @@ class IrohAppServerTransport(
         val KEEPALIVE_PAYLOAD = byteArrayOf(0)
     }
 }
+
+/** Read the offer dynamically: permanent lanes start before authentication. */
+internal fun IrohClientFraming.decoder() = IrohFrameCodec.Decoder().apply { gzipAllowed = { receiveGzip } }

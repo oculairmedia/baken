@@ -16,6 +16,6 @@ suspend fun AppServerClient.irohAuth(token: String?, nextRequestId: () -> String
         AppServerCommand.Auth(
             requestId = nextRequestId(),
             token = token?.trim().orEmpty(),
-            capabilities = listOf(IrohFrameCodec.FRAME_PART_CAPABILITY),
+            capabilities = listOf(IrohFrameCodec.FRAME_PART_CAPABILITY, IrohFrameCodec.GZIP_CAPABILITY),
         ),
     )

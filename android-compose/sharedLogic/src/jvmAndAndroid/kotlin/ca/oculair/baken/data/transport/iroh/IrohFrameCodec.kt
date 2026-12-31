@@ -39,6 +39,15 @@ object IrohFrameCodec {
     /** Capability string advertised in the auth handshake (`capabilities` array). */
     const val FRAME_PART_CAPABILITY: String = "frame_part"
 
+    /** A logical payload may be a gzip member (magic 1f 8b, impossible in UTF-8 JSON), before splitting. */
+    const val GZIP_CAPABILITY: String = "frame_gzip_v1"
+
+    /** Writes a negotiated logical frame, sharing the same continuation format as plain JSON. */
+    internal suspend fun writeLogical(send: SendStream, frame: String, parts: Boolean, gzip: Boolean, method: String) {
+        val payload = pack(frame, gzip, method)
+        if (parts) encodeFrameParts(payload).forEach { send.writeAll(it) } else send.writeAll(encodeFrame(payload))
+    }
+
     private const val LENGTH_PREFIX_BYTES = 4
     private const val PART_SENTINEL = 0x7FFFFFFF
     private const val PART_HEADER_BYTES = 9 // flags(1) + part_index(4) + part_len(4)
@@ -93,7 +102,7 @@ object IrohFrameCodec {
             out[4] = if (fin) PART_FLAG_FIN.toByte() else 0
             encodeInt(out, 5, index)
             encodeInt(out, 9, partLen)
-            payload.copyInto(out, destinationOffset = LENGTH_PREFIX_BYTES + PART_HEADER_BYTES, startIndex = offset, endIndex = offset + partLen)
+            payload.copyInto(out, LENGTH_PREFIX_BYTES + PART_HEADER_BYTES, offset, offset + partLen)
             parts += out
             offset += partLen
             index++
@@ -116,6 +125,11 @@ object IrohFrameCodec {
             maxFrameBytes: Int = DEFAULT_MAX_FRAME_BYTES,
             maxReassembledBytes: Int,
         ) : this(maxFrameBytes, { maxReassembledBytes })
+
+        /** Checked after reassembly so a persistent lane can switch at authentication. */
+        internal var gzipAllowed: () -> Boolean = { false }
+
+        private fun unpack(bytes: ByteArray) = unpackFrame(bytes, gzipAllowed, maxReassembledBytesProvider)
 
         private var expectedLength: Int? = null
         private val prefix = ByteArray(LENGTH_PREFIX_BYTES)
@@ -153,29 +167,7 @@ object IrohFrameCodec {
                     prefixBytes += toCopy
                     offset += toCopy
                     if (prefixBytes == LENGTH_PREFIX_BYTES) {
-                        prefixBytes = 0
-                        val decodedLength = decodeInt(prefix, 0)
-                        if (decodedLength == PART_SENTINEL) {
-                            readingPartHeader = true
-                            partHeaderBytes = 0
-                        } else {
-                            if (reassemblyInProgress()) {
-                                throw ProtocolException(
-                                    "Plain Iroh frame interleaved mid frame_part sequence (expected part $expectedPartIndex)"
-                                )
-                            }
-                            if (decodedLength !in 0..maxFrameBytes) {
-                                throw ProtocolException("Iroh frame too large: $decodedLength bytes > max $maxFrameBytes")
-                            }
-                            currentSegmentIsPart = false
-                            expectedLength = decodedLength
-                            payload = ByteArray(decodedLength)
-                            payloadBytes = 0
-                            if (decodedLength == 0) {
-                                frames += ""
-                                resetSegment()
-                            }
-                        }
+                        beginSegment(frames)
                     }
                 } else {
                     val toCopy = minOf(length - payloadBytes, chunk.size - offset)
@@ -193,13 +185,39 @@ object IrohFrameCodec {
                                 frames += drainPendingParts()
                             }
                         } else {
-                            frames += payload.decodeToString()
+                            frames += unpack(payload)
                             resetSegment()
                         }
                     }
                 }
             }
             return frames
+        }
+
+        private fun beginSegment(frames: MutableList<String>) {
+            prefixBytes = 0
+            val decodedLength = decodeInt(prefix, 0)
+            if (decodedLength == PART_SENTINEL) {
+                readingPartHeader = true
+                partHeaderBytes = 0
+            } else {
+                if (reassemblyInProgress()) {
+                    throw ProtocolException(
+                        "Plain Iroh frame interleaved mid frame_part sequence (expected part $expectedPartIndex)"
+                    )
+                }
+                if (decodedLength !in 0..maxFrameBytes) {
+                    throw ProtocolException("Iroh frame too large: $decodedLength bytes > max $maxFrameBytes")
+                }
+                currentSegmentIsPart = false
+                expectedLength = decodedLength
+                payload = ByteArray(decodedLength)
+                payloadBytes = 0
+                if (decodedLength == 0) {
+                    frames += ""
+                    resetSegment()
+                }
+            }
         }
 
         fun finish() {
@@ -248,7 +266,7 @@ object IrohFrameCodec {
             pendingParts.clear()
             pendingBytes = 0
             expectedPartIndex = 0
-            return out.decodeToString()
+            return unpack(out)
         }
 
         private fun resetSegment() {

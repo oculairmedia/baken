@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.transport.iroh
 
+import ca.oculair.baken.data.transport.iroh.framing.IrohClientFraming
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -218,6 +219,68 @@ class IrohFrameCodecTest {
             IrohFrameCodec.encodeFrameParts(ByteArray(64), maxFrameBytes = 8, maxTotalBytes = 32)
         }
     }
+
+    @Test
+    fun gzipRoundTripAcrossParts() {
+        val text = "chat!".repeat(5000)
+        val parts = IrohFrameCodec.encodeFrameParts(IrohFrameCodec.pack(text, true), 24)
+        assertTrue(parts.size in 2..10)
+        val decoder = gzipDecoder()
+        assertEquals(listOf(text), parts.flatMap(decoder::feed))
+        decoder.finish()
+    }
+
+    @Test
+    fun oldPeerAndThresholdStayPlain() {
+        val text = "a".repeat(8192)
+        assertEquals(text, IrohFrameCodec.pack(text, true).decodeToString())
+        val large = text + "b"
+        assertEquals(large, IrohFrameCodec.pack(large, false).decodeToString())
+        val packed = IrohFrameCodec.pack(large, true)
+        assertTrue(packed.size < 8192)
+        assertFailsWith<IrohFrameCodec.ProtocolException> {
+            IrohFrameCodec.Decoder().feed(IrohFrameCodec.encodeFrame(packed))
+        }
+    }
+
+    @Test
+    fun gzipBombAndCutoffRejected() {
+        val packed = IrohFrameCodec.pack("a".repeat(1_000_000), true)
+        assertFailsWith<IrohFrameCodec.FrameTooLargeException> {
+            gzipDecoder(32_768).feed(IrohFrameCodec.encodeFrame(packed))
+        }
+        assertFailsWith<IrohFrameCodec.ProtocolException> {
+            gzipDecoder().feed(IrohFrameCodec.encodeFrame(packed.copyOf(packed.size - 4)))
+        }
+    }
+
+    @Test
+    fun transportCoalescedAuth() {
+        val framing = IrohClientFraming(IrohFrameCodec.GZIP_CAPABILITY)
+        val decoder = framing.decoder()
+        framing.offer(listOf(IrohFrameCodec.GZIP_CAPABILITY))
+        val answer = """{"type":"auth_response","success":true,"capabilities":["frame_gzip_v1"]}"""
+        val next = """{"type":"push","text":"${"x".repeat(9000)}"}"""
+        val chunk = IrohFrameCodec.encodeFrame(answer) + IrohFrameCodec.encodeFrame(IrohFrameCodec.pack(next, true))
+        assertEquals(listOf(answer, next), decoder.feed(chunk))
+        assertTrue(!framing.canSend)
+    }
+
+    @Test
+    fun reconnectOldHost() {
+        val framing = IrohClientFraming(IrohFrameCodec.GZIP_CAPABILITY)
+        val gzip = listOf(IrohFrameCodec.GZIP_CAPABILITY)
+        framing.offer(gzip)
+        framing.accept(gzip)
+        assertTrue(framing.canSend)
+        framing.offer(gzip)
+        assertTrue(!framing.canSend)
+        framing.accept(listOf(IrohFrameCodec.FRAME_PART_CAPABILITY))
+        assertTrue(!framing.canSend)
+    }
+
+    private fun gzipDecoder(limit: Int = IrohFrameCodec.DEFAULT_MAX_REASSEMBLED_BYTES) =
+        IrohFrameCodec.Decoder(maxReassembledBytes = limit).apply { gzipAllowed = { true } }
 
     private fun asciiFrame(sizeBytes: Int): String =
         String(CharArray(sizeBytes) { index -> 'a' + (index % 26) })
