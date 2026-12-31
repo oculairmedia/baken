@@ -1635,4 +1635,5 @@ The server writes a notice into the normal conversation feed after the holder ar
 
 # Package ca.oculair.baken.data.pairing.journey.device
 
-On-device setup consent and selection lifecycle.
+Tracks a model selection during first setup, including consent for metered downloads.
+Only a verified model matching the pending selection can advance the setup journey.
