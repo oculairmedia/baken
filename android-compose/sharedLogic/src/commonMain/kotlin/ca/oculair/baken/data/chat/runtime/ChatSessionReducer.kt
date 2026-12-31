@@ -341,9 +341,6 @@ object ChatSessionReducer {
         )
     }
 
-    private fun ChatSessionState.afterSend(draft: ChatComposerSendDraft): ChatSessionState =
-        if (draft.nextState == ChatComposerState()) takeDraft() else copy(composer = draft.nextState)
-
     fun sendSucceeded(
         state: ChatSessionState,
         statusMessage: String = "Live",

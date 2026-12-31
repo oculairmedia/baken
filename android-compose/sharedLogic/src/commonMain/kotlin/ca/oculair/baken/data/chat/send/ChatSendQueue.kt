@@ -90,8 +90,9 @@ internal class ChatSendQueue {
     }
 
     fun refuse(key: QueuedSendId) {
-        val receipt = receipts.getAndUpdate { it - key }[key] ?: return
-        if (remove(key) != null) receipt.second()
+        // A suspended follow-up has a receipt but no queue entry. Its outcome owns that receipt.
+        if (key !in receipts.value || remove(key) == null) return
+        receipts.getAndUpdate { it - key }[key]?.second?.invoke()
     }
 
     fun retireDrafts() {

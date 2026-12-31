@@ -66,7 +66,7 @@ class DesktopChatControllerUndoDeleteTest {
 
     private fun DesktopChatController.listed() = state.value.conversations.associate { it.id to it.archived }
 
-    private fun TestScope.sending(jobs: MutableMap<String, Job>): DesktopChatController {
+    private fun TestScope.sending(jobs: MutableMap<String, Job>, oldRelease: CompletableDeferred<Unit>? = null): DesktopChatController {
         val gateway = object : ArchivingGateway(ConversationDeleteBehavior.Permanent), DesktopTurnAborter {
             override suspend fun abortConversationTurn(conversationId: String) = true
         }
@@ -77,8 +77,14 @@ class DesktopChatControllerUndoDeleteTest {
                 object : DesktopTimelineLoop by loop {
                     override suspend fun send(request: DesktopTimelineSendRequest): String {
                         request.onAppended()
-                        jobs[row.id] = kotlinx.coroutines.currentCoroutineContext().job
-                        kotlinx.coroutines.awaitCancellation()
+                        val previous = jobs.put(row.id, kotlinx.coroutines.currentCoroutineContext().job)
+                        try {
+                            kotlinx.coroutines.awaitCancellation()
+                        } finally {
+                            if (previous == null && oldRelease != null) {
+                                kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { oldRelease.await() }
+                            }
+                        }
                     }
                 }
             },
@@ -117,6 +123,16 @@ class DesktopChatControllerUndoDeleteTest {
             val sent = if (failure == null) listOf("$context\nWhat is this?") else emptyList()
             assertEquals(sent, loop.sentMessages)
             assertEquals(if (failure == null) "" else "What is this?", controller.state.value.composerText)
+            if (failure != null) {
+                loop.sendFailure = null
+                controller.updateComposerText("/help")
+                controller.send()
+                runCurrent()
+                controller.updateComposerText("prompt")
+                controller.send()
+                runCurrent()
+                assertEquals(listOf("/help", "$context\nprompt"), loop.sentMessages)
+            }
             controller.close()
         }
     }
@@ -178,11 +194,18 @@ class DesktopChatControllerUndoDeleteTest {
     @Test
     fun cancelledAttemptCannotSettleIdenticalReplacement() = runTest {
         val jobs = mutableMapOf<String, Job>()
-        val controller = sending(jobs)
+        val release = CompletableDeferred<Unit>()
+        val controller = sending(jobs, release)
         startSend(controller, "conv-1")
+        val old = jobs.getValue("conv-1")
         controller.retryConnection()
         runCurrent()
         startSend(controller, "conv-1")
+        assertFalse(old.isCompleted)
+        assertTrue(jobs.getValue("conv-1") !== old)
+        release.complete(Unit)
+        runCurrent()
+        assertTrue(old.isCompleted)
         controller.sendSurface.settleSend(false)
         assertTrue(controller.state.value.isSending)
         controller.close()

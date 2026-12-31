@@ -2,6 +2,7 @@ package ca.oculair.baken.data.chat.send
 
 import ca.oculair.baken.data.model.AssistantMessage
 import ca.oculair.baken.data.transport.WsTimelineEvent
+import ca.oculair.baken.data.transport.api.ActiveTurnSteeringOutcome
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -21,6 +22,35 @@ import kotlinx.serialization.json.JsonPrimitive
 /** Foreground UI follows the current selection; timeline ownership follows the frame. */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class ChatSendCoordinatorForegroundRoutingTest : ChatSendCoordinatorConversationFixture() {
+    @Test fun retryDuringAcceptedFollowUp() = retryFollowUp(ActiveTurnSteeringOutcome.Accepted)
+    @Test fun retryDuringUnknownFollowUp() = retryFollowUp(ActiveTurnSteeringOutcome.Unknown("lost"))
+    @Test fun retryDuringRejectedFollowUp() = retryFollowUp(ActiveTurnSteeringOutcome.Rejected)
+    @Test fun retryDuringCancelledFollowUp() = retryFollowUp(null)
+
+    private fun retryFollowUp(outcome: ActiveTurnSteeringOutcome?) = runTest {
+        val transport = FakeChannelTransport(mutableListOf(true), activeChatTurn = true)
+        val chat = coordinator(RecordingTimelineWriter(), RecordingUiSink(), transport, backgroundScope) { CONV_A }
+        chat.send("first").join()
+        chat.handleEvent(WsTimelineEvent.TurnStarted("turn", AGENT_ID, CONV_A, "run"))
+        transport.steeringStarted = CompletableDeferred()
+        transport.steeringRelease = CompletableDeferred()
+        transport.steeringOutcome = outcome
+        var state = ca.oculair.baken.data.chat.runtime.ChatSessionState()
+        val draft = ca.oculair.baken.data.chat.runtime.ChatComposerState("follow")
+        val id = ca.oculair.baken.data.chat.runtime.SendId(state.draftKey, draft)
+        state = id.reserve(state)
+        val job = chat.sendTracked(draft.text, emptyList(), { state = id.handOver(state) }, { error("not queued") })
+        job.invokeOnCompletion { state = id.settle(state) }
+        runCurrent()
+        assertTrue(transport.steeringStarted!!.isCompleted)
+        chat.retireDrafts()
+        if (outcome == null) job.cancel() else transport.steeringRelease!!.complete(Unit)
+        job.join()
+        assertTrue(state.inFlight.isEmpty() && state.parked.isEmpty())
+        assertEquals(if (outcome == ActiveTurnSteeringOutcome.Rejected) "follow" else "", state.composer.text)
+        assertEquals(1, transport.steered.size)
+    }
+
     @Test fun acceptedAppendFailureIsReportedNotRestored() = runTest {
         val writer = RecordingTimelineWriter()
         writer.appendRelease = CompletableDeferred<Unit>().also { it.completeExceptionally(IllegalStateException("append")) }

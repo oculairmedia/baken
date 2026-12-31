@@ -36,9 +36,11 @@ class AppSelectionState {
     }
 }
 
+internal fun acceptsAppContext(text: String) = !text.trimStart().startsWith('/')
+
 /** Keep slash command input and visible drafts separate from the wire envelope. */
 fun withAppContext(text: String, context: String): String =
-    if (context.isEmpty() || text.trimStart().startsWith('/')) text else "$context\n$text"
+    if (context.isEmpty() || !acceptsAppContext(text)) text else "$context\n$text"
 
 /** The editable and displayed text of a draft or queued send. */
 fun visibleAppPrompt(text: String): String =

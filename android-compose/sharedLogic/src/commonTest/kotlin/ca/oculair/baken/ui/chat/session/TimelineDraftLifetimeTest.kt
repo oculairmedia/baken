@@ -121,6 +121,19 @@ class TimelineDraftLifetimeTest {
     }
 
     @Test
+    fun forwardedCommandPreservesRecoveredSelection() = runTest {
+        val session = FakeTimelineChatSession()
+        val port = TimelineChatSessionPort(session, target, backgroundScope)
+        port.updateDraft { it.copy(state = it.state.copy(text = "/help", appContext = "selected")) }
+        port.actions.send()
+        runCurrent()
+        port.actions.updateComposerText("prompt")
+        port.actions.send()
+        runCurrent()
+        assertEquals(listOf("/help", "selected\nprompt"), session.sends.map { it.first })
+    }
+
+    @Test
     fun typingDoesNotConsumeParkedFailure() = runTest {
         val memory = MutableStateFlow(ca.oculair.baken.data.chat.runtime.ChatSessionState())
         val port = TimelineChatSessionPort(FakeTimelineChatSession(), target, backgroundScope, TimelineChatSessionOptions(memory = memory))

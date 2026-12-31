@@ -83,6 +83,9 @@ fun ChatSessionState.recoverDraft(origin: DraftKey, failed: ChatComposerState): 
     return copy(parked = parked + (origin to (parked[origin].orEmpty() + failed)))
 }
 
+internal fun ChatSessionState.afterSend(draft: ChatComposerSendDraft): ChatSessionState =
+    if (draft.nextState == ChatComposerState()) takeDraft() else copy(composer = draft.nextState)
+
 internal fun ChatSessionState.takeDraft(): ChatSessionState {
     val queue = parked[draftKey].orEmpty()
     val remaining = if (queue.size <= 1) parked - draftKey else parked + (draftKey to queue.drop(1))
@@ -92,7 +95,7 @@ internal fun ChatSessionState.takeDraft(): ChatSessionState {
 private fun SessionDrafts.prepend(key: DraftKey, draft: ChatComposerState): SessionDrafts =
     this + (key to (listOf(draft) + this[key].orEmpty()))
 
-private fun ChatComposerState.hasContent() = text.isNotEmpty() || pendingImageAttachments.isNotEmpty()
+private fun ChatComposerState.hasContent() = text.isNotEmpty() || pendingImageAttachments.isNotEmpty() || appContext.isNotEmpty()
 
 private const val MAX_IMAGES = 32
 private const val MAX_BYTES = 64L * 1024 * 1024

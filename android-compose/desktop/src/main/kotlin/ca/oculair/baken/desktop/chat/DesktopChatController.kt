@@ -756,10 +756,10 @@ class DesktopChatController(
             return false
         }
         val draft = ChatComposerPolicy.beginSend(_state.value.composer) ?: return false
-        val context = appContext.ifEmpty { _state.value.composer.appContext }
+        val context = appContext.ifEmpty { draft.appContext }
         val wire = ca.oculair.baken.ui.chat.render.withAppContext(draft.text, context)
         // As before, a draft send with no connection is a no-op: the composer cannot send then.
-        return dispatchSend(draft.copy(text = wire, appContext = context), onRefused = ::showComposerError, onNotConnected = {}) &&
+        return dispatchSend(draft.copy(text = wire, appContext = context.takeIf { wire != draft.text }.orEmpty()), onRefused = ::showComposerError, onNotConnected = {}) &&
             (appContext.isEmpty() || wire != draft.text)
     }
 

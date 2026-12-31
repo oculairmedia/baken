@@ -126,32 +126,36 @@ class DraftInvariantTest {
         Append, Enqueue, Finish, Refuse, Cancel, Close, Retry, CancelAfterAppend, RetireCaptured, AcceptedAppendFailure,
     }
 
+    private val historyId = SendId(state.draftKey, ChatComposerState("mine", listOf(image), appContext = "selected"))
+
     @Test
     fun allBoundedSendHistories() {
-        val draft = ChatComposerState("mine", listOf(image), appContext = "selected")
-        val id = SendId(state.draftKey, draft)
+        val id = historyId
         for (route in listOf("timeline", "web", "canonical", "remote")) {
-            visit(id.reserve(state), "reserved", 5, route, id)
+            visit(id.reserve(state), "reserved", 5, route)
         }
     }
 
-    private fun visit(current: ChatSessionState, owner: String, depth: Int, route: String, id: SendId) {
+    private fun visit(current: ChatSessionState, owner: String, depth: Int, route: String) {
+        val id = historyId
         assertEquals(if (owner == "field") id.draft else ChatComposerState(), current.composer)
         assertEquals(owner == "reserved" || owner == "visible", id in current.inFlight)
         assertEquals(emptyMap(), current.parked)
         if (depth == 0) return
         for (event in Event.entries) {
             if (event in listOf(Event.Enqueue, Event.RetireCaptured, Event.AcceptedAppendFailure) && route != "canonical") continue
-            val next = when (event) {
-                Event.Append, Event.Enqueue -> id.handOver(current)
-                Event.Retry -> ChatSessionReducer.retryConnection(current, state)
-                Event.RetireCaptured -> current
-                Event.CancelAfterAppend, Event.AcceptedAppendFailure -> id.settle(id.handOver(current))
-                Event.Close -> current.forgetDrafts()
-                else -> id.settle(current)
-            }
-            visit(next, expected(owner, event), depth - 1, route, id)
+            visit(transition(current, event), expected(owner, event), depth - 1, route)
         }
+    }
+
+    private fun transition(current: ChatSessionState, event: Event) = when (event) {
+        Event.Append, Event.Enqueue -> historyId.handOver(current)
+        Event.Retry -> ChatSessionReducer.retryConnection(current, state)
+        Event.RetireCaptured -> current
+        Event.Refuse -> historyId.settle(current, "refused")
+        Event.CancelAfterAppend, Event.AcceptedAppendFailure -> historyId.settle(historyId.handOver(current))
+        Event.Close -> current.forgetDrafts()
+        else -> historyId.settle(current)
     }
 
     private fun expected(owner: String, event: Event): String = when {
@@ -160,6 +164,7 @@ class DraftInvariantTest {
         event == Event.Retry && owner == "reserved" -> owner
         owner == "reserved" && event in listOf(Event.CancelAfterAppend, Event.AcceptedAppendFailure) -> "row"
         owner == "reserved" -> if (event == Event.Append || event == Event.Enqueue) "visible" else "field"
+        owner == "visible" && event == Event.Refuse -> "field"
         owner == "visible" && event !in listOf(Event.Append, Event.Enqueue) -> "row"
         else -> owner
     }

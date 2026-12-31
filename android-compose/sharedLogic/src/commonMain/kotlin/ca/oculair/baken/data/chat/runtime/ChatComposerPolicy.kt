@@ -45,10 +45,12 @@ object ChatComposerPolicy {
         val text = state.text.trim()
         val attachments = state.pendingImageAttachments
         if (text.isBlank() && attachments.isEmpty()) return null
+        val attach = ca.oculair.baken.ui.chat.render.acceptsAppContext(text)
         return ChatComposerSendDraft(
             text = text,
             attachments = attachments,
-            nextState = ChatComposerState(),
+            appContext = if (attach) state.appContext else "",
+            nextState = ChatComposerState(appContext = if (attach) "" else state.appContext),
         )
     }
 
