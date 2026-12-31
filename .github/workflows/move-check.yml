@@ -40,7 +40,9 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: zulu
+          # 26 runs the app tests; the last version stays the default.
           java-version: |
+            26
             17
             21
       - uses: actions/setup-node@v4
