@@ -107,7 +107,9 @@ class ImagePreviewsTest {
         val originals = ids.associateWith { id ->
             Json.parseToJsonElement("""{"id":"$id","content":[{"type":"image","data":"$data"}]}""").jsonObject
         }
-        val previews = restoreHistoryImages(rows, rows, { _, project, _ -> originals.mapValues { project(it.value) } }) { error("unexpected fetch") }
+        val previews = restoreHistoryImages(rows, rows, { _, project, _ ->
+            originals.mapValues { project(it.value) }
+        }) { error("unexpected fetch") }
         assertTrue(previews.toString().length < 1_500_000)
         assertTrue((previews as JsonArray).all { "original_image" in it.toString() })
     }

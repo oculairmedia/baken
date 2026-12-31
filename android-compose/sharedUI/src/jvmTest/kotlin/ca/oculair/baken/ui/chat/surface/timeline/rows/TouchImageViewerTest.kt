@@ -9,6 +9,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.doubleClick
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -57,6 +61,64 @@ class TouchImageViewerTest {
         assertTrue(shouldDismissImageViewer(scale = 1f, verticalDragDistance = -200f))
         assertFalse(shouldDismissImageViewer(scale = 1f, verticalDragDistance = 100f))
         assertFalse(shouldDismissImageViewer(scale = 2f, verticalDragDistance = 400f))
+    }
+
+    private val preview = images.first().copy(
+        original = ca.oculair.baken.data.media.OriginalImage("m1", 0, 3),
+        base64 = java.io.ByteArrayOutputStream().also {
+            javax.imageio.ImageIO.write(java.awt.image.BufferedImage(24, 24, 1), "png", it)
+        }.let { java.util.Base64.getEncoder().encodeToString(it.toByteArray()) },
+    )
+
+    @Test
+    fun offlineKeepsPreview() = runComposeUiTest {
+        setContent {
+            CompositionLocalProvider(LocalOriginalImage provides { error("offline") }) {
+                ChatImageViewerContent(listOf(preview), 0) {}
+            }
+        }
+        onNodeWithText("Showing preview because the original is unavailable.").assertIsDisplayed()
+        onNodeWithContentDescription("Attachment fullscreen").assertIsDisplayed()
+    }
+
+    @Test
+    fun legacyImageNeedsNoFetch() = runComposeUiTest {
+        var fetched = false
+        setContent {
+            CompositionLocalProvider(LocalOriginalImage provides { fetched = true; null }) {
+                ChatImageViewerContent(listOf(preview.copy(original = null)), 0) {}
+            }
+        }
+        onNodeWithContentDescription("Attachment fullscreen").assertIsDisplayed()
+        runOnIdle { assertFalse(fetched) }
+    }
+
+    @Test
+    fun swipeCancelsOriginal() = runComposeUiTest {
+        var cancelled = false
+        setContent {
+            CompositionLocalProvider(LocalOriginalImage provides {
+                try { kotlinx.coroutines.awaitCancellation() } finally { cancelled = true }
+            }) {
+                ChatImageViewerContent(listOf(preview, images.last()), 0) {}
+            }
+        }
+        onRoot().performTouchInput { swipeLeft() }
+        runOnIdle { assertTrue(cancelled) }
+    }
+
+    @Test
+    fun closeReleasesOriginal() = runComposeUiTest {
+        val open = androidx.compose.runtime.mutableStateOf(true)
+        lateinit var ref: java.lang.ref.WeakReference<UiMediaAttachment>
+        setContent {
+            if (open.value) CompositionLocalProvider(LocalOriginalImage provides {
+                preview.copy(original = null).also { ref = java.lang.ref.WeakReference(it) }
+            }) { ChatImageViewerContent(listOf(preview), 0) {} }
+        }
+        runOnIdle { assertTrue(ref.get() != null); open.value = false }
+        waitForIdle()
+        waitUntil(5000) { System.gc(); ref.get() == null }
     }
 
     @Test
