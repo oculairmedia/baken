@@ -68,7 +68,7 @@ import javax.inject.Singleton
 object RuntimeModule {
     @Provides
     fun firstModelLaunch(source: AndroidLocalAppServerLaunchSource) = FirstModelLaunch { config ->
-        source.prepareModel(config) to config?.let { EmbeddedLettaCodeModelSelection.from(it).lettaCodeModelHandle }
+        source.prepareModel(config) to config?.let { EmbeddedLettaCodeModelSelection.from(it)?.lettaCodeModelHandle }
     }
 
     @Provides

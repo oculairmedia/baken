@@ -8,6 +8,8 @@ import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.model.ToolId
 import ca.oculair.baken.data.repository.api.IAgentRepository
 import ca.oculair.baken.data.repository.api.ISettingsRepository
+import ca.oculair.baken.runtime.local.EmbeddedLettaCodeModelSelection
+import ca.oculair.baken.ui.screens.pairing.AndroidFirstOpenPorts
 import ca.oculair.baken.runtime.local.EmbeddedLettaCodeRuntimeStatus
 import ca.oculair.baken.runtime.local.EmbeddedLettaCodeRuntimeStatusProvider
 import ca.oculair.baken.runtime.local.modelcatalog.EmbeddedModelCatalogEntry
@@ -83,6 +85,17 @@ class AndroidAgentCreatorTest {
         creator.create(AgentCreateParams(name = "Local", model = "MiniMax-M3"))
 
         assertEquals("MiniMax-M3", captured.captured.model)
+    }
+
+    @Test
+    fun `reopening a provider setup starts no device model and lets the editor create another agent`() = runTest {
+        val saved = AndroidFirstOpenPorts.providerConfig()
+        assertEquals(null, EmbeddedLettaCodeModelSelection.from(saved))
+        activeConfig.value = saved.copy()
+        val captured = slot<AgentCreateParams>()
+        coEvery { agentRepository.createAgent(capture(captured)) } returns Agent(id = AgentId("second"), name = "Second")
+        creator.create(AgentCreateParams(name = "Second", model = "anthropic/claude"))
+        assertEquals("anthropic/claude", captured.captured.model)
     }
 
     @Test

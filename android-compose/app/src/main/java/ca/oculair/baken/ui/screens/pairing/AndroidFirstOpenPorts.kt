@@ -47,7 +47,7 @@ class AndroidFirstOpenPorts @Inject constructor(
                     pending = config
                     checkNotNull(launch.get().prepare(config).second)
                 } else {
-                    pending = LettaConfig(FIRST_DEVICE_CONFIG_ID, LettaConfig.Mode.LOCAL, LOCAL_RUNTIME_URL, localModelHandle = model.id)
+                    pending = providerConfig()
                     model.id
                 }
             },
@@ -97,7 +97,10 @@ class AndroidFirstOpenPorts @Inject constructor(
         settings.saveConfig(LettaConfig(id = OWN_SERVER_CONFIG_ID, mode = LettaConfig.Mode.SELF_HOSTED, serverUrl = url))
     }
 
-    private companion object {
+    internal companion object {
+        /** A provider handle belongs on the agent. A device handle starts the file-backed bridge. */
+        fun providerConfig() = LettaConfig(FIRST_DEVICE_CONFIG_ID, LettaConfig.Mode.LOCAL, LOCAL_RUNTIME_URL)
+
         const val FIRST_DEVICE_CONFIG_ID = "this-device"
         const val OWN_SERVER_CONFIG_ID = "own-server"
 
