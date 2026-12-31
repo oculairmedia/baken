@@ -105,6 +105,12 @@ class ShellWorkspaceNavigator(
     /** Steps back to where the workspace was before (a mouse's back button); false with nothing behind. */
     fun back(): Boolean = state.goBack()?.also(::loadChatOf) != null
 
+    /** Back on Providers returns to the exact place that opened it, even after a host rebind. */
+    fun backFromProvidersOrHome() {
+        if (state.page is ShellDestination.Providers && back()) return
+        navigate(ShellDestination.Home)
+    }
+
     /** Retraces a [back] (a mouse's forward button); false with nothing ahead. */
     fun forward(): Boolean = state.goForward()?.also(::loadChatOf) != null
 

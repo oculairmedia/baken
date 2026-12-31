@@ -45,7 +45,7 @@ class ChatRouteOpenedByShellTest {
         val first = ShellWorkspaceNavigator(workspace, port)
         first.openConversation(conversation)
         first.navigate(ShellDestination.Providers.ApiKeys)
-        ShellWorkspaceNavigator(workspace, port).androidBack()
+        ShellWorkspaceNavigator(workspace, port).backFromProvidersOrHome()
         assertEquals(ShellDestination.Chat(agent.value, conversation.value), workspace.destination)
         assertEquals(conversation.value, openedRoute().conversationId)
     }
