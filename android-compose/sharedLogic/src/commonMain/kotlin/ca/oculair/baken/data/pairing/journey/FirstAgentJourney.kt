@@ -11,6 +11,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -33,6 +36,8 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
     val busy = working.asStateFlow()
 
     private var request: Job? = null
+    private val serial = Mutex()
+    private var outstanding = 0
 
     /** Cancel a pending read and return to the preceding page. */
     fun back() {
@@ -61,6 +66,7 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
         current.update { it.copy(page = Page.PROVIDERS, failure = null) }
         attempt(Failure.PROVIDERS) {
             val all = ports.providers()
+            currentCoroutineContext().ensureActive()
             val lists = ProviderSettingsLists.of(all)
             val accounts = lists.accounts.filter { it.connectMethodOn(ports.supportsSignIn) == ProviderConnectMethod.SIGN_IN }
             choices.value = lists.connected + accounts + lists.other
@@ -81,7 +87,9 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
         catalog.value = emptyList()
         current.update { it.modelsFrom(id) }
         attempt(Failure.MODELS) {
-            catalog.value = ports.models(id).also { check(it.isNotEmpty()) }
+            val models = ports.models(id)
+            currentCoroutineContext().ensureActive()
+            catalog.value = models.also { check(it.isNotEmpty()) }
         }
     }
 
@@ -133,28 +141,45 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
         current.update { it.copy(created = id, committing = false) }
     }
 
+    /** A replacement waits for the old request to unwind, even when a blocking copy ignores cancellation. */
+    private suspend fun attempt(reason: Failure, run: suspend () -> Unit): Boolean = coroutineScope {
+        val write = reason == Failure.CREATE || reason == Failure.OPEN
+        if (working.value && (write || current.value.committing)) return@coroutineScope false
+        val owner = coroutineContext[Job]
+        val previous = request
+        request = owner
+        outstanding++
+        working.value = true
+        previous?.cancel()
+        try {
+            serial.withLock {
+                ensureActive()
+                perform(reason, run)
+            }
+        } finally {
+            if (request === owner) request = null
+            outstanding--
+            working.value = outstanding != 0
+        }
+    }
+
     /** Never surface a provider exception: it can contain request fields. */
-    private suspend fun attempt(reason: Failure, run: suspend () -> Unit): Boolean {
-        if (!working.compareAndSet(false, true)) return false
+    private suspend fun perform(reason: Failure, run: suspend () -> Unit): Boolean {
         val before = current.value
         return try {
-            coroutineScope {
-                request = coroutineContext[Job]
-                run()
-            }
+            run()
+            currentCoroutineContext().ensureActive()
             true
         } catch (cancelled: CancellationException) {
-            if (current.value.page == Page.CREATING) {
+            if (before.page == Page.CREATING && current.value.page == Page.CREATING) {
                 current.update { it.copy(page = Page.NAME, failure = reason, committing = false) }
             }
             throw cancelled
         } catch (_: Exception) {
+            currentCoroutineContext().ensureActive()
             val page = if (before.page == Page.CREATING) Page.NAME else before.page
             current.update { it.copy(page = page, failure = reason) }
             false
-        } finally {
-            request = null
-            working.value = false
         }
     }
 }

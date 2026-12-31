@@ -114,7 +114,10 @@ private fun Providers(agent: FirstAgentJourney, ports: FirstAgentPorts, scope: C
         }
     }
     if (draft.moreProviders) Hint(FirstOpenStrings.MORE_PROVIDERS)
-    if (providers.isEmpty()) Retry { scope.launch { agent.listProviders() } }
+    if (providers.isEmpty()) {
+        if (draft.failure == null) Hint(FirstOpenStrings.NO_PROVIDERS)
+        Retry { scope.launch { agent.listProviders() } }
+    }
     form?.let { active ->
         ProviderConnectDialog(active, busy, ProviderFormActions({ form = it }, {
             form = null

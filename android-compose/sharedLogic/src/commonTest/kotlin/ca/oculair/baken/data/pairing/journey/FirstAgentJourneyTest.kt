@@ -21,7 +21,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class FirstAgentJourneyTest {
-    private class Fake : FirstAgentPorts {
+    internal class Fake : FirstAgentPorts {
         val provider = ConnectableProvider("p", "Test", "", "p", "p", false, true,
             listOf(ProviderAuthMethod("key", "Key", fields = listOf(ProviderField("key", "Key", secret = true, required = true)))),
             emptyList(),
