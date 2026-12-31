@@ -18,7 +18,7 @@ import ca.oculair.baken.ui.chat.session.ChatSurfaceCapabilities
 import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
 import ca.oculair.baken.ui.chat.surface.RecordingChatActions
 import ca.oculair.baken.ui.modelcontrol.testModelPicker
-import ca.oculair.baken.ui.modelcontrol.LocalOpenProviderLogin
+import ca.oculair.baken.ui.chat.surface.ambient.LocalOpenProviderLogin
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

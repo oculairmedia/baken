@@ -1,4 +1,4 @@
-package ca.oculair.baken.ui.modelcontrol
+package ca.oculair.baken.ui.chat.surface.ambient
 
 import androidx.compose.runtime.staticCompositionLocalOf
 

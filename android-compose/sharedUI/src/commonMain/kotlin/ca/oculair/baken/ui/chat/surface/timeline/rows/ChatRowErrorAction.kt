@@ -11,7 +11,7 @@ import ca.oculair.baken.data.runtime.RunErrorClassifier
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.run_error_action_compact
 import ca.oculair.baken.sharedui.resources.run_error_action_login
-import ca.oculair.baken.ui.modelcontrol.LocalOpenProviderLogin
+import ca.oculair.baken.ui.chat.surface.ambient.LocalOpenProviderLogin
 import ca.oculair.baken.sharedui.resources.run_error_action_retry
 import ca.oculair.baken.sharedui.resources.run_error_action_switch_model
 import org.jetbrains.compose.resources.StringResource

@@ -32,7 +32,7 @@ import ca.oculair.baken.ui.chat.voice.LocalVoiceSetupPane
 import ca.oculair.baken.ui.chat.voice.VoiceSetupAccess
 import ca.oculair.baken.ui.chat.voice.rememberVoiceSetupAccess
 import ca.oculair.baken.ui.modelcontrol.ProviderSettingsPage
-import ca.oculair.baken.ui.modelcontrol.LocalOpenProviderLogin
+import ca.oculair.baken.ui.chat.surface.ambient.LocalOpenProviderLogin
 import ca.oculair.baken.ui.settings.VoiceProviderPage
 import ca.oculair.baken.ui.settings.VoiceSetupPane
 import ca.oculair.baken.ui.shell.ShellPageContent
