@@ -6269,9 +6269,9 @@ abstract interface ca.oculair.baken.data.commands.api/SlashCommandsApi : kotlin/
 }
 
 abstract interface ca.oculair.baken.data.compaction/CompactionDismissals { // ca.oculair.baken.data.compaction/CompactionDismissals|null[0]
+    abstract fun saved(ca.oculair.baken.data.compaction/CompactionKey): kotlinx.coroutines.flow/Flow<kotlin/Boolean?> // ca.oculair.baken.data.compaction/CompactionDismissals.saved|saved(ca.oculair.baken.data.compaction.CompactionKey){}[0]
     abstract suspend fun run() // ca.oculair.baken.data.compaction/CompactionDismissals.run|run(){}[0]
     abstract suspend fun save(ca.oculair.baken.data.compaction/CompactionKey, kotlin/Boolean?) // ca.oculair.baken.data.compaction/CompactionDismissals.save|save(ca.oculair.baken.data.compaction.CompactionKey;kotlin.Boolean?){}[0]
-    abstract fun saved(ca.oculair.baken.data.compaction/CompactionKey): kotlinx.coroutines.flow/Flow<kotlin/Boolean?> // ca.oculair.baken.data.compaction/CompactionDismissals.saved|saved(ca.oculair.baken.data.compaction.CompactionKey){}[0]
 }
 
 abstract interface ca.oculair.baken.data.compaction/CompactionRepository { // ca.oculair.baken.data.compaction/CompactionRepository|null[0]
