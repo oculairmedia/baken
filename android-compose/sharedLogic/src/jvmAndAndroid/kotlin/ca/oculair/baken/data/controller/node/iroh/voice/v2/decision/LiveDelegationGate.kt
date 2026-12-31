@@ -195,16 +195,17 @@ internal class LiveDelegationGate(
     private suspend fun update(id: ToolCallId, outcome: LiveLineOutcome, text: String) {
         val cancel = outcome == LiveLineOutcome.CANCEL
         if (!cancel && outcome != LiveLineOutcome.UPDATE) return
-        val item = synchronized(lines) {
-            if (id in stopped) return
-            if (cancel) {
+        if (synchronized(lines) { id in stopped } || !delegations.update(id, text)) return
+        if (cancel) {
+            synchronized(lines) {
                 stopped += id
                 quiet += id
             }
-            hostLines[id]?.item
+            closeCalls(id, DelegationResult.Text("I've passed on your request to stop."))
+            return
         }
-        if (!delegations.update(id, text)) return
-        val notice = if (cancel) "Cancellation passed on." else "Update passed on. Acknowledge it; do not say you are waiting."
+        val item = synchronized(lines) { hostLines[id]?.item }
+        val notice = "Update passed on. Acknowledge it; do not say you are waiting."
         send(BackendEvent(type = BackendEventType.TOOL_PROGRESS, callId = id.value, text = notice, inReplyTo = item))
     }
 
@@ -274,14 +275,16 @@ internal class LiveDelegationGate(
 
     private suspend fun deliver(id: ToolCallId, result: DelegationResult) {
         synchronized(lines) { updates.remove(id) }?.join()
-        val replies = synchronized(lines) {
+        synchronized(lines) {
             running -= id
             quiet -= id
-            // A host mapping lives until its result is delivered, however many newer lines came since.
-            if (stopped.remove(id)) {
-                hostLines.remove(id)
-                return
-            }
+            if (stopped.remove(id)) return
+        }
+        closeCalls(id, result)
+    }
+
+    private suspend fun closeCalls(id: ToolCallId, result: DelegationResult) {
+        val replies = synchronized(lines) {
             val line = hostLines.remove(id)
                 ?: return@synchronized listOfNotNull(answer(id, result).takeUnless { id.value.startsWith(HOST_PREFIX) })
             line.hostResult = result

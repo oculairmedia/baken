@@ -117,9 +117,40 @@ class BackendCallRelayJevGateTest {
         val relay = relay(FakeJev(mapOf("cancel" to (0.0 to 1.0))))
         relay.fromBackend(toolCall("delegate_1", "check"))
         relay.fromBackend(final("one", "cancel"))
+        runCurrent()
+        assertEquals("delegate_1", backend.sent.single().callId)
         settle()
         assertEquals(listOf("cancel"), corrections)
-        assertEquals(BackendEventType.TOOL_PROGRESS, backend.sent.single().type)
+        assertEquals(BackendEventType.TOOL_RESULT, backend.sent.single().type)
+        assertEquals("I've passed on your request to stop.", backend.sent.single().text)
+    }
+
+    @Test
+    fun failedCancellationKeepsTheAnswer() = runTest {
+        accepted = false
+        val relay = relay(FakeJev(mapOf("cancel" to (0.0 to 1.0))))
+        relay.fromBackend(toolCall("delegate_1", "check"))
+        relay.fromBackend(final("one", "cancel"))
+        settle()
+        assertEquals("Jazz festival downtown.", backend.sent.single().text)
+    }
+
+    @Test fun hostCancellationClosesImmediately() = runTest { cancelHost(emptyList()) }
+
+    @Test fun joinedCancellationClosesBothModelIds() = runTest { cancelHost(listOf("delegate_1", "delegate_2")) }
+
+    private suspend fun TestScope.cancelHost(joined: List<String>) {
+        val relay = relay(FakeJev(mapOf(TORONTO to (1.0 to 0.0), "cancel" to (0.0 to 1.0))))
+        relay.fromBackend(final("first", TORONTO))
+        advanceTimeBy(LiveDelegationGate.MODEL_GRACE_MS + 1)
+        joined.forEach { relay.fromBackend(toolCall(it, "check")) }
+        relay.fromBackend(final("two", "cancel"))
+        runCurrent()
+        val closes = backend.sent.drop(1)
+        assertEquals(joined.ifEmpty { listOf("host_1") }, closes.map { it.callId })
+        assertTrue(closes.all { it.type == BackendEventType.TOOL_RESULT && it.text == "I've passed on your request to stop." })
+        settle()
+        assertEquals(closes, backend.sent.drop(1))
     }
 
     @Test
