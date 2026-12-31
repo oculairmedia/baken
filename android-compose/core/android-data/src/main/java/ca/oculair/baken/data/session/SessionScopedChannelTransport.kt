@@ -75,6 +75,11 @@ class SessionScopedChannelTransport internal constructor(
         .flatMapLatest { it.channelTransport.toolsetStates }
         .stateIn(proxyScope, SharingStarted.Eagerly, sessionManager.current.channelTransport.toolsetStates.value)
 
+    /** Forward the full snapshot, not just picker preferences, across session changes. */
+    override val deviceStatuses = sessionManager.currentGraph
+        .flatMapLatest { it.channelTransport.deviceStatuses }
+        .stateIn(proxyScope, SharingStarted.Eagerly, sessionManager.current.channelTransport.deviceStatuses.value)
+
     private val seenIncidents = mutableSetOf<Pair<Long, Long>>()
     private val seenIncidentOrder = ArrayDeque<Pair<Long, Long>>()
     private val seenIncidentsMutex = Mutex()
