@@ -3454,15 +3454,6 @@ function agentMessageTurns(state) {
     ['    if (!backend.capabilities.environmentRouting) {\n      const launcher = resolveLettaCliLauncher(buildLocalSendArgs(destination, buildAgentSendReminder(sender, true) + args.message));', `
       const receipt = await lcpSendMessage(destination.agentId, destination.conversationId, buildAgentSendReminder(sender, true) + args.message, files);
       if (receipt) return {content:JSON.stringify(receipt), status:receipt.status === 'error' ? 'error' : 'success'};`],
-    ['  markMilestone("HEADLESS_CONVERSATION_READY");', `
-  if (specifiedConversationId && !isSubagent && !isBidirectionalMode && !usesRemoteEnvironment && !backend3.capabilities.environmentRouting) {
-    const attachments = await validateAgentFiles(attachmentPaths ? JSON.parse(attachmentPaths) : undefined);
-    const receipt = await lcpSendMessage(agent2.id, conversationId, (senderReminder || '') + prompt, attachments);
-    if (receipt) {
-      await writeFinalHeadlessStdout(JSON.stringify(receipt) + "\\n");
-      return exitHeadless(receipt.status === 'queued' ? 0 : 1, 'local_message_admission');
-    }
-  }`],
   ];
   if (edits.some(([token]) => countOccurrences(state.patched, token) !== 1)) {
     state.skippedPatches++;

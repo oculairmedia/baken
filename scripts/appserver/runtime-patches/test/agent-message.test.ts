@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
 const bundle = process.env.LETTA_CLI_PATH_REAL;
-test('local worker message reaches attached client', {skip: !bundle}, async () => {
+test('plain headless text, json and stream-json keep final answers', {skip: !bundle}, async () => {
 const marker = randomUUID();
 const home = mkdtempSync(join(tmpdir(), 'agent-message-'));
 let decisions = 0, socket;
@@ -44,20 +44,29 @@ const send = data => socket.send(JSON.stringify(data));
 let timer, worker;
 try {
 await new Promise((resolve,reject)=>{
- timer=setTimeout(()=>reject(Error(`no answer frames (${decisions} model calls)`)),110000);
+ timer=setTimeout(()=>reject(Error(`no answer frames (${decisions} model calls)`)),240000);
  const connect = chunk=>{
  const url=String(chunk).match(/Listening on (ws:\/\/127\.0\.0\.1:\d+)/);
  if(!url || socket)return;
  socket=new WebSocket(url[1]+'/ws');
  socket.onopen=()=>send({type:'runtime_start',request_id:'setup',create_agent:{body:{name:'probe',model:'ollama/bench-model'}},create_conversation:{body:{}},mode:'unrestricted'});
- socket.onmessage=({data})=>{
+ socket.onmessage=async ({data})=>{
  const m=JSON.parse(data);
  if(m.type==='runtime_start_response'){
  if(!m.success)return reject(Error(data));
- worker=spawn(process.execPath,[bundle,'--backend','local','-p','--conv',m.runtime.conversation_id,marker],opts);
- worker.stderr.pipe(process.stderr);
+ try {
+ for (const format of ['text','json','stream-json']) {
+   worker=spawn(process.execPath,[bundle,'--backend','local','-p','--conv',m.runtime.conversation_id,'--output-format',format,marker],opts);
+   let answer='';
+   worker.stdout.on('data', chunk=>answer+=chunk);
+   worker.stderr.pipe(process.stderr);
+   worker.stdin.end();
+   assert.equal((await once(worker,'exit'))[0],0);
+   assert.match(answer,/DONE/,format+': '+answer);
  }
- if(data.includes('DONE'))resolve();
+ resolve();
+ } catch(error){reject(error);}
+ }
  };
  };
  child.stdout.on('data',connect);child.stderr.on('data',connect);
