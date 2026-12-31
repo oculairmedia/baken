@@ -9,46 +9,43 @@ enum class DeviceStage { OFFER, CHOICES, DATA, WAITING, TRANSFER }
 
 /** One device selection, owned by a single setup screen on the UI thread. */
 class DevicePath {
-    private val current = MutableStateFlow(DeviceStage.OFFER)
+    private val current = MutableStateFlow<Pair<DeviceStage, SetUpModel?>>(DeviceStage.OFFER to null)
     private var origin = DeviceStage.OFFER
 
     /** Current page. */
     val stage = current.asStateFlow()
 
     /** Model whose completion may advance setup. */
-    var pending: SetUpModel? = null
-        private set
+    val pending: SetUpModel? get() = current.value.second
 
     /** Browse all fitting models. */
     fun choose() {
-        current.value = DeviceStage.CHOICES
+        current.value = DeviceStage.CHOICES to null
     }
 
     /** Request consent before starting a metered transfer. */
     fun request(model: SetUpModel, metered: Boolean) {
-        if (pending == null) origin = current.value
-        pending = model
-        current.value = if (metered && model.state != SetUpModel.State.Ready) DeviceStage.DATA else DeviceStage.TRANSFER
+        if (pending == null) origin = current.value.first
+        val next = if (metered && model.state != SetUpModel.State.Ready) DeviceStage.DATA else DeviceStage.TRANSFER
+        current.value = next to model
     }
 
     /** Keep the pending choice but defer transfer. */
     fun waitForWifi() {
-        current.value = DeviceStage.WAITING
+        current.value = DeviceStage.WAITING to pending
     }
 
     /** Return the transfer to cancel and remove its permission to advance. */
     fun back(): SetUpModel? {
-        val cancel = pending.takeIf { current.value == DeviceStage.TRANSFER }
-        current.value = if (pending == null) DeviceStage.OFFER else origin
-        pending = null
+        val cancel = pending.takeIf { current.value.first == DeviceStage.TRANSFER }
+        current.value = (if (pending == null) DeviceStage.OFFER else origin) to null
         return cancel
     }
 
     /** Claim a verified selection exactly once. */
     fun consume(model: SetUpModel): Boolean {
         if (pending?.id != model.id || model.state != SetUpModel.State.Ready) return false
-        pending = null
-        current.value = DeviceStage.OFFER
+        current.value = DeviceStage.OFFER to null
         return true
     }
 }

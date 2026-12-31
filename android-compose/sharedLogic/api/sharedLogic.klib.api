@@ -48746,9 +48746,9 @@ final class ca.oculair.baken.data.pairing.journey.device/DevicePath { // ca.ocul
     constructor <init>() // ca.oculair.baken.data.pairing.journey.device/DevicePath.<init>|<init>(){}[0]
 
     final val stage // ca.oculair.baken.data.pairing.journey.device/DevicePath.stage|{}stage[0]
-        final fun <get-stage>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.pairing.journey.device/DeviceStage> // ca.oculair.baken.data.pairing.journey.device/DevicePath.stage.<get-stage>|<get-stage>(){}[0]
+        final fun <get-stage>(): kotlinx.coroutines.flow/StateFlow<kotlin/Pair<ca.oculair.baken.data.pairing.journey.device/DeviceStage, ca.oculair.baken.data.pairing.journey/SetUpModel?>> // ca.oculair.baken.data.pairing.journey.device/DevicePath.stage.<get-stage>|<get-stage>(){}[0]
 
-    final var pending // ca.oculair.baken.data.pairing.journey.device/DevicePath.pending|{}pending[0]
+    final val pending // ca.oculair.baken.data.pairing.journey.device/DevicePath.pending|{}pending[0]
         final fun <get-pending>(): ca.oculair.baken.data.pairing.journey/SetUpModel? // ca.oculair.baken.data.pairing.journey.device/DevicePath.pending.<get-pending>|<get-pending>(){}[0]
 
     final fun back(): ca.oculair.baken.data.pairing.journey/SetUpModel? // ca.oculair.baken.data.pairing.journey.device/DevicePath.back|back(){}[0]

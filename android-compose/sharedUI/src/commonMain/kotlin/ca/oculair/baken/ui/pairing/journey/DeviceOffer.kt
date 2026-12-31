@@ -49,7 +49,7 @@ private class DeviceActions(private val agent: FirstAgentJourney, val local: Set
     fun start(model: SetUpModel) {
         mobile = null
         path.request(model, local.metered())
-        if (path.stage.value == DeviceStage.TRANSFER && model.state != SetUpModel.State.Ready) local.downloadOnWifi(model)
+        if (path.stage.value.first == DeviceStage.TRANSFER && model.state != SetUpModel.State.Ready) local.downloadOnWifi(model)
     }
 
     fun onMobileData(model: SetUpModel) {
@@ -71,13 +71,13 @@ private class DeviceActions(private val agent: FirstAgentJourney, val local: Set
 
 @Composable
 internal fun DeviceOffer(agent: FirstAgentJourney, local: SetUpModels, path: DevicePath, models: List<SetUpModel>) {
-    val stage by path.stage.collectAsState()
+    val (stage, pending) = path.stage.collectAsState().value
     val actions = remember(agent, local, path) { DeviceActions(agent, local, path) }
     // Free space is no state of its own: "Check again" reads it anew.
     var reading by remember { mutableIntStateOf(0) }
     val capacity = key(reading) { local.capacity }
     val choices = capacity?.options(models) ?: models
-    val active = models.find { it.id == path.pending?.id }
+    val active = models.find { it.id == pending?.id }
     when {
         active != null -> ActiveModel(active, stage, actions)
         capacity != null && choices.none { capacity.missing(it) == 0L } -> NothingFits(choices.firstOrNull(), capacity, actions) { reading++ }

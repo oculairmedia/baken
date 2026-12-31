@@ -34,7 +34,7 @@ class DeviceOfferTest {
         val path = DevicePath()
         path.choose()
         path.request(small, true)
-        assertEquals(DeviceStage.DATA, path.stage.value)
+        assertEquals(DeviceStage.DATA, path.stage.value.first)
         path.waitForWifi()
         assertEquals(null, path.back())
         path.request(small, false)

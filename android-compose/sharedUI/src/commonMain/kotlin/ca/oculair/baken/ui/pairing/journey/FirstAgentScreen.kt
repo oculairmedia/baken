@@ -41,7 +41,7 @@ internal fun FirstAgentScreen(
     val draft by agent.draft.collectAsState()
     val path = remember(agent) { DevicePath() }
     val back: () -> Unit = {
-        if (path.stage.value == DeviceStage.OFFER) setupBack(agent, scope, leave)
+        if (path.stage.value.first == DeviceStage.OFFER) setupBack(agent, scope, leave)
         else path.back()?.let { local?.cancel(it) }
     }
     registerBack(back)
