@@ -288,6 +288,7 @@ class CanonicalTimelineChatSessionTest {
             receiver.accept(TimelineTurnSignal.Started("device"))
             receiver.accept(TimelineTurnSignal.Delta(streamedReply(), "device"))
             receiver.accept(TimelineTurnSignal.Reconnected)
+            assertEquals(false, harness.owner.session.live.value?.let { it.settlementRevision == null } ?: false)
             val timeline = surfaces.session.awaitTimeline { SECOND_REPLY_TEXT in it.events.confirmedContents() }
             assertEquals(1, timeline.events.confirmedContents().count { it == SECOND_REPLY_TEXT })
         } finally {

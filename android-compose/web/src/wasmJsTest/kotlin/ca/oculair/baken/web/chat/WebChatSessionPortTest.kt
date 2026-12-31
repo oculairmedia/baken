@@ -298,6 +298,9 @@ class WebWrapperControlsTest {
         awaitState(port) { ui -> ui.messages.any { it.content == "pong" } }
         assertEquals(1, server.commands.count { it == "input" })
         assertEquals("agent-1", server.turns.single().agentId?.value)
+        val input = server.turns.single().input as ca.oculair.baken.runtime.TurnInput.UserMessage
+        val parts = checkNotNull(input.contentPartsJson)
+        assertTrue("image/png" in parts && "YWJj" in parts)
         port.close()
     }
 
@@ -396,6 +399,7 @@ class WebWrapperControlsTest {
         awaitState(port) { ui -> server.followUps.size == 1 && ui.messages.any { it.content == "beta" } }
         port.actions.stopRun()
         withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { release.await() } }
+        awaitState(port) { !it.isRunInFlight }
         assertEquals(listOf("beta"), server.followUps.map { it.second })
         assertEquals(1, server.turns.size)
         assertEquals(0, server.commands.count { it == "resume_queue" || it == "remove_queue_item" })
