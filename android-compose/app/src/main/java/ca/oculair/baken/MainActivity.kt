@@ -132,8 +132,11 @@ class MainActivity : ComponentActivity() {
                                         // Journey 1 (letta-mobile-fdkd9): a phone never set up opens on Welcome.
                                         FirstOpenGate(firstOpen.get(), { rememberAndroidScanCamera() }) { AppNavGraph(
                                             navController = navController,
-                                            notificationTarget = launchTarget.value,
-                                            onNotificationTargetConsumed = { launchTarget.value = null },
+                                            notificationTarget = firstOpen.get().chat ?: launchTarget.value,
+                                            onNotificationTargetConsumed = {
+                                                firstOpen.get().chat = null
+                                                launchTarget.value = null
+                                            },
                                         ) }
                                     }
                                 }

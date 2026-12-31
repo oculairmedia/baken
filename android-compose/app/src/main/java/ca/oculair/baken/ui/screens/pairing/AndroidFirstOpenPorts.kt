@@ -1,6 +1,13 @@
 package ca.oculair.baken.ui.screens.pairing
 
+import android.content.Context
+import ca.oculair.baken.NotificationNavigationTarget
 import ca.oculair.baken.data.model.LettaConfig
+import ca.oculair.baken.data.pairing.journey.LocalFirstAgent
+import ca.oculair.baken.data.runtime.host.LocalAppServerHost
+import ca.oculair.baken.runtime.local.AndroidLocalAppServerLaunchSource
+import ca.oculair.baken.runtime.local.EmbeddedLettaCodeModelSelection
+import dagger.hilt.android.qualifiers.ApplicationContext
 import ca.oculair.baken.data.pairing.journey.FirstOpenPorts
 import ca.oculair.baken.data.pairing.journey.SetUpModel
 import ca.oculair.baken.data.pairing.journey.SetUpModels
@@ -21,8 +28,35 @@ class AndroidFirstOpenPorts @Inject constructor(
     private val settings: SettingsRepository,
     override val pairing: AndroidPairingPorts,
     catalog: EmbeddedModelRepository,
+    @ApplicationContext context: Context,
+    host: dagger.Lazy<LocalAppServerHost>,
+    launch: dagger.Lazy<AndroidLocalAppServerLaunchSource>,
     @ProcessScope scope: CoroutineScope,
 ) : FirstOpenPorts {
+    var chat: NotificationNavigationTarget? = null
+    private var pending: LettaConfig? = null
+    override val firstAgent by lazy {
+        LocalFirstAgent(
+            host = host.get(),
+            directory = { launch.get().prepareModel(null) },
+            checkpoint = context.filesDir.resolve("setup-provider"),
+            prepare = { model, local ->
+                if (local) {
+                    val config = downloaded(model)
+                    launch.get().prepareModel(config)
+                    pending = config
+                    EmbeddedLettaCodeModelSelection.from(config).lettaCodeModelHandle
+                } else {
+                    pending = LettaConfig(FIRST_DEVICE_CONFIG_ID, LettaConfig.Mode.LOCAL, LOCAL_RUNTIME_URL, localModelHandle = model.id)
+                    model.id
+                }
+            },
+            finish = { agent, conversation ->
+                settings.saveConfig(checkNotNull(pending))
+                chat = NotificationNavigationTarget(agent.value, conversation.value)
+            },
+        )
+    }
     private val onDevice = AndroidSetUpModels(catalog, scope)
 
     /** The phone runs its agents on a model it holds, so setting up here first needs one from the catalog. */
@@ -36,20 +70,20 @@ class AndroidFirstOpenPorts @Inject constructor(
      * The same local config Settings saves for a downloaded catalog model (ConfigViewModel.selectEmbeddedModel): its
      * file, handle, accelerator and token limit, and no custom provider. Without a downloaded model nothing is saved.
      */
-    override suspend fun setUpHere(model: SetUpModel?) {
+    override suspend fun setUpHere(model: SetUpModel?) = settings.saveConfig(downloaded(model))
+
+    private fun downloaded(model: SetUpModel?): LettaConfig {
         val item = model?.let(onDevice::itemOf) ?: error("Choose a model to finish")
         val path = (item.state as? EmbeddedModelDownloadState.Downloaded)?.localPath ?: error("The model is not downloaded")
-        settings.saveConfig(
-            LettaConfig(
-                id = FIRST_DEVICE_CONFIG_ID,
-                mode = LettaConfig.Mode.LOCAL,
-                serverUrl = LOCAL_RUNTIME_URL,
-                localModelPath = path,
-                localModelHandle = item.entry.modelId,
-                localModelRuntime = LOCAL_MODEL_RUNTIME,
-                localModelAccelerator = item.entry.primaryAccelerator,
-                localModelMaxTokens = item.entry.defaultConfig.maxTokens,
-            ),
+        return LettaConfig(
+            id = FIRST_DEVICE_CONFIG_ID,
+            mode = LettaConfig.Mode.LOCAL,
+            serverUrl = LOCAL_RUNTIME_URL,
+            localModelPath = path,
+            localModelHandle = item.entry.modelId,
+            localModelRuntime = LOCAL_MODEL_RUNTIME,
+            localModelAccelerator = item.entry.primaryAccelerator,
+            localModelMaxTokens = item.entry.defaultConfig.maxTokens,
         )
     }
 
