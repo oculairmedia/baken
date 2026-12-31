@@ -229,8 +229,7 @@ class FirstAgentScreenTest {
             click("setup_local")
             picture("download-$width")
             click("first_open_model_device-download")
-            picture("ready-$width")
-            click("first_open_model_device-use")
+            awaitTag("setup_name")
         } else {
             chooseProviderModel(width)
         }
