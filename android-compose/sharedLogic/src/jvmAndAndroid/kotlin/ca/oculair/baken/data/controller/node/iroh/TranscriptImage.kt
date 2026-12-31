@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.preview.ImageProjection
+
 import ca.oculair.baken.data.model.ConversationId
 import java.io.File
 import java.io.RandomAccessFile
@@ -8,11 +10,6 @@ import kotlinx.serialization.json.JsonArray
 
 private const val BLOCK = 64 * 1024
 private const val MAX_IMAGE_LINE = 32 * 1024 * 1024
-
-internal class ImageProjection(
-    val project: (JsonObject) -> JsonObject,
-    val full: () -> Boolean,
-)
 
 /** One reverse scan for the retained page. Only decode lines containing a quoted target ID. */
 internal fun LocalBackendMessageReader.findImageRows(

@@ -1,18 +1,16 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.preview.HistoryInputs
 import ca.oculair.baken.util.Telemetry
-import ca.oculair.baken.data.controller.node.iroh.preview.ImagePreviews
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.time.Duration.Companion.seconds
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 
 internal const val PREVIEW_PAGE_BYTES = 1_490_000
 internal val IMAGE_LIMIT_QUERY = "lcp_inline_image_limit" to "16384"
@@ -46,70 +44,16 @@ internal suspend fun restoreHistoryImages(
     fetch: suspend (Int) -> JsonObject?,
 ): JsonElement {
     val rows = page as? JsonArray ?: (page as? JsonObject)?.get("messages") as? JsonArray ?: return page
-    val history = HistoryPage(rows)
-    history.readLocal(local)
-    history.readMissing(source, fetch)
-    val restored = history.result()
+    val targets = rows.filterIsInstance<JsonObject>().filter { it.hasImagePointer() && it["id"] != null }
+        .associateBy { it.getValue("id") }
+    val inputs = HistoryInputs(rows, targets, PREVIEW_PAGE_BYTES) { row, original ->
+        if (row.hasImagePointer()) row.restoreParts(original) else null
+    }
+    val restored = inputs.render(source, local) { row, index ->
+        if (row.fitsNativeReply()) rowOrNull { fetch(index) } else null
+    }
     return if (page is JsonObject) JsonObject(page + ("messages" to restored)) else restored
 }
-
-private class HistoryPage(private val rows: JsonArray) {
-    private val targets = rows.filterIsInstance<JsonObject>().filter { it.hasImagePointer() && it["id"] != null }
-        .associateBy { it.getValue("id") }
-    private val ids = targets.keys.mapNotNull { it.stringOrNull() }.toSet()
-    private val ready = mutableMapOf<JsonElement, JsonElement>()
-    private var remaining = PREVIEW_PAGE_BYTES - 1
-    private var next = 0
-
-    fun readLocal(local: (Set<String>, (JsonObject) -> JsonObject, () -> Boolean) -> Map<String, JsonObject>) {
-        advance()
-        if (ids.isNotEmpty() && remaining >= 0) local(ids, ::project) { remaining < 0 }
-    }
-
-    suspend fun readMissing(source: JsonArray, fetch: suspend (Int) -> JsonObject?) {
-        withTimeoutOrNull(2.seconds) {
-            for (row in targets.values) {
-                if (remaining < 0) break
-                if (row in ready) continue
-                val index = source.indexOfFirst { (it as? JsonObject)?.get("id") == row["id"] }
-                val original = if (index >= 0 && row.fitsNativeReply()) rowOrNull { fetch(index) } else null
-                // No suspension between a successful fetch and publishing its preview, even if rendering overruns.
-                publish(row, original)
-            }
-        }
-    }
-
-    private fun advance() {
-        while (next < rows.size && remaining >= 0) {
-            val row = rows[next]
-            val result = ready[row] ?: if (row in targets.values) return else previewRow(row)
-            ready[row] = result
-            remaining -= result.toString().encodeToByteArray().size + 1
-            next++
-        }
-    }
-
-    private fun project(original: JsonObject): JsonObject = publish(targets.getValue(original.getValue("id")), original)
-
-    private fun publish(target: JsonObject, original: JsonObject?): JsonObject {
-        val result = previewRow(target.restoreParts(original)) as JsonObject
-        ready[target] = result
-        advance()
-        return result
-    }
-
-    fun result() = JsonArray(rows.mapIndexed { index, row ->
-        when {
-            index >= next && remaining < 0 -> row
-            row in ready -> ready.getValue(row)
-            row is JsonObject && row.hasImagePointer() -> row.restoreParts(null)
-            else -> previewRow(row)
-        }
-    })
-}
-
-private fun previewRow(row: JsonElement): JsonElement =
-    (ImagePreviews.page(JsonArray(listOf(row))) as JsonArray).single()
 
 // Native replies are capped at 4 MiB. Count base64 expansion across the entire row.
 private fun JsonObject.fitsNativeReply(): Boolean {

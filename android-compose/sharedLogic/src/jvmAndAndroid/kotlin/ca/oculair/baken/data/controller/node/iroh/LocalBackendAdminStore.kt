@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.preview.ImageProjection
+
 import ca.oculair.baken.data.controller.node.listcache.recordFilesSignature
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.BlockId
