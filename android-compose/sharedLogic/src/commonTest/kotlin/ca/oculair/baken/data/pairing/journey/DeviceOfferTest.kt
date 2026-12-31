@@ -38,7 +38,7 @@ class DeviceOfferTest {
         path.waitForWifi()
         assertEquals(DeviceStage.WAITING to small, path.stage.value)
         assertEquals(null, path.back())
-        assertEquals(DeviceStage.OFFER to null, path.stage.value)
+        assertEquals(DeviceStage.CHOICES to null, path.stage.value)
         path.request(small, false)
         assertEquals(small, path.back())
         val ready = small.copy(state = SetUpModel.State.Ready)

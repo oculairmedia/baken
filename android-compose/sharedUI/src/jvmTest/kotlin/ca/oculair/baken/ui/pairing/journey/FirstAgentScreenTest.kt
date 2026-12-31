@@ -193,12 +193,22 @@ class FirstAgentScreenTest {
             onNodeWithText("Waiting for Wi-Fi…").assertExists()
             awaitTag("device_cancel")
             picture("waiting-$width")
-            // Cancelling leaves the transfer pages although the catalog itself does not change.
+            // Cancel and Back return to the page the model was chosen on: here the list.
             click("device_cancel")
-            awaitTag("device_choose")
-            click("first_open_model_s-download")
+            awaitTag("s")
+            onNodeWithText("Waiting for Wi-Fi…").assertDoesNotExist()
+            click("s")
             click(FirstOpenTags.BACK)
-            awaitTag("device_choose")
+            awaitTag("s")
+            click(FirstOpenTags.BACK)
+            // From the recommendation they return to the recommendation.
+            for (leave in listOf("device_cancel", FirstOpenTags.BACK)) {
+                click("first_open_model_s-download")
+                click("device_wait")
+                awaitTag("device_cancel")
+                click(leave)
+                awaitTag("device_choose")
+            }
             click("first_open_model_s-download")
             click("device_mobile")
             picture("progress-0.35-$width")

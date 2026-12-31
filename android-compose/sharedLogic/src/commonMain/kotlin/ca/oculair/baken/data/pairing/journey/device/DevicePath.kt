@@ -35,10 +35,10 @@ class DevicePath {
         current.value = DeviceStage.WAITING to pending
     }
 
-    /** Return the transfer to cancel and remove its permission to advance. */
+    /** Return to the page the model was chosen on, with the transfer to cancel; its permission to advance ends. */
     fun back(): SetUpModel? {
         val cancel = pending.takeIf { current.value.first == DeviceStage.TRANSFER }
-        current.value = (if (pending == null || current.value.first == DeviceStage.WAITING) DeviceStage.OFFER else origin) to null
+        current.value = (if (pending == null) DeviceStage.OFFER else origin) to null
         return cancel
     }
 
