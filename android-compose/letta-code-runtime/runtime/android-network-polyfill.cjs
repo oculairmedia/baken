@@ -8,6 +8,15 @@ if (bridgeBaseUrl) {
   const http = require('http');
   const dns = require('dns');
   const { Buffer } = require('buffer');
+  // The bridge answers only this app's runtime. Read here, sent on every request, never logged.
+  const bridgeToken = process.env.LETTA_ANDROID_NETWORK_BRIDGE_TOKEN || '';
+  function bridgeHeaders(body) {
+    return {
+      'Authorization': 'Bearer ' + bridgeToken,
+      'Content-Type': 'application/json',
+      'Content-Length': Buffer.byteLength(body),
+    };
+  }
   function postJson(path, payload) {
     return new Promise((resolve, reject) => {
       const body = JSON.stringify(payload || {});
@@ -17,10 +26,7 @@ if (bridgeBaseUrl) {
         port: url.port,
         path: url.pathname,
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Content-Length': Buffer.byteLength(body),
-        },
+        headers: bridgeHeaders(body),
       }, (res) => {
         const chunks = [];
         res.on('data', (chunk) => chunks.push(chunk));
@@ -50,10 +56,7 @@ if (bridgeBaseUrl) {
         port: url.port,
         path: url.pathname,
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Content-Length': Buffer.byteLength(body),
-        },
+        headers: bridgeHeaders(body),
       }, (res) => {
         const rawHeaders = res.headers || {};
         const status = Number(rawHeaders['x-android-bridge-upstream-status'] || res.statusCode || 0);

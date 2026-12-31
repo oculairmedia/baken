@@ -17,6 +17,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -44,6 +46,33 @@ internal class TimelineOutboundSendProcessor(
     val sendQueue = Channel<PendingSend>(SEND_QUEUE_CAPACITY)
 
     private val sendJob = scope.launch { processSendQueue() }
+
+    private val receipts = MutableStateFlow<Map<String, CompletableDeferred<Unit>>>(emptyMap())
+
+    private val admissions = MutableStateFlow<Map<String, () -> Unit>>(emptyMap())
+
+    suspend fun admit(pending: PendingSend) {
+        admissions.value[pending.otid]?.invoke()
+        sendQueue.send(pending)
+    }
+
+    suspend fun sendTracked(
+        content: String,
+        images: List<MessageContentPart.Image>,
+        receipt: CompletableDeferred<Unit>,
+        visible: () -> Unit,
+    ) {
+        val otid = newOtid()
+        admissions.update { it + (otid to visible) }
+        receipts.update { it + (otid to receipt) }
+        val shutdown = sendJob.invokeOnCompletion { receipt.cancel() }
+        receipt.invokeOnCompletion {
+            shutdown.dispose()
+            admissions.update { it - otid }
+            receipts.update { it - otid }
+        }
+        sendWithOtid(otid, content, images, appendLocal = true)
+    }
 
     suspend fun stopAndJoin() {
         sendJob.cancelAndJoin()
@@ -80,7 +109,7 @@ internal class TimelineOutboundSendProcessor(
         if (appendLocal) {
             val appendAck = CompletableDeferred<Unit>()
             eventQueue.send(TimelineGatewayEvent.LocalSendAppend(pending, sentAt, appendAck))
-            appendAck.await()
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) { appendAck.await() }
         } else {
             // letta-mobile-mxwtn: caller already did the optimistic Local
             // insert synchronously. Still hand the PendingSend to the
@@ -143,6 +172,8 @@ internal class TimelineOutboundSendProcessor(
                 ack.await()
                 if (pending.attachments.isNotEmpty()) pendingPersistence.store.markFailed(pending.otid)
                 events.emit(TimelineSyncEvent.StreamError("send", t.message ?: "unknown"))
+            } finally {
+                receipts.value[pending.otid]?.complete(Unit)
             }
         }
     }

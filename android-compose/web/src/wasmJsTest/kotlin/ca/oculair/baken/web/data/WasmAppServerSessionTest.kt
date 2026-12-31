@@ -181,7 +181,10 @@ class WasmAppServerSessionTest {
     @Test
     fun `over iroh the chat lists and switches models through the shared gateway's admin rpc`() = runTest {
         val host = RecordingHost()
-        val source = timelineModelSource(IrohAdminRpcChatGateway(host), nativeAdmin(), null, unexpectedModelControl())
+        val control = ModelControlSession(AdminRpcInvoker.overTransport { host }, oauthHttp = null)
+        val gateway = IrohAdminRpcChatGateway(host)
+        val source = timelineModelSource(gateway, nativeAdmin(), null, control)
+        timelineModelSource(gateway, nativeAdmin(), null, control).backend.listModels()
 
         source.backend.listModels()
         source.backend.switchModel(
@@ -189,7 +192,8 @@ class WasmAppServerSessionTest {
         )
 
         assertTrue(source.backend.supportsReasoningEffort, "the effort chip shows over an Iroh host")
-        assertTrue("model.list" in host.methods && "model.update" in host.methods)
+        assertEquals(1, host.methods.count { it == "model.list" })
+        assertTrue("model.update" in host.methods)
         assertEquals("openai/gpt-sol", source.conversation(DataConversationId("conv-1")).model)
     }
 
@@ -346,7 +350,13 @@ class WasmAppServerSessionTest {
         assertSame(gateway, session.permissionModes)
         assertSame(gateway, session.conversations, "the conversation owner lists and edits through the same gateway")
         assertNotNull(gateway.permissionModes, "the host advertises the mode relay")
+        session.graphClient.begin()
+        val waiting = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            runCatching { session.graphClient.adminRpc(AppServerCommand.AdminRpc("waiting", "agent.list")) }
+        }
+        assertFalse(waiting.isCompleted)
         session.close()
+        assertIs<IllegalStateException>(waiting.await().exceptionOrNull())
         assertNull(session.irohChat)
         assertNull(session.conversations)
     }

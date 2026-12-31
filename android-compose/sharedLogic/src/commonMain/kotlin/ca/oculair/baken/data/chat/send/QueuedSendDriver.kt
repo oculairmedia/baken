@@ -207,6 +207,7 @@ internal class QueuedSendDriver(
         val conversation = queue.conversationOf(id) ?: return@serialized false
         if (queue.queueFor(conversation).items.any { it.id == id && it.executing }) return@serialized false
         val removed = queue.remove(id) ?: return@serialized false
+        queue.forget(id)
         if (queue.queueFor(removed.conversationId).items.isEmpty()) {
             cancelDrain(removed.conversationId)
             retryCounts.remove(removed.conversationId)

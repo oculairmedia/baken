@@ -40,6 +40,7 @@ internal class WasmAppServerSession(
     services: WasmAppServerServices,
 ) {
     val client: DefaultAppServerClient get() = link.client
+    val graphClient = HistoryFirstClient(link.client)
     val isConnected: Flow<Boolean> get() = link.isConnected
     val failureReason: () -> String? get() = link.failureReason
     val label: String get() = link.label
@@ -123,6 +124,7 @@ internal class WasmAppServerSession(
     /** Lets go of everything this session holds over its link; [close] also ends the link. */
     internal suspend fun onTransportDisconnected() {
         withContext(NonCancellable) {
+            graphClient.retire()
             link.iroh?.retireSibling()
             releaseIrohChat()
             router.detach()

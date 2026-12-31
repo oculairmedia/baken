@@ -77,7 +77,7 @@ class StartupBenchmark {
         // coexist on the same device. Macrobenchmark must target the
         // suffixed package — not the production one.
         const val TARGET_PACKAGE = "ca.oculair.baken.benchmark"
-        const val DEFAULT_ITERATIONS = 10
+        const val DEFAULT_ITERATIONS = 30
         const val STARTUP_WAIT_MS = 10_000L
     }
 }

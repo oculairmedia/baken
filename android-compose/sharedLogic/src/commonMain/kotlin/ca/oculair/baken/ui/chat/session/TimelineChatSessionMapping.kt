@@ -167,6 +167,7 @@ fun timelineComposerUiState(
     options: TimelineChatSessionOptions,
 ): ChatComposerUiState = ChatComposerUiState(
     text = draft.state.text,
+    recoveredContext = draft.state.appContext,
     attachments = draft.state.pendingImageAttachments.toImmutableList(),
     error = draft.hostError ?: draft.state.error?.message(options.attachmentLimits),
     canSend = draft.state.hasPayload && !gate.blocked,
@@ -212,6 +213,9 @@ class TimelineSyncLoopSession(
     override val events: SharedFlow<TimelineSyncEvent> get() = loop.events
 
     override suspend fun hydrate() = loop.hydrate(limit = hydrateLimit)
+
+    internal suspend fun sendTracked(send: TimelineSend, receipt: kotlinx.coroutines.CompletableDeferred<Unit>, visible: () -> Unit) =
+        loop.sendTracked(send.text, send.attachments, receipt, visible)
 
     override suspend fun send(text: String, attachments: List<MessageContentPart.Image>) {
         loop.send(text, attachments)
