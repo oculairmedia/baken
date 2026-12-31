@@ -97,6 +97,24 @@ class TimelineImageRecoveryTest {
         assertEquals(listOf("b", "a", "b", "a"), transport.requests.map { it.first })
     }
 
+    @Test
+    fun firstImageInMiddlePageUsesNextRowAsExclusiveBeforeCursor() = runTest {
+        val transport = object : TimelineTransport by EmptyTimelineTransport {
+            override suspend fun listConversationMessagesBefore(
+                conversationId: ConversationId,
+                limit: Int,
+                before: String,
+                order: String,
+            ): List<LettaMessage> {
+                assertEquals("next", before)
+                assertEquals("desc", order)
+                return listOf(serverImageMessage("middle", image))
+            }
+        }
+        val page = listOf(placeholderRow("middle", 10.0, 18_000), textRow("next", 11.0))
+        assertEquals(image, TimelineImageRecovery.pageImages("conv", transport, page).getValue("middle").single().base64)
+    }
+
     // ---- shared merge helpers ----
 
     @Test

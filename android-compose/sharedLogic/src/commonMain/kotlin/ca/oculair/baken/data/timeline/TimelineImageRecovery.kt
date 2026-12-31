@@ -26,6 +26,7 @@ internal class TimelineImageRecovery(
     private val timeline: () -> Timeline,
     private val restore: suspend (serverId: String, images: List<MessageContentPart.Image>) -> Boolean,
     private val maxAttempts: Int = MAX_ATTEMPTS_PER_LOOP,
+    private val nextRow: String? = null,
 ) {
     private val mutex = Mutex()
     private val attempted = HashSet<String>()
@@ -54,7 +55,9 @@ internal class TimelineImageRecovery(
 
     private suspend fun fetchImages(target: Target): List<MessageContentPart.Image>? {
         val page = try {
-            transport.listConversationMessages(
+            if (target.afterServerId == null && nextRow != null) {
+                transport.listConversationMessagesBefore(ConversationId(conversationId), PAGE_LIMIT, nextRow, "desc").orEmpty()
+            } else transport.listConversationMessages(
                 conversationId = ConversationId(conversationId),
                 limit = PAGE_LIMIT,
                 after = target.afterServerId,
@@ -93,6 +96,7 @@ internal class TimelineImageRecovery(
                 conversation, transport, { page },
                 restore = { id, images -> restored.put(id, images) == null },
                 maxAttempts = rows.size,
+                nextRow = rows.getOrNull(1)?.serverId,
             ).recover()
             return restored
         }
