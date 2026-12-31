@@ -14317,6 +14317,7 @@ public final class ca/oculair/baken/data/chat/routing/SlashCommandSessionPort : 
 	public fun getRecompileStatus ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getStop ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getUiState ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun originalImage (Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/data/chat/runtime/ActiveRunStatusKt {
@@ -14570,6 +14571,7 @@ public final class ca/oculair/baken/data/chat/runtime/ChatGateway$DefaultImpls {
 	public static fun listConversationMessagePage (Lca/oculair/baken/data/chat/runtime/ChatGateway;Lca/oculair/baken/data/timeline/TimelineRemotePageRequest;Lca/oculair/baken/data/timeline/TimelinePageProgress;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun listConversationMessagesBefore-tT4KMAs (Lca/oculair/baken/data/chat/runtime/ChatGateway;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun listRecentConversations-buwUaFs (Lca/oculair/baken/data/chat/runtime/ChatGateway;ILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun originalImage (Lca/oculair/baken/data/chat/runtime/ChatGateway;Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun restoreDeletedConversation (Lca/oculair/baken/data/chat/runtime/ChatGateway;Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
@@ -23507,22 +23509,39 @@ public final class ca/oculair/baken/data/media/MediaSource$Remote : ca/oculair/b
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/data/media/OriginalImage {
+	public fun <init> (Ljava/lang/String;IJ)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()I
+	public final fun component3 ()J
+	public final fun copy (Ljava/lang/String;IJ)Lca/oculair/baken/data/media/OriginalImage;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/media/OriginalImage;Ljava/lang/String;IJILjava/lang/Object;)Lca/oculair/baken/data/media/OriginalImage;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBytes ()J
+	public final fun getMessageId ()Ljava/lang/String;
+	public final fun getPartIndex ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class ca/oculair/baken/data/media/UiMediaAttachment {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lca/oculair/baken/data/attachment/ImageUnavailableReason;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lca/oculair/baken/data/attachment/ImageUnavailableReason;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lca/oculair/baken/data/attachment/ImageUnavailableReason;Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lca/oculair/baken/data/attachment/ImageUnavailableReason;Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/Long;
 	public final fun component4 ()Lca/oculair/baken/data/attachment/ImageUnavailableReason;
 	public final fun component5 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lca/oculair/baken/data/attachment/ImageUnavailableReason;Ljava/lang/String;)Lca/oculair/baken/data/media/UiMediaAttachment;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/media/UiMediaAttachment;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lca/oculair/baken/data/attachment/ImageUnavailableReason;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/media/UiMediaAttachment;
+	public final fun component6 ()Lca/oculair/baken/data/media/OriginalImage;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lca/oculair/baken/data/attachment/ImageUnavailableReason;Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;)Lca/oculair/baken/data/media/UiMediaAttachment;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/media/UiMediaAttachment;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Lca/oculair/baken/data/attachment/ImageUnavailableReason;Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;ILjava/lang/Object;)Lca/oculair/baken/data/media/UiMediaAttachment;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBase64 ()Ljava/lang/String;
 	public final fun getByteSize ()Ljava/lang/Long;
 	public final fun getDisplayName ()Ljava/lang/String;
 	public final fun getKind ()Lca/oculair/baken/data/media/MediaKind;
 	public final fun getMediaType ()Ljava/lang/String;
+	public final fun getOriginal ()Lca/oculair/baken/data/media/OriginalImage;
 	public final fun getStoredByteSize ()Ljava/lang/Long;
 	public final fun getUnavailableReason ()Lca/oculair/baken/data/attachment/ImageUnavailableReason;
 	public final fun getUrl ()Ljava/lang/String;
@@ -28330,20 +28349,22 @@ public abstract class ca/oculair/baken/data/model/MessageContentPart {
 }
 
 public final class ca/oculair/baken/data/model/MessageContentPart$Image : ca/oculair/baken/data/model/MessageContentPart {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Lca/oculair/baken/data/attachment/ImageUnavailableReason;Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Lca/oculair/baken/data/attachment/ImageUnavailableReason;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Lca/oculair/baken/data/attachment/ImageUnavailableReason;Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Lca/oculair/baken/data/attachment/ImageUnavailableReason;Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ljava/lang/String;
 	public final fun component3 ()Ljava/lang/Long;
 	public final fun component4 ()Ljava/lang/String;
 	public final fun component5 ()Lca/oculair/baken/data/attachment/ImageUnavailableReason;
 	public final fun component6 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Lca/oculair/baken/data/attachment/ImageUnavailableReason;Ljava/lang/String;)Lca/oculair/baken/data/model/MessageContentPart$Image;
-	public static synthetic fun copy$default (Lca/oculair/baken/data/model/MessageContentPart$Image;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Lca/oculair/baken/data/attachment/ImageUnavailableReason;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/model/MessageContentPart$Image;
+	public final fun component7 ()Lca/oculair/baken/data/media/OriginalImage;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Lca/oculair/baken/data/attachment/ImageUnavailableReason;Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;)Lca/oculair/baken/data/model/MessageContentPart$Image;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/model/MessageContentPart$Image;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Long;Ljava/lang/String;Lca/oculair/baken/data/attachment/ImageUnavailableReason;Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;ILjava/lang/Object;)Lca/oculair/baken/data/model/MessageContentPart$Image;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getBase64 ()Ljava/lang/String;
 	public final fun getKind ()Lca/oculair/baken/data/media/MediaKind;
 	public final fun getMediaType ()Ljava/lang/String;
+	public final fun getOriginal ()Lca/oculair/baken/data/media/OriginalImage;
 	public final fun getStoredByteSize ()Ljava/lang/Long;
 	public final fun getToolCallId ()Ljava/lang/String;
 	public final fun getUnavailableReason ()Lca/oculair/baken/data/attachment/ImageUnavailableReason;
@@ -28462,6 +28483,10 @@ public final synthetic class ca/oculair/baken/data/model/MessageCreateRequest$$s
 
 public final class ca/oculair/baken/data/model/MessageCreateRequest$Companion {
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
+}
+
+public final class ca/oculair/baken/data/model/MessageMediaPartsKt {
+	public static final fun originalAttachment (Lkotlinx/serialization/json/JsonObject;Lca/oculair/baken/data/media/OriginalImage;)Lca/oculair/baken/data/media/UiMediaAttachment;
 }
 
 public final class ca/oculair/baken/data/model/MessageSearchKt {
@@ -42899,6 +42924,7 @@ public final class ca/oculair/baken/data/repository/iroh/IrohAdminRpcChatGateway
 	public fun listConversationMessagesBefore-tT4KMAs (Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun listLlmModels (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun listRecentConversations-buwUaFs (ILjava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun originalImage (Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun recompileConversation (Lca/oculair/baken/data/chat/recompile/ConversationRecompileRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun restoreDeletedConversation (Ljava/lang/String;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun sendConversationMessage-Y-TR5jE (Ljava/lang/String;Lca/oculair/baken/data/model/MessageCreateRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -52439,6 +52465,7 @@ public final class ca/oculair/baken/data/timeline/GenerationTimelineTransport : 
 	public fun listConversationMessagePage (Lca/oculair/baken/data/timeline/TimelineRemotePageRequest;Lca/oculair/baken/data/timeline/TimelinePageProgress;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun listConversationMessages-tT4KMAs (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun listConversationMessagesBefore-tT4KMAs (Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun originalImage (Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun retire (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun sendConversationMessage-Y-TR5jE (Ljava/lang/String;Lca/oculair/baken/data/model/MessageCreateRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun streamConversation-gydx8ho (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -55387,6 +55414,7 @@ public abstract interface class ca/oculair/baken/data/timeline/TimelineTransport
 	public abstract fun listConversationMessages-tT4KMAs (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun listConversationMessages-tT4KMAs$default (Lca/oculair/baken/data/timeline/TimelineTransport;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public fun listConversationMessagesBefore-tT4KMAs (Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun originalImage (Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun sendConversationMessage-Y-TR5jE (Ljava/lang/String;Lca/oculair/baken/data/model/MessageCreateRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun streamConversation-gydx8ho (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
@@ -55398,12 +55426,17 @@ public final class ca/oculair/baken/data/timeline/TimelineTransport$DefaultImpls
 	public static synthetic fun listConversationMessagePage$default (Lca/oculair/baken/data/timeline/TimelineTransport;Lca/oculair/baken/data/timeline/TimelineRemotePageRequest;Lca/oculair/baken/data/timeline/TimelinePageProgress;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static synthetic fun listConversationMessages-tT4KMAs$default (Lca/oculair/baken/data/timeline/TimelineTransport;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public static fun listConversationMessagesBefore-tT4KMAs (Lca/oculair/baken/data/timeline/TimelineTransport;Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun originalImage (Lca/oculair/baken/data/timeline/TimelineTransport;Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/data/timeline/TimelineTransportHttpException : java/lang/Exception {
 	public fun <init> (ILjava/lang/String;Ljava/lang/Throwable;)V
 	public synthetic fun <init> (ILjava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getCode ()I
+}
+
+public final class ca/oculair/baken/data/timeline/TimelineTransportKt {
+	public static final fun retrySmallerPages (Lca/oculair/baken/data/timeline/TimelineRemotePageRequest;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/data/timeline/TimelineTurnCleanup {
@@ -65626,6 +65659,7 @@ public final class ca/oculair/baken/data/transport/appserver/AppServerTimelineTr
 	public fun listConversationMessagePage (Lca/oculair/baken/data/timeline/TimelineRemotePageRequest;Lca/oculair/baken/data/timeline/TimelinePageProgress;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun listConversationMessages-tT4KMAs (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun listConversationMessagesBefore-tT4KMAs (Ljava/lang/String;ILjava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun originalImage (Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun send-Y-TR5jE (Ljava/lang/String;Lca/oculair/baken/data/model/MessageCreateRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun sendConversationMessage-Y-TR5jE (Ljava/lang/String;Lca/oculair/baken/data/model/MessageCreateRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun stream-gydx8ho (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -73947,6 +73981,7 @@ public abstract interface class ca/oculair/baken/ui/chat/session/ChatSessionPort
 	public fun getRecompileStatus ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getStop ()Lkotlinx/coroutines/flow/StateFlow;
 	public abstract fun getUiState ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun originalImage (Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/ui/chat/session/ChatSessionPort$DefaultImpls {
@@ -73954,6 +73989,7 @@ public final class ca/oculair/baken/ui/chat/session/ChatSessionPort$DefaultImpls
 	public static fun getLiveStatus (Lca/oculair/baken/ui/chat/session/ChatSessionPort;)Lkotlinx/coroutines/flow/StateFlow;
 	public static fun getRecompileStatus (Lca/oculair/baken/ui/chat/session/ChatSessionPort;)Lkotlinx/coroutines/flow/StateFlow;
 	public static fun getStop (Lca/oculair/baken/ui/chat/session/ChatSessionPort;)Lkotlinx/coroutines/flow/StateFlow;
+	public static fun originalImage (Lca/oculair/baken/ui/chat/session/ChatSessionPort;Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/ui/chat/session/ChatSurfaceCapabilities {
@@ -74204,6 +74240,7 @@ public final class ca/oculair/baken/ui/chat/session/ClientCommandSessionPort : c
 	public fun getRecompileStatus ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getStop ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getUiState ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun originalImage (Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/ui/chat/session/ConversationModelBackend {
@@ -74319,6 +74356,7 @@ public final class ca/oculair/baken/ui/chat/session/ReadOnlySubagentSessionPort 
 	public fun getRecompileStatus ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getStop ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getUiState ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun originalImage (Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/ui/chat/session/RelayedPermissionModeChipKt {
@@ -74445,6 +74483,7 @@ public final class ca/oculair/baken/ui/chat/session/TimelineChatSessionPort : ca
 	public fun getRecompileStatus ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getStop ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun getUiState ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun originalImage (Ljava/lang/String;Lca/oculair/baken/data/media/OriginalImage;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/ui/chat/session/TimelineChatTarget {
