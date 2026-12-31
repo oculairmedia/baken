@@ -53,6 +53,9 @@ internal class NearbyJoinCoordinator(
     private val lock = Any()
     private val states = mutableMapOf<NearbyRequestId, State>()
 
+    /** Installed before accepting connections. Never hold the admission lock across network writes. */
+    var notifyApprovers: (suspend () -> Unit)? = null
+
     suspend fun enqueue(request: NearbyJoinQueue.Request, channel: JoinChannel): NearbyJoinQueue.Queued {
         cleanupExpired()
         val requester = channel.remote
@@ -69,7 +72,7 @@ internal class NearbyJoinCoordinator(
                 expireInbound(request.requestId, inbound)
             }
             queued
-        }
+        }.also { notifyApprovers?.let { notify -> scope.launch { notify() } } }
     }
 
     fun requests(claimant: TransportPeerId): List<NearbyJoinQueue.Request> {

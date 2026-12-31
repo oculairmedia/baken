@@ -2,6 +2,12 @@ package ca.oculair.baken.data.pairing.join
 
 /** Authenticated admin RPC surface for reviewing requester-initiated nearby joins. */
 object NearbyJoinAdminWire {
+    /** Payload-free invalidation; only authenticated approvers receive it. */
+    const val PUSH_FRAME = "join_requests_updated"
+
+    /** The host sends [PUSH_FRAME] whenever it queues a new request. */
+    const val PUSH_CAPABILITY = "pair.join.push.v1"
+
     const val REQUESTS = "pair.join.requests"
     const val CLAIM = "pair.join.claim"
 

@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.transport.api
 
+import ca.oculair.baken.data.pairing.join.NearbyJoinAdminWire
 import ca.oculair.baken.data.feed.wire.ConversationFeedWire
 import ca.oculair.baken.data.pins.wire.AgentPinsWire
 import ca.oculair.baken.data.shellstate.wire.ShellStateWire
@@ -96,6 +97,7 @@ class AppServerClientChannel(
 
         /** Host pushes with no typed frame; the shared pins and shell state decode their own raw body. */
         private val UNTYPED_HOST_PUSH_TYPES = setOf(
+            NearbyJoinAdminWire.PUSH_FRAME,
             AgentPinsWire.FRAME_TYPE, ShellStateWire.FRAME_TYPE, ConversationFeedWire.FRAME_TYPE, HostVoiceV2Wire.DEVICE_FRAME_TYPE,
         )
 

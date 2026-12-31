@@ -35591,6 +35591,8 @@ public final class ca/oculair/baken/data/pairing/join/NearbyJoinAdminWire {
 	public static final field INSTANCE Lca/oculair/baken/data/pairing/join/NearbyJoinAdminWire;
 	public static final field NAME Ljava/lang/String;
 	public static final field PICK_AGENTS_CAPABILITY Ljava/lang/String;
+	public static final field PUSH_CAPABILITY Ljava/lang/String;
+	public static final field PUSH_FRAME Ljava/lang/String;
 	public static final field REQUESTED_ACCESS Ljava/lang/String;
 	public static final field REQUESTER_NODE_ID Ljava/lang/String;
 	public static final field REQUESTER_NONCE Ljava/lang/String;
