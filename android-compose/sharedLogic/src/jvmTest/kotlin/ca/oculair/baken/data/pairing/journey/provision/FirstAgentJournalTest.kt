@@ -8,7 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -21,16 +21,26 @@ class FirstAgentJournalTest {
             val model = SetUpModel("p/m", "Model", 0, SetUpModel.State.Ready)
             val agents = mutableListOf(buildJsonObject { put("id", "existing"); put("name", "Atlas") })
             val journal = FirstAgentJournal(file)
+            var stored = ""
             assertFailsWith<IllegalStateException> {
                 journal.create("Atlas", model, false, { JsonArray(agents) }) { intent ->
                     assertEquals(intent, journal.read())
-                    agents += buildJsonObject {
-                        put("id", "new")
-                        put("name", "Atlas")
-                        put("metadata", JsonObject(checkNotNull(intent.params(model.id).metadata)))
-                    }
-                    error("response lost after create")
+                    stored = checkNotNull(intent.params(model.id).tags).single()
+                    error("response lost before completion")
                 }
+            }
+            agents += buildJsonObject { put("id", "unrelated"); put("name", "Atlas") }
+            assertFailsWith<IllegalStateException> {
+                journal.create("Changed", model.copy(id = "p/other"), true, { JsonArray(agents) }) { retry ->
+                    assertEquals(stored, checkNotNull(retry.params(model.id).tags).single())
+                    assertEquals(model.id, retry.model)
+                    error("still waiting")
+                }
+            }
+            agents += buildJsonObject {
+                put("id", "new")
+                put("name", "Atlas")
+                put("tags", JsonArray(listOf(JsonPrimitive(stored))))
             }
             val restarted = FirstAgentJournal(file)
             val id = restarted.create("Atlas", model, false, { JsonArray(agents) }) { error("duplicate create") }

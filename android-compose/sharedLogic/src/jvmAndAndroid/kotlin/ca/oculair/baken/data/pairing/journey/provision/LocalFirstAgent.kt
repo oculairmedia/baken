@@ -80,11 +80,12 @@ class LocalFirstAgent(
     }
 
     override suspend fun create(name: String, model: SetUpModel, onDevice: Boolean, committing: () -> Unit): AgentId {
-        val handle = prepare(model, onDevice)
         return dial { connection ->
             val transport = DefaultAppServerLocalRepositoryTransport({ connection.client }, ::requestId)
             val admin = AppServerLocalAdminGateway(connection.client, ::requestId)
             journal.create(name, model, onDevice, transport::listAgents) { intent ->
+                val choice = SetUpModel(intent.model, intent.model, 0, SetUpModel.State.Ready)
+                val handle = prepare(choice, intent.local)
                 committing()
                 withContext(NonCancellable) { admin.createAgent(intent.params(handle)).id.also { prepared = it } }
             }

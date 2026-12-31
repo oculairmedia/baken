@@ -4431,6 +4431,22 @@ function providerAbort(state) {
   state.appliedPatches += 1;
 }
 
+// Detached agent_create handlers can overlap. The local store checks and inserts without
+// an await, so even a late command cannot create a second member of the same setup.
+const firstSetupIdentity = exactOncePatch("lcp-first-setup-identity", [{
+  token: `  createAgent(body) {
+    const agent2 = this.createAgentRecord(body);`,
+  replacement: `  createAgent(body) {
+    const setupTag = Array.isArray(body?.tags) && body.tags.find(tag =>
+      typeof tag === "string" && /^baken:first-setup:[0-9a-f-]{36}$/.test(tag));
+    if (setupTag) {
+      for (const saved of this.agents.values()) {
+        if (saved.tags?.includes(setupTag)) return this.projectAgent(saved);
+      }
+    }
+    const agent2 = this.createAgentRecord(body);`,
+}], "setup retries may create duplicates");
+
 // A rejected key cannot improve with backoff. Stop before either the local model adapter
 // or the post-stream run loop can promote an authentication failure to a retry.
 const providerLoginFailure = exactOncePatch("lcp-provider-login-failure", [
@@ -4830,6 +4846,7 @@ const PATCH_STEPS = {
   liveTokens,
   abortOrphanedRun,
   providerAbort,
+  firstSetupIdentity,
   providerLoginFailure,
   turnIdentity,
   conditionalTurnAbort,

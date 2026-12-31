@@ -16,6 +16,13 @@ class AgentSearchMatcherTest {
         tags = listOf("origin:letta-code", "pm").toImmutableList(),
     )
 
+    @Test
+    fun setupTagsAreNotSearchTerms() {
+        val tagged = pmLettaMobile.copy(tags = listOf("baken:first-setup:internal", "pm").toImmutableList())
+        assertFalse(AgentSearchMatcher.matches(tagged, "first-setup"))
+        assertTrue(AgentSearchMatcher.matches(tagged, "pm"))
+    }
+
     private val meridian = Agent(
         id = AgentId("agent-597b5756-2915-4560-ba6b-91005f085166"),
         name = "Meridian",
