@@ -76,8 +76,7 @@ internal class AndroidShellExits(
     val settings: ca.oculair.baken.ui.screens.config.SettingsDestinations)
 internal class WorkspaceShell(
     val config: LettaConfig?,
-    val workspace: ShellWorkspaceState,
-    val port: AndroidShellChatPort,
+    val workspace: ShellWorkspaceState, val port: AndroidShellChatPort,
     val drawerModel: SharedNavDrawerViewModel,
     val layout: ShellLayoutController,
     val drawer: ShellWorkspaceDrawer,
