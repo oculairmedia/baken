@@ -26,6 +26,13 @@ internal class CanonicalTurnReceiver(
         true
     }
 
+    suspend fun close() = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+        lock.withLock {
+            if (active.isNotEmpty()) coordinator.completeExternal(owner)
+            active.clear()
+        }
+    }
+
     suspend fun endInput(key: String, clean: Boolean) = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
         accept(TimelineTurnSignal.Finished(key, clean))
     }

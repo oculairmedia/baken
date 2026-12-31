@@ -68,7 +68,11 @@ private class MemoryChat(
         scope.launch(start = CoroutineStart.UNDISPATCHED) { chat.events.collect { events.emit(it) } }
         scope.launch { chat.timeline.collect { timeline.value = it } }
         if (transport is AppServerTimelineTransport) scope.launch(start = CoroutineStart.UNDISPATCHED) {
-            transport.turnSignals(conversation).collect { receiver.accept(it) }
+            try {
+                transport.turnSignals(conversation).collect { receiver.accept(it) }
+            } finally {
+                receiver.close()
+            }
         }
         presentation.value = CanonicalTimelinePresentation.open(coordinator, owner, scope).also {
             it.retryInPlace = chat::retryInPlace

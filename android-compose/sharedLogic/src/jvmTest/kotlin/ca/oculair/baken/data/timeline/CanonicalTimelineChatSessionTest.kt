@@ -268,6 +268,18 @@ class CanonicalTimelineChatSessionTest {
         }
     }
 
+    @Test fun closingRemoteCollectorSettlesFence() = runBlocking {
+        val harness = CanonicalTurnHarness.open(scope, durable = emptyList())
+        try {
+            val receiver = CanonicalTurnReceiver(harness.coordinator, harness.owner, harness.externalWriter())
+            receiver.accept(TimelineTurnSignal.Started("remote"))
+            receiver.close()
+            assertEquals(false, harness.owner.session.live.value?.let { it.settlementRevision == null } ?: false)
+        } finally {
+            harness.close()
+        }
+    }
+
     @Test fun reconnectSettlesForeignTurnWithMissingTerminal() = runBlocking {
         val harness = CanonicalTurnHarness.open(scope, durable = settledHistory + newestReply())
         val surfaces = harness.openSurfaces()
