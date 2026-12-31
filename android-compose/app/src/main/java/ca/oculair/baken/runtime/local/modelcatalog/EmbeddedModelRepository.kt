@@ -144,13 +144,13 @@ class AssetEmbeddedModelRepository @Inject constructor(
         val targetDirectory = File(context.filesDir, MODEL_DIRECTORY).apply { mkdirs() }
         val target = File(targetDirectory, entry.modelFile)
         val temp = File(targetDirectory, "${entry.modelFile}.${System.nanoTime()}.tmp")
-        check(entry.fitsDevice(totalRam, context.filesDir.usableSpace)) {
-            "Not enough RAM or storage is available for ${entry.name}."
-        }
         val state = stateFor(entry)
         state.value = EmbeddedModelDownloadState.Downloading(bytesDownloaded = 0L, totalBytes = entry.sizeInBytes)
         publishCatalog()
         try {
+            check(entry.fitsDevice(totalRam, context.filesDir.usableSpace)) {
+                "Not enough RAM or storage is available for ${entry.name}."
+            }
             check(!wifi || network != null) { "wifi_lost" }
             streamDownloadToFile(network, entry, temp, state)
             if (!currentCoroutineContext().isActive || state.value == EmbeddedModelDownloadState.Cancelled) throw CancellationException()
