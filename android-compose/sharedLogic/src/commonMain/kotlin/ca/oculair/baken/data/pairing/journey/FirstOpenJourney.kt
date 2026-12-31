@@ -65,12 +65,13 @@ interface FirstOpenPorts {
  * (this device asks your other devices to let it in) and the invite link (scan with a camera when [canScan], or paste).
  */
 class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = true) {
-    /** State machine shared by the setup screens. */
-    val agent = ports.firstAgent?.let { FirstAgentJourney(it) { send(FirstOpenEvent.SetUpFinished) } }
     private val discovery: NearbyHostDiscovery? = ports.pairing.nearbyHostDiscovery?.let(::NearbyHostDiscovery)
     private val machine = FirstOpenMachine(canListen = discovery != null, canScan = canScan)
     private val _step = MutableStateFlow<FirstOpenStep>(FirstOpenStep.Welcome)
     val step: StateFlow<FirstOpenStep> = _step.asStateFlow()
+
+    /** State machine shared by the setup screens. */
+    val agent = ports.firstAgent?.let { FirstAgentJourney(it) { _step.value = FirstOpenStep.Done } }
 
     /** Restore an unfinished setup if first open is still on Welcome. */
     suspend fun resumeAgent() {
@@ -202,6 +203,8 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
      * (nothing is dialled until the person confirms). Without one it stays on Welcome.
      */
     fun takePendingLink() {
+        if (agent?.draft?.value?.page == ca.oculair.baken.data.pairing.journey.agent.SetupPage.CREATING) return
+        if (step.value == FirstOpenStep.Done) return
         val pending = ports.takePendingLink() ?: return
         // A link after the pairing succeeded is only counted; "You're in" learns how many were ignored.
         if (!links.offer(pending)) send(FirstOpenEvent.LinkIgnored(links.ignored))

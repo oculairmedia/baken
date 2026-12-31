@@ -8,6 +8,9 @@ import ca.oculair.baken.data.repository.modelcontrol.ProviderAuthMethod
 import ca.oculair.baken.data.repository.modelcontrol.ProviderConnectForm
 import ca.oculair.baken.data.repository.modelcontrol.ProviderConnectRequest
 import ca.oculair.baken.data.repository.modelcontrol.ProviderField
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.test.runTest
@@ -48,6 +51,56 @@ class FirstAgentJourneyTest {
             check(id == AgentId("a") && ++opens > 1)
         }
         override suspend fun goHome(id: AgentId) = check(id == AgentId("a"))
+    }
+
+    @Test
+    fun createDuringBackCleanupLeavesNameEditable() = runTest {
+        val release = CompletableDeferred<Unit>()
+        val entered = CompletableDeferred<Unit>()
+        val ports = object : FirstAgentPorts by Fake() {
+            override suspend fun create(name: String, model: SetUpModel, onDevice: Boolean, committing: () -> Unit): AgentId {
+                entered.complete(Unit)
+                try {
+                    awaitCancellation()
+                } finally {
+                    withContext(NonCancellable) { release.await() }
+                }
+            }
+        }
+        val setup = FirstAgentJourney(ports) {}
+        setup.local()
+        setup.select(SetUpModel("local", "Test", 0, SetUpModel.State.Ready))
+        val saving = launch { setup.submit() }
+        entered.await()
+        setup.back()
+        setup.submit()
+        release.complete(Unit)
+        saving.join()
+        assertEquals(Page.NAME, setup.draft.value.page)
+        assertFalse(setup.busy.value)
+    }
+
+    @Test
+    fun incomingLinkWaitsForCommitAndActivationWinsEvenIfPageChanges() = runTest {
+        val waiting = FirstOpenJourneyTest.Ports("pending")
+        val fake = Fake().apply { connected = true; opens = 1 }
+        val ports = object : FirstOpenPorts by waiting { override val firstAgent = fake }
+        val journey = FirstOpenJourney(ports)
+        journey.send(FirstOpenEvent.SetUpHere)
+        journey.setUpHere()
+        val agent = checkNotNull(journey.agent)
+        agent.connected("p")
+        agent.select(agent.models.value.single())
+        agent.rename("Nova")
+        val saving = launch { agent.submit() }
+        yield()
+        assertTrue(agent.draft.value.committing)
+        journey.takePendingLink()
+        assertFalse(waiting.pendingTaken)
+        assertEquals(FirstOpenStep.BuildAgent, journey.step.value)
+        journey.send(FirstOpenEvent.PasteInstead)
+        saving.join()
+        assertEquals(FirstOpenStep.Done, journey.step.value)
     }
 
     @Test

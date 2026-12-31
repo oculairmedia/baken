@@ -22,15 +22,20 @@ import ca.oculair.baken.ui.modelcontrol.ProviderConnectDialog
 import ca.oculair.baken.ui.modelcontrol.ProviderFormActions
 import ca.oculair.baken.ui.modelcontrol.ProviderSignInActions
 import ca.oculair.baken.ui.modelcontrol.ProviderSignInDialog
+import ca.oculair.baken.ui.host.SystemBackHandler
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun FirstAgentScreen(agent: FirstAgentJourney, ports: FirstAgentPorts, local: SetUpModels?, leave: () -> Unit) {
+internal fun FirstAgentScreen(agent: FirstAgentJourney, ports: FirstAgentPorts, local: SetUpModels?,
+    scope: CoroutineScope = rememberCoroutineScope(),
+    leave: () -> Unit,
+) {
     val draft by agent.draft.collectAsState()
     val busy by agent.busy.collectAsState()
-    val scope = rememberCoroutineScope()
+    val back = setupBack(agent, scope, leave)
+    SystemBackHandler(enabled = true) { back?.invoke() }
     FirstOpenPage {
         draft.failure?.let { Hint(it.message()) }
         when (draft.page) {
@@ -40,15 +45,19 @@ internal fun FirstAgentScreen(agent: FirstAgentJourney, ports: FirstAgentPorts, 
             Page.NAME -> NameAgent(agent, draft, scope)
             Page.CREATING, Page.FINISHED -> Heading(Copy(draft.progressText()))
         }
-        if (!draft.committing && draft.created == null) {
-            QuietAction(Action(FirstOpenStrings.BACK, FirstOpenTags.BACK) {
-                when {
-                    draft.page == Page.SOURCE -> leave()
-                    busy -> agent.back()
-                    draft.page == Page.MODELS && draft.provider != null -> scope.launch { agent.listProviders() }
-                    else -> agent.back()
-                }
-            })
+        if (back != null) QuietAction(Action(FirstOpenStrings.BACK, FirstOpenTags.BACK, onClick = back))
+    }
+}
+
+internal fun setupBack(agent: FirstAgentJourney, scope: CoroutineScope, leave: () -> Unit): (() -> Unit)? {
+    val draft = agent.draft.value
+    if (draft.committing || draft.created != null) return null
+    return {
+        when {
+            draft.page == Page.SOURCE -> leave()
+            agent.busy.value -> agent.back()
+            draft.page == Page.MODELS && draft.provider != null -> scope.launch { agent.listProviders() }
+            else -> agent.back()
         }
     }
 }
@@ -148,7 +157,8 @@ private fun NameAgent(agent: FirstAgentJourney, draft: FirstAgentDraft, scope: C
         LabelledField(Copy(FirstOpenStrings.AGENT_NAME), FieldState(draft.name, agent::rename), Modifier.testTag("setup_name"))
     }
     val label = if (draft.failure == null) FirstOpenStrings.CREATE else FirstOpenStrings.RETRY
-    PrimaryAction(Action(label, "setup_create", draft.name.isNotBlank()) { scope.launch { agent.submit() } })
+    val busy by agent.busy.collectAsState()
+    PrimaryAction(Action(label, "setup_create", !busy && draft.name.isNotBlank()) { scope.launch { agent.submit() } })
     if (draft.created != null) {
         SecondaryAction(Action(FirstOpenStrings.GO_HOME, "setup_home") { scope.launch { agent.goHome() } })
     }

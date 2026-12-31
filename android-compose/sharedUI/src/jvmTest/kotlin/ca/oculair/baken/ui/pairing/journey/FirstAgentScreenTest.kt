@@ -105,6 +105,23 @@ class FirstAgentScreenTest {
         }
     }
 
+    @Test
+    fun systemAndVisibleBackUseTheSameSetupAction() = kotlinx.coroutines.test.runTest {
+        val agent = FirstAgentJourney(Runtime()) {}
+        var exits = 0
+        fun back() = checkNotNull(setupBack(agent, this) { exits++ }).invoke()
+        agent.listProviders()
+        back()
+        back()
+        assertEquals(1, exits)
+        agent.local()
+        agent.select(SetUpModel("device", "Gemma", 0, SetUpModel.State.Ready))
+        back()
+        back()
+        back()
+        assertEquals(2, exits)
+    }
+
     @Test fun providerPath() = listOf(360, 1200).forEach { runPath(it, false) }
     @Test fun devicePath() = listOf(360, 1200).forEach { runPath(it, true) }
     @Test fun failedOpenPath() = listOf(360, 1200).forEach { runPath(it, false, failOpen = true) }

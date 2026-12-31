@@ -92,6 +92,7 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
 
     /** Create once, or retry opening an agent already created. */
     suspend fun submit() {
+        if (working.value) return
         val before = current.value
         val saving = before.submitting() ?: return
         if (!current.compareAndSet(before, saving)) return
@@ -134,6 +135,9 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
             }
             true
         } catch (cancelled: CancellationException) {
+            if (current.value.page == Page.CREATING) {
+                current.update { it.copy(page = Page.NAME, failure = reason, committing = false) }
+            }
             throw cancelled
         } catch (_: Exception) {
             val page = if (before.page == Page.CREATING) Page.NAME else before.page
