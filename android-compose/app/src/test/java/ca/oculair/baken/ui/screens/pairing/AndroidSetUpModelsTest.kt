@@ -45,6 +45,19 @@ class AndroidSetUpModelsTest {
     }
 
     @Test
+    fun wifiDownloadNeverFallsBackToMobile() = runTest {
+        val repository = Repository()
+        val models = AndroidSetUpModels(repository, backgroundScope)
+        val watching = backgroundScope.launch { models.models.collect {} }
+        testScheduler.runCurrent()
+        models.downloadOnWifi(models.models.value.single())
+        testScheduler.runCurrent()
+        assertEquals(0, repository.downloads)
+        assertEquals(SetUpModel.State.Failed("wifi_lost"), models.models.value.single().state)
+        watching.cancel()
+    }
+
+    @Test
     fun setupOnlyShowsPublicDownloadsOrFilesAlreadyOnThePhone() = runTest {
         val repository = Repository()
         val gated = entry.copy(requiresAuth = true)

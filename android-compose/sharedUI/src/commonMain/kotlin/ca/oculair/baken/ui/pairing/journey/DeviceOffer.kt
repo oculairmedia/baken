@@ -24,7 +24,7 @@ internal fun DeviceOffer(agent: FirstAgentJourney, local: SetUpModels, path: Dev
     val choices = capacity?.options(models) ?: models
     val start: (SetUpModel) -> Unit = { model ->
         path.request(model, local.metered())
-        if (path.stage.value == DeviceStage.TRANSFER && model.state != SetUpModel.State.Ready) local.download(model)
+        if (path.stage.value == DeviceStage.TRANSFER && model.state != SetUpModel.State.Ready) local.downloadOnWifi(model)
     }
     when {
         active != null -> ActiveModel(active, path, local, agent, start)
@@ -54,6 +54,7 @@ private fun ActiveModel(model: SetUpModel, path: DevicePath, local: SetUpModels,
     Heading(Copy(model.name, gb(model.sizeBytes)))
     when (path.stage.value) {
         DeviceStage.DATA -> {
+            if ((model.state as? SetUpModel.State.Failed)?.message == "wifi_lost") Hint("Wi-Fi disconnected. Download stopped.")
             PrimaryAction(Action(DeviceText.WAIT, "device_wait", onClick = path::waitForWifi))
             SecondaryAction(Action(DeviceText.MOBILE, "device_mobile") {
                 path.request(model, false)
@@ -76,6 +77,10 @@ private fun Transfer(model: SetUpModel, start: (SetUpModel) -> Unit, ready: () -
     when (val state = model.state) {
         SetUpModel.State.Ready -> LaunchedEffect(model.id) { ready() }
         is SetUpModel.State.Failed -> {
+            if (state.message == "wifi_lost") {
+                LaunchedEffect(model) { start(model) }
+                return
+            }
             Hint(DeviceText.failure(state.message))
             PrimaryAction(Action(FirstOpenStrings.RETRY, "device_retry") { start(model) })
         }

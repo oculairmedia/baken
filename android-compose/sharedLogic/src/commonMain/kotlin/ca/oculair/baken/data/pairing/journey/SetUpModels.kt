@@ -31,6 +31,9 @@ interface SetUpModels {
     /** Loads the catalog (called when the model step shows). */
     suspend fun refresh() {}
 
+    /** Transfer with no permission to switch to mobile data. */
+    fun downloadOnWifi(model: SetUpModel) = download(model)
+
     fun download(model: SetUpModel)
 
     fun cancel(model: SetUpModel)

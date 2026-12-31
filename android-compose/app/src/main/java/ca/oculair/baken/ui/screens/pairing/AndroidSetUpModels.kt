@@ -45,12 +45,16 @@ class AndroidSetUpModels(private val repository: EmbeddedModelRepository, privat
     override suspend fun refresh() = repository.refresh()
 
     /** Starts (or retries) [model]'s download; one that throws shows as failed, with Download to try again. */
-    override fun download(model: SetUpModel) {
+    override fun download(model: SetUpModel) = start(model, false)
+
+    override fun downloadOnWifi(model: SetUpModel) = start(model, true)
+
+    private fun start(model: SetUpModel, wifiOnly: Boolean) {
         val entry = entryOf(model) ?: return
         thrown.update { it - model.id }
         scope.launch {
             try {
-                repository.download(entry)
+                if (wifiOnly) repository.downloadOnWifi(entry) else repository.download(entry)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (@Suppress("TooGenericExceptionCaught") failure: Exception) {

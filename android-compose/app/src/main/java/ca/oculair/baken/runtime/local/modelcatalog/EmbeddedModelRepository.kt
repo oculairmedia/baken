@@ -72,6 +72,10 @@ interface EmbeddedModelRepository {
     fun metered(): Boolean = false
     val catalog: StateFlow<List<EmbeddedModelCatalogItem>>
     suspend fun refresh()
+    suspend fun downloadOnWifi(entry: EmbeddedModelCatalogEntry) {
+        check(!metered()) { "wifi_lost" }
+        download(entry)
+    }
     suspend fun download(entry: EmbeddedModelCatalogEntry)
     fun cancel(entry: EmbeddedModelCatalogEntry)
     fun localPathFor(entry: EmbeddedModelCatalogEntry): String?
@@ -85,7 +89,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
     override val capacity: DeviceCapacity
         get() = DeviceCapacity(totalRam, context.filesDir.usableSpace, entries.associate { it.modelId to it.estimatedPeakMemoryInBytes })
 
-    override fun metered(): Boolean = context.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true
+    override fun metered(): Boolean = wifiNetwork() == null
 
     private val parser = EmbeddedModelCatalogParser()
     private val entries: List<EmbeddedModelCatalogEntry> by lazy {
@@ -104,7 +108,23 @@ class AssetEmbeddedModelRepository @Inject constructor(
         publishCatalog()
     }
 
-    override suspend fun download(entry: EmbeddedModelCatalogEntry) = withContext(Dispatchers.IO) {
+    override suspend fun download(entry: EmbeddedModelCatalogEntry) = transfer(entry, null)
+
+    override suspend fun downloadOnWifi(entry: EmbeddedModelCatalogEntry) {
+        val network = checkNotNull(wifiNetwork()) { "wifi_lost" }
+        transfer(entry, network)
+    }
+
+    private fun wifiNetwork(): android.net.Network? {
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: return null
+        return manager.activeNetwork?.takeIf {
+            val caps = manager.getNetworkCapabilities(it)
+            caps?.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) == true &&
+                caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        }
+    }
+
+    private suspend fun transfer(entry: EmbeddedModelCatalogEntry, network: android.net.Network?) = withContext(Dispatchers.IO) {
         cleaned
         require(entry.isSupported) { entry.unsupportedReason ?: "Model is not supported by the embedded runtime." }
         val url = entry.downloadUrl?.takeIf { it.isNotBlank() }
@@ -120,6 +140,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
         publishCatalog()
         try {
             streamDownloadToFile(
+                network = network,
                 url = url,
                 target = temp,
                 expectedTotalBytes = entry.sizeInBytes,
@@ -142,7 +163,8 @@ class AssetEmbeddedModelRepository @Inject constructor(
             throw e
         } catch (e: Exception) {
             temp.delete()
-            state.value = EmbeddedModelDownloadState.Failed(sanitizeEmbeddedModelDownloadFailure(e.message))
+            val reason = if (network != null && network != wifiNetwork()) "wifi_lost" else sanitizeEmbeddedModelDownloadFailure(e.message)
+            state.value = EmbeddedModelDownloadState.Failed(reason)
         } finally {
             publishCatalog()
         }
@@ -159,12 +181,13 @@ class AssetEmbeddedModelRepository @Inject constructor(
     }
 
     private suspend fun streamDownloadToFile(
+        network: android.net.Network?,
         url: String,
         target: File,
         expectedTotalBytes: Long?,
         state: MutableStateFlow<EmbeddedModelDownloadState>,
     ) {
-        val connection = (URL(url).openConnection() as HttpURLConnection).apply {
+        val connection = ((network?.openConnection(URL(url)) ?: URL(url).openConnection()) as HttpURLConnection).apply {
             connectTimeout = 30_000
             readTimeout = 30_000
             instanceFollowRedirects = true
@@ -183,6 +206,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
                 target.outputStream().use { output ->
                     while (currentCoroutineContext().isActive) {
                         if (state.value == EmbeddedModelDownloadState.Cancelled) throw CancellationException()
+                        if (network != null && downloaded % (1024 * 1024) == 0L) check(network == wifiNetwork()) { "wifi_lost" }
                         val read = input.read(buffer)
                         if (read == -1) break
                         output.write(buffer, 0, read)
