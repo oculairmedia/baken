@@ -81,8 +81,7 @@ class AppServerTimelineConnection(
  * them, and folding both in would duplicate the reply.
  *
  * The [TimelineTransport] overrides only adapt the interface's raw ids; the work is done by the
- * typed members below them. Older-history paging (`listConversationMessagesBefore`) keeps the
- * interface default (no such route) until the web binds the canonical route.
+ * typed members below them.
  */
 class AppServerTimelineTransport(
     private val connection: AppServerTimelineConnection,
@@ -106,6 +105,13 @@ class AppServerTimelineTransport(
     ): List<LettaMessage> = list(conversationId, AppServerMessagePage(limit = limit, after = after, order = order))
 
     /** The App Server lists by conversation; an agent-wide read is the conversation's when one is named. */
+    override suspend fun listConversationMessagesBefore(
+        conversationId: ConversationId,
+        limit: Int,
+        before: String,
+        order: String,
+    ): List<LettaMessage> = list(conversationId, AppServerMessagePage(limit = limit, before = before, order = order))
+
     override suspend fun listAgentMessages(
         agentId: AgentId,
         limit: Int?,

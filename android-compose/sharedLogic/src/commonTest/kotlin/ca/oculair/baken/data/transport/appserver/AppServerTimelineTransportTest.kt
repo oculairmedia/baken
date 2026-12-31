@@ -45,10 +45,11 @@ class AppServerTimelineTransportTest {
         })
 
         val messages = transport.listConversationMessages(ConversationId("conv-1"), limit = 20, after = null, order = "asc")
-        val older = transport.list(ConversationId("conv-1"), AppServerMessagePage(limit = 10, before = "msg-9", order = "desc"))
+        val older = transport.listConversationMessagesBefore(ConversationId("conv-1"), limit = 10, before = "msg-9", order = "desc")
 
         assertEquals("hello", (messages.single() as AssistantMessage).content)
-        assertEquals(1, older.size)
+        assertEquals(1, older?.size)
+        assertEquals("desc", calls.last().second["order"]?.jsonPrimitive?.content)
         val (method, params) = calls.first()
         assertEquals("message.list", method.value)
         assertEquals("conv-1", params["conversation_id"]?.jsonPrimitive?.content)
