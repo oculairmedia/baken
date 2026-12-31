@@ -77,8 +77,15 @@ LETTA_CLI_PATH_REAL=/root/letta-code-<version>/node_modules/@letta-ai/letta-code
 
 ## Live turn identity and conditional stop
 
-The 0.34.98 pin with this patch set reports `applied=61 skipped=0` and
-`ids_sha256=0d96798fa6751266d57b7ca00de0b398d2a2597d0b6a40cfe6a9ba9c9dc080b9`.
+The 0.34.98 pin with this patch set reports `applied=62 skipped=0` and
+`ids_sha256=13249896e6ebad7cc3c8e99d65c206f4dd526be682be01a537241f57403dfd3d`.
+
+`agentMessageTurns` sends local SendAgentMessage and explicit one-shot `-p --conv` inputs
+through the App Server's normal WebSocket handler. The Unix socket lives under the
+backend's owner-only `.turns` directory. Retry the same input ID only against that socket;
+a replacement server might not know the ID. Before send, connection failure falls back to
+headless delivery. After send, an uncertain result is `unconfirmed`, never detached retry.
+Restart the server with the new loader before updating workers. Roll back workers first.
 
 `firstSetupIdentity` recognizes repeated setup tags before inserting a local agent.
 
