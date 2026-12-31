@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {randomUUID} from 'node:crypto';
+import {once} from 'node:events';
+import {mkdtempSync, rmSync, realpathSync} from 'node:fs';
+import {createServer} from 'node:http';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import test from 'node:test';
+const bundle = process.env.LETTA_CLI_PATH_REAL;
+test('local worker message reaches attached client', {skip: !bundle}, async () => {
+const marker = randomUUID();
+const home = mkdtempSync(join(tmpdir(), 'agent-message-'));
+let decisions = 0, socket;
+const provider = createServer(async (req, res) => {
+  let body = '';
+  for await (const chunk of req) body += chunk;
+  const json = value => { res.setHeader('Content-Type','application/json'); res.end(JSON.stringify(value)); };
+  if (req.url.endsWith('/models')) return json({object:'list',data:[{id:'bench-model',object:'model'}]});
+  if (req.url.startsWith('/api/')) return json({models:[{name:'bench-model',context_length:128000}]});
+  const {messages = [], stream} = JSON.parse(body || '{}');
+  const n = ++decisions;
+  const message = {role:'assistant',content:'DONE'};
+  const finish_reason = 'stop';
+  const base = {id:`chatcmpl-${n}`,model:'bench-model',created:1};
+
+  if (!stream) return json({...base,object:'chat.completion',choices:[{index:0,message,finish_reason}]});
+  res.writeHead(200,{'Content-Type':'text/event-stream'});
+
+  for (const [delta,finish] of [[message,null],[{},finish_reason]]) {
+    res.write(`data: ${JSON.stringify({...base,object:'chat.completion.chunk',choices:[{index:0,delta,finish_reason:finish}]})}\n\n`);
+  }
+  res.end('data: [DONE]\n\n');
+});
+provider.listen(0,'127.0.0.1');
+await once(provider,'listening');
+const opts = {cwd:home,env:{
+  HOME:home, PATH:process.env.PATH, LETTA_LOCAL_BACKEND_EXPERIMENTAL:'1', LETTA_LOCAL_BACKEND_DIR:join(home,'state'),
+  LETTA_CLI_PATH_REAL:bundle, DISABLE_AUTOUPDATER:'1', NODE_OPTIONS:`--import=${new URL('../letta-code-patch-register.mjs',import.meta.url)}`,
+  OLLAMA_BASE_URL:`http://127.0.0.1:${provider.address().port}/v1`, LETTA_DISABLE_TELEMETRY:'1',
+}};
+const child = spawn(process.execPath,[bundle,'server','--listen'],opts);
+const send = data => socket.send(JSON.stringify(data));
+let timer, worker;
+try {
+await new Promise((resolve,reject)=>{
+ timer=setTimeout(()=>reject(Error(`no answer frames (${decisions} model calls)`)),75000);
+ const connect = chunk=>{
+ const url=String(chunk).match(/Listening on (ws:\/\/127\.0\.0\.1:\d+)/);
+ if(!url || socket)return;
+ socket=new WebSocket(url[1]+'/ws');
+ socket.onopen=()=>send({type:'runtime_start',request_id:'setup',create_agent:{body:{name:'probe',model:'ollama/bench-model'}},create_conversation:{body:{}},mode:'unrestricted'});
+ socket.onmessage=({data})=>{
+ const m=JSON.parse(data);
+ if(m.type==='runtime_start_response'){
+ if(!m.success)return reject(Error(data));
+ worker=spawn(process.execPath,[bundle,'--backend','local','-p','--conv',m.runtime.conversation_id,marker],opts);
+ worker.stderr.pipe(process.stderr);
+ }
+ if(data.includes('DONE'))resolve();
+ };
+ };
+ child.stdout.on('data',connect);child.stderr.on('data',connect);
+});
+assert(decisions>0);
+}finally{
+clearTimeout(timer);worker?.kill();socket?.close();child.kill();provider.close();rmSync(home,{recursive:true,force:true});
+}
+});
