@@ -38,7 +38,6 @@ class DesktopNowActiveBarTest {
         selectedConversationId = selectedConversationId,
         messagesByConversationId = emptyMap(),
         composerText = "",
-        isSending = false,
         errorMessage = errorMessage,
         backendLabel = "test-backend",
         sessionGraphId = 0L,

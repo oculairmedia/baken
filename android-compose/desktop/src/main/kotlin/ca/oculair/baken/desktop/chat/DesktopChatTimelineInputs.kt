@@ -91,6 +91,7 @@ private fun nextMessages(previous: ImmutableList<UiMessage>?, next: List<UiMessa
  */
 internal fun DesktopChatSurfaceState.composerUiState(limits: AttachmentLimits): ChatComposerUiState = ChatComposerUiState(
     text = composerText,
+    recoveredContext = composer.appContext,
     attachments = pendingImageAttachments.toImmutableList(),
     error = composerErrorMessage,
     canSend = canSend,

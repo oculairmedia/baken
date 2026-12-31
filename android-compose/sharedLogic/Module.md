@@ -255,6 +255,10 @@ Composer submission routing captures the current graph and conversation, preserv
 
 Target-conversation selection when following an inter-agent message. Sender and recipient have separate conversation spaces, so navigation cannot assume one shared conversation identifier. Keep navigation and conversation creation outside recipient selection; callers supply conversation candidates to [pickOtherAgentConversation](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.routing/pick-other-agent-conversation.html).
 
+# Package ca.oculair.baken.data.chat.drafts
+
+Conversation and agent identity for unsent composers inside one backend session.
+
 # Package ca.oculair.baken.data.chat.runtime
 
 Chat-session state, reducers and host-facing runtime contracts. Backend selection, conversation loading, composer gates, interruption and viewport-follow policy live outside platform screen implementations. Keep platform ViewModels and composable rendering outside session state; provide backend effects through [ChatGateway](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.runtime/-chat-gateway/index.html), [BackendConfigStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.chat.runtime/-backend-config-store/index.html) and `ChatRunInterruptHost`.

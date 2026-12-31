@@ -35,6 +35,8 @@ data class DesktopTimelineSendRequest(
     val content: MessageBody,
     val attachments: List<MessageContentPart.Image> = emptyList(),
     val localMessageId: LocalMessageId? = null,
+    /** Signals that the local timeline now owns the input. */
+    val onAppended: () -> Unit = {},
 )
 
 @JvmInline

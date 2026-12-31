@@ -11,6 +11,7 @@ import ca.oculair.baken.data.timeline.TimelineTransport
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.data.chat.routing.SlashCommandSessionPort
 import ca.oculair.baken.data.chat.routing.SlashCommandBinding
+import ca.oculair.baken.data.chat.runtime.ChatSessionState
 import ca.oculair.baken.ui.chat.session.ChatActions
 import ca.oculair.baken.ui.chat.session.ChatApprovalStateSource
 import ca.oculair.baken.ui.chat.session.ChatComposerHostInputs
@@ -52,6 +53,7 @@ class WebChatBinding(
 class WebChatSessionPort private constructor(
     binding: WebChatBinding,
     scope: CoroutineScope,
+    memory: MutableStateFlow<ChatSessionState>?,
     private val settled: () -> Unit,
 ) : ChatSessionPort {
     private val loop = TimelineSyncLoop(
@@ -63,7 +65,7 @@ class WebChatSessionPort private constructor(
     )
     private val hostInputs = MutableStateFlow(ChatComposerHostInputs())
     private val options = TimelineChatSessionOptions(
-        controls = binding.controls,
+        controls = binding.controls, memory = memory,
         approvals = hostApprovalState(binding, scope),
         composerHost = hostInputs,
         backgroundProcesses = binding.hostApprovals?.let { backgroundProcessHost(scope, it, binding.target) },
@@ -96,9 +98,10 @@ class WebChatSessionPort private constructor(
     fun close() = try { loop.close() } finally { settled() }
 
     companion object {
-        /** Opens the page with history ahead of any secondary reads started by its chips. */
-        operator fun invoke(binding: WebChatBinding, scope: CoroutineScope): WebChatSessionPort =
-            OpeningHistory.open(binding, scope) { WebChatSessionPort(binding, scope, it) }
+        /** Opens the page, history ahead of its chips' reads. [memory] keeps all chats' drafts across pages; null: this page's only. */
+        operator fun invoke(
+            binding: WebChatBinding, scope: CoroutineScope, memory: MutableStateFlow<ChatSessionState>? = null,
+        ): WebChatSessionPort = OpeningHistory.open(binding, scope) { WebChatSessionPort(binding, scope, memory, it) }
 
         private const val LOG_TAG = "WebChat"
 

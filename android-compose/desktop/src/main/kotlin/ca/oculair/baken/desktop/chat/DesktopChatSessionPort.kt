@@ -208,6 +208,7 @@ internal class DesktopChatActions(
     state: ChatExtensionActionState,
     private val onSetFontScale: (Float) -> Unit = {},
 ) : ChatExtensionActions(options, state) {
+    override fun discardRecoveredContext() = controller.discardRecoveredContext()
     override fun updateComposerText(text: String) { if (controller.canEditDraft()) controller.updateComposerText(text) }
     override fun send(appContext: String) = controller.sendOrBranch(appContext)
     override fun sendText(text: String) = controller.sendText(text)

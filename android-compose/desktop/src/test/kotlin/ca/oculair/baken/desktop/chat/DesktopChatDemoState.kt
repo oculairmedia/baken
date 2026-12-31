@@ -47,7 +47,6 @@ fun defaultDesktopChatSurfaceState(
         messagesByConversationId = sampleDesktopMessagesByConversation(),
         composerText = "",
         pendingImageAttachments = emptyList(),
-        isSending = false,
         isLoading = false,
         isRemoteBacked = false,
         connectionState = DesktopChatConnectionState.Demo,

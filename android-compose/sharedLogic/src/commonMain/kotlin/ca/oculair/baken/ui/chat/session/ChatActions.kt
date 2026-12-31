@@ -67,6 +67,9 @@ interface ChatActions :
 
 /** The draft: its text, attachments and error, and sending it. */
 interface ChatComposerActions {
+    /** Drops the app selection that came back with a refused message, so the next one goes out without it. */
+    fun discardRecoveredContext() = Unit
+
     fun updateComposerText(text: String)
 
     /** Sends (or queues, during a run) the current draft. */

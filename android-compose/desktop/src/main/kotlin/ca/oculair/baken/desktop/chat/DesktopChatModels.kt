@@ -1,5 +1,6 @@
 package ca.oculair.baken.desktop.chat
 
+import ca.oculair.baken.data.chat.drafts.DraftKey
 import androidx.compose.runtime.Immutable
 import ca.oculair.baken.data.chat.projection.ChatDisplayMode
 import ca.oculair.baken.data.chat.projection.ChatRenderItem
@@ -13,6 +14,9 @@ import ca.oculair.baken.data.chat.runtime.ChatConversationSummary
 import ca.oculair.baken.data.chat.runtime.ChatScreenStatus
 import ca.oculair.baken.data.chat.runtime.ChatSessionReducer
 import ca.oculair.baken.data.chat.runtime.ChatSessionState
+import ca.oculair.baken.data.chat.runtime.SendId
+import ca.oculair.baken.data.chat.runtime.SendPhase
+import ca.oculair.baken.data.chat.runtime.SessionDrafts
 import ca.oculair.baken.data.chat.runtime.chatScreenStatusOf
 import ca.oculair.baken.data.chat.runtime.groupConversationsByAgentName
 import ca.oculair.baken.data.model.AgentId
@@ -36,7 +40,6 @@ data class DesktopChatSurfaceState(
     val messagesByConversationId: Map<String, List<UiMessage>>,
     val composerText: String,
     val pendingImageAttachments: List<MessageContentPart.Image> = emptyList(),
-    val isSending: Boolean,
     val isLoading: Boolean = false,
     val isRemoteBacked: Boolean = false,
     val connectionState: DesktopChatConnectionState = DesktopChatConnectionState.Demo,
@@ -47,13 +50,15 @@ data class DesktopChatSurfaceState(
     val backendLabel: String,
     val sessionGraphId: Long,
     val selectionGeneration: Long = 0L,
+    /** Drafts awaiting delivery. */
+    val inFlight: Map<SendId, SendPhase> = emptyMap(),
+    val parked: SessionDrafts = emptyMap(),
+    val draftKey: DraftKey = DraftKey(conversations.firstOrNull { it.id == selectedConversationId }?.agentId, selectedConversationId),
     val composerModelLabel: String = "Auto",
+    val appContext: String = "",
 ) {
     val composer: ChatComposerState
-        get() = ChatComposerState(
-            text = composerText,
-            pendingImageAttachments = pendingImageAttachments,
-        )
+        get() = ChatComposerState(composerText, pendingImageAttachments, appContext = appContext)
 
     val runtimeState: ChatSessionState
         get() = ChatSessionState(
@@ -64,16 +69,17 @@ data class DesktopChatSurfaceState(
             connectionState = connectionState,
             isRemoteBacked = isRemoteBacked,
             isLoading = isLoading,
-            isSending = isSending,
             statusMessage = statusMessage,
             errorMessage = errorMessage,
+            draftKey = draftKey, parked = parked, inFlight = inFlight,
             selectionGeneration = selectionGeneration,
         )
-
     val selectedConversation: DesktopConversationSummary? get() = conversations.firstOrNull { it.id == selectedConversationId }
 
     val conversationGroups: List<ChatConversationGroup> get() = groupConversationsByAgentName(conversations)
 
+    /** Whether this chat owns an unsettled attempt. */
+    val isSending: Boolean get() = inFlight.keys.any { it.origin == draftKey }
     val selectedMessages: List<UiMessage> get() = selectedConversationId?.let { messagesByConversationId[it] }.orEmpty()
 
     val renderItems: List<ChatRenderItem> get() = buildDesktopChatRenderItems(selectedMessages)
@@ -99,21 +105,18 @@ internal fun DesktopChatSurfaceState.projectWorkspace(workspace: ca.oculair.bake
     val lookupError = currentTarget && target.conversationId != null && selectedConversation == null &&
         selectedConversationId == target.conversationId?.value && errorMessage != null
     return copy(selectedConversationId = target.conversationId?.value, messagesByConversationId = emptyMap(),
-        composerText = "", pendingImageAttachments = emptyList(), isSending = false,
+        composerText = "", appContext = "", pendingImageAttachments = emptyList(),
         isLoading = target.conversationId != null && !lookupError, isRemoteBacked = false,
         errorMessage = errorMessage.takeIf { lookupError }, composerErrorMessage = null)
 }
 
-fun initialLiveDesktopChatSurfaceState(
-    bootstrapState: DesktopBootstrapState,
-): DesktopChatSurfaceState =
+fun initialLiveDesktopChatSurfaceState(bootstrapState: DesktopBootstrapState): DesktopChatSurfaceState =
     DesktopChatSurfaceState(
         conversations = emptyList(),
         selectedConversationId = null,
         messagesByConversationId = emptyMap(),
-        composerText = "",
+        composerText = "", appContext = "",
         pendingImageAttachments = emptyList(),
-        isSending = false,
         isLoading = true,
         isRemoteBacked = true,
         connectionState = DesktopChatConnectionState.Loading,
@@ -137,8 +140,9 @@ fun DesktopChatSurfaceState.selectConversation(
 /** [conversation] as the only one, selected, its [messages] drawn from memory with no backend behind them. */
 internal fun DesktopChatSurfaceState.withLocalTranscript(conversation: DesktopConversationSummary, messages: List<UiMessage>) =
     copy(conversations = listOf(conversation), selectedConversationId = conversation.id,
-        messagesByConversationId = mapOf(conversation.id to messages), composerText = "", pendingImageAttachments = emptyList(),
-        isSending = false, isLoading = false, isRemoteBacked = false, connectionState = DesktopChatConnectionState.Demo,
+        messagesByConversationId = mapOf(conversation.id to messages), composerText = "",
+        appContext = "", pendingImageAttachments = emptyList(),
+        isLoading = false, isRemoteBacked = false, connectionState = DesktopChatConnectionState.Demo,
         statusMessage = null, errorMessage = null, composerErrorMessage = null)
 
 fun DesktopChatSurfaceState.withComposerText(text: String): DesktopChatSurfaceState =
@@ -153,13 +157,14 @@ fun DesktopChatSurfaceState.withRuntimeState(runtimeState: ChatSessionState): De
         selectedConversationId = runtimeState.selectedConversationId,
         messagesByConversationId = runtimeState.messagesByConversationId,
         composerText = runtimeState.composer.text,
+        appContext = runtimeState.composer.appContext,
         pendingImageAttachments = runtimeState.composer.pendingImageAttachments,
-        isSending = runtimeState.isSending,
         isLoading = runtimeState.isLoading,
         isRemoteBacked = runtimeState.isRemoteBacked,
         connectionState = runtimeState.connectionState,
         statusMessage = runtimeState.statusMessage,
         errorMessage = runtimeState.errorMessage,
+        draftKey = runtimeState.draftKey, parked = runtimeState.parked, inFlight = runtimeState.inFlight,
         selectionGeneration = runtimeState.selectionGeneration,
     )
 

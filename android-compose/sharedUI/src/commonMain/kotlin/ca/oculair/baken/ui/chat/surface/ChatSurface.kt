@@ -846,7 +846,7 @@ private fun DockedA2uiStack(frame: ChatSurfaceFrame) {
 internal fun ComposerPanel(frame: ChatSurfaceFrame, mode: ChatSurfaceMode, modifier: Modifier) {
     val actions = appComposerActions(frame.session.port.actions, frame.appSelection)
     Column(modifier) {
-        AppContextChip(frame.appSelection)
+        AppContextChip(frame.appSelection, frame.session.composer.recoveredContext, actions::discardRecoveredContext)
         ChatComposerPanel(
             inputs = ComposerInputs(
                 inChat = true,
