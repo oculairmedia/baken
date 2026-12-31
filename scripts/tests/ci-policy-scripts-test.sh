@@ -788,8 +788,10 @@ assert_contains "$perf_workflow" 'run_benchmark=false'
 # A hung gate ends in a bounded timeout and retries nothing (healthy runs take
 # 36-47 min; the 2026-11-25 main run f460c90f hung ~53 min with no cap until a
 # human killed it; reruns stay a human decision, letta-mobile-by4vm.32).
-assert_contains "$perf_workflow" '    timeout-minutes: 60'
-assert_contains "$perf_workflow" '        timeout-minutes: 50'
+assert_contains "$perf_workflow" '    timeout-minutes: 85'
+# Building has its own step and limit: next to the running emulator it used up the measuring time (letta-mobile, 2026-12-31).
+assert_contains "$perf_workflow" $'        id: build\n        timeout-minutes: 45\n        run: ./gradlew :app:assemblePlayBenchmark :macrobenchmark:assembleBenchmark'
+assert_contains "$perf_workflow" $'        id: macrobenchmark\n        timeout-minutes: 25'
 # The in-job step reports normal step failures and step timeouts; the tiny
 # safety-net job reports the one failure that can run no step — the job's own
 # timeout — so a hung gate is never unreported.

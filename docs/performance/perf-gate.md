@@ -25,7 +25,7 @@ job summary, never a GitHub issue: issues are disabled on this repository on
 purpose — all work is tracked in beads — so no workflow may create, list or
 comment on a GitHub issue. The `perf-gate` job's report step appends a short
 regression report (run URL, commit, and the step that failed or timed out);
-if the job itself is killed by its 60-minute timeout before the step can run,
+if the job itself is killed by its 85-minute timeout before the step can run,
 the tiny `report-timeout-regression` job writes the same report. Triage it
 with the control table below and the playbook, and file or update a bead for
 the regression. A regression is therefore caught after merge, within a day,
@@ -218,8 +218,10 @@ on main pushes (see "When it runs"). The required set is `test`,
 ## Known quirks
 
 - **A hang ends in a bounded timeout, never an endless runner.** The
-  `perf-gate` job is capped at `timeout-minutes: 60` and the emulator step at
-  `timeout-minutes: 50`; healthy runs take 36-47 min. The 2026-11-25 main run
+  `perf-gate` job is capped at `timeout-minutes: 85`, the build step at 45 and
+  the emulator step at 25. The app is built before the emulator starts: next to
+  it, building took 30 to 45 minutes, and three main runs on 2026-12-31 were cut
+  off before both benchmarks had finished. The 2026-11-25 main run
   f460c90f hung for ~53 min in the emulator step with no cap until a human
   killed it. Neither cap retries anything (`letta-mobile-by4vm.32`): a human
   decides whether to rerun, exactly once. A step timeout leaves the job alive
