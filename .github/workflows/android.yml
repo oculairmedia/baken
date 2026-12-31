@@ -73,7 +73,8 @@ jobs:
   api-contract-windows:
     runs-on: windows-latest
     if: github.event_name != 'schedule'
-    timeout-minutes: 45
+    # 35 to 39 minutes on a good day; it was cut off at 45 on 2026-12-30.
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: android-compose
@@ -164,7 +165,7 @@ jobs:
             ${{ runner.os }}-konan-
       - name: Check Windows public API contracts
         if: steps.win_api.outputs.run == 'true'
-        run: ./gradlew.bat --no-daemon --no-parallel --max-workers=1 "-Pkotlin.compiler.execution.strategy=in-process" apiCheck
+        run: ./gradlew.bat "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1536m -XX:+UseZGC -Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED" --no-daemon --no-parallel --max-workers=1 "-Pkotlin.compiler.execution.strategy=in-process" apiCheck
       - name: Save Konan (Kotlin/Native) toolchain
         # Windows saver: klib apiCheck pulls the full Windows K/N toolchain.
         # success(), not always(): a failed or cancelled build must not save a
@@ -253,10 +254,12 @@ jobs:
         with:
           cache-read-only: ${{ github.event_name == 'pull_request' || github.ref != 'refs/heads/main' }}
           cache-cleanup: on-success
+      # In-process compiles share Gradle's heap; the project's 4 GB ran out in compileTestKotlinJvm (2026-12-30).
       - name: Run the node host, tools socket and embedded node tests on Windows
         if: steps.win_node.outputs.run == 'true'
         run: >-
           ./gradlew.bat --no-daemon --max-workers=2 "-Pkotlin.compiler.execution.strategy=in-process"
+          "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1536m -XX:+UseZGC -Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED"
           :sharedLogic:jvmTest
           --tests "ca.oculair.baken.data.node.host.*"
           --tests "ca.oculair.baken.data.meridian.socket.*"
@@ -359,7 +362,9 @@ jobs:
 
       - name: Test CI policy scripts
         working-directory: ${{ github.workspace }}
-        run: bash scripts/tests/ci-policy-scripts-test.sh
+        run: |
+          bash scripts/tests/ci-policy-scripts-test.sh
+          python3 scripts/tests/windows-workflow-shell-test.py
 
       # letta-mobile-ewtaq: owner rule "no unshared frontend or logic". Required and never
       # advisory: no path filter or label skips it, and nothing in the PR body relaxes
@@ -385,6 +390,7 @@ jobs:
           python3 -m unittest discover -s scripts/tests -p 'test_desktop_packaging*.py' -v
           python3 scripts/tests/test_linux_startup_diagnostic.py
           python3 scripts/tests/test_nucleus_hotkey.py
+          python3 -B -m unittest discover -s scripts/selfcheck -p 'test_click_menu.py'
 
       - name: Enforce platform parity guardrails
         working-directory: ${{ github.workspace }}

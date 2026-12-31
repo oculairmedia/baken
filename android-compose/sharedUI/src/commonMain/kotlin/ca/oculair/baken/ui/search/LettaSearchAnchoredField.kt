@@ -18,6 +18,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -126,7 +131,9 @@ fun LettaSearchAnchoredField(
     Box(modifier = modifier.onSizeChanged { triggerWidth = with(density) { it.width.toDp() } }) {
         val query = source.query
         when (anchor.style) {
-            LettaSearchTriggerStyle.Icon -> LettaSearchIconTrigger(active = query.isNotBlank(), label = config.placeholder) { expanded = true }
+            LettaSearchTriggerStyle.Icon -> LettaSearchIconTrigger(active = query.isNotBlank(), label = config.placeholder) {
+                expanded = true
+            }
             LettaSearchTriggerStyle.Field -> LettaSearchFieldTrigger(
                 text = if (expanded) "" else query.ifBlank { config.placeholder },
                 live = query.isNotBlank(),
@@ -176,14 +183,13 @@ private fun AnchoredSearchPane(
         testTag = SearchPanelTestTag,
     ) {
         LettaSearchScaffold(
-            query = source.query,
-            onQueryChange = source.onQueryChange,
-            sections = source.sections,
-            onRowSelected = { row ->
-                onClose()
-                source.onRowSelected(row)
-            },
+            source = source,
+            onRowSelected = { row -> source.select(row, onClose) },
             modifier = placement.contentModifier(),
+            fieldModifier = Modifier.onPreviewKeyEvent { event ->
+                val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
+                enter && event.type == KeyEventType.KeyDown && source.enter(onClose)
+            },
             config = config.copy(
                 autoFocus = true,
                 maxResultsHeight = config.maxResultsHeight ?: LettaSearchDimens.anchoredMaxResultsHeight,
@@ -234,3 +240,27 @@ private fun LettaSearchFieldTrigger(text: String, live: Boolean, covered: Boolea
     }
 }
 
+
+/** A retained page may be visible, but it cannot be clicked until its replacement arrives. */
+internal class SearchSelection(
+    val defer: (((LettaSearchRow) -> Unit) -> Unit)?,
+    val open: (LettaSearchRow) -> Unit,
+) : (LettaSearchRow) -> Unit {
+    override fun invoke(row: LettaSearchRow) {
+        if (defer == null) open(row)
+    }
+}
+
+private fun LettaSearchSource.select(row: LettaSearchRow, close: () -> Unit) {
+    if ((onRowSelected as? SearchSelection)?.defer != null) return
+    close()
+    onRowSelected(row)
+}
+
+internal fun LettaSearchSource.enter(close: () -> Unit): Boolean {
+    val selection = onRowSelected as? SearchSelection ?: return false
+    val pick: (LettaSearchRow) -> Unit = { close(); selection.open(it) }
+    val defer = selection.defer
+    if (defer != null) defer(pick) else pick(sections.firstOrNull()?.rows?.firstOrNull() ?: return false)
+    return true
+}

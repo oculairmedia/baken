@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -61,7 +61,9 @@ internal fun ScheduleAgendaList(params: ScheduleCalendarParams, modifier: Modifi
     LaunchedEffect(targetKey, header == null) {
         if (target >= 0 && header == null) state.scrollToItem(target)
     }
-    LazyColumn(modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(LettaDimens.Space.lg)) {
+    WheelColumn(
+        modifier = modifier.fillMaxSize(), state = state, contentPadding = PaddingValues(LettaDimens.Space.lg),
+    ) {
         header?.invoke(this)
         items(
             items = items,

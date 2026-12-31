@@ -36,6 +36,7 @@ interface PluginCatalog {
 
     suspend fun disable(id: PluginId): PluginCatalogResult<Unit>
 
+    suspend fun undo(id: PluginId): PluginCatalogResult<Unit> = PluginCatalogResult.Refused("Undo not available")
     suspend fun remove(id: PluginId): PluginCatalogResult<Unit>
 
     /** The host-wide kill switch: every plugin off at once. */
@@ -67,6 +68,9 @@ data class PluginSummary(
     val lastFault: String? = null,
     /** The installed version's manifest, when the host sent it: its element kinds and pages. */
     val manifest: PluginManifest? = null,
+    val changes: List<ca.oculair.baken.data.plugin.app.AppChange> = emptyList(),
+    val needsAppConsent: Boolean = false,
+    val removed: Boolean = false,
 ) {
     /** Whether the plugin is switched on (its tools advertised). */
     val enabled: Boolean get() = state.advertises
@@ -93,12 +97,16 @@ data class PluginInstallRequest(
     val pages: List<String> = emptyList(),
 )
 
-/** What the owner granted a staged plugin. Pages ride `ui:pages`; they are listed so the owner sees each one. */
+/**
+ * What the owner granted a staged plugin. Pages ride `ui:pages`; they are listed so the owner sees each one.
+ * [reviewedSha256] is the package the owner looked at: the host refuses the grant when another one is installed by then.
+ */
 @Immutable
 data class PluginGrants(
     val capabilities: Set<PluginCapability>,
     val origins: Set<String>,
     val pages: Set<String>,
+    val reviewedSha256: String,
 )
 
 /** The catalog of a backend that offers no plugins (every client until C7's admin_rpc catalog lands). */

@@ -451,7 +451,8 @@ class IrohNodeConnection internal constructor(
         val requestId = obj["request_id"]?.jsonPrimitive?.content
         val method = obj["method"]?.jsonPrimitive?.content
         if (method == null || requestId == null) {
-            return """{"type":"admin_rpc_response","request_id":"$requestId","success":false,"error":"method and request_id are required"}"""
+            return """{"type":"admin_rpc_response","request_id":"$requestId",""" +
+                    """"success":false,"error":"method and request_id are required"}"""
         }
         // d6e8g.6: per-method capability gate BEFORE dispatch — a denial must
         // have no proxy side effects. Unknown methods require admin.full.
@@ -463,7 +464,8 @@ class IrohNodeConnection internal constructor(
                 "method" attr method,
                 "capability" attr requiredCapability,
             )
-            return """{"type":"admin_rpc_response","request_id":"$requestId","success":false,"error":"forbidden","capability":"$requiredCapability"}"""
+            return """{"type":"admin_rpc_response","request_id":"$requestId",""" +
+                    """"success":false,"error":"forbidden","capability":"$requiredCapability"}"""
         }
         val params = obj["params"]?.jsonObject
         val invocation = AdminRpcInvocation(
@@ -555,7 +557,8 @@ class IrohNodeConnection internal constructor(
             val agentId = scope["agent_id"]?.jsonPrimitive?.content
             val conversationId = scope["conversation_id"]?.jsonPrimitive?.content
             if (agentId == null || conversationId == null) {
-                """{"type":"sync_response","request_id":"$requestId","success":false,"error":"agent_id and conversation_id required for sync"}"""
+                """{"type":"sync_response","request_id":"$requestId",""" +
+                    """"success":false,"error":"agent_id and conversation_id required for sync"}"""
             } else {
                 val runtime = AppServerRuntimeScope(
                     agentId = agentId, conversationId = conversationId
@@ -758,7 +761,7 @@ class IrohNodeConnection internal constructor(
         val reservation = InputAdmission(message?.clientMessageId?.let {
             Triple(input.runtime.agentId, input.runtime.conversationId, it)
         })
-        val refusal = turnHost.placementRefusal(input.owner())
+        val refusal = turnHost.inputRefusal(input, input.owner())
         val clientMsgId = message?.clientMessageId
         val admission = turnHost.admitInput(reservation, placementRefused = refusal != null, recordAdmission = {
             clientMsgId?.let { inputDedupe().markHandled(input.owner(), input.conversation(), it) }
@@ -786,9 +789,12 @@ class IrohNodeConnection internal constructor(
                     "remoteEndpointId" attr remoteEndpointId,
                     "conversationId" attr input.runtime.conversationId,
                 )
-                input.requestId?.let { placementRefusalFrame(JsonPrimitive(it), input.runtime, requireNotNull(refusal)) }
+                remoteInputReply(turnHost, input, requireNotNull(refusal)) { reply ->
+                    turnHost.observerWrites.enqueue(ensureSelfViewer(push)) { writeControl(reply) }
+                }
             }
             else -> {
+                turnHost.lifecycle.localInput(input.runtime)
                 launchInputJob(input, push, activeTurnJobs, activeTurnJobsMutex, reservation)
                 null
             }
@@ -980,7 +986,8 @@ class IrohNodeConnection internal constructor(
         return if (requestId == null) {
             """{"type":"runtime_start_response","success":false,"error":"request_id is required"}"""
         } else if (agentId == null || conversationId == null) {
-            """{"type":"runtime_start_response","request_id":"$requestId","success":false,"error":"agent_id and conversation_id are required"}"""
+            """{"type":"runtime_start_response","request_id":"$requestId",""" +
+                    """"success":false,"error":"agent_id and conversation_id are required"}"""
         } else if (
             modeName != null &&
             !IrohPeerCapabilities.isAllowed(
@@ -1008,9 +1015,12 @@ class IrohNodeConnection internal constructor(
                 // runtime_start subscribes THIS connection to conversation_id so
                 // its turn frames fan out to it (and, via S4, to co-viewers).
                 registerAsViewer(runtime.scope.conversationId)
-                """{"type":"runtime_start_response","request_id":"$requestId","success":true,"runtime":{"agent_id":"${runtime.scope.agentId}","conversation_id":"${runtime.scope.conversationId}"}}"""
+                """{"type":"runtime_start_response","request_id":"$requestId",""" +
+                    """"success":true,"runtime":{"agent_id":"${runtime.scope.agentId}",""" +
+                    """"conversation_id":"${runtime.scope.conversationId}"}}"""
             }, recover = { error ->
-                """{"type":"runtime_start_response","request_id":"$requestId","success":false,"error":"${error.message?.replace("\"", "\\\"")}"}"""
+                """{"type":"runtime_start_response","request_id":"$requestId",""" +
+                    """"success":false,"error":"${error.message?.replace("\"", "\\\"")}"}"""
             })
         }
     }
@@ -1024,7 +1034,7 @@ class IrohNodeConnection internal constructor(
         }
         return try {
             val abort = AppServerProtocol.json.decodeFromString(AppServerCommand.serializer(), frameJson) as AppServerCommand.AbortMessage
-            val response = controller.abort(abort.runtime, abort.runId)
+            val response = remoteStopRefusal(turnHost, abort, requestId) ?: controller.abort(abort.runtime, abort.runId)
             AppServerProtocol.json.encodeToString(AppServerInboundFrame.serializer(), response.copy(requestId = requestId))
         } catch (e: CancellationException) {
             throw e

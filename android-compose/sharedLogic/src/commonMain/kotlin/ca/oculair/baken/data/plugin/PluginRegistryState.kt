@@ -122,7 +122,15 @@ data class InstalledPlugin(
 
 /** The whole registry: every installed plugin by id, in install order. */
 @Serializable
-data class PluginRegistryState(val plugins: List<InstalledPlugin> = emptyList()) : RuntimeViewBindings {
+@ConsistentCopyVisibility
+data class PluginRegistryState internal constructor(
+    val plugins: List<InstalledPlugin> = emptyList(),
+    internal val apps: Map<String, ca.oculair.baken.data.plugin.app.AppHistory> = emptyMap(),
+) : RuntimeViewBindings {
+    constructor(plugins: List<InstalledPlugin> = emptyList()) : this(plugins, emptyMap())
+
+    fun copy(plugins: List<InstalledPlugin> = this.plugins): PluginRegistryState = PluginRegistryState(plugins, apps)
+
     operator fun get(pluginId: PluginId): InstalledPlugin? = plugins.firstOrNull { it.pluginId == pluginId }
 
     /** A unique mount selection. Ambiguous persisted selections fail closed as unbound. */

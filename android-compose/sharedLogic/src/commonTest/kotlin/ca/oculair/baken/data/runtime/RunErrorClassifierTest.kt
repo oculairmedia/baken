@@ -49,7 +49,10 @@ class RunErrorClassifierTest {
 
     @Test
     fun aFailureRowsFixedCopyMapsBackToItsKind() {
-        listOf(RunErrorKind.RateLimited, RunErrorKind.CreditLimit, RunErrorKind.ModelNotSupported, RunErrorKind.ContextWindowExceeded, RunErrorKind.Network)
+        listOf(
+            RunErrorKind.RateLimited, RunErrorKind.CreditLimit, RunErrorKind.ModelNotSupported,
+            RunErrorKind.ContextWindowExceeded, RunErrorKind.Network,
+        )
             .forEach { kind ->
                 val copy = TurnFailureNotices.messageFor(kind.family)
                 assertEquals(kind, RunErrorClassifier.classifyDisplayed(copy), kind.name)
@@ -71,7 +74,9 @@ class RunErrorClassifierTest {
         assertEquals("credit_limit", notice.kind)
         assertEquals(RunErrorKind.CreditLimit, RunErrorClassifier.classifyDisplayed(notice.message))
         // A sanitized family on the wire is trusted as-is.
-        val hinted = TurnFailureNotices.forFailedTerminal(reason = "copy", deliveredAssistantContent = false, kindHint = "context_window_exceeded")!!
+        val hinted = TurnFailureNotices.forFailedTerminal(
+            reason = "copy", deliveredAssistantContent = false, kindHint = "context_window_exceeded",
+        )!!
         assertEquals("context_window_exceeded", hinted.kind)
     }
 
@@ -81,4 +86,12 @@ class RunErrorClassifierTest {
         val apiError: String? = null,
         val kind: RunErrorKind,
     )
+
+    /** The text a worker's turn ended with on 2026-12-30. */
+    @Test
+    fun aPromptFlaggedByTheProviderIsARefusal() {
+        val text = "litellm.APIError: Invalid prompt: your prompt was flagged as potentially violating our usage policy. " +
+            "Please try again with a different prompt"
+        assertEquals(RunErrorKind.ContentFilter, RunErrorClassifier.classify(text, stopReason = "llm_error"))
+    }
 }

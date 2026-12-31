@@ -1,7 +1,7 @@
 package ca.oculair.baken.ui.search
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
+import ca.oculair.baken.ui.scroll.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,9 +15,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
+import ca.oculair.baken.ui.scroll.WheelColumn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import ca.oculair.baken.ui.scroll.verticalScroll
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
@@ -87,14 +87,15 @@ internal enum class LettaSearchParts { All, FieldOnly, PanelOnly }
 
 @Composable
 internal fun LettaSearchScaffold(
-    query: String,
-    onQueryChange: (String) -> Unit,
-    sections: List<LettaSearchSection>,
+    source: LettaSearchSource,
     onRowSelected: (LettaSearchRow) -> Unit,
     modifier: Modifier,
     config: LettaSearchConfig,
     parts: LettaSearchParts,
+    fieldModifier: Modifier = Modifier,
 ) {
+    val query = source.query
+    val sections = source.sections
     val focusRequester = remember { FocusRequester() }
     if (config.autoFocus && parts != LettaSearchParts.PanelOnly) {
         LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
@@ -102,7 +103,7 @@ internal fun LettaSearchScaffold(
 
     Column(modifier = modifier) {
         if (parts != LettaSearchParts.PanelOnly) {
-            LettaSearchHeader(query, onQueryChange, config, focusRequester)
+            Column(fieldModifier) { LettaSearchHeader(query, source.onQueryChange, config, focusRequester) }
         }
         if (parts == LettaSearchParts.FieldOnly) return@Column
 
@@ -192,7 +193,9 @@ private fun LazySearchResults(
     onRowSelected: (LettaSearchRow) -> Unit,
     modifier: Modifier,
 ) {
-    LazyColumn(modifier = modifier) {
+    WheelColumn(
+        modifier = modifier,
+    ) {
         sections.forEach { section ->
             if (config.showSectionHeaders && section.title.isNotBlank()) {
                 item(key = "header-${section.title}") {

@@ -249,6 +249,7 @@ new method cannot pass via the `admin.full` fallback.
 - `plugins.list`
 - `plugins.page.read`
 - `plugins.remove`
+- `plugins.undo`
 - `plugins.view.action`
 - `project.archive`
 - `project.beadsRemoteStatus`

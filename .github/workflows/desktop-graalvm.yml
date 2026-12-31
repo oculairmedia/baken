@@ -161,7 +161,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           bash "$GITHUB_WORKSPACE/scripts/ci/apt-install-retry.sh" gcc g++ clang make pkg-config patch zlib1g-dev patchelf \
-            xvfb xauth xdotool dbus-x11 binutils libegl1-mesa-dev libgl1-mesa-dev libglib2.0-dev \
+            sway grim wtype imagemagick tesseract-ocr tesseract-ocr-eng xvfb xauth xdotool dbus-x11 binutils libegl1-mesa-dev libgl1-mesa-dev libglib2.0-dev \
             libx11-dev libxext-dev libxi-dev libxrender-dev libxtst-dev libfreetype6-dev libfontconfig1-dev libasound2-dev \
             libgl1 libegl1 libgtk-3-0 libwebkit2gtk-4.1-0 libsecret-1-0 libnotify4
 
@@ -350,6 +350,17 @@ jobs:
         run: |
           xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session -- \
             bash ../scripts/desktop/native-smoke.sh '${{ steps.native.outputs.exe }}' "$RUNNER_TEMP/native-smoke"
+
+      - name: Check menu pixels under headless Wayland
+        if: runner.os == 'Linux'
+        run: |
+          dbus-run-session -- bash ../scripts/desktop/wayland-popup-smoke.sh '${{ steps.native.outputs.exe }}' "$RUNNER_TEMP/native-smoke"
+
+      - name: Click through the packaged composer under fractional Wayland scaling
+        if: runner.os == 'Linux'
+        run: |
+          python3 -B -m unittest discover -s ../scripts/selfcheck -p 'test_click_menu.py'
+          bash ../scripts/desktop/click-package.sh '${{ steps.native.outputs.root }}' "$RUNNER_TEMP/native-smoke/click"
 
       - name: Upload the native smoke evidence
         if: always()

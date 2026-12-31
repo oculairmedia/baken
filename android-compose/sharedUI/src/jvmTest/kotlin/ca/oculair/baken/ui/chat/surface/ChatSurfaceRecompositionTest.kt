@@ -36,6 +36,8 @@ import ca.oculair.baken.data.messaging.AgentMessageDeliveryState
 import ca.oculair.baken.data.messaging.AgentMessageDirection
 import ca.oculair.baken.data.messaging.AgentMessageProvenance
 import ca.oculair.baken.data.model.UiMessage
+import ca.oculair.baken.sharedui.resources.Res
+import ca.oculair.baken.sharedui.resources.allStringResources
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import ca.oculair.baken.ui.chat.render.ConversationState
 import ca.oculair.baken.ui.chat.session.ChatActions
@@ -47,6 +49,9 @@ import ca.oculair.baken.ui.chat.session.ChatSurfacePresentation
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.runBlocking
+import org.jetbrains.compose.resources.getString
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -62,6 +67,13 @@ import kotlin.test.assertTrue
  * of that row.
  */
 class ChatSurfaceRecompositionTest {
+    @BeforeTest
+    fun warmStringsBeforeComposition() = runBlocking {
+        // The test dispatcher can force row composition inside an unconfined loop, where
+        // Compose Resources 1.13.0 blocks the very thread needed to load a cold string.
+        Res.allStringResources.values.forEach { getString(it) }
+    }
+
     private class TypingPort(state: ChatUiState) : ChatSessionPort {
         override val uiState: StateFlow<ChatUiState> = MutableStateFlow(state)
         val draft = MutableStateFlow(ChatComposerUiState(canSend = true))

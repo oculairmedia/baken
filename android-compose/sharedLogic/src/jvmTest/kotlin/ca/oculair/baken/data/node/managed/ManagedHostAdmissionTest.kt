@@ -41,7 +41,7 @@ internal class ManagedHostAdmissionTest {
                 fixture.open(reopen)
             }.message)
         }
-        assertEquals("Previous managed generation did not stop cleanly", assertFailsWith<IllegalStateException> {
+        assertEquals("Managed store identity changed", assertFailsWith<IllegalStateException> {
             fixture.open(reopen)
         }.message)
     }

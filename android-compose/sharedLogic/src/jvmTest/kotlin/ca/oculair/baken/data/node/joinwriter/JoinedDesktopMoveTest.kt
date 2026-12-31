@@ -223,8 +223,11 @@ class JoinedDesktopMoveTest {
         }
     }
 
-    private class Rig(private val scope: CoroutineScope, private val dir: Path) {
-        val agent = AgentId("agent-joined-move")
+    internal class Rig(
+        private val scope: CoroutineScope,
+        private val dir: Path,
+        val agent: AgentId = AgentId("agent-joined-move"),
+    ) {
         private val key = ByteArray(32) { 7 }
         val hostId = CoreNodeId(nodeIdOfSecretKey(key))
         private val owner = DevicePins("ab".repeat(32), hostId.hex)
@@ -432,7 +435,7 @@ class JoinedDesktopMoveTest {
                 hostCheckpoint?.let {
                     it.entered.complete(Unit)
                     it.release.await()
-                    throw HostException.Failed("fixture: target restarted before seal")
+                    if (it.refuse) throw HostException.Failed("fixture: target restarted before seal")
                 }
                 stop(agent)
             }
@@ -473,7 +476,7 @@ class JoinedDesktopMoveTest {
         }
     }
 
-    private class CheckpointBarrier {
+    internal class CheckpointBarrier(val refuse: Boolean = true) {
         val entered = CompletableDeferred<Unit>()
         val release = CompletableDeferred<Unit>()
     }

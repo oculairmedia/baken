@@ -1,0 +1,5 @@
+<resources>
+    <string name="first_agent_title">No agents yet</string>
+    <string name="first_agent_body">Create an agent to start your first chat.</string>
+    <string name="first_agent_create">Create agent</string>
+</resources>

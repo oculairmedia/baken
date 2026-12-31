@@ -70,9 +70,9 @@ private class SendFlightActions(
     private val state: SendFlightState,
     private val draft: State<String>,
 ) : ChatActions by delegate {
-    override fun send() {
-        state.launch(draft.value)
-        delegate.send()
+    override fun send(appContext: String): Boolean {
+        val text = draft.value
+        return delegate.send(appContext).also { if (it) state.launch(text) }
     }
 }
 

@@ -38,16 +38,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.Surface
 import androidx.compose.material3.VerticalDivider
-import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.DrawerState
 import ca.oculair.baken.data.shell.ShellDestination
 import ca.oculair.baken.ui.chat.AgentIdentityPill
 import ca.oculair.baken.ui.chat.placement.LocalChatExecution
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -90,7 +91,6 @@ import ca.oculair.baken.ui.shell.shortcuts.rememberShellShortcuts
 import ca.oculair.baken.ui.shell.sidebar.ShellAgentPanel
 import ca.oculair.baken.ui.pairing.journey.JoinRequestOverlay
 import ca.oculair.baken.ui.theme.LettaDimens
-import kotlinx.coroutines.flow.drop
 import ca.oculair.baken.ui.components.LocalConversationLanes
 import ca.oculair.baken.ui.components.LocalConversationPurposes
 import ca.oculair.baken.ui.mailbox.ProvideAdminRpcMailboxModule
@@ -440,13 +440,16 @@ private fun WideBody(frame: WorkspaceFrame, inspectors: InspectorHost) {
 @Composable
 private fun CompactBody(frame: WorkspaceFrame, inspectors: InspectorHost, floating: FloatingChrome?) {
     val drawer = frame.drawer
-    val drawerState = rememberDrawerState(DrawerValue.Closed)
-    LaunchedEffect(drawer.open) { if (drawer.open) drawerState.open() else drawerState.close() }
-    // A swipe or a scrim press closes it from the drawer's side.
-    LaunchedEffect(drawerState) {
-        snapshotFlow { drawerState.targetValue == DrawerValue.Open }.drop(1).collect { drawer.open = it }
-    }
     val slots = frame.host.slots
+    val drawerState = remember(drawer) { DrawerState(DrawerValue.Closed) }
+    val requested = drawer.open
+    LaunchedEffect(drawer, requested) {
+        if (requested) drawerState.open() else drawerState.close()
+        // Material also confirms programmatic animations, including intermediate anchors.
+        // Only observe a subsequent settled gesture/scrim change, never the animation we drove.
+        val settled = snapshotFlow { drawerState.isOpen }.first { it != requested }
+        if (drawer.open == requested) drawer.open = settled
+    }
     // Under the open drawer's scrim nothing in the page can be pressed: a snackbar slot there stands
     // down and the window draws the notice (and its Undo) over the drawer.
     val covered = remember(drawerState) {
@@ -454,6 +457,8 @@ private fun CompactBody(frame: WorkspaceFrame, inspectors: InspectorHost, floati
     }
     ModalNavigationDrawer(
         drawerState = drawerState,
+        // A running drawer drag grabs DOWN immediately, even over a visible row. Let rows take it.
+        gesturesEnabled = !drawerState.isAnimationRunning,
         drawerContent = {
             ShellNavDrawerSheet(
                 state = frame.state.navigation.drawerState(),

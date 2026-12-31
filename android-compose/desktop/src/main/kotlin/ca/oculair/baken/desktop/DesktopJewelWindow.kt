@@ -1,5 +1,6 @@
 package ca.oculair.baken.desktop
 
+import ca.oculair.baken.ui.window.useNativePopupLayers
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import dev.nucleusframework.core.runtime.Platform
 import dev.nucleusframework.window.tao.v2.WindowState
 import dev.nucleusframework.window.macOSLargeCornerRadius
 import dev.nucleusframework.window.newFullscreenControls
@@ -55,6 +57,7 @@ private val TitleBarHeight = ca.oculair.baken.ui.theme.tokens.desktop.DesktopWin
 private const val TOUCH_HANDLE_SCALE = 2f
 /** Phone-narrow: below the wide breakpoint the shell folds into its compact layout, as on a phone. */
 private val MinimumWindowSize = DpSize(360.dp, 560.dp)
+
 /**
  * Native frame with the shared title bar. Read [header] in the bar so title changes skip the window content.
  * [DesktopImageIngressRouter] routes dropped files and pasted images to the registered chat.
@@ -62,9 +65,7 @@ private val MinimumWindowSize = DpSize(360.dp, 560.dp)
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun DesktopJewelWindow(
-    title: String,
-    state: WindowState,
-    visible: Boolean,
+    title: String, state: WindowState, visible: Boolean,
     onCloseRequest: () -> Unit,
     header: State<ShellWorkspaceHeaderState?>,
     content: @Composable NucleusDecoratedWindowScope.() -> Unit,
@@ -79,17 +80,13 @@ internal fun DesktopJewelWindow(
             NucleusDecoratedWindowTheme(isDark = dark, windowStyle = windowStyle, titleBarStyle = titleBarStyle) {
                 DecoratedWindow(
                     onCloseRequest = onCloseRequest,
-                    state = state,
-                    title = title,
-                    icon = windowIcon,
-                    minSize = MinimumWindowSize,
-                    visible = visible,
-                    nativePopupLayers = true,
+                    state = state, title = title, icon = windowIcon,
+                    minSize = MinimumWindowSize, visible = visible,
+                    nativePopupLayers = remember { useNativePopupLayers() },
                     onPreviewKeyEvent = ingress::onPreviewKeyEvent,
                     nativeContextMenu = true,
                 ) {
-                    // letta-mobile-ckmub.3.1: panes, tooltips and row menus as a pointer window draws them.
-                    // The title bar gets the host too, so the header search's pane opens as a pointer popover.
+                    // The title bar shares the pointer host so header search opens as a popover.
                     val lettaHost = remember { LettaHost.desktopPointer(::hoverTimeLabel) }
                     val decorates = decorationActive(visible) // for the title bar and the content
                     BasicTitleBar(
@@ -99,15 +96,8 @@ internal fun DesktopJewelWindow(
                     ) {
                         DesktopHostedTitleBarHeader(title, header, lettaHost, decorates)
                     }
-                    // Menu actions outlive the dismissed popup.
-                    val windowScope = rememberCoroutineScope()
-                    // Text selected by touch gets finger-sized handles and a Copy / Quote bar;
-                    // the mouse keeps its own, and the bar only shows just after a finger.
-                    val touchToolbar = remember {
-                        ca.oculair.baken.ui.text.TouchTextToolbar {
-                            ca.oculair.baken.desktop.touch.DesktopTouchOrigin.wasTouch(System.currentTimeMillis())
-                        }
-                    }
+                    val windowScope = rememberCoroutineScope() // Menu actions outlive the dismissed popup.
+                    val touchToolbar = rememberTouchToolbar()
                     val quoteSink = remember { ca.oculair.baken.ui.text.QuoteSink() }
                     // Image paste reads this window's clipboard: on the Linux native image only Tao's (GTK) answers.
                     val windowClipboard = androidx.compose.ui.platform.LocalClipboard.current
@@ -124,13 +114,19 @@ internal fun DesktopJewelWindow(
                         LocalDesktopImageIngress provides ingress,
                     ) {
                         val dropZone = Modifier.dragAndDropTarget({ ingress.accepts() }, ingress.dropTarget)
-                        // A finger's mouse echo is swallowed here, before any mouse handler can take a finger's drag.
-                        Box(Modifier.fillMaxSize().recordTouchOrigin().consumeTouchEcho().then(dropZone)) { content() }
+                        DesktopWindowInput(dropZone) { content() }
                         ca.oculair.baken.ui.text.TouchTextToolbarHost(touchToolbar, quoteSink)
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun rememberTouchToolbar() = remember {
+    ca.oculair.baken.ui.text.TouchTextToolbar {
+        ca.oculair.baken.desktop.touch.DesktopTouchOrigin.wasTouch(System.currentTimeMillis())
     }
 }
 @Composable
@@ -144,11 +140,7 @@ internal fun DesktopHostedTitleBarHeader(
 }
 /** Always leaves an unobstructed title-bar lane for native window dragging. */
 private val MinimumTitleBarDragWidth = ca.oculair.baken.ui.theme.tokens.desktop.DesktopWindowTokens.titleBarMinDragWidth
-/**
- * The shared workspace header in the title bar (letta-mobile-ckmub.17.4): the workspace hoists it
- * here because the title bar composes as a sibling of the content. The free width the header leaves
- * stays the native drag lane; with tabs the strip reserves that lane itself ([MinimumTitleBarDragWidth]).
- */
+/** Sibling of content; tabs reserve their own drag lane, otherwise leftover width is draggable. */
 @Composable
 internal fun DesktopTitleBarHeader(title: String, header: State<ShellWorkspaceHeaderState?>, modifier: Modifier) {
     ShellWorkspaceHeader(
@@ -179,3 +171,12 @@ private fun titleBarStyle(colorScheme: ColorScheme, tabbed: Boolean, height: Dp)
     ),
     metrics = TitleBarMetrics(height = height),
 )
+
+/** Compose inside the window: the application composition accepts no nodes. */
+@Composable
+private fun DesktopWindowInput(dropZone: Modifier, content: @Composable () -> Unit) {
+    ca.oculair.baken.ui.scroll.TouchpadHost(Platform.Current == Platform.Linux) {
+        // A finger's mouse echo is swallowed here, before any mouse handler can take a finger's drag.
+        Box(Modifier.fillMaxSize().recordTouchOrigin().consumeTouchEcho().then(dropZone)) { content() }
+    }
+}

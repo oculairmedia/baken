@@ -73,7 +73,7 @@ internal class FeedLogEditor(
      * (`terminal_observed` only when a real terminal is in the journal), and owe its initiator the tail unless it got it.
      */
     fun closeOrphaned(log: FeedLog) {
-        val orphans = log.turns.filter { (_, state) -> state.opened && !state.closed }.keys.toList()
+        val orphans = log.turns.filter { (_, state) -> state.opened && !state.closed }.keys.filterNot { it in log.holderTurns }
         orphans.forEach { turn ->
             val sawTerminal = log.entries.any { it.turn == turn && it.payload?.let(::deltaEndsRun) == true }
             // The owed-tail marker goes first: a crash between the two records can then only leave a turn open (recovered
@@ -176,7 +176,7 @@ internal object DeltaBody {
         val size = delta.toString().toByteArray(Charsets.UTF_8).size
         if (size <= ConversationFeedWire.MAX_INLINE_PAYLOAD_BYTES) return EntryBody.inline(delta)
         // A terminal is never a pointer (replay skips pointers and the host must not lose a terminal): it is shortened instead.
-        return if (deltaEndsRun(delta)) EntryBody.inline(FeedTerminals.compact(delta)) else EntryBody.pointer(pointerFor(delta, size))
+        return if (deltaEndsRun(delta)) EntryBody.inline(compactFeedTerminal(delta)) else EntryBody.pointer(pointerFor(delta, size))
     }
 
     private fun pointerFor(delta: JsonObject, byteLen: Int): JsonObject = buildJsonObject {

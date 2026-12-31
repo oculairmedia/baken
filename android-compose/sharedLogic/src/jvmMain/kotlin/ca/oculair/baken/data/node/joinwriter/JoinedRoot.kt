@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.joinwriter
 
+import ca.oculair.baken.data.node.joinwriter.turn.DiskHolderRecords
 import ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnJournal
 import ca.oculair.baken.core.ffi.ModelProfileBinding
 import ca.oculair.baken.data.controller.node.iroh.replaceAtomically
@@ -29,6 +30,7 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.serialization.json.JsonObject
 
 internal class JoinedRoot private constructor(val path: Path, private val lock: FileLock) : AutoCloseable {
+    internal val holderRecords by lazy { DiskHolderRecords(path.resolve("holder-records.jsonl")) }
     internal val holderTurns = JoinedTurnJournal(path)
     val owned get() = lock.isValid
     val home = path.resolve("home")

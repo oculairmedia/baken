@@ -167,6 +167,7 @@ kotlin {
                 implementation(libs.nucleus.window.runtime)
                 implementation(libs.nucleus.application)
                 implementation(libs.filekit.dialogs)
+                implementation(libs.dbus.java.core)
                 implementation(libs.nucleus.menu.macos)
                 implementation(libs.nucleus.screen.capture)
             }
@@ -213,5 +214,12 @@ kotlin {
                 implementation(libs.mockk)
             }
         }
+    }
+}
+
+providers.gradleProperty("touchpadRuns").orNull?.let { runs ->
+    tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach {
+        systemProperty("touchpadRuns", runs)
+        systemProperty("baken.touchpad.debug", true)
     }
 }

@@ -52,10 +52,12 @@ class PluginAdminHandlers(private val runtime: PluginHostRuntime, private val as
         router.register(PluginAdminRpc.INSPECT) { params -> inspected(pluginId(params)) }
         router.register(PluginAdminRpc.INSTALL) { params -> install(params) }
         router.register(PluginAdminRpc.CONSENT) { params ->
-            written { runtime.consent(pluginId(params), capabilities(params), strings(params, "origins").toSet()) }
+            val reviewed = params.requireParam(AdminParamKey(PluginAdminRpc.SHA256))
+            written { runtime.consent(pluginId(params), capabilities(params), strings(params, "origins").toSet(), reviewed) }
         }
         router.register(PluginAdminRpc.ENABLE) { params -> written { runtime.enable(pluginId(params)) } }
         router.register(PluginAdminRpc.DISABLE) { params -> written { runtime.disable(pluginId(params)) } }
+        router.register(PluginAdminRpc.UNDO) { params -> written { runtime.undo(pluginId(params)) } }
         router.register(PluginAdminRpc.REMOVE) { params -> written { runtime.remove(pluginId(params)) } }
         router.register(PluginAdminRpc.DISABLE_ALL) {
             runtime.disableAll()
@@ -75,7 +77,9 @@ class PluginAdminHandlers(private val runtime: PluginHostRuntime, private val as
         val before = runtime.state.value.plugins.map { it.id }.toSet()
         return when (val result = runtime.install(bytes, pin)) {
             is PluginHostResult.Refused -> adminError("install_refused: ${result.message}")
-            is PluginHostResult.Done -> requireNotNull(result.plugin).let { plugin -> inspected(plugin.pluginId, newlyInstalled = plugin.id !in before) }
+            is PluginHostResult.Done -> requireNotNull(result.plugin).let { plugin ->
+                inspected(plugin.pluginId, newlyInstalled = plugin.id !in before)
+            }
         }
     }
 
@@ -89,12 +93,16 @@ class PluginAdminHandlers(private val runtime: PluginHostRuntime, private val as
     private fun inspected(pluginId: PluginId, newlyInstalled: Boolean = false): JsonElement {
         val plugin = runtime.state.value[pluginId] ?: adminError("not_found: $pluginId is not installed")
         val all = summaries()
-        return encode(PluginInspectWire.serializer(), PluginInspectWire(all.first { it.id == pluginId.value }, request(plugin), all, newlyInstalled))
+        val wire = PluginInspectWire(all.first { it.id == pluginId.value }, request(plugin), all, newlyInstalled)
+        return encode(PluginInspectWire.serializer(), wire)
     }
 
     private suspend fun page(params: JsonObject?): JsonElement {
         val document = refusalsAsErrors {
-            views.page(pluginId(params), params.requireParam(AdminParamKey(PluginAdminRpc.PAGE_ID)), param(params, AdminParamKey(PluginAdminRpc.VERSION)))
+            views.page(
+                pluginId(params), params.requireParam(AdminParamKey(PluginAdminRpc.PAGE_ID)),
+                param(params, AdminParamKey(PluginAdminRpc.VERSION)),
+            )
         }
         val wire = PluginPageWire(
             document.plugin.id, document.plugin.version, document.pageId,
@@ -109,9 +117,11 @@ class PluginAdminHandlers(private val runtime: PluginHostRuntime, private val as
         } catch (e: SerializationException) {
             adminError("invalid_params: ${e.message}")
         }
-        val outcome = refusalsAsErrors { views.action(PluginViewActionCall(wire.pluginId, wire.canvasId, wire.elementId, wire.action, wire.input)) }
+        val call = PluginViewActionCall(wire.pluginId, wire.canvasId, wire.elementId, wire.action, wire.input)
+        val outcome = refusalsAsErrors { views.action(call) }
         val answer = when (outcome) {
-            is PluginViewActionOutcome.Done -> PluginViewAnswerWire(PluginViewAnswerWire.DONE, text = outcome.text, structured = outcome.structured)
+            is PluginViewActionOutcome.Done ->
+                PluginViewAnswerWire(PluginViewAnswerWire.DONE, text = outcome.text, structured = outcome.structured)
             is PluginViewActionOutcome.Failed -> PluginViewAnswerWire(PluginViewAnswerWire.FAILED, message = outcome.message)
             is PluginViewActionOutcome.Unavailable -> PluginViewAnswerWire(PluginViewAnswerWire.UNAVAILABLE, message = outcome.reason)
         }
@@ -120,15 +130,25 @@ class PluginAdminHandlers(private val runtime: PluginHostRuntime, private val as
 
     private fun summaries(): List<PluginSummaryWire> {
         val drivers = runtime.health().associate { it.pluginId to it.driver }
-        return runtime.state.value.plugins.map { plugin ->
+        val snapshot = runtime.state.value
+        val removed = snapshot.apps.mapNotNull { (id, history) ->
+            if (snapshot[PluginId(id)] != null) return@mapNotNull null
+            PluginSummaryWire(
+                id, history.previous?.manifest?.name ?: id, "1.0.${history.revision}", PluginState.Installed,
+                changes = history.changes.takeLast(RECENT), removed = true,
+            )
+        }
+        return removed + snapshot.plugins.map { plugin ->
             PluginSummaryWire(
                 plugin.id, plugin.manifest.name, plugin.version, plugin.state, healthOf(plugin, drivers[plugin.id]),
                 plugin.consented, plugin.lastFault, plugin.manifest,
+                snapshot.apps[plugin.id]?.changes.orEmpty().takeLast(RECENT),
             )
         }
     }
 
     private companion object {
+        const val RECENT = 5
         fun pluginId(params: JsonObject?): PluginId = PluginId(params.requireParam(AdminParamKey(PluginAdminRpc.PLUGIN_ID)))
 
         /** The health to show: the driver's view when one runs, else the registry's. */
@@ -147,7 +167,9 @@ class PluginAdminHandlers(private val runtime: PluginHostRuntime, private val as
         }
 
         fun strings(params: JsonObject?, key: String): List<String> =
-            (params?.get(key) as? JsonArray).orEmpty().map { (it as? JsonPrimitive)?.content ?: adminError("$key must be a list of strings") }
+            (params?.get(key) as? JsonArray).orEmpty().map {
+                (it as? JsonPrimitive)?.content ?: adminError("$key must be a list of strings")
+            }
 
         fun capabilities(params: JsonObject?): Set<PluginCapability> = strings(params, "capabilities").mapTo(mutableSetOf()) { wire ->
             PluginCapability.entries.firstOrNull { it.wire == wire } ?: adminError("unknown capability '$wire'")

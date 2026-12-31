@@ -85,7 +85,9 @@ class ChatBarCornerUiTest {
             val bar = bounds(barTag())
             val text = bounds(ComposerTestTags.INPUT)
             val left = (text.left - bar.left) / SCALE
-            val gap = gapToCurve(left, (text.top - bar.top) / SCALE)
+            // What is seen of a line starts a quarter of its height below its box: the letters count, not the box.
+            val letters = text.top + (text.bottom - text.top) / 4
+            val gap = gapToCurve(left, (letters - bar.top) / SCALE)
             assertTrue(gap >= LettaDimens.Space.md.value - TOLERANCE, "$name: the text is $gap dp from the curve")
             assertEquals(TouchComposerDimens.contentLine.value, left, TOLERANCE, "$name: the text is on the content line")
             starts += left

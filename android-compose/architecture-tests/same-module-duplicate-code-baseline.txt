@@ -68,4 +68,3 @@ android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/canvas/Canvas
 android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/canvas/CanvasNotesLayer.kt|android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/canvas/plugin/CanvasPluginLayer.kt 18
 android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/canvas/CanvasPropertyControl.kt|android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/canvas/CanvasPropertyControl.kt 6
 android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/chat/surface/composer/ComposerAutocompleteViews.kt|android-compose/sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/chat/surface/composer/ComposerAutocompleteViews.kt 14
-android-compose/sharedUI/src/jvmMain/kotlin/ca/oculair/baken/ui/canvas/CanvasImages.jvm.kt|android-compose/sharedUI/src/wasmJsMain/kotlin/ca/oculair/baken/ui/canvas/CanvasImages.wasmJs.kt 6

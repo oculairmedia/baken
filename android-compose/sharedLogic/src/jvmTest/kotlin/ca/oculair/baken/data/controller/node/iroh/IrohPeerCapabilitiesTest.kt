@@ -65,7 +65,7 @@ class IrohPeerCapabilitiesTest {
             "pair.peer.list", "pair.peer.get", "pair.peer.rename",
             "pair.peer.set_capabilities", "pair.peer.set_agents", "pair.peer.revoke",
             "plugins.list", "plugins.inspect", "plugins.install", "plugins.consent",
-            "plugins.enable", "plugins.disable", "plugins.remove", "plugins.disableAll",
+            "plugins.enable", "plugins.disable", "plugins.remove", "plugins.undo", "plugins.disableAll",
         )
         assertEquals(
             intentionalAdmin,

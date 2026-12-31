@@ -12,6 +12,8 @@ timeout_s="${2:-240}"
 package="ca.oculair.baken.benchmark"
 activity="ca.oculair.baken.probes.NativeProbeActivity"
 tag="NativeProbe"
+launcher="com.google.android.apps.nexuslauncher"
+is_emulator=0
 
 [[ -f "$apk" ]] || { echo "error: missing APK: $apk" >&2; exit 2; }
 
@@ -31,7 +33,12 @@ window_focus_snapshot() {
     }
     /^[[:space:]]*Window #[0-9]+ Window[{]/ {
       id=$0; sub(/^.*Window[{]/, "", id); sub(/[[:space:]}].*$/, "", id)
-      if ($0 ~ /Application Not Responding:/) anr[id]=1
+      if ($0 ~ /Application Not Responding:/) {
+        anr[id]=1
+        # The process name follows the marker. Print only an Android process name, never other title text.
+        name=$0; sub(/^.*Application Not Responding:[[:space:]]*/, "", name); sub(/[[:space:]}].*$/, "", name)
+        if (name ~ /^[a-zA-Z0-9_]+([.][a-zA-Z0-9_]+)+(:[a-zA-Z0-9_.]+)?$/ || name == "system") owners[name]=1
+      }
       if ($0 ~ /Application Error:/) crash[id]=1
     }
     id && /mOwnerUid=.* package=/ {
@@ -47,7 +54,9 @@ window_focus_snapshot() {
       for (w in crash) has_crash=1
       printf "mCurrentFocus package=%s type=%s error-dialog=%s\n", (packages[focus] ? packages[focus] : "unknown"), (types[focus] ? types[focus] : "unknown"), (anr[focus] || crash[focus] ? "yes" : "no")
       printf "mFocusedApp package=%s type=%s\n", (app ? app : "unknown"), (app ? "activity-record" : "unknown")
+      for (n in owners) stuck=stuck (stuck ? "," : "") n
       printf "ANR dialog=%s crash dialog=%s\n", (has_anr ? "yes" : "no"), (has_crash ? "yes" : "no")
+      if (has_anr) printf "not responding process=%s\n", (stuck ? stuck : "unknown")
     }'
 }
 
@@ -58,6 +67,15 @@ emulator_foreground_ready() {
     /mCurrentFocus=Window/ && !/com.android.systemui|Keyguard|Application Not Responding:|Application Error:/ { focused=1 }
     /mShowingLockscreen=true|mKeyguardShowing=true/ { locked=1 }
     END { exit !(focused && !locked) }'
+}
+
+# The emulator's own home screen sometimes stops responding, and its dialog then holds the focus.
+# Only that process is stopped, and only on the emulator: a hang of any other process still fails the run.
+clear_hanging_launcher() {
+  (( is_emulator )) || return 0
+  grep -qx "not responding process=$launcher" <<<"$1" || return 0
+  echo "emulator foreground: stopping the launcher, which is not responding" >&2
+  adb shell am force-stop "$launcher" || true
 }
 
 prepare_emulator_foreground() {
@@ -74,16 +92,19 @@ prepare_emulator_foreground() {
   adb shell wm dismiss-keyguard
   for ((attempt=0; attempt<5; attempt++)); do
     if emulator_foreground_ready; then return; fi
+    clear_hanging_launcher "$(window_focus_snapshot 2>/dev/null || true)"
     sleep 1
     adb shell wm dismiss-keyguard
   done
   # The other probes are independent. Keep the clipboard assertion even if the launcher is not ready.
   echo "warning: emulator foreground did not settle before probe launch" >&2
+  window_focus_snapshot >&2 || true
 }
 
 adb wait-for-device
 adb install -r -g "$apk" >/dev/null
 if [[ "$(adb shell getprop ro.kernel.qemu | tr -d '\r')" == 1 ]]; then
+  is_emulator=1
   prepare_emulator_foreground
 fi
 adb logcat -c
@@ -112,7 +133,7 @@ while (( SECONDS < deadline )); do
   report="${parsed#*$'\n'}"
   if grep -qx 'done' <<<"$report" || (( reader_ended )); then break; fi
   if grep -qx 'start clipboard-text' <<<"$report" && ! grep -Eq '^(pass|fail) clipboard-text ' <<<"$report"; then
-    if snapshot="$(window_focus_snapshot 2>/dev/null)"; then clipboard_snapshot="$snapshot"; snapshot_run="$report_run"; fi
+    if snapshot="$(window_focus_snapshot 2>/dev/null)"; then clipboard_snapshot="$snapshot"; snapshot_run="$report_run"; clear_hanging_launcher "$snapshot"; fi
   fi
   sleep 3
 done

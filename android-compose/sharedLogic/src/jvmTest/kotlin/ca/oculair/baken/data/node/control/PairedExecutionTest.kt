@@ -56,6 +56,54 @@ import kotlinx.serialization.json.put
 @OptIn(ExperimentalCoroutinesApi::class)
 class PairedExecutionTest {
     @Test
+    fun movingReadDisablesOffersThenFollowsHostHint() = onHost { host, picker ->
+        host.publishMoving()
+        picker.retryPlacement()
+        runCurrent()
+        val transition = picker.state.value
+        assertTrue(transition.moving)
+        assertFalse(transition.placementUnknown)
+        assertTrue(transition.targets.none { it.action(ExecutionAction.MOVE_NOW).enabled })
+        host.publishReturn()
+        testScheduler.advanceTimeBy(1_999L)
+        runCurrent()
+        assertTrue(picker.state.value.moving)
+        testScheduler.advanceTimeBy(1L)
+        runCurrent()
+        assertTrue(picker.state.value.target(TARGET)!!.action(ExecutionAction.MOVE_NOW).enabled)
+    }
+
+    @Test
+    fun offlineReturnOfferKeepsTheCurrentHolder() = onHost(advertise = true) { host, picker ->
+        host.open.complete(Unit)
+        picker.choose(TARGET, ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertTrue(picker.state.value.target(TARGET)!!.isCurrentExecutor, "the agent moved while the device was online")
+        host.online = false
+        picker.retryPlacement()
+        runCurrent()
+        val offline = picker.state.value
+        assertTrue(offline.target(TARGET)!!.isCurrentExecutor, "the agent stays shown on the device that left")
+        assertTrue(offline.targets.none { it.action(ExecutionAction.MOVE_NOW).enabled }, "no way back is offered")
+        assertTrue(!offline.refusal.isNullOrBlank(), "the person can read why")
+    }
+
+    @Test
+    fun returnWaitsForTheOpenedEpoch() = onHost(advertise = true) { host, picker ->
+        host.open.complete(Unit)
+        picker.choose(TARGET, ExecutionAction.MOVE_NOW)
+        runCurrent()
+        val source = CoreNodeId(host.address().nodeId)
+        picker.choose(source, ExecutionAction.MOVE_NOW)
+        runCurrent()
+        assertTrue(picker.state.value.moving)
+        host.publishReturn()
+        testScheduler.advanceTimeBy(200L)
+        runCurrent()
+        assertTrue(picker.state.value.target(source)!!.isCurrentExecutor)
+    }
+
+    @Test
     fun pickerMovesThroughAuthenticatedRouterAndWaitsForEpochOpen() = onHost { host, picker ->
         val indicators = mutableListOf<AgentReplication?>()
         host.execution.replication.of(AGENT).onEach { indicators.add(it) }.launchIn(backgroundScope)
@@ -323,7 +371,7 @@ class PairedExecutionTest {
                 dials++
                 IrohConnectionHandle(
                     config = config, ticket = "$endpoint@127.0.0.1:7777", sessionId = "session",
-                    serverCapabilities = if (advertise) setOf("node.profiles.bound") else null,
+                    serverCapabilities = if (advertise) setOf("node.profiles.bound", "node.agent.fetch") else null,
                     adminRpcCall = ::rpc, connectionAlive = { true }, close = {},
                 )
             },
@@ -343,7 +391,18 @@ class PairedExecutionTest {
             val target = Member(TARGET.hex, MemberStatus.ACTIVE, null, "Windows", capabilities)
             return MembershipView("home", null, false, listOf("03".repeat(32)), listOf(holder, target))
         }
-        override fun presenceViews() = flowOf(listOf(PeerPresence(TARGET.hex, true, null)))
+        var online = true
+        override fun presenceViews() = flowOf(listOf(PeerPresence(TARGET.hex, online, null)))
+        override suspend fun requestMove(agent: AgentId, target: CoreNodeId): ULong {
+            check(target.hex == source)
+            return 3uL
+        }
+        fun publishMoving() {
+            status = PlacementStatus(AGENT.value, source, 1u, source, "moving", 2_000uL, "moving", 2u)
+        }
+        fun publishReturn() {
+            status = PlacementStatus(AGENT.value, source, 3u, source, "active", null, "active", 6u)
+        }
         override suspend fun moveCheck(agent: AgentId, targets: List<CoreNodeId>): List<MoveCheck> {
             check(agent == AGENT && status.gate == "active")
             check(targets == listOf(TARGET))

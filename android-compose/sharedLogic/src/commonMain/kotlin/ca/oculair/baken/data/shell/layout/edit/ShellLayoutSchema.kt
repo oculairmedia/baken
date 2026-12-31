@@ -40,7 +40,7 @@ internal object ShellLayoutSchema {
         buildJsonObject {
             put(VIEW, stringProperty("A view id from action get's catalog."))
             put(OBJECT, stringProperty("The object the view shows (the same canvas id for shell.canvas or shell.note, " +
-                "or an HTTP(S) URL for shell.browser); omit otherwise."))
+                "or an HTTP(S) URL for shell.browser or shell.app); omit otherwise."))
         },
         required = listOf(VIEW),
     )

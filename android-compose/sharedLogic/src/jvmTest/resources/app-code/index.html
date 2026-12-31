@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Baken's code, mockup</title>
+<style>
+:root{--bg:#101214;--low:#181b1e;--mid:#1f2327;--high:#2a2f35;--ink:#e8ebee;--soft:#a9b1b9;--work:#f0803c;--red:#ff6b6b}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.4 Inter,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px;padding:20px 24px}
+h1{font-size:24px;line-height:1.25;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
+.stage{position:relative;min-height:0}
+svg{width:100%;height:100%;display:block;touch-action:manipulation}
+.tile{transition:fill .35s,opacity .35s}
+.tile.on{fill:var(--work)}.tile.on.red{fill:var(--red)}
+.dim .tile:not(.keep){opacity:.28}
+.area{cursor:pointer}
+.area:focus-visible{outline:none}.area:focus-visible .tile,.area:hover .tile:not(.on){filter:brightness(1.35)}
+text{fill:var(--ink);font-weight:600;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:#101214cc;stroke-width:4px;stroke-linejoin:round}
+.dim text:not(.keep){opacity:.3}
+.link{stroke:var(--ink);fill:none;stroke-linecap:round;opacity:.75;pointer-events:none}
+.bot{pointer-events:none}
+.bot g{animation:hop 1.8s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+.bot.wait g{animation:none;opacity:.6}
+@keyframes hop{0%,100%{transform:none}45%{transform:translateY(-6px) rotate(-3deg)}60%{transform:translateY(-6px) rotate(3deg)}}
+.works{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}
+.works button{background:var(--low);border-radius:16px;padding:10px 16px;min-height:56px;flex:1 0 190px}
+.works button:hover{background:var(--mid)}
+.works button[aria-pressed=true]{background:var(--ink);color:#101214}
+.works b{display:block;font-weight:600}
+.works span{color:var(--soft);font-size:14px}.works button[aria-pressed=true] span{color:#414850}
+.works .red span{color:var(--red)}.works .red[aria-pressed=true] span{color:#a32020}
+.info{position:absolute;right:0;bottom:0;width:min(340px,100%);background:var(--mid);border-radius:24px;padding:18px 20px;display:none}
+.info.open{display:block}
+.info h2{font-size:19px;padding-right:40px}.info p{color:var(--soft);margin-top:4px}
+.info dl{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin-top:14px}.info dt{color:var(--soft)}.info dd{margin:0;text-align:right}
+.x{position:absolute;right:10px;top:10px;width:44px;height:44px;text-align:center;border-radius:14px;font-size:20px}.x:hover{background:var(--high)}
+@media(max-width:820px){.app{padding:16px 12px}h1{font-size:20px}.works button{flex-basis:170px}.info{padding:14px 16px}}
+html.embed .app{padding:16px 12px 104px}html.embed h1{padding-right:96px;min-height:44px}
+@media(max-height:460px){.app{grid-template-rows:auto minmax(120px,1fr);overflow:auto}.works{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <h1 id="say" aria-live="polite"></h1>
+  <div class="stage"><svg id="map" role="group" aria-label="Map of the code"></svg><aside class="info" id="info"></aside></div>
+  <div class="works" id="works" role="group" aria-label="Changes in progress"></div>
+</div>
+<script>if(new URLSearchParams(location.search).has('embed'))document.documentElement.classList.add('embed')</script>
+<script src="data.js"></script>
+<script>
+// One tile is about 1,000 lines. Neighbors are chosen by hand, sizes and links come from the code.
+const PER=1000,H=Math.sqrt(3);
+const SEED={home:[-9,-7],look:[0,-9],chat:[2,-3],voice:[11,-7],faces:[-3,-13],canvas:[-10,1],history:[1,5],memory:[-6,6],run:[10,2],link:[8,9],network:[18,7],server:[17,14],phone:[-13,9],desktop:[-5,12],web:[2,13],plugins:[-16,-1],tools:[9,15],rest:[19,-1]};
+const SHORT={home:'Home',look:'Look',history:'History',link:'Links',run:'Agents',network:'Network',faces:'Faces',tools:'Tools',rest:'Other',phone:'Phone',desktop:'Desktop',web:'Web'};
+const WORK={bar:['New chat bar','being tested',1],managed:['Managed server for "Run on"','a required test failed',1,'red'],pcside:['Your PC joins the server','waits for the managed server',0],frames:['Frame drops on the laptop','measuring version is being built',0]};
+const A=DATA.areas,$=s=>document.querySelector(s),map=$('#map'),info=$('#info'),fmt=n=>n.toLocaleString('en-US');
+let pick=null,tiles={};
+const xy=(q,r)=>[H*(q+r/2),1.5*r],key=(q,r)=>q+','+r,NB=[[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]];
+function grow(tall){ // every area claims the nearest free tile next to its own ground, in step with its size
+  const own={},cells={},want={};const seed=k=>{let [x,y]=SEED[k];if(tall)[x,y]=[y*.95,x*1.15];else x*=1.15;const r=Math.round(y/1.5*1.05);return [Math.round(x/H-r/2),r]};
+  const ks=Object.keys(A).filter(k=>A[k].lines);ks.forEach(k=>{want[k]=Math.max(3,Math.round(A[k].lines/PER));cells[k]=[]});
+  const s=Object.fromEntries(ks.map(k=>[k,seed(k)])),d=(k,q,r)=>{const a=xy(...s[k]),b=xy(q,r);return (a[0]-b[0])**2+(a[1]-b[1])**2};
+  for(;;){const open=ks.filter(k=>cells[k].length<want[k]);if(!open.length)break;const k=open.sort((a,b)=>cells[a].length/want[a]-cells[b].length/want[b])[0];
+    let best=null,bd=1e9;const look=(q,r)=>{if(own[key(q,r)])return;const v=d(k,q,r)+.25*(q*q+r*r+q*r)/9;if(v<bd){bd=v;best=[q,r]}};
+    if(cells[k].length)cells[k].forEach(([q,r])=>NB.forEach(([a,b])=>look(q+a,r+b)));
+    if(!best)for(let q=-45;q<=45;q++)for(let r=-45;r<=45;r++)look(q,r);
+    own[key(...best)]=k;cells[k].push(best)}
+  return {own,cells}
+}
+const centre=c=>{const p=c.map(x=>xy(...x)),m=[p.reduce((s,a)=>s+a[0],0)/p.length,p.reduce((s,a)=>s+a[1],0)/p.length];return p.sort((a,b)=>(a[0]-m[0])**2+(a[1]-m[1])**2-(b[0]-m[0])**2-(b[1]-m[1])**2)[0]};
+const hex=([x,y],s=.93)=>[0,1,2,3,4,5].map(i=>{const a=Math.PI/3*i+Math.PI/6;return (x+s*Math.cos(a)).toFixed(2)+' '+(y+s*Math.sin(a)).toFixed(2)}).join('L');
+const shade=k=>{const m=Math.max(...Object.values(A).map(a=>a.changes)),t=Math.sqrt(A[k].changes/m),c=[[33,38,43],[88,99,110]];return 'rgb('+c[0].map((v,i)=>Math.round(v+(c[1][i]-v)*t))+')'};
+const face=(x,y,z,wait)=>`<g class="bot ${wait?'wait':''}" transform="translate(${x-z/2} ${y-z*.92}) scale(${z/32})"><g><path d="M13.400 4.600a3 3 0 0 1 5.200 0l10 18.400a3 3 0 0 1-2.600 4.500H6a3 3 0 0 1-2.600-4.500z" fill="#fff" stroke="#101214" stroke-width="1.500"/><rect x="11" y="13" width="10" height="10" rx="3" fill="#101214"/><rect x="14.500" y="16" width="4" height="4.500" rx="1.300" fill="#fff"/></g></g>`;
+function draw(){
+  const box=map.getBoundingClientRect();if(box.width<40||box.height<40)return;const tall=box.width<box.height*.95,{own,cells}=grow(tall);tiles=cells;
+  const all=Object.values(cells).flat().map(c=>xy(...c)),X=all.map(p=>p[0]),Y=all.map(p=>p[1]),v=[Math.min(...X)-1.6,Math.min(...Y)-2.4,0,0];v[2]=Math.max(...X)+1.6-v[0];v[3]=Math.max(...Y)+1.6-v[1];
+  map.setAttribute('viewBox',v.map(n=>n.toFixed(2)).join(' '));const px=Math.max(v[2]/box.width,v[3]/box.height),small=box.width<700;
+  const lit={};Object.entries(WORK).forEach(([w,d])=>{if(pick&&pick!==w&&WORK[pick])return;Object.entries(DATA.work[w]||{}).forEach(([k,[n]])=>{
+    const free=[...cells[k]].filter(c=>!lit[key(...c)]),m=centre(cells[k]);free.sort((a,b)=>{const e=c=>{const p=xy(...c);return (p[0]-m[0]-(w<'g'?-2:2))**2+(p[1]-m[1])**2};return e(a)-e(b)});
+    free.slice(0,Math.max(1,Math.round(n/PER))).forEach(c=>lit[key(...c)]=w)})});
+  const area=WORK[pick]?null:pick,near=area?DATA.links.filter(l=>l[0]===area||l[1]===area).reduce((m,[a,b,n])=>{const o=a===area?b:a;m[o]=(m[o]||0)+n;return m},{}):{};
+  const top=Object.entries(near).sort((a,b)=>b[1]-a[1]).slice(0,5),keep=k=>!pick||(area?k===area||top.some(t=>t[0]===k):!!DATA.work[pick]?.[k]);
+  let h='';for(const [k,c] of Object.entries(cells)){h+=`<g class="area" data-a="${k}" tabindex="0" role="button" aria-label="${A[k].name}, ${fmt(A[k].lines)} lines">`+c.map(t=>{const w=lit[key(...t)];
+      const edge=NB.some(([a,b])=>own[key(t[0]+a,t[1]+b)]!==k);return `<path class="tile ${w?'on '+(WORK[w][3]||''):''} ${keep(k)?'keep':''}" d="M${hex(xy(...t),edge?.86:.98)}Z" fill="${shade(k)}"/>`}).join('')+'</g>'}
+  if(area){const a=centre(cells[area]);top.forEach(([k,n])=>{const b=centre(cells[k]),mx=(a[0]+b[0])/2,my=(a[1]+b[1])/2-Math.abs(a[0]-b[0])*.18-1;h+=`<path class="link" d="M${a}Q${mx} ${my} ${b}" stroke-width="${(1+4*n/top[0][1])*px}"/>`})}
+  const size=(small?11:14)*px;for(const [k,c] of Object.entries(cells)){const m=centre(c),name=small?(SHORT[k]||A[k].name):A[k].name;if(c.length<8&&!keep(k))continue;h+=`<text class="${keep(k)?'keep':''}" x="${m[0]}" y="${m[1]+size*.35}" font-size="${size}" style="stroke-width:${4*px}px">${name}</text>`}
+  Object.entries(WORK).forEach(([w,d])=>{if(pick&&pick!==w)return;const mine=Object.entries(lit).filter(e=>e[1]===w).map(e=>e[0].split(',').map(Number));if(!mine.length)return;
+    const main=Object.entries(DATA.work[w]).sort((a,b)=>b[1][0]-a[1][0])[0][0],spot=mine.filter(c=>own[key(...c)]===main),p=xy(...(spot.sort((a,b)=>xy(...a)[1]-xy(...b)[1])[0]||mine[0]));h+=face(p[0],p[1]+.4,(small?26:40)*px,!d[2])});
+  map.innerHTML=h;map.classList.toggle('dim',!!pick);
+  const sum=Object.values(A).reduce((s,a)=>s+a.lines,0),bad=Object.values(WORK).filter(d=>d[3]).length;
+  $('#say').textContent=pick&&WORK[pick]?`${WORK[pick][0]}: ${WORK[pick][1]}.`:`${Object.keys(WORK).length} changes in ${fmt(Math.round(sum/1000)*1000)} lines of code. ${bad} needs repair.`;
+  $('#works').innerHTML=Object.entries(WORK).map(([w,d])=>`<button data-w="${w}" class="${d[3]||''}" aria-pressed="${pick===w}"><b>${d[0]}</b><span>${d[1]}</span></button>`).join('');
+  panel(area,top);
+}
+function panel(k,top){info.classList.toggle('open',!!pick);if(!pick)return;const x='<button class="x" aria-label="Close">×</button>';
+  if(k){const a=A[k],w=Object.entries(DATA.work).filter(([,v])=>v[k]).map(([i])=>WORK[i][0]);info.innerHTML=`${x}<h2>${a.name}</h2><p>${a.what}</p><dl><dt>Lines of code</dt><dd>${fmt(a.lines)}</dd><dt>Lines of tests</dt><dd>${fmt(a.tests)}</dd><dt>Changes in 14 days</dt><dd>${a.changes}</dd><dt>Changing now</dt><dd>${w.length||'nothing'}</dd>${top.length?`<dt>Closest to</dt><dd>${A[top[0][0]].name}</dd>`:''}</dl>`}
+  else{const v=Object.entries(DATA.work[pick]).sort((a,b)=>b[1][1]-a[1][1]);info.innerHTML=`${x}<h2>${WORK[pick][0]}</h2><p>Touches ${v.reduce((s,e)=>s+e[1][1],0)} files without tests.</p><dl>${v.slice(0,5).map(([a,[,n]])=>`<dt>${A[a].name}</dt><dd>${n} ${n===1?'file':'files'}</dd>`).join('')}</dl>`}}
+const choose=k=>{pick=pick===k?null:k;draw();tell()};
+const EMBED=new URLSearchParams(location.search).has('embed');
+// Inside an app frame the page says what is selected, so the agent can see it too.
+const tell=()=>{if(parent===window)return;const a=A[pick],w=WORK[pick];parent.postMessage({app:'code',pick:a?{name:a.name,lines:fmt(a.lines),changes:a.changes}:w?{name:w[0],lines:'part of 641,000',changes:1}:null},location.origin)};
+document.addEventListener('click',e=>{const w=e.target.closest('[data-w]'),a=e.target.closest('[data-a]');if(w)choose(w.dataset.w);else if(a)choose(a.dataset.a);else if(e.target.closest('.x')||e.target===map)choose(pick)});
+document.addEventListener('keydown',e=>{const a=e.target.closest?.('[data-a]');if(a&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const k=a.dataset.a;choose(k);map.querySelector(`[data-a="${k}"]`)?.focus()}if(e.key==='Escape'&&pick)choose(pick)});
+let t,last='';new ResizeObserver(()=>{const b=$('.stage').getBoundingClientRect(),k=Math.round(b.width)+'x'+Math.round(b.height);if(k===last)return;last=k;clearTimeout(t);t=setTimeout(draw,60)}).observe($('.stage'));
+const q=new URLSearchParams(location.search).get('p');if(q&&(A[q]||WORK[q]))pick=q;draw();
+// Tells the server log how large the view really is, to find out why the map stayed empty inside the app.
+for(const ms of [300,3000])setTimeout(()=>{const m=map.getBoundingClientRect();new Image().src=`size.gif?at=${ms}&view=${innerWidth}x${innerHeight}&map=${Math.round(m.width)}x${Math.round(m.height)}&top=${Math.round(m.top)}&dpr=${devicePixelRatio}&tiles=${document.querySelectorAll('.tile').length}`},ms);
+</script>
+</body>
+</html>

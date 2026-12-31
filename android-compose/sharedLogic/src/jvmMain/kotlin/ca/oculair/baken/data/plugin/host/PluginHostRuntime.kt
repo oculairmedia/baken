@@ -61,7 +61,8 @@ data class PluginHealthSnapshot(
 
 /**
  * The host's plugin runtime: the registry persisted at
- * `<pluginsDir>/plugins.json` ([PluginPackageStore]), the asset quota's usage beside it ([PluginAssetQuotaFile]), every transition decided by
+ * `<pluginsDir>/plugins.json` ([PluginPackageStore]), the asset quota's usage beside it ([PluginAssetQuotaFile]), every transition
+ * decided by
  * [PluginRegistryReducer], one driver per enabled plugin ([PluginDriverHost]), and the enabled
  * plugins' agent actions published as tools into [toolSource] (register it with the live
  * `ExternalToolRegistry`).
@@ -77,10 +78,16 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
     private val registry = MutableStateFlow(PluginRegistryState())
 
     /** The installed plugins' element kinds, for the canvas backend's validator. */
+    internal val apps = ca.oculair.baken.data.plugin.transactions.AppTransactions(
+        store, { registry.value }, ::commit, config.nowMs,
+    )
+    internal val transactionLock get() = mutex
     val kinds = PluginRegistryKinds { registry.value }
 
     /** Every plugin's asset bytes of the trailing day, kept at `<pluginsDir>/asset-quota.json` across restarts. */
-    private val quota = PluginAssetQuota(nowMs = config.nowMs, file = PluginAssetQuotaFile(config.pluginsDir.resolve(PluginAssetQuotaFile.FILE)))
+    private val quota = PluginAssetQuota(
+        nowMs = config.nowMs, file = PluginAssetQuotaFile(config.pluginsDir.resolve(PluginAssetQuotaFile.FILE)),
+    )
 
     private val drivers = PluginDriverHost(config.backend, config.assets, kinds, config.driverProviders, scope, quota)
     private val invoker = PluginToolInvoker(drivers::live)
@@ -100,14 +107,21 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
     suspend fun install(path: Path, expected: PluginPackageRef? = null): PluginHostResult =
         install(withContext(Dispatchers.IO) { Files.readAllBytes(path) }, expected)
 
-    /** Installs a `.lcp` package (pinned to [expected] when given), or updates the installed plugin to it; a new install waits for [consent]. */
+    /**
+     * Installs a `.lcp` package (pinned to [expected] when given), or updates the installed plugin to it;
+     * a new install waits for [consent].
+     */
     suspend fun install(bytes: ByteArray, expected: PluginPackageRef? = null): PluginHostResult = mutex.withLock {
         val pkg = when (val read = reader.read(bytes, expected?.sha256)) {
-            is PluginPackageResult.Refused -> return refused(PluginHostEvent.INSTALL, UNREAD, PluginHostResult.Refused(read.problems.joinToString("; ") { it.message }))
+            is PluginPackageResult.Refused -> {
+                val problems = read.problems.joinToString("; ") { it.message }
+                return refused(PluginHostEvent.INSTALL, UNREAD, PluginHostResult.Refused(problems))
+            }
             is PluginPackageResult.Read -> read.pkg
         }
         val problems = PluginManifestRules.check(pkg.manifest).joinToString("; ") { "${it.path}: ${it.message}" }
         if (problems.isNotEmpty()) return refused(PluginHostEvent.INSTALL, pkg.manifest.pluginId, PluginHostResult.Refused(problems))
+        if (pkg.manifest.id in registry.value.apps) return PluginHostResult.Refused("agent-owned app")
         val installed = registry.value[pkg.manifest.pluginId]
         when {
             installed == null -> installNew(pkg)
@@ -116,9 +130,18 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
         }
     }
 
-    /** Records the owner's consent to [capabilities] and [origins] for the installed version. */
-    suspend fun consent(pluginId: PluginId, capabilities: Set<PluginCapability>, origins: Set<String>): PluginHostResult = mutex.withLock {
-        val version = registry.value[pluginId]?.version.orEmpty()
+    /**
+     * Records the owner's consent to [capabilities] and [origins] for the installed version. Refused when the
+     * installed package is no longer the one with [reviewedSha256], the package the owner looked at.
+     */
+    suspend fun consent(
+        pluginId: PluginId, capabilities: Set<PluginCapability>, origins: Set<String>, reviewedSha256: String,
+    ): PluginHostResult = mutex.withLock {
+        val installed = registry.value[pluginId]
+        if (installed != null && installed.packageSha256 != reviewedSha256) {
+            return refused(PluginHostEvent.CONSENT, pluginId, PluginHostResult.Refused(CHANGED_SINCE_REVIEW))
+        }
+        val version = installed?.version.orEmpty()
         apply(PluginHostEvent.CONSENT, PluginCommand.RecordConsent(pluginId, PluginConsent(capabilities, origins, config.nowMs(), version)))
     }
 
@@ -135,16 +158,33 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
 
     /** Disables [pluginId], then deletes its packages and its registry entry. */
     suspend fun remove(pluginId: PluginId): PluginHostResult = mutex.withLock {
+        if (pluginId.value in registry.value.apps) {
+            apps.remove(pluginId, null)
+            return PluginHostResult.Done(null)
+        }
         drivers.stop(pluginId)
         apply(PluginHostEvent.REMOVE, PluginCommand.Remove(pluginId)).also {
             if (it is PluginHostResult.Done) withContext(Dispatchers.IO) { store.delete(pluginId) }
         }
     }
 
-    /** Disables every plugin: the runtime kill switch. */
+    internal suspend fun undo(pluginId: PluginId): PluginHostResult = mutex.withLock {
+        val history = registry.value.apps[pluginId.value]
+        if (history == null || history.changes.lastOrNull()?.action == "undo") {
+            return PluginHostResult.Refused("nothing to undo")
+        }
+        apps.rollback(pluginId, null, trusted = true)
+        PluginHostResult.Done(registry.value[pluginId])
+    }
+
     suspend fun disableAll() = mutex.withLock {
         val on = registry.value.plugins.filter { it.state.advertises || drivers.live(it.pluginId) != null }
         on.forEach { disableLocked(it.pluginId) }
+        // Apps that were already off or removed count too: their agent has to ask again as well.
+        val apps = registry.value.apps
+        if (apps.values.any { !it.requiresConsent }) {
+            commit(registry.value.copy(apps = apps.mapValues { (_, history) -> history.copy(requiresConsent = true) }))
+        }
         PluginHostEvents.record(PluginHostEvent.KILL_SWITCH, PluginHostEvents.ALL, "scope" to "runtime", "plugins" to on.size.toString())
     }
 
@@ -174,7 +214,10 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
         }
         withContext(Dispatchers.IO) { store.unpack(pkg) }
         commit(next)
-        PluginHostEvents.record(PluginHostEvent.INSTALL, pkg.manifest.pluginId, "version" to pkg.manifest.version, "sha256" to pkg.ref.sha256)
+        PluginHostEvents.record(
+            PluginHostEvent.INSTALL, pkg.manifest.pluginId,
+            "version" to pkg.manifest.version, "sha256" to pkg.ref.sha256,
+        )
         return PluginHostResult.Done(next[pkg.manifest.pluginId])
     }
 
@@ -187,15 +230,23 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
         }
         withContext(Dispatchers.IO) { store.unpack(pkg) }
         drivers.stop(installed.pluginId)
-        val completed = (PluginRegistryReducer.reduce(staged, PluginCommand.CompleteUpdate(installed.pluginId)) as PluginTransition.Applied).state
+        val complete = PluginCommand.CompleteUpdate(installed.pluginId)
+        val completed = (PluginRegistryReducer.reduce(staged, complete) as PluginTransition.Applied).state
         commit(completed)
         val plugin = requireNotNull(completed[installed.pluginId])
-        PluginHostEvents.record(PluginHostEvent.UPDATE, plugin.pluginId, "version" to plugin.version, "needsConsent" to (!plugin.consented).toString())
+        PluginHostEvents.record(
+            PluginHostEvent.UPDATE, plugin.pluginId,
+            "version" to plugin.version, "needsConsent" to (!plugin.consented).toString(),
+        )
         if (plugin.state.advertises) launch(plugin)
         return PluginHostResult.Done(registry.value[plugin.pluginId])
     }
 
     private suspend fun launch(plugin: InstalledPlugin) {
+        if (plugin.manifest.runtime == null) {
+            apply(PluginHostEvent.ACTIVE, PluginCommand.Activated(plugin.pluginId))
+            return
+        }
         val state = drivers.launch(plugin, store.dirOf(plugin.manifest)) { driver, state ->
             mutex.withLock { if (drivers.owns(plugin.pluginId, driver)) onDriverState(plugin.pluginId, state) }
         }
@@ -205,8 +256,12 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
     /** A driver state as registry facts: running is Active, faulted is Faulted (tools unpublished). */
     private suspend fun onDriverState(pluginId: PluginId, state: PluginDriverState) {
         when (state) {
-            is PluginDriverState.Running -> if (registry.value[pluginId]?.state != PluginState.Active) apply(PluginHostEvent.ACTIVE, PluginCommand.Activated(pluginId))
-            is PluginDriverState.Restarting -> PluginHostEvents.record(PluginHostEvent.RESTART, pluginId, "reason" to state.reason, "attempt" to state.attempt.toString())
+            is PluginDriverState.Running -> if (registry.value[pluginId]?.state != PluginState.Active) {
+                apply(PluginHostEvent.ACTIVE, PluginCommand.Activated(pluginId))
+            }
+            is PluginDriverState.Restarting -> PluginHostEvents.record(
+                PluginHostEvent.RESTART, pluginId, "reason" to state.reason, "attempt" to state.attempt.toString(),
+            )
             is PluginDriverState.Faulted -> {
                 drivers.forget(pluginId)
                 apply(PluginHostEvent.FAULT, PluginCommand.Fault(pluginId, state.reason))
@@ -218,7 +273,20 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
     private suspend fun apply(event: PluginHostEvent, command: PluginCommand): PluginHostResult = when (val decided = decide(command)) {
         is PluginTransition.Refused -> refused(event, command.pluginId, refusalOf(decided))
         is PluginTransition.Applied -> {
-            commit(decided.state)
+            val next = decided.state
+            val id = command.pluginId
+            val history = next.apps[id.value]
+            // The owner's own steps decide: a consent lets the agent update again, switching the app off takes that back.
+            val needed = when (command) {
+                is PluginCommand.RecordConsent -> if (next[id]?.consented == true) false else history?.requiresConsent
+                is PluginCommand.Disable -> true
+                else -> history?.requiresConsent
+            }
+            if (history == null || needed == null || needed == history.requiresConsent) {
+                commit(next)
+            } else {
+                commit(next.copy(apps = next.apps + (id.value to history.copy(requiresConsent = needed))))
+            }
             PluginHostEvents.record(event, command.pluginId)
             PluginHostResult.Done(decided.state[command.pluginId])
         }
@@ -226,20 +294,24 @@ class PluginHostRuntime(private val config: PluginHostConfig, scope: CoroutineSc
 
     private fun decide(command: PluginCommand): PluginTransition = PluginRegistryReducer.reduce(registry.value, command)
 
-    private fun refusalOf(refused: PluginTransition.Refused) = PluginHostResult.Refused("${refused.refusal}: ${refused.message}", refused.consentDiff)
+    private fun refusalOf(refused: PluginTransition.Refused) =
+        PluginHostResult.Refused("${refused.refusal}: ${refused.message}", refused.consentDiff)
 
     private fun refused(event: PluginHostEvent, pluginId: PluginId, refusal: PluginHostResult.Refused): PluginHostResult =
         refusal.also { PluginHostEvents.refused(event, pluginId, it.message) }
 
     private suspend fun commit(next: PluginRegistryState) {
-        registry.value = next
-        withContext(Dispatchers.IO) { store.save(next) }
-        publishTools()
+        withContext(Dispatchers.IO + kotlinx.coroutines.NonCancellable) {
+            store.save(next)
+            registry.value = next
+            publishTools()
+        }
     }
 
     private fun publishTools() = PluginActionTools.publish(toolSource, registry.value, invoker)
 
     private companion object {
+        const val CHANGED_SINCE_REVIEW = "the installed version changed since it was reviewed; review it again"
         /** The plugin id reported for a package that could not be read. */
         val UNREAD = PluginId("?")
     }

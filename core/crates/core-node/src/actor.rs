@@ -459,7 +459,29 @@ impl<S: Store + 'static> Actor<S> {
             quiesce_timeout_ms: self.inner.membership.view().policy().quiesce_timeout_ms,
             stop_turn: false,
         };
-        let (reply, _) = oneshot::channel();
+        let (reply, result) = oneshot::channel();
+        tokio::spawn(async move {
+            if let Ok(Err(error)) = result.await {
+                // The peer controls refusal text. Log only known protocol codes.
+                let code = match &error {
+                    NodeError::Refused(code) => code.as_str(),
+                    NodeError::MoveAborted {
+                        reason, refusal, ..
+                    } => refusal.as_deref().unwrap_or(reason),
+                    _ => "unavailable",
+                };
+                let safe = match code {
+                    "runtime_parity" | "busy" | "not_holder" | "member_draining"
+                    | "not_eligible" | "target_ineligible" | "bad_epoch" | "store_format"
+                    | "missing_profiles" | "h1_violations" | "path_conflicts" | "no_replica"
+                    | "prepare_timeout" | "quiesce_timeout" | "top_up_timeout"
+                    | "verify_timeout" | "checkpoint_failed" | "checkpoint_timeout"
+                    | "verify_failed" | "fenced" | "peer_aborted" => code,
+                    _ => "unavailable",
+                };
+                eprintln!("holder move request failed: {safe}");
+            }
+        });
         self.start_move(target, options, reply).await;
     }
 

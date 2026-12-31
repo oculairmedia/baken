@@ -120,7 +120,9 @@ class PluginHostProviderTest {
             consentAndEnable(runtime)
             val otherId = PluginId("letta.other")
             runtime.install(pkg(id = otherId.value))
-            assertIs<PluginHostResult.Done>(runtime.consent(otherId, setOf(PluginCapability.CANVAS_PLACE), emptySet()))
+            assertIs<PluginHostResult.Done>(
+                runtime.consent(otherId, setOf(PluginCapability.CANVAS_PLACE), emptySet(), runtime.reviewed(otherId)),
+            )
             assertIs<PluginHostResult.Done>(runtime.enable(otherId))
             runtime.close()
             val selected = RecordingDriverProvider().apply {
@@ -151,7 +153,7 @@ class PluginHostProviderTest {
         }
         withHost(PluginDriverProviders(listOf(provider))) { _, runtime ->
             runtime.install(pkg())
-            runtime.consent(PluginId(ID), setOf(PluginCapability.CANVAS_PLACE), emptySet())
+            runtime.consent(PluginId(ID), setOf(PluginCapability.CANVAS_PLACE), emptySet(), runtime.reviewed(PluginId(ID)))
             coroutineScope {
                 val enabling = launch { runtime.enable(PluginId(ID)) }
                 started.await()
@@ -174,7 +176,7 @@ class PluginHostProviderTest {
             }
             withHost(PluginDriverProviders(listOf(provider))) { _, runtime ->
                 runtime.install(pkg())
-                runtime.consent(PluginId(ID), setOf(PluginCapability.CANVAS_PLACE), emptySet())
+                runtime.consent(PluginId(ID), setOf(PluginCapability.CANVAS_PLACE), emptySet(), runtime.reviewed(PluginId(ID)))
 
                 assertFailsWith<AssertionError> { runtime.enable(PluginId(ID)) }
 
@@ -213,7 +215,9 @@ class PluginHostProviderTest {
     }
 
     private suspend fun consentAndEnable(runtime: PluginHostRuntime) {
-        assertIs<PluginHostResult.Done>(runtime.consent(PluginId(ID), setOf(PluginCapability.CANVAS_PLACE), emptySet()))
+        assertIs<PluginHostResult.Done>(
+            runtime.consent(PluginId(ID), setOf(PluginCapability.CANVAS_PLACE), emptySet(), runtime.reviewed(PluginId(ID))),
+        )
         assertIs<PluginHostResult.Done>(runtime.enable(PluginId(ID)))
     }
 
@@ -222,4 +226,6 @@ class PluginHostProviderTest {
         assertTrue(runtime.toolSource.tools.value.isEmpty())
         assertNull(runtime.live(PluginId(ID)))
     }
+
+    private fun PluginHostRuntime.reviewed(id: PluginId) = requireNotNull(state.value[id]).packageSha256
 }
