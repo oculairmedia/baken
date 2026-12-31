@@ -99,8 +99,9 @@ class WebChatSessionPort private constructor(
 
     companion object {
         /** Opens the page, history ahead of its chips' reads. [memory] keeps all chats' drafts across pages; null: this page's only. */
-        operator fun invoke(binding: WebChatBinding, scope: CoroutineScope, memory: MutableStateFlow<ChatSessionState>? = null): WebChatSessionPort =
-            OpeningHistory.open(binding, scope) { WebChatSessionPort(binding, scope, memory, it) }
+        operator fun invoke(
+            binding: WebChatBinding, scope: CoroutineScope, memory: MutableStateFlow<ChatSessionState>? = null,
+        ): WebChatSessionPort = OpeningHistory.open(binding, scope) { WebChatSessionPort(binding, scope, memory, it) }
 
         private const val LOG_TAG = "WebChat"
 
