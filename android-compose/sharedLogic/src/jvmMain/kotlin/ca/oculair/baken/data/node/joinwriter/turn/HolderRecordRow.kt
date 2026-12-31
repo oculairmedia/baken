@@ -23,6 +23,7 @@ internal data class HolderRecordRow(
     fun key() = HolderRecordKey(AgentId(agent), ConversationId(conversation), epoch)
     fun closure(seq: Long, terminal: Boolean) = copy(seq = seq, terminal = terminal)
     fun validate() {
+        require(turn != null || advance || seq > 0)
         require(seq in 0 until Long.MAX_VALUE - 3)
         require(listOfNotNull(agent, conversation, turn, json).none { it.isBlank() })
         val payloads = listOfNotNull(json, terminal, lost).size

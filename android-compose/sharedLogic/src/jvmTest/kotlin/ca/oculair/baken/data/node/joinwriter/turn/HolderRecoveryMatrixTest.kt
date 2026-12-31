@@ -52,8 +52,33 @@ internal class HolderRecoveryMatrixTest {
         println("Recovery matrix: $count files, ${count * 3} openings")
     }
 
+    @Test fun interruptedRecoveryKeepsLossClosure() {
+        for (stop in 1..5) {
+            val file = Files.createDirectory(dir.resolve("stop-$stop")).resolve("records")
+            val open = HolderRecordRow.start(other, turn)
+            val damage = first.copy(terminal = true).line()
+            Files.write(file, open.line() + start.line() + damage + byteArrayOf(123))
+            var operations = 0
+            kotlin.test.assertFailsWith<java.io.IOException> {
+                DiskHolderRecords(file) {
+                    if (++operations == stop) throw java.io.IOException("interrupted")
+                }
+            }
+            val reopened = DiskHolderRecords(file)
+            val marker = start.copy(seq = 1, json = lossMarker(turn))
+            assertEquals(listOf(marker.record(), start.closure(2, false).record()), reopened.after(key, 0, 8))
+            assertEquals(listOf(open.closure(1, false).record()), reopened.after(other, 0, 8))
+        }
+    }
+
     private fun mutations(): List<ByteArray> = buildList {
         val delta = start.copy(seq = 2, json = "bad")
+        val floor = HolderRecordRow.watermark(key, 1)
+        add(start.copy(turn = null).line())
+        for (row in listOf(start, last, start.copy(seq = 3, lost = true), floor.copy(advance = true), floor)) {
+            add(row.copy(seq = -1).line())
+            add(row.copy(agent = "").line())
+        }
         val fields = Json.parseToJsonElement(delta.line().decodeToString()).jsonObject
         for (name in fields.keys) {
             add((JsonObject(fields - name).toString() + "\n").encodeToByteArray())

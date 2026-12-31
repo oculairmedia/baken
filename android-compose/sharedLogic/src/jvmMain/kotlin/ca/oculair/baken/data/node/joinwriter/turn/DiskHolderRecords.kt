@@ -26,6 +26,7 @@ internal class DiskHolderRecords(
     private val file: Path,
     private val maxBytes: Long = 32L * 1024 * 1024,
     private val closedLimit: Int = 1024,
+    private val afterFileOperation: () -> Unit = {},
 ) : HolderRecordSource {
     private val states = mutableMapOf<HolderRecordKey, HolderRecordState>()
     internal var appendForces = 0L
@@ -241,6 +242,7 @@ internal class DiskHolderRecords(
             }
             val bytes = archive.withDeferredDamage(text.encodeToByteArray())
             AtomicJsonFile.writeBytes(file, bytes, requireAtomic = true)
+            afterFileOperation()
             size = bytes.size.toLong()
             states.values.forEach { it.resetGarbage() }
             compactions++
@@ -259,22 +261,25 @@ internal class DiskHolderRecords(
             }
             if (fresh && AtomicJsonFile.directorySyncSupported) AtomicJsonFile.syncDirectory(file.toAbsolutePath().parent)
             size += bytes.size
+            afterFileOperation()
         }
 
         fun recover() {
             if (Files.notExists(file)) return
             val bytes = Files.readAllBytes(file)
+            afterFileOperation()
             val entries = readHistory(bytes)
             val damaged = mutableMapOf<HolderRecordKey, MutableSet<RequestId>>()
             var rewrite = false
             entries.asSequence().mapNotNull(::applyEntry).forEach { loss ->
                 archive.retain(loss.bytes)
+                afterFileOperation()
                 if (!loss.retained) markOpenTurns(loss, damaged)
                 rewrite = true
             }
             size = bytes.size.toLong()
-            if (rewrite) compact()
             damaged.forEach { (key, turns) -> turns.forEach { closeDamaged(key, it) } }
+            if (rewrite) compact()
         }
 
         private fun applyEntry(entry: RecoveryEntry): RecoveryEntry.Damaged? {
@@ -299,8 +304,7 @@ internal class DiskHolderRecords(
         private fun closeDamaged(key: HolderRecordKey, turn: RequestId) {
             val state = states.getValue(key)
             val end = HolderRecordRow.start(key, turn).copy(seq = state.next + 1, lost = false)
-            val room = state.open[turn] ?: return
-            persist(end, -room)
+            if (turn !in state.open) return
             reserved += checkNotNull(state.applyEntry(end.valid(end.line())))
         }
     }
