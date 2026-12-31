@@ -6,7 +6,20 @@ import androidx.compose.ui.graphics.toAwtImage
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onRoot
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onAllNodes
+import ca.oculair.baken.data.pairing.PairingState
+import ca.oculair.baken.data.pairing.journey.FirstOpenEvent
+import ca.oculair.baken.data.pairing.journey.FirstOpenStep
+import ca.oculair.baken.ui.pairing.PairingScan
+import ca.oculair.baken.ui.pairing.PairingScanActions
+import ca.oculair.baken.ui.pairing.ScanCamera
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.runDesktopComposeUiTest
@@ -72,8 +85,28 @@ class FirstAgentScreenTest {
         val runtime = Runtime()
         var done = false
         val journey = FirstAgentJourney(runtime) { done = true }
-        setContent { SharedMaterialTheme(darkTheme = false) { FirstAgentScreen(journey, runtime, runtime) {} } }
-        picture("source-$width")
+        val step = mutableStateOf<FirstOpenStep>(FirstOpenStep.Welcome)
+        val scan = PairingScan(PairingState.Idle, ScanCamera.Unavailable, PairingScanActions({}, {}, {}, {}, {}, {}))
+        val actions = FirstOpenActions(
+            send = { if (it == FirstOpenEvent.SetUpHere) step.value = FirstOpenStep.SetUpHere },
+            onCodesDiffer = {}, onSetUpHere = { step.value = FirstOpenStep.BuildAgent }, onConnect = {},
+        )
+        setContent {
+            SharedMaterialTheme(darkTheme = false) {
+                Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                    if (step.value == FirstOpenStep.BuildAgent) {
+                        FirstAgentScreen(journey, runtime, runtime.takeIf { device }) {}
+                    } else {
+                        FirstOpenStepScreen(step.value, FirstOpenInputs(scan, 0L, "My device"), actions)
+                    }
+                }
+            }
+        }
+        picture("welcome-$width")
+        click(FirstOpenTags.SET_UP_HERE)
+        picture("setup-$width")
+        click(FirstOpenTags.CONTINUE)
+        picture("source-$device-$width")
         if (device) {
             click("setup_local")
             picture("download-$width")
@@ -94,6 +127,7 @@ class FirstAgentScreenTest {
         onNodeWithTag("setup_name").performTextReplacement("Vega")
         click("setup_create")
         waitForIdle()
+        picture("opening-$width")
         assertTrue(done && runtime.opened)
         assertEquals(1, runtime.created)
     }
@@ -103,6 +137,7 @@ class FirstAgentScreenTest {
     private fun ComposeUiTest.picture(label: String) {
         waitForIdle()
         val file = File("build/reports/onboarding").apply { mkdirs() }.resolve("$label.png")
-        ImageIO.write(onRoot().captureToImage().toAwtImage(), "png", file)
+        val layer = if (label.startsWith("login-")) 1 else 0
+        ImageIO.write(onAllNodes(isRoot())[layer].captureToImage().toAwtImage(), "png", file)
     }
 }
