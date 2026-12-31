@@ -169,6 +169,7 @@ class FirstAgentScreenTest {
             runOnIdle { path.request(gemma, true) }
             picture("data-$width")
             runOnIdle { path.waitForWifi() }
+            onNodeWithText("Waiting for Wi-Fi…").assertExists()
             picture("waiting-$width")
             runOnIdle { path.request(gemma, false) }
             listOf(0.35f, 1f).forEach { fraction ->

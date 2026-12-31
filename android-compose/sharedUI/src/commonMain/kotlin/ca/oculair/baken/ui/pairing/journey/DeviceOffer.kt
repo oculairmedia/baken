@@ -71,7 +71,8 @@ internal fun DeviceOffer(agent: FirstAgentJourney, local: SetUpModels, path: Dev
 @Composable
 private fun ActiveModel(model: SetUpModel, path: DevicePath, local: SetUpModels, agent: FirstAgentJourney, start: (SetUpModel) -> Unit) {
     Heading(Copy(model.name, gb(model.sizeBytes)))
-    when (path.stage.value) {
+    val stage by path.stage.collectAsState()
+    when (stage) {
         DeviceStage.DATA -> {
             if ((model.state as? SetUpModel.State.Failed)?.message == "wifi_lost") Hint(stringResource(Res.string.device_lost))
             PrimaryAction(Action(stringResource(Res.string.device_wait), "device_wait", onClick = path::waitForWifi))
