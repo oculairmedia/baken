@@ -113,8 +113,8 @@ class AssetEmbeddedModelRepository @Inject constructor(
         val targetDirectory = File(context.filesDir, MODEL_DIRECTORY).apply { mkdirs() }
         val target = File(targetDirectory, entry.modelFile)
         val temp = File(targetDirectory, "${entry.modelFile}.${System.nanoTime()}.tmp")
-        if (!entry.fitsDevice(totalRam, context.filesDir.usableSpace)) {
-            throw IllegalStateException("Not enough RAM or storage is available for ${entry.name}.")
+        check(entry.fitsDevice(totalRam, context.filesDir.usableSpace)) {
+            "Not enough RAM or storage is available for ${entry.name}."
         }
         val state = stateFor(entry)
         state.value = EmbeddedModelDownloadState.Downloading(bytesDownloaded = 0L, totalBytes = entry.sizeInBytes)
