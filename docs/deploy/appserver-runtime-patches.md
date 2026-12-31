@@ -77,8 +77,13 @@ LETTA_CLI_PATH_REAL=/root/letta-code-<version>/node_modules/@letta-ai/letta-code
 
 ## Live turn identity and conditional stop
 
-The 0.34.98 pin with this patch set reports `applied=62 skipped=0` and
-`ids_sha256=13249896e6ebad7cc3c8e99d65c206f4dd526be682be01a537241f57403dfd3d`.
+`lcp-stop-background-bash` releases local workers after listener close. Background
+Bash uses its own TERM then KILL (2 s) handler. Local subagents receive an
+interrupt without a forced group kill. Node drains writes naturally; there is
+no absolute deadline for an unresponsive worker or slow storage.
+
+The 0.34.98 pin with this patch set reports `applied=64 skipped=0` and
+`ids_sha256=8f361f526812a0f9cf1902f1a2e81a6a1d3f1b7eb2ab028a6d255c6263a82759`.
 
 `agentMessageTurns` routes local SendAgentMessage calls through the App Server's normal
 WebSocket handler. Both processes must run as the same uid with the same temporary directory
@@ -301,3 +306,5 @@ profile/<id>`) loads mods after it handles `-m`, so it persists a mangled handle
 tests, including a two-node App Server contract test with fake upstreams, are in
 `test/patch-loader-model-profile.test.ts`; the user cap tests are in
 `test/patch-loader-model-profile-user-cap.test.ts`.
+
+`lcp-list-image-pointers` replaces large image bodies with message and part references only when the caller sets `lcp_inline_image_limit`. Remove the query field to restore inline responses.

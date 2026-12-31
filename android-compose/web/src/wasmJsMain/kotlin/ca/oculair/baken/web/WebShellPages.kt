@@ -207,7 +207,7 @@ private fun webWaitingPage(shell: WebShell, page: WebPageInputs) = ShellPageCont
 }
 
 /** What the shared context meter, card and model picker read: the live graph, the gateway's routes and the roster. */
-private fun webContextSession(shell: WebShell, page: WebPageInputs) = OpenConversationContextSession(
+internal fun webContextSession(shell: WebShell, page: WebPageInputs) = OpenConversationContextSession(
     graph = page.session.graph,
     routes = page.session.services.gateway.contextRoutes,
     modelControl = page.session.services.gateway.modelControl,
@@ -219,7 +219,11 @@ private fun WebChatSessionPort.openConversation() = OpenConversation(target.agen
 
 private fun WebPageInputs.openConversation(): OpenConversation? = chat.port?.openConversation()
 
-/** Where the dual view reads a subagent's conversation: the gateway's live session. */
 private fun webSubagentViewSessions(page: WebPageInputs) = TimelineSubagentViewSessions(page.session.services.gateway::subagentTimeline)
 
 private fun WebPageInputs.connectedAndOpening() = connection is BackendConnectionStatus.Connected && chat.list.state.opening
+
+internal fun WebPageInputs.compactionFocus(
+    ui: ca.oculair.baken.ui.chat.render.ChatUiState?, stop: ca.oculair.baken.data.chat.stop.ChatStop?) =
+    ca.oculair.baken.ui.context.ContextConversationFocus(chat.port?.target?.agentId, chat.port?.target?.conversationId,
+        ca.oculair.baken.ui.context.replyActive(ui?.isStreaming == true || ui?.isAgentTyping == true, stop, ui?.runPhase?.isBusy == true))

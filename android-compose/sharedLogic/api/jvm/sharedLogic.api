@@ -16460,6 +16460,10 @@ public final class ca/oculair/baken/data/clientstore/ClientStoreKind$DisposableC
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/data/clientstore/CompactionDismissalsOverKt {
+	public static final fun compactionDismissals (Lca/oculair/baken/data/transport/api/IChannelTransport;)Lca/oculair/baken/data/compaction/CompactionDismissals;
+}
+
 public abstract interface class ca/oculair/baken/data/clientstore/DisposableCache {
 	public abstract fun clearAll (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun getEntry ()Lca/oculair/baken/data/clientstore/ClientStoreEntry;
@@ -16599,6 +16603,12 @@ public final class ca/oculair/baken/data/compaction/CompactionController {
 
 public final class ca/oculair/baken/data/compaction/CompactionControllerKt {
 	public static final fun getKey (Lca/oculair/baken/data/compaction/CompactionRequest;)Lca/oculair/baken/data/compaction/CompactionKey;
+}
+
+public abstract interface class ca/oculair/baken/data/compaction/CompactionDismissals {
+	public abstract fun run (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun save (Lca/oculair/baken/data/compaction/CompactionKey;Ljava/lang/Boolean;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun saved (Lca/oculair/baken/data/compaction/CompactionKey;)Lkotlinx/coroutines/flow/Flow;
 }
 
 public final class ca/oculair/baken/data/compaction/CompactionKey {

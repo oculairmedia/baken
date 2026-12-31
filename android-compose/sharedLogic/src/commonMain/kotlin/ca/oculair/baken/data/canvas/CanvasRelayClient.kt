@@ -267,9 +267,12 @@ class CanvasRelayClient(
                 awaitCancellation()
             }
         } finally {
-            lock.withLock {
-                canvas.appliers -= apply
-                canvas.pending -= pending
+            // A closing board is already cancelled here, so waiting for a busy lock would skip this and leave it open.
+            kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
+                lock.withLock {
+                    canvas.appliers -= apply
+                    canvas.pending -= pending
+                }
             }
         }
     }

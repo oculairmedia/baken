@@ -1,5 +1,4 @@
 package ca.oculair.baken.web
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -7,6 +6,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import ca.oculair.baken.data.clientstore.compactionDismissals as dismissals
 import androidx.compose.runtime.rememberCoroutineScope
 import ca.oculair.baken.data.model.isIrohBackendUrl
 import ca.oculair.baken.data.shell.SessionShellChatPort
@@ -33,13 +33,10 @@ import ca.oculair.baken.ui.shell.conversations.rememberShellTimelineChat
 import ca.oculair.baken.web.data.WebPairedHostStore
 import ca.oculair.baken.web.mascot.RiveCanvasRenderer
 import kotlinx.coroutines.launch
-
-/** Bootstrap browser bindings around the shared shell. */
 @Composable
 fun LettaWebApp(telemetry: ca.oculair.baken.util.TelemetryRecorder) {
     val scope = rememberCoroutineScope()
     val app = remember { WebApp(scope).also { ca.oculair.baken.util.flight.recordFlightInMemory(telemetry, scope, "web") } }
-    val highContrastPreference = remember(app) { HighContrastPreference(app.storage.settings) }
     val backend = app.backend
     val workspace = rememberShellWorkspaceState(ShellDestination.Chat())
     val config = backend.config.value
@@ -56,31 +53,35 @@ fun LettaWebApp(telemetry: ca.oculair.baken.util.TelemetryRecorder) {
     DisposableEffect(browserRoute) { onDispose(browserRoute.start()) }
     LaunchedEffect(browserRoute, workspace.route) { browserRoute.publish(workspace.route) }
     val controllers = rememberShellLibraryControllers(app.gateway.sessionGraphProvider, app.services.sources, scope)
-    val home by controllers.home.state.collectAsState()
-    val chat = rememberShellTimelineChat(webTimelineChat(app, shell, connection, home))
+    val chat = rememberShellTimelineChat(webTimelineChat(app, shell, connection, controllers.home.state.collectAsState().value))
     SideEffect { shell.chat.owner = chat.owner }
     LaunchedEffect(Unit) { startWebMemoryPressure() }
     val graph by app.gateway.sessionGraphProvider.currentGraph.collectAsState()
     ShellHomeBackendFleetEffect(controllers.home, chat.list.state.conversations, backend.agents.value)
-    val onRosterChanged: () -> Unit = { scope.launch { backend.reloadRoster(graph, workspace) } }
     val hosts = remember(backend) { WebPairedHostStore(backend.config, app.settingsStore) }
     val pairing = remember(backend, workspace, scope) {
-        WebPairingPorts(backend, workspace, hosts, app.gateway.adminRpc, scope, app.gateway::hostCapabilities)
-    }
+        WebPairingPorts(backend, workspace, hosts, app.gateway.adminRpc, scope, app.gateway::hostCapabilities) }
     val settings = webSettingsServices(backend.config, app.settingsStore, app.gateway, pairing)
-    val page = WebPageInputs(chat, connection, app.canvas, settings, WebPagesSession(graph, controllers, app.services, onRosterChanged))
+    val session = WebPagesSession(graph, controllers, app.services) { scope.launch { backend.reloadRoster(graph, workspace) } }
+    val page = WebPageInputs(chat, connection, app.canvas, settings, session)
     val header = rememberShellWorkspaceHeader(ShellWorkspaceHeaderBinding(shell.navigator, layout, webSearch(shell, page), chat.list::tab))
     val host = rememberShellWorkspaceHost(page, Triple(shell, chat.owner, chat.list.state)) { webWorkspaceHost(shell, it) }
-    ProvideRemoteShellServices(app.gateway.adminRpc, highContrastPreference) {
+    ProvideRemoteShellServices(app.gateway.adminRpc, remember(app) { HighContrastPreference(app.storage.settings) }) {
         HostAppearanceTheme(app.gateway.hostAppearance) {
             ProvideAdaptivePointerHost {
                 ProvideFrameMascots(remember { RiveCanvasRenderer() }, rememberMascotRegistry(backend.agents.value)) {
                     ReportCompositionPasses("workspace root", enabled = pagePerfRequested)
                     BrowserSignInGate(config.serverUrl, hosts, remember(pairing) { WebSignInBinding(pairing) }, shell.navigator) {
-                        LettaShellWorkspace(
-                            shell.workspaceState(page, header, rememberCoarseNow().value, layout.workspaceLayout()),
-                            host, mailboxRpc = app.gateway.adminRpc,
-                        )
+                        val deps = remember(graph, app.gateway) { webContextSession(shell, page).context.cardDeps(null) }
+                        val warnings = remember(graph) { dismissals(graph.channelTransport) }
+                        val port = chat.port
+                        val focus = page.compactionFocus(port?.uiState?.collectAsState()?.value, port?.stop?.collectAsState()?.value)
+                        ca.oculair.baken.ui.context.ProvideChatCompaction(deps, focus, warnings) {
+                            LettaShellWorkspace(
+                                shell.workspaceState(page, header, rememberCoarseNow().value, layout.workspaceLayout()),
+                                host, mailboxRpc = app.gateway.adminRpc,
+                            )
+                        }
                     }
                 }
             }

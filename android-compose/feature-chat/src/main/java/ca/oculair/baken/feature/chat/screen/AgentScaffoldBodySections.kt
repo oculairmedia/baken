@@ -61,8 +61,11 @@ internal fun AgentScaffoldWorkspaceEffects(state: AgentScaffoldRuntimeState) {
     val latest by rememberUpdatedState(state)
     val chatOptions = rememberAndroidChatOptionsState(state, workspace.drawer)
     val chatOptionsActions = rememberAndroidChatOptionsActions(state, workspace.drawer)
+    val locals by rememberUpdatedState(androidx.compose.runtime.currentCompositionLocalContext)
     val panel = remember(chatOptions, chatOptionsActions) {
-        WorkspaceChatPanel(agentCard = { AndroidAgentContextCard(latest) }, chatOptions, chatOptionsActions)
+        WorkspaceChatPanel(agentCard = {
+            CompositionLocalProvider(locals) { AndroidAgentContextCard(latest) }
+        }, chatOptions, chatOptionsActions)
     }
     DisposableEffect(panel) {
         workspace.panel.value = panel

@@ -5,6 +5,8 @@ import ca.oculair.baken.util.Telemetry
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonObject
@@ -31,6 +33,7 @@ class TurnIdentityLedger(
 ) {
     private val lock = SynchronizedObject()
     private val conversations = HashMap<String, ConversationIdentities>()
+    internal var historyScope: CoroutineScope? = null
     private val gate = SettleGate(ENRICH_WAIT_MS)
 
     /** The turn of [conversationId] is about to end: `message.list` waits for [settleTurn] or [abandonSettle]. */
@@ -55,7 +58,12 @@ class TurnIdentityLedger(
     suspend fun enrich(conversationId: String, listed: List<JsonObject>): List<JsonObject> {
         val conversation = conversation(conversationId)
         if (gate.awaitSettled(conversationId)) {
-            backfillIfNeeded(conversation, listed)
+            val scope = historyScope
+            if (scope == null) {
+                backfillIfNeeded(conversation, listed)
+            } else if (!conversation.isBackfilled()) {
+                scope.launch { backfillIfNeeded(conversation, listed) }
+            }
         } else {
             Telemetry.event(TAG, "turnIdentity.enrichTimedOut", "conversationId" attr conversationId)
         }
@@ -71,8 +79,7 @@ class TurnIdentityLedger(
     suspend fun backfillHistory(conversationId: String, orderedRows: List<JsonObject>) =
         backfill(conversation(conversationId), orderedRows)
 
-    private suspend fun backfill(conversation: ConversationIdentities, orderedRows: List<JsonObject>) {
-        val startedAt = clock()
+    private suspend fun backfill(conversation: ConversationIdentities, orderedRows: List<JsonObject>, startedAt: Long = clock()) {
         val entries = HistoryTurnAssigner.assign(orderedRows, conversation.snapshot().keys)
         if (entries.isNotEmpty()) conversation.persist(entries)
         conversation.markBackfilled()
@@ -97,7 +104,9 @@ class TurnIdentityLedger(
 
     private suspend fun walkHistory(conversation: ConversationIdentities) {
         try {
-            backfill(conversation, rows.newestRows(conversation.conversationId, HISTORY_LIMIT).reversed())
+            val startedAt = clock()
+            val history = rows.newestRows(conversation.conversationId, HISTORY_LIMIT)
+            backfill(conversation, history.reversed(), startedAt)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

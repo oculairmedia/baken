@@ -190,3 +190,34 @@ re-capture the classpath from `/proc/<pid>/cmdline` of the running JVM, as the
 Then re-run Verify step 1. Rolling back only removes the 11 methods; clients fall back to the
 "Update the host" message, nothing else changes. No state or config is written by this change, so
 there is nothing to migrate back.
+
+
+## Optional Iroh home relay for serve-iroh
+
+Set `LETTA_IROH_RELAY_URL=https://relay.example.org` or pass
+`--iroh-relay-url https://relay.example.org` and restart the wrapper. Repeat the
+flag for multiple HTTPS origins. Check the advertised relay and refresh stored
+pairing tickets. Direct paths remain preferred. Do not combine with
+`--direct-only` (`--core-no-relays`). The separate core endpoint is unchanged.
+
+This replaces, rather than extends, the n0 relay set. The binding offers no
+primary switch (`computer.iroh` 1.2.0, `iroh_ffi.kt:11344`, `customFromUrls`).
+A mixed set could choose n0 even with a healthy private relay: Iroh compares
+recent latency among responding relays and resists switching away from a working
+home. A missing relay at startup or after a failure can lose to another reachable
+candidate; recovery does not force failback. After 30 seconds without any
+configured home at startup, the host logs `homeRelay.startup_timeout`, closes
+the socket and retries once with the same identity on the public n0 set. The
+usual n0 startup timeout still applies. This retry does not run after startup.
+
+For an own relay and a public US East reserve, use both arguments:
+
+```sh
+--iroh-relay-url https://relay.oculair.ca --iroh-relay-url https://use1-1.relay.n0.iroh.link
+```
+
+Iroh chooses by latency, not argument order. With two local iroh-relay 1.5.0
+instances and 40 ms added each way to the reserve, the nearer one became home.
+After it stopped, the reserve became home at 4.9 s and 29.8 s in two runs; fresh default clients
+connected by relay alone at 6.3 s and 31.3 s. These are observations, not deadlines.
+Remove both flags and unset `LETTA_IROH_RELAY_URL`, then restart to restore n0.

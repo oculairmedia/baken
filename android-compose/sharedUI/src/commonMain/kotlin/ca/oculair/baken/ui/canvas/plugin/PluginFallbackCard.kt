@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import ca.oculair.baken.ui.components.foundation.panelActionColors
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -283,7 +284,12 @@ private fun badgeContent(badge: PluginCardBadge): Pair<StringResource, ImageVect
 @Composable
 private fun PluginOpenButton(open: () -> Unit, touch: Boolean, modifier: Modifier) {
     val padding = if (touch) LettaDimens.Space.md else LettaDimens.Space.sm
-    TextButton(onClick = open, modifier = modifier, contentPadding = PaddingValues(horizontal = padding)) {
+    TextButton(
+        onClick = open,
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = padding),
+        colors = panelActionColors(),
+    ) {
         Icon(imageVector = LettaIcons.ExternalLink, contentDescription = null, modifier = Modifier.size(LettaDimens.Control.iconSm))
         Spacer(modifier = Modifier.size(LettaDimens.Space.xs))
         Text(text = stringResource(Res.string.canvas_plugin_open), style = MaterialTheme.typography.labelLarge)

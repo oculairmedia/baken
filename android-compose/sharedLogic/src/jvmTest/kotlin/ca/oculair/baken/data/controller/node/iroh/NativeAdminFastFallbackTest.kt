@@ -107,6 +107,19 @@ class NativeAdminFastFallbackTest {
         assertEquals("other", NativeAdmin.require(failed, NativeAdminOp.byMethod("agent.get")!!) { "other" })
     }
 
+    @Test
+    fun pageTimeoutAndFailureAllowImmediateRetry() = runTest {
+        val op = NativeAdminOp.MessageList
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            NativeAdmin.require<String>(client, op) { kotlinx.coroutines.awaitCancellation() }
+        }
+        assertEquals("other", NativeAdmin.require(client, op) { "other" })
+        kotlin.test.assertFailsWith<IllegalArgumentException> {
+            NativeAdmin.require<String>(client, op) { error("page failed") }
+        }
+        assertEquals("retry", NativeAdmin.require(client, op) { "retry" })
+    }
+
     private class EqualClient : AppServerClient by FakeClient() {
         override fun equals(other: Any?): Boolean = other is EqualClient
         override fun hashCode(): Int = 1

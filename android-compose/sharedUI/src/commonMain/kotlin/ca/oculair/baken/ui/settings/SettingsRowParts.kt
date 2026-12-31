@@ -63,7 +63,7 @@ internal fun RowWordsColumn(words: RowWords, enabled: Boolean, modifier: Modifie
     LettaRowWords(words.label(enabled), modifier)
 }
 
-private fun RowWords.label(enabled: Boolean) = LettaRowLabel(title, helper, enabled, destructive)
+private fun RowWords.label(enabled: Boolean) = LettaRowLabel(title, helper, enabled, destructive, supportingMaxLines = Int.MAX_VALUE)
 
 /** A status as a dot, a glyph for its tone and its words: never colour alone. */
 @Composable

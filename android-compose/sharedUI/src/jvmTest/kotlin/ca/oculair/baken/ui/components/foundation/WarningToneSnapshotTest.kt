@@ -26,6 +26,7 @@ import ca.oculair.baken.ui.theme.SharedMaterialTheme
 import ca.oculair.baken.ui.theme.customColors
 import ca.oculair.baken.ui.theme.tokens.LettaPanelTone
 import ca.oculair.baken.ui.theme.tokens.LettaStatusTone
+import androidx.compose.ui.graphics.luminance
 import java.io.File
 import javax.imageio.ImageIO
 import kotlin.test.Test
@@ -63,7 +64,20 @@ class WarningToneSnapshotTest {
     @Composable
     private fun WarningSurfaces() {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            LettaInlineNotice(LettaNotice("This folder is a worktree; changes land on its branch.", tone = LettaPanelTone.Warning))
+            for (tone in LettaPanelTone.entries) {
+                val foreground = tone.contentColor()
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides foreground) {
+                    assertEquals(foreground, panelActionColors().contentColor)
+                }
+                val ink = foreground.luminance() + 0.05f
+                val fill = tone.containerColor().luminance() + 0.05f
+                assertTrue(maxOf(ink, fill) / minOf(ink, fill) >= 4.5f, "Low contrast: $tone")
+                LettaInlineNotice(
+                    LettaNotice("This folder is a worktree; changes land on its branch.", tone, title = tone.name),
+                    action = LettaNoticeAction("Retry", {}),
+                    dismiss = LettaNoticeAction("Close voice mode", {}),
+                )
+            }
             LettaStatusLabel("No key", LettaStatusTone.Warning)
             Text("Unsaved", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.customColors.warningTextColor)
         }
@@ -90,7 +104,7 @@ class WarningToneSnapshotTest {
     private companion object {
         const val FRAME = "warning-frame"
         const val WINDOW_WIDTH = 1300
-        const val WINDOW_HEIGHT = 400
+        const val WINDOW_HEIGHT = 950
         val WIDTHS = listOf(360.dp, 700.dp, 760.dp, 1200.dp)
     }
 }

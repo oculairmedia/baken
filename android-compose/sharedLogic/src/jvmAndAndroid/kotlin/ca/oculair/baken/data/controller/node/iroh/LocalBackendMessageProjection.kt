@@ -119,7 +119,7 @@ internal class LocalBackendMessageProjection(private val support: LocalBackendSt
      * when the part is not an image. An unavailable payload stays as an empty image so
      * the shared UI can show an explicit failure rather than silently dropping it.
      */
-    private fun normalizeImagePart(o: JsonObject): JsonObject? {
+    internal fun normalizeImagePart(o: JsonObject): JsonObject? {
         if (o["type"]?.stringOrNull() != "image") return null
         val source = o["source"] as? JsonObject
         return when {

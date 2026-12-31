@@ -12,6 +12,15 @@ import ca.oculair.baken.data.node.carrier.NodeLinkClosure
 import ca.oculair.baken.data.node.carrier.NodePeerIdentity
 import ca.oculair.baken.data.node.carrier.NodePeerLink
 import ca.oculair.baken.data.node.serveIrohCarrierLink
+import ca.oculair.baken.data.transport.iroh.release
+import computer.iroh.Endpoint
+import computer.iroh.EndpointAddr
+import computer.iroh.EndpointOptions
+import computer.iroh.RelayMode
+import computer.iroh.presetMinimal
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeout
+import kotlin.test.assertNotNull
 import computer.iroh.Connection
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -75,6 +84,19 @@ class IrohNodeConnectionSupportTest {
             endpoint.shutdown()
             scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         }
+    }
+
+    @Test
+    fun unreachableCustomRelayRetriesDefaultOnce() = runBlocking {
+        val custom = IrohRelayConfig.Custom(listOf("https://127.0.0.1:1"))
+        val attempts = mutableListOf<IrohRelayConfig>()
+        val ready = withRelayFallback(custom) { config ->
+            attempts.add(config)
+            config.takeIf { it == IrohRelayConfig.Default }
+        }
+        assertEquals(IrohRelayConfig.Default, ready)
+        assertEquals(listOf(custom, IrohRelayConfig.Default), attempts)
+        assertFailsWith<IllegalStateException> { withRelayFallback<Unit>(custom) { null } }
     }
 
     @Test
@@ -321,5 +343,87 @@ class IrohNodeConnectionSupportTest {
         const val RELAYLESS_CREATE_TIMEOUT_MS = 15_000L
         val DEDUPE_AGENT = ca.oculair.baken.data.model.AgentId("agent-dedupe")
         val DEDUPE_CONVERSATION = ca.oculair.baken.data.model.ConversationId("conv-dedupe")
+    }
+}
+
+class CustomRelayDialTest {
+    private val own = "http://127.0.0.1:38331"
+    private val reserve = "http://127.0.0.1:38333"
+    private val protocol = "baken/test/relay".encodeToByteArray()
+
+    private suspend fun host(urls: List<String>): Endpoint {
+        val mode = IrohRelayConfigMapper.toRelayMode(IrohRelayConfig.Custom(urls))
+        return Endpoint.bind(EndpointOptions(preset = presetMinimal(), relayMode = mode, alpns = listOf(protocol)))
+    }
+
+    private suspend fun dial(host: Endpoint, address: EndpointAddr) = withTimeout(30_000L) {
+        val client = Endpoint.bind(EndpointOptions(preset = presetMinimal(), relayMode = RelayMode.defaultMode()))
+        try {
+            val incoming = async { checkNotNull(host.acceptNext()).accept().connect() }
+            client.connect(address, protocol).use { incoming.await().close() }
+        } finally {
+            client.release()
+        }
+    }
+
+    private fun relayAddress(host: Endpoint) = EndpointAddr(host.id(), assertNotNull(host.addr().relayUrl()), emptyList())
+
+    @Test
+    fun defaultClientFollowsForeignHomeRelay() = runBlocking {
+        org.junit.Assume.assumeTrue(System.getenv("BAKEN_TEST_RELAY_PAIR") == "1")
+        val host = host(listOf(reserve))
+        try {
+            withTimeout(30_000L) { host.online() }
+            assertEquals(reserve, host.addr().relayUrl()?.trimEnd('/'))
+            dial(host, relayAddress(host))
+        } finally {
+            host.release()
+        }
+    }
+
+    @Test
+    fun startupFallbackAcceptsDirectAndRelayDials() = runBlocking {
+        org.junit.Assume.assumeTrue(System.getenv("BAKEN_TEST_RELAY_PAIR") == "1")
+        val host = withRelayFallback(IrohRelayConfig.Custom(listOf("http://127.0.0.1:1"))) { config ->
+            val server = host((config as? IrohRelayConfig.Custom)?.urls ?: listOf(reserve))
+            val ready = kotlinx.coroutines.withTimeoutOrNull(5_000L) { server.online() }
+            if (ready == null) server.release()
+            server.takeIf { ready != null }
+        }
+        try {
+            dial(host, EndpointAddr(host.id(), null, host.addr().directAddresses()))
+            assertEquals(reserve, host.addr().relayUrl()?.trimEnd('/'))
+            dial(host, relayAddress(host))
+        } finally {
+            host.release()
+        }
+    }
+
+    @Test
+    fun nearerHomeFailsOverToReserve() = runBlocking {
+        org.junit.Assume.assumeTrue(System.getenv("BAKEN_TEST_RELAY_PAIR") == "1")
+        val host = host(listOf(own, reserve))
+        val switched = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val watch = host.watchHomeRelay(object : computer.iroh.HomeRelayCallback {
+            override suspend fun onChange(relayUrls: List<String>) {
+                if (relayUrls.any { it.trimEnd('/') == reserve }) switched.complete(Unit)
+            }
+        })
+        try {
+            withTimeout(30_000L) { host.online() }
+            assertEquals(own, host.addr().relayUrl()?.trimEnd('/'))
+            dial(host, relayAddress(host))
+            val start = kotlin.time.TimeSource.Monotonic.markNow()
+            java.net.Socket("127.0.0.1", 38334).close()
+            withTimeout(240_000L) { switched.await() }
+            println("Reserve home after ${start.elapsedNow()}")
+            assertEquals(reserve, host.addr().relayUrl()?.trimEnd('/'))
+            dial(host, relayAddress(host))
+            println("Fresh dial after ${start.elapsedNow()}")
+        } finally {
+            watch.stop()
+            watch.close()
+            host.release()
+        }
     }
 }

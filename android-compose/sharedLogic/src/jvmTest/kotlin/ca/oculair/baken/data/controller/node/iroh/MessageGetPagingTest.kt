@@ -70,6 +70,119 @@ class MessageGetPagingTest {
     }
 
     @Test
+    fun listKeepsEveryImageRowAndGetReadsOnlyTarget() = runTest {
+        val pointer = buildJsonObject {
+            put("id", "target")
+            put("message_type", "user_message")
+            put("content", buildJsonArray {
+                add(buildJsonObject {
+                    put("type", "image")
+                    put("lcp_image", buildJsonObject {
+                        put("bytes", 2775000)
+                        put("part_index", 0)
+                        put("message_id", "target")
+                    })
+                })
+            })
+        }
+        val data = "A".repeat(3_700_000)
+        val full = buildJsonObject { put("id", "target"); put("content", data) }
+        val client = PagingClient(mapOf(null to JsonArray(page("first") + pointer), "first" to JsonArray(listOf(full))))
+        val router = AdminRpcRouter()
+        ConversationAdminHandlers.register(router, tiers = NativeReadTiers(nativeClient = client))
+        val params = buildJsonObject { put("conversation_id", "conv-1"); put("message_id", "target") }
+        val listed = router.dispatch(requestId = "list", method = "message.list", params = params)
+        assertTrue(listed.contains("first") && listed.contains("target") && listed.contains("too_large"))
+        val result = router.dispatch(requestId = "get", method = "message.get", params = params)
+        assertTrue(result.contains(data))
+        assertEquals(listOf(null, null, "first"), client.beforeCursors)
+    }
+
+    @Test
+    fun inlinePageAndPointerPageAreEqualIncludingToolImages() = runTest {
+        val bytes = "A".repeat(40_000)
+        for (field in listOf("content", "tool_return")) {
+            fun row(image: String) = buildJsonObject {
+                put("id", "target")
+                put("message_type", if (field == "content") "user_message" else "tool_return_message")
+                put(field, Json.parseToJsonElement("""[{"type":"text","text":"hi"},$image]"""))
+            }
+            val full = row("""{"type":"image","source":{"type":"base64","data":"$bytes"}}""")
+            val pointer = row("""{"type":"image","lcp_image":{"message_id":"target","part_index":1,"bytes":30000}}""")
+            suspend fun list(target: JsonObject): String {
+                val pages = mapOf(null to JsonArray(page("first") + target), "first" to JsonArray(listOf(full)))
+                val router = AdminRpcRouter()
+                ConversationAdminHandlers.register(router, tiers = NativeReadTiers(nativeClient = PagingClient(pages)))
+                val params = buildJsonObject { put("conversation_id", "conv-1") }
+                return router.dispatch(requestId = "page", method = "message.list", params = params)
+            }
+            val restored = list(pointer)
+            assertTrue(restored.contains(bytes))
+            assertEquals(list(full), restored)
+        }
+    }
+
+    @Test
+    fun syntheticHistoryRestoresLargeLocalPicture() = runTest {
+        val root = java.nio.file.Files.createTempDirectory("image-history").toFile()
+        try {
+            val key = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString("conversation:inbox".toByteArray())
+            val dir = java.io.File(root, "conversations/$key").apply { mkdirs() }
+            java.io.File(dir, "conversation.json").writeText("""{"id":"inbox","agent_id":"recipient"}""")
+            java.io.File(dir, "messages.jsonl").bufferedWriter().use { writer ->
+                repeat(650) { index ->
+                    val length = imageLength(index)
+                    val image = if (length > 0) """,{"type":"image","data":"${"A".repeat(length)}"}""" else ""
+                    writer.appendLine("""{"id":"m$index","role":"user","content":[{"type":"text","text":"hi"}$image]}""")
+                }
+            }
+            val store = LocalBackendAdminStore(root)
+            for (anchor in listOf(649, 528, 329)) assertTrue(measureHistoryPage(store, anchor).contains("m$anchor"))
+            var read = 0L
+            store.countImageBytes = { read += it }
+            val page = measureHistoryPage(store, 19)
+            val size = java.io.File(dir, "messages.jsonl").length()
+            println("history fileBytes=$size readBytes=$read")
+            assertEquals(20, Regex("A{40000}").findAll(page).count())
+            assertTrue(read > 0 && read < size * 1.2)
+
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    private fun imageLength(index: Int): Int = when (index) {
+        in 0..19 -> 40_000
+        in 489..527 -> 2_000_000 + (index - 489) * 44_000
+        528 -> 4_400_000
+        else -> 0
+    }
+
+    private suspend fun measureHistoryPage(store: LocalBackendAdminStore, anchor: Int): String {
+        val rows = buildJsonArray {
+            repeat(20) { offset ->
+                val index = anchor - offset
+                val bytes = imageLength(index) * 3 / 4
+                val pointer = """{"message_id":"m$index","part_index":1,"bytes":$bytes}"""
+                val image = if (bytes > 0) """,{"type":"image","lcp_image":$pointer}""" else ""
+                add(Json.parseToJsonElement(
+                    """{"id":"m$index","message_type":"user_message","content":[{"type":"text","text":"hi"}$image]}""",
+                ))
+            }
+        }
+        val router = AdminRpcRouter()
+        val tiers = NativeReadTiers(nativeClient = PagingClient(mapOf(null to rows)), localBackendStore = store)
+        ConversationAdminHandlers.register(router, tiers = tiers)
+        val params = buildJsonObject { put("conversation_id", "inbox") }
+        val context = AdminRpcRequestContext(true, supportsFrameParts = true)
+        val started = kotlin.time.TimeSource.Monotonic.markNow()
+        val result = router.dispatch(AdminRpcInvocation("test", "message.list", params, context))
+        println("history anchor=$anchor hostMs=${started.elapsedNow().inWholeMilliseconds}")
+        if (anchor == 528) assertTrue(result.contains("too_large"))
+        return result
+    }
+
+    @Test
     fun messageGetWalksBeforeCursorUntilMatch() = runTest {
         val client = PagingClient(
             mapOf(

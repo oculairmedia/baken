@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh
 
+import ca.oculair.baken.data.controller.node.iroh.preview.ImagePreviews
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.controller.node.iroh.discovery.ConversationDiscovery
 import ca.oculair.baken.data.controller.node.iroh.timing.AdminRpcPhase
@@ -527,8 +528,8 @@ object ConversationAdminHandlers {
             val response = fetchMessagePage(nativeClient, params, conversation)
             val projected = withLocalImages(MessageListWireProjection.projectMessageList(response, convId), localStore, conversation)
             // The App Server reads only "asc" as ascending; no order (or any other) is newest first.
-            MessageListPageGuard.boundPage(
-                MessageListIdentity.enrich(turnIdentity, convId, projected),
+            val bounded = MessageListPageGuard.boundPage(
+                timedPhase(AdminRpcPhase.Identity) { MessageListIdentity.enrich(turnIdentity, convId, projected) },
                 ascending = param(params, AdminParamKey("order")) == ASCENDING_ORDER,
                 maxResponseBytes = if (context.supportsFrameParts) {
                     ca.oculair.baken.data.transport.iroh.IrohFrameCodec.DEFAULT_MAX_REASSEMBLED_BYTES - MessageListPageGuard.MAX_PAGE_BYTES
@@ -536,18 +537,40 @@ object ConversationAdminHandlers {
                     MessageListPageGuard.MAX_PAGE_BYTES
                 },
             )
+            val restored = restoreHistoryImages(bounded, response, { ids -> localStore?.imageRows(conversation, ids).orEmpty() }) { index ->
+                val direction = param(params, AdminParamKey("order"))
+                val edge = if (direction == ASCENDING_ORDER) "after" else "before"
+                val anchor = if (index == 0) param(params, AdminParamKey(edge)) else messageIdOf(response[index - 1])
+                val request = nativeMessageList(conversation, "limit" to "1", "order" to direction, edge to anchor)
+                nativeClient?.conversationMessagesList(request)?.messages?.singleOrNull() as? JsonObject
+            }
+            ImagePreviews.page(restored)
         }
         router.registerScoped("message.get") { params, context ->
             val convId = params.requireParam(AdminParamKey("conversation_id"))
             requireConversationAccess(context, convId)
             val msgId = params.requireParam(AdminParamKey("message_id"))
-            retrieveMessageNative(nativeClient, convId, msgId, op = NativeAdminOp.MessageGet)
+            val part = param(params, AdminParamKey("part_index"))?.toIntOrNull()
+            if (part == null) {
+                retrieveMessageNative(nativeClient, convId, msgId, op = NativeAdminOp.MessageGet)
+            } else {
+                val row = localStore?.imageRows(ConversationId(convId), setOf(msgId))?.get(msgId)
+                    ?: retrieveMessageNative(nativeClient, convId, msgId, op = NativeAdminOp.MessageGet)
+                ImagePreviews.original(row, part)
+            }
         }
         router.registerScoped("tool_return.get") { params, context ->
             val convId = params.requireParam(AdminParamKey("conversation_id"))
             requireConversationAccess(context, convId)
             val msgId = params.requireParam(AdminParamKey("message_id"))
-            retrieveMessageNative(nativeClient, convId, msgId, op = NativeAdminOp.ToolReturnGet)
+            val part = param(params, AdminParamKey("part_index"))?.toIntOrNull()
+            if (part == null) {
+                retrieveMessageNative(nativeClient, convId, msgId, op = NativeAdminOp.ToolReturnGet)
+            } else {
+                val row = localStore?.imageRows(ConversationId(convId), setOf(msgId))?.get(msgId)
+                    ?: retrieveMessageNative(nativeClient, convId, msgId, op = NativeAdminOp.ToolReturnGet)
+                ImagePreviews.original(row, part)
+            }
         }
     }
 
@@ -556,7 +579,7 @@ object ConversationAdminHandlers {
         nativeClient: AppServerClient?,
         params: JsonObject?,
         conversation: ConversationId,
-    ): JsonElement {
+    ): JsonArray {
         val effectiveLimit = param(params, AdminParamKey("limit")) ?: MessageListPageGuard.DEFAULT_PAGE_LIMIT.toString()
         return NativeAdmin.require(nativeClient, NativeAdminOp.MessageList) { c ->
             val native = timedPhase(AdminRpcPhase.AppServer) {
@@ -564,6 +587,7 @@ object ConversationAdminHandlers {
                     nativeMessageList(
                         conversation,
                         "limit" to effectiveLimit,
+                        IMAGE_LIMIT_QUERY,
                         "after" to param(params, AdminParamKey("after")),
                         "before" to param(params, AdminParamKey("before")),
                         "order" to param(params, AdminParamKey("order")),
@@ -676,6 +700,7 @@ object ConversationAdminHandlers {
                     nativeMessageList(
                         ConversationId(conversationId),
                         "limit" to pageLimit.toString(),
+                        IMAGE_LIMIT_QUERY,
                         "order" to "desc",
                         "before" to before,
                     ),
@@ -685,9 +710,19 @@ object ConversationAdminHandlers {
             if (messages.isEmpty()) {
                 adminError("not_found: message $messageId not in conversation history")
             }
-            messages.firstOrNull { element ->
-                (element as? JsonObject)?.get("id")?.jsonPrimitive?.contentOrNull == messageId
-            }?.let { return it }
+            val index = messages.indexOfFirst { messageIdOf(it) == messageId }
+            if (index >= 0) {
+                val row = messages[index]
+                if (!row.hasImagePointer()) return row
+                val cursor = if (index == 0) before else messageIdOf(messages[index - 1])
+                return NativeAdmin.require(nativeClient, op) { client ->
+                    val request = nativeMessageList(
+                        ConversationId(conversationId), "limit" to "1", "order" to "desc", "before" to cursor,
+                    )
+                    val reply = client.conversationMessagesList(request)
+                    reply.messages?.singleOrNull()?.takeIf { reply.success && messageIdOf(it) == messageId }
+                }
+            }
             val oldestId = messageIdOf(messages.lastOrNull())
             if (shouldStopPaging(oldestId, before, messages.size, pageLimit)) {
                 adminError("not_found: message $messageId not in conversation history")

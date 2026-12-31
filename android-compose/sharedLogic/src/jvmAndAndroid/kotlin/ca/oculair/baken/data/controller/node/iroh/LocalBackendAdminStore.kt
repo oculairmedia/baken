@@ -134,6 +134,12 @@ open class LocalBackendAdminStore(
     fun committedUserMessageId(conversationId: ConversationId, agentId: AgentId, clientId: MessageId): String? =
         messageReader.committedUserMessageId(conversationId, agentId, clientId)
 
+    internal var countImageBytes: (Int) -> Unit = {}
+
+    /** The stored rows [ids] of a conversation with their pictures, found in one pass from the transcript's end. */
+    internal fun imageRows(conversation: ConversationId, ids: Set<String>): Map<String, JsonObject> =
+        messageReader.findImageRows(conversation, ids, countImageBytes)
+
     /** The newest [count] messages' ids, types and content, read from the transcript's end; null on error. */
     fun newestMessageContents(conversationId: ConversationId, count: Int): JsonArray? =
         messageReader.newestMessageContents(conversationId, count)
