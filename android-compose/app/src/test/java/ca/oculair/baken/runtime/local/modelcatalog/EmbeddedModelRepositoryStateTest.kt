@@ -4,6 +4,14 @@ import ca.oculair.baken.data.pairing.journey.device.cleanPartialModels
 import ca.oculair.baken.data.pairing.journey.device.sanitizeEmbeddedModelDownloadFailure
 import ca.oculair.baken.data.pairing.journey.device.shouldPublishEmbeddedModelProgress
 import android.app.ActivityManager
+import android.net.NetworkCapabilities
+import android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET
+import android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED
+import android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN
+import android.net.NetworkCapabilities.TRANSPORT_CELLULAR
+import android.net.NetworkCapabilities.TRANSPORT_WIFI
+import android.net.NetworkCapabilities.TRANSPORT_VPN
+import android.net.NetworkCapabilities.TRANSPORT_ETHERNET
 import android.content.Context
 import org.robolectric.Shadows.shadowOf
 import androidx.test.core.app.ApplicationProvider
@@ -31,13 +39,25 @@ import org.robolectric.annotation.Config
 class EmbeddedModelRepositoryStateTest {
     @Test
     fun costUsesVpnUnderlayAndNotTransport() {
-        assertTrue(ModelNetwork.accepts(true, true, listOf(true)))
-        assertTrue(ModelNetwork.accepts(true, false, listOf(true)))
-        assertTrue(!ModelNetwork.accepts(true, false, listOf(false)))
-        assertTrue(!ModelNetwork.accepts(true, true, listOf(false)))
-        assertTrue(ModelNetwork.accepts(false, true, emptyList())) // Ethernet or Wi-Fi
-        assertTrue(!ModelNetwork.accepts(false, false, emptyList())) // metered hotspot
+        val wifi = link(true, TRANSPORT_WIFI)
+        val mobile = link(false, TRANSPORT_CELLULAR)
+        val links = listOf(wifi, mobile)
+        assertTrue(ModelNetwork.accepts(link(true, TRANSPORT_VPN, TRANSPORT_WIFI), links))
+        assertTrue(ModelNetwork.accepts(link(false, TRANSPORT_VPN, TRANSPORT_WIFI), links))
+        assertTrue(!ModelNetwork.accepts(link(false, TRANSPORT_VPN, TRANSPORT_CELLULAR), listOf(mobile)))
+        assertTrue(!ModelNetwork.accepts(link(false, TRANSPORT_VPN, TRANSPORT_WIFI, TRANSPORT_CELLULAR), links))
+        assertTrue(!ModelNetwork.accepts(link(false, TRANSPORT_VPN), links))
+        assertTrue(ModelNetwork.accepts(wifi, emptyList()))
+        assertTrue(ModelNetwork.accepts(link(true, TRANSPORT_ETHERNET), emptyList()))
+        assertTrue(!ModelNetwork.accepts(link(false, TRANSPORT_WIFI), links))
     }
+
+    private fun link(free: Boolean, vararg types: Int) = NetworkCapabilities.Builder().apply {
+        addCapability(NET_CAPABILITY_INTERNET)
+        if (TRANSPORT_VPN in types) removeCapability(NET_CAPABILITY_NOT_VPN) else addCapability(NET_CAPABILITY_NOT_VPN)
+        if (free) addCapability(NET_CAPABILITY_NOT_METERED)
+        types.forEach { addTransportType(it) }
+    }.build()
 
     @Test
     fun oddReadsStillRecheckCostOnTheSameRoute() = runTest {
@@ -49,7 +69,7 @@ class EmbeddedModelRepositoryStateTest {
         try {
             ca.oculair.baken.data.pairing.journey.device.copyModelFile(input, file) { count ->
                 checks += count
-                check(ModelNetwork.accepts(false, count == 0L, emptyList()))
+                check(ModelNetwork.accepts(link(count == 0L, TRANSPORT_WIFI), emptyList()))
             }
             error("completed on mobile data")
         } catch (failure: IllegalStateException) {

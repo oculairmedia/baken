@@ -19,20 +19,29 @@ internal class ModelNetwork(private val changed: () -> Unit) : NetworkCallback()
             val manager = context.getSystemService(ConnectivityManager::class.java) ?: return null
             val active = manager.activeNetwork ?: return null
             val caps = manager.getNetworkCapabilities(active) ?: return null
-            val vpn = !caps.hasCapability(NET_CAPABILITY_NOT_VPN)
-            val costs = if (vpn) manager.underlyingCosts() else emptyList()
-            return active.takeIf { accepts(vpn, caps.hasCapability(NET_CAPABILITY_NOT_METERED), costs) }
+            val links = if (caps.needsUnderlay()) manager.links() else emptyList()
+            return active.takeIf { accepts(caps, links) }
         }
 
-        fun accepts(vpn: Boolean, free: Boolean, underlying: List<Boolean>): Boolean =
-            if (vpn && underlying.isNotEmpty()) underlying.all { it } else free
+        private fun NetworkCapabilities.needsUnderlay() =
+            !hasCapability(NET_CAPABILITY_NOT_METERED) && hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+
+        fun accepts(active: NetworkCapabilities, links: List<NetworkCapabilities>): Boolean {
+            if (!active.needsUnderlay()) return active.hasCapability(NET_CAPABILITY_NOT_METERED)
+            val matching = links.filter { link ->
+                link.hasCapability(NET_CAPABILITY_NOT_VPN) && link.hasCapability(NET_CAPABILITY_INTERNET) &&
+                    transports.any { active.hasTransport(it) && link.hasTransport(it) }
+            }
+            return matching.isNotEmpty() && matching.all { it.hasCapability(NET_CAPABILITY_NOT_METERED) }
+        }
+
+        private val transports = listOf(
+            NetworkCapabilities.TRANSPORT_WIFI,
+            NetworkCapabilities.TRANSPORT_CELLULAR,
+            NetworkCapabilities.TRANSPORT_ETHERNET,
+        )
 
         @Suppress("DEPRECATION")
-        private fun ConnectivityManager.underlyingCosts(): List<Boolean> {
-            // Android hides VPN associations. Do not guess between differently priced links.
-            return allNetworks.mapNotNull { getNetworkCapabilities(it) }
-                .filter { it.hasCapability(NET_CAPABILITY_NOT_VPN) && it.hasCapability(NET_CAPABILITY_INTERNET) }
-                .map { it.hasCapability(NET_CAPABILITY_NOT_METERED) }
-        }
+        private fun ConnectivityManager.links() = allNetworks.mapNotNull { getNetworkCapabilities(it) }
     }
 }
