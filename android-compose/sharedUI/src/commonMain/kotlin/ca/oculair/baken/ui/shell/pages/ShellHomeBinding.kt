@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.shell.pages
 
+import ca.oculair.baken.ui.shell.pages.conversations.FirstAgentOffer
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -22,6 +24,7 @@ import ca.oculair.baken.data.shell.ShellWorkspaceNavigator
 import ca.oculair.baken.util.TimelineOpenTrace
 import ca.oculair.baken.data.presence.runningAgentIds
 import ca.oculair.baken.data.session.agentRosterOrEmpty
+import ca.oculair.baken.data.session.graph.firstAgentRoster
 import ca.oculair.baken.data.session.SessionRepositoryGraph
 import ca.oculair.baken.data.shell.ShellDestination
 import ca.oculair.baken.data.shell.ShellHomePrompt
@@ -133,6 +136,8 @@ internal fun shellHomeBinding(
     val connection = host.home.connection
     if (connection != null) {
         HomeConnectionPanel(connection.state, connection.onRetry, modifier, wordmark = connection.wordmark)
+    } else if (graph.showFirstAgentOffer()) {
+        FirstAgentOffer(host.navigator.state::openNewAgent, modifier)
     } else {
         val state by controller.state.collectAsState()
         val callbacks = HomePageCallbacks(actions = controller, navigation = homeNavigation(graph, host))
@@ -182,3 +187,15 @@ internal fun ShellWorkspaceNavigator.openFleetConversation(id: String) {
     TimelineOpenTrace.requested(conversation)
     openConversation(conversation)
 }
+
+@Composable
+private fun SessionRepositoryGraph.showFirstAgentOffer(): Boolean {
+    val read by remember(this) { firstAgentRoster() }.collectAsState()
+    val agents by agentRepository.agents.collectAsState()
+    val failure by agentRepository.refreshError.collectAsState()
+    val loading by agentRepository.isRefreshing.collectAsState()
+    return showFirstAgentOffer(read, agents.isEmpty(), loading, failure)
+}
+
+internal fun showFirstAgentOffer(read: Result<Unit>?, empty: Boolean, loading: Boolean, failure: Throwable?): Boolean =
+    read?.isSuccess == true && empty && !loading && failure == null
