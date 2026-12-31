@@ -344,6 +344,7 @@ class ShellExecutionOpenPathTest {
     @Test
     fun aHostWithoutACoreNodeOffersNoWayInAndAHostWhoseNodeIsNotRunningYetOffersNoneEither() {
         window(wide(source = null)) { assertTrue(!menuOpens()) }
+        window(phone(source = null)) { assertTrue(!menuOpens()) }
         window(wide(sourceOf(MutableStateFlow(null)))) { assertTrue(!menuOpens()) }
     }
 

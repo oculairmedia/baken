@@ -81,7 +81,15 @@ private class Evaluation(
     /** The node that holds the agent now. While a move is running the holder is not certain, so there is none. */
     private val holder: String? = placement?.takeIf { it.state == ACTIVE }?.holderNodeId
 
-    fun targets(): List<ExecutionTarget> = roster.members.filter(::listed).map(::target).sortedWith(ORDER)
+    fun targets(): List<ExecutionTarget> {
+        val used = mutableSetOf<String>()
+        return roster.members.filter(::listed).distinctBy { it.id }.map(::target).sortedWith(ORDER).map { target ->
+            val base = target.name.trim().ifEmpty { "Device" }
+            val label = generateSequence(1) { it + 1 }.map { if (it == 1) base else "$base ($it)" }
+                .first { used.add(it.lowercase()) }
+            target.copy(name = label)
+        }
+    }
 
     /**
      * Only a member that can take an agent over is a target: it runs agents (`node.execute`) and stores their logs
