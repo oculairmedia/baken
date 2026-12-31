@@ -102,7 +102,12 @@ kotlin {
                 implementation(libs.filekit.dialogs.compose)
                 // letta-mobile-bglj6.1: the shared chat page's strings (Compose Multiplatform resources,
                 // so Android and desktop read one copy instead of R.string and literals).
-                implementation("org.jetbrains.compose.components:components-resources:1.13.0")
+                // 1.13.0 parks the UI waiting for its own Unconfined cache loader during
+                // forced composition (kobos). Keep the previous stable loader until the
+                // UNDISPATCHED fix in 1.14.0-alpha01 ships in a stable release.
+                implementation("org.jetbrains.compose.components:components-resources") {
+                    version { strictly("1.12.2") }
+                }
                 // The shared chat page's paged canonical timeline (LazyPagingItems over
                 // CanonicalTimelinePresentation.settled). KMP: android, jvm and wasm.
                 implementation(libs.androidx.paging.compose)
@@ -216,6 +221,18 @@ kotlin {
         }
     }
 }
+
+// Run the real forced remeasure in a fresh process: any previous string lookup
+// can hide the regression, and a blocked UI thread cannot cancel itself.
+val coldResourceTest by tasks.registering(Test::class) {
+    val suite = tasks.named<Test>("jvmTest").get()
+    testClassesDirs = suite.testClassesDirs
+    classpath = suite.classpath
+    testLauncher.set(suite.testLauncher)
+    filter.includeTestsMatching("*ChatSurfaceRecompositionTest.streamingTokensDoNotRecomposeThePageLayersOrSettledRows")
+    timeout.set(java.time.Duration.ofSeconds(60))
+}
+tasks.named("check") { dependsOn(coldResourceTest) }
 
 providers.gradleProperty("touchpadRuns").orNull?.let { runs ->
     tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach {
