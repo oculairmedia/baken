@@ -1,5 +1,6 @@
 package ca.oculair.baken.runtime.local.modelcatalog
 
+import ca.oculair.baken.data.repository.api.ISettingsRepository
 import ca.oculair.baken.data.pairing.journey.device.ModelTransfer
 import ca.oculair.baken.data.pairing.journey.device.cleanPartialModels
 import ca.oculair.baken.data.pairing.journey.device.sanitizeEmbeddedModelDownloadFailure
@@ -182,6 +183,26 @@ class EmbeddedModelRepositoryStateTest {
         } finally {
             server.stop(0)
         }
+    }
+
+    /** An error, not an exception: it must end as a failed download, not in the process-wide handler. */
+    @Test
+    fun runningOutOfMemoryIsAFailedDownload() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        shadowOf(context.getSystemService(ActivityManager::class.java)!!).setMemoryInfo(
+            ActivityManager.MemoryInfo().apply { totalMem = 16L shl 30 },
+        )
+        val settings = object : ISettingsRepository by FakeSettingsRepository() {
+            override val huggingFaceToken get() = throw OutOfMemoryError()
+        }
+        val repository = AssetEmbeddedModelRepository(context, settings, this)
+        repository.refresh()
+        val entry = repository.catalog.value.first().entry.copy(downloadUrl = "https://huggingface.co/model.litertlm", requiresAuth = false)
+        repository.download(entry)
+        val state = repository.catalog.value.first().state
+        assertTrue(state is EmbeddedModelDownloadState.Failed && "out of memory" in state.message)
+        val left = File(context.filesDir, "embedded-lettacode/models").listFiles().orEmpty().filter { it.extension == "tmp" }
+        assertEquals(emptyList<File>(), left)
     }
 
     @Test

@@ -16,6 +16,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.isRoot
 import ca.oculair.baken.data.pairing.PairingState
+import ca.oculair.baken.data.pairing.journey.DeviceCapacity
 import ca.oculair.baken.data.pairing.journey.FirstOpenEvent
 import ca.oculair.baken.data.pairing.journey.FirstOpenStep
 import ca.oculair.baken.ui.pairing.PairingScan
@@ -152,7 +153,7 @@ class FirstAgentScreenTest {
             val runtime = Runtime()
             val journey = FirstAgentJourney(runtime) {}
             val gemma = SetUpModel("s", "Gemma 4 E2B", 2_500_000_000, SetUpModel.State.NotDownloaded)
-            val phone = ca.oculair.baken.data.pairing.journey.DeviceCapacity(16L, 6_000_000_000, mapOf("s" to 8L, "l" to 12L))
+            val phone = DeviceCapacity(16L, 6_000_000_000, mapOf("s" to 8L, "l" to 12L))
             val limits = mutableStateOf(phone)
             // Like the phone: freed space is not announced, only read again.
             var freed = 0L
@@ -234,6 +235,53 @@ class FirstAgentScreenTest {
         onNodeWithText("The download ran out of memory. Close other apps and try again.").assertExists()
         picture("lost", SetUpModel.State.Failed("wifi_lost"))
         awaitTag("device_retry")
+    }
+
+    /** The page with the button is gone while the providers still load; one Back then returns to the start. */
+    @Test
+    fun aPhoneWithoutRoomStillReachesTheProviders() = runDesktopComposeUiTest(width = 360, height = 780) {
+        val runtime = Runtime()
+        val journey = FirstAgentJourney(runtime) {}
+        val gemma = SetUpModel("s", "Gemma 4 E2B", 2_500_000_000, SetUpModel.State.NotDownloaded)
+        val limits = mutableStateOf(DeviceCapacity(16L, 6_000_000_000, mapOf("s" to 8L, "l" to 12L)))
+        val catalog = object : SetUpModels by runtime {
+            override val capacity get() = limits.value
+        }
+        runtime.models.value = listOf(gemma, gemma.copy(id = "l", name = "Gemma 4 E4B"))
+        journey.local()
+        setContent { SharedMaterialTheme(darkTheme = false) { FirstAgentScreen(journey, runtime, catalog) {} } }
+        click("device_choose")
+        awaitTag("s")
+        limits.value = limits.value.copy(free = 0L)
+        awaitTag("device_provider")
+        click("device_provider")
+        waitUntil(timeoutMillis = 5_000L) { journey.providers.value.isNotEmpty() && !journey.busy.value }
+        assertEquals(null, journey.draft.value.failure)
+        click(FirstOpenTags.BACK)
+        awaitTag("setup_provider")
+    }
+
+    /** A restart that fails at once shows no new state; the way out must already be there. */
+    @Test
+    fun losingWifiTwiceKeepsAWayOut() = runDesktopComposeUiTest(width = 360, height = 780) {
+        val runtime = Runtime()
+        val journey = FirstAgentJourney(runtime) {}
+        val gemma = SetUpModel("s", "Gemma 4 E2B", 2_500_000_000, SetUpModel.State.NotDownloaded)
+        val catalog = object : SetUpModels by runtime {
+            override fun metered() = false
+            override fun downloadOnWifi(model: SetUpModel) {
+                runtime.models.value = listOf(gemma.copy(state = SetUpModel.State.Downloading(0.1f)))
+                runtime.models.value = listOf(gemma.copy(state = SetUpModel.State.Failed("wifi_lost")))
+            }
+        }
+        runtime.models.value = listOf(gemma)
+        journey.local()
+        setContent { SharedMaterialTheme(darkTheme = false) { FirstAgentScreen(journey, runtime, catalog) {} } }
+        click("first_open_model_s-download")
+        awaitTag("device_cancel")
+        waitForIdle()
+        click("device_cancel")
+        awaitTag("first_open_model_s-download")
     }
 
     @Test fun providerPath() = listOf(360, 1200).forEach { runPath(it, Runtime(hasDownload = false)) }

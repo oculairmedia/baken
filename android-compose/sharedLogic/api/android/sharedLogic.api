@@ -35977,6 +35977,7 @@ public final class ca/oculair/baken/data/pairing/journey/device/ModelDownloadFil
 	public static final fun sanitizeEmbeddedModelDownloadFailure (Ljava/lang/String;)Ljava/lang/String;
 	public static final fun sha256 (Ljava/io/File;)Ljava/lang/String;
 	public static final fun shouldPublishEmbeddedModelProgress (Ljava/lang/Long;JLjava/lang/Long;)Z
+	public static final fun verifyModel (Ljava/io/File;Ljava/lang/String;)V
 }
 
 public final class ca/oculair/baken/data/pairing/journey/device/ModelTransfer {
