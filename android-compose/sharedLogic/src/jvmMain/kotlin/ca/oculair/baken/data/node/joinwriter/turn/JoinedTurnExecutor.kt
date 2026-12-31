@@ -59,7 +59,7 @@ internal class JoinedTurnExecutor(
         val work = owner.launch(job + Dispatchers.IO) {
             executeReserved(request, admission) { frame ->
                 when (frame) {
-                    is HolderTurnFrame.Accepted -> reply.complete(frame)
+                    is HolderTurnFrame.Accepted, is HolderTurnFrame.Refused -> reply.complete(frame)
                     is HolderTurnFrame.Failed -> reply.complete(HolderTurnFrame.Refused(frame.id, frame.reason))
                     else -> Unit
                 }

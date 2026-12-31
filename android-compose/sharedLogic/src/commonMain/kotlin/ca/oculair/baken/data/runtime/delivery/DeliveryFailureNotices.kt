@@ -40,6 +40,9 @@ internal object DeliveryFailureNotices {
     const val ENQUEUE_FAILED_KIND: String = "enqueue_failed"
 
     private val holderRefusals = mapOf(
+        "server storage; not sent" to "Not sent. The server could not save the request. Try again.",
+        "delivery spent" to "Outcome unknown. Check the agent's work first.",
+        "holder storage; not sent" to "Not sent. The device could not save your message. Try again.",
         "device offline; not sent" to "The agent's device is offline; your message was not sent.",
         "moving; not sent" to "The agent is moving; your message was not sent.",
         "busy" to "The agent is busy. Wait a moment and try again.",

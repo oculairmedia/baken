@@ -32,6 +32,7 @@ internal class ManagedJoinService(
     private val scope: CoroutineScope, carrier: DeviceCarrier<IrohNodeProtocolHandler>,
     private val root: java.nio.file.Path? = null,
 ) {
+    private val placements = ca.oculair.baken.data.node.managed.turn.NoticePlacements(root)
     private val lifetime = SupervisorJob(scope.coroutineContext[kotlinx.coroutines.Job])
     @Volatile private var host: GenerationHost? = null
 
@@ -39,7 +40,7 @@ internal class ManagedJoinService(
 
     @Volatile private var recordReceiver: ManagedHolderRecords? = null
 
-    val holderTurns = HolderTurns()
+    val holderTurns = HolderTurns(placements = placements)
     val handlers = listOf(joinHandler(carrier, DEVICE_JOIN), joinHandler(carrier, DEVICE_RESUME),
         carrier.holderHandler({ authorizes(HOLDER_TURNS, it) }, ::serveHolder))
 
@@ -67,7 +68,7 @@ internal class ManagedJoinService(
     }
 
     fun attachRecords(core: CoreNodeHandle, sink: HolderRecordSink) {
-        recordReceiver = ManagedHolderRecords(core, sink)
+        recordReceiver = ManagedHolderRecords(core, sink, root)
     }
 
     fun start(generationHost: GenerationHost) {

@@ -11,13 +11,24 @@ import ca.oculair.baken.data.node.core.CoreNodeHandle
 import ca.oculair.baken.data.node.core.device.GenerationHost
 import ca.oculair.baken.data.node.core.device.JournalPhase
 import ca.oculair.baken.data.node.core.device.snapshot
+import ca.oculair.baken.data.node.carrier.turn.NoticeHolder
 import kotlinx.coroutines.CancellationException
 
-internal class ManagedHolderRecords(private val core: CoreNodeHandle, private val sink: HolderRecordSink) {
+internal class ManagedHolderRecords(
+    private val core: CoreNodeHandle, private val sink: HolderRecordSink, private val root: java.nio.file.Path?,
+) {
+    private val placements = NoticePlacements(root)
+    private val peers = root?.let { ca.oculair.baken.data.controller.node.iroh.FilePairedPeerStore(it.resolve("peers.json")) }
+
     suspend fun receive(link: HolderLink, host: GenerationHost) = link.records { stream ->
+        val device = peers?.get(link.peer)?.name?.takeIf { it.isNotBlank() } ?: link.peer.take(12)
+        val holder = NoticeHolder(link.peer, device) { key ->
+            val state = host.snapshot()
+            state.phase == JournalPhase.COMMITTED && state.peer?.shell == link.peer && placements.has(link.peer, key)
+        }
         serveHolderRecords({ stream.readFrame(HOLDER_RECORD_FRAME_BYTES) }, {
             stream.writeFrame(it, HOLDER_RECORD_FRAME_BYTES)
-        }, sink, link.peer.take(12)) { key -> placement(host, link.peer, key) }
+        }, sink, holder) { key -> placement(host, link.peer, key) }
     }
 
     private suspend fun placement(host: GenerationHost, peer: String, key: HolderRecordKey): HolderRecordPlacement {

@@ -23,6 +23,12 @@ internal object AtomicJsonFile {
         path: Path, text: String, requireAtomic: Boolean = false,
         directorySyncSupported: Boolean = AtomicJsonFile.directorySyncSupported,
         syncDirectory: (Path) -> Unit = ::syncDirectory,
+    ) = writeBytes(path, text.toByteArray(Charsets.UTF_8), requireAtomic, directorySyncSupported, syncDirectory)
+
+    fun writeBytes(
+        path: Path, bytes: ByteArray, requireAtomic: Boolean,
+        directorySyncSupported: Boolean = AtomicJsonFile.directorySyncSupported,
+        syncDirectory: (Path) -> Unit = ::syncDirectory,
     ) {
         path.parent?.let(Files::createDirectories)
         val temp = path.resolveSibling(".${path.fileName}.tmp-${java.util.UUID.randomUUID()}")
@@ -30,7 +36,7 @@ internal object AtomicJsonFile {
             // Sync the new contents before making them visible under the durable name.
             FileChannel.open(temp, StandardOpenOption.WRITE, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING).use {
                 channel ->
-                val buffer = ByteBuffer.wrap(text.toByteArray(Charsets.UTF_8))
+                val buffer = ByteBuffer.wrap(bytes)
                 while (buffer.hasRemaining()) channel.write(buffer)
                 channel.force(true)
             }
