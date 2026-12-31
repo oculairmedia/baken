@@ -47,7 +47,8 @@ class TouchImageViewerTest {
         // At 5x the image overhangs by 2x its size on each side.
         assertEquals(Offset(2000f, -4000f), panned.offset)
         // Pinching back under 1x snaps to rest.
-        assertEquals(ImageTransformState(), applyImageTransformGesture(pinched, ImageGestureFrame(0.1f, Offset.Zero, Offset.Zero), container))
+        assertEquals(ImageTransformState(),
+        applyImageTransformGesture(pinched, ImageGestureFrame(0.1f, Offset.Zero, Offset.Zero), container))
     }
 
     @Test

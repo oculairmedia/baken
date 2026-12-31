@@ -195,7 +195,8 @@ class IrohAdminRpcChatGateway(
     private val noPendingApprovals: kotlinx.coroutines.flow.StateFlow<Map<String, ca.oculair.baken.data.runtime.PendingApprovalDetails>> =
         kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
 
-    override val pendingApprovalDetails: kotlinx.coroutines.flow.StateFlow<Map<String, ca.oculair.baken.data.runtime.PendingApprovalDetails>>
+    override val pendingApprovalDetails:
+        kotlinx.coroutines.flow.StateFlow<Map<String, ca.oculair.baken.data.runtime.PendingApprovalDetails>>
         get() = approvalControls?.relay?.pending ?: noPendingApprovals
 
     override val deviceStatuses get() = transport.deviceStatuses
