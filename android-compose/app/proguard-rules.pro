@@ -180,3 +180,7 @@
 # NativeBindingSurface: the one declaration that also drives the desktop native image's metadata.
 # Add a binding there, never here. Without those rules a release build loses the Iroh transport
 # (production v0.16.0: "Can't obtain peer field ID for class com.sun.jna.Pointer").
+
+# LiteRT-LM JNI resolves callback methods and result constructors by name.
+-keep class com.google.ai.edge.litertlm.LiteRtLmJni** { *; }
+-keep class com.google.ai.edge.litertlm.LiteRtLmJniException { *; }

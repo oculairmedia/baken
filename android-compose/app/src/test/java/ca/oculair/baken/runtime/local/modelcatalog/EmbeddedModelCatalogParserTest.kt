@@ -17,6 +17,8 @@ class EmbeddedModelCatalogParserTest {
         )
         val storage = 4 * gib + gib / 2
         assertTrue(model.fitsDevice(7 * gib, storage))
+        assertTrue(model.fitsDevice(7 * gib + 1, storage))
+        assertTrue(model.fitsDevice(7 * gib, storage + 1))
         assertFalse(model.fitsDevice(7 * gib - 1, storage))
         assertFalse(model.fitsDevice(7 * gib, storage - 1))
     }
