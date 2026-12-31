@@ -118,7 +118,7 @@ class IrohAppServerTransport(
     private val connectionReady = CompletableDeferred<Unit>()
     private val streamReady = CompletableDeferred<Unit>()
 
-    private val framing = IrohClientFraming()
+    private val framing = IrohClientFraming(IrohFrameCodec.GZIP_CAPABILITY)
 
     /**
      * Every capability the server advertised in its last successful
@@ -578,3 +578,6 @@ class IrohAppServerTransport(
         val KEEPALIVE_PAYLOAD = byteArrayOf(0)
     }
 }
+
+/** Read the offer dynamically: permanent lanes start before authentication. */
+internal fun IrohClientFraming.decoder() = IrohFrameCodec.Decoder().apply { gzipAllowed = { receiveGzip } }

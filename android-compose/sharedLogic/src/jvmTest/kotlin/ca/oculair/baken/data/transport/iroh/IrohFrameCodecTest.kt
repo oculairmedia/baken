@@ -256,7 +256,7 @@ class IrohFrameCodecTest {
 
     @Test
     fun transportCoalescedAuth() {
-        val framing = IrohClientFraming()
+        val framing = IrohClientFraming(IrohFrameCodec.GZIP_CAPABILITY)
         val decoder = framing.decoder()
         framing.offer(listOf(IrohFrameCodec.GZIP_CAPABILITY))
         val answer = """{"type":"auth_response","success":true,"capabilities":["frame_gzip_v1"]}"""
@@ -268,7 +268,7 @@ class IrohFrameCodecTest {
 
     @Test
     fun reconnectOldHost() {
-        val framing = IrohClientFraming()
+        val framing = IrohClientFraming(IrohFrameCodec.GZIP_CAPABILITY)
         val gzip = listOf(IrohFrameCodec.GZIP_CAPABILITY)
         framing.offer(gzip)
         framing.accept(gzip)
