@@ -172,7 +172,6 @@ fun ChatSurface(
     val conversation by remember(uiState) { derivedStateOf { uiState.value.conversationState } }
     val conversationId = (conversation as? ConversationState.Ready)?.conversationId
     AcknowledgeLaneTranscript(uiState)
-    val loadOriginal = rememberOriginalLoader(viewedPort, conversation)
     ReleaseImagesOnConversationChange(conversationId)
     val listState = rememberProbedTimelineListState(conversation, pagedTimeline)
     // Settled markdown parses live as long as the scroll position does: the full page, the docked
@@ -212,7 +211,7 @@ fun ChatSurface(
             LocalComposerFocusHandoff provides focusHandoff,
             LocalAmbientGlowShaders provides glowShaders,
             LocalThinkingGlowStyle provides appearance.displayOptions.thinkingGlow,
-            LocalOriginalImage provides loadOriginal,
+            LocalOriginalImage provides rememberOriginalLoader(viewedPort, conversation),
             LocalChatImageActions provides stablePlatform.imageActions,
             LocalVoiceMode provides voiceMode,
             LocalAmbientVoice provides rememberAmbientVoice(voiceMode),
