@@ -92,7 +92,7 @@ private val LettaDarkScheme: ColorScheme = darkColorScheme(
     outlineVariant = Color(LettaColorTokens.DARK_OUTLINE_VARIANT),
     error = Color(LettaColorTokens.DARK_ERROR),
     onError = Color(0xFF000000),
-    errorContainer = Color(0xFF93000A),
+    errorContainer = Color(0xFF40272A),
     onErrorContainer = Color(0xFFFFDAD6),
 )
 

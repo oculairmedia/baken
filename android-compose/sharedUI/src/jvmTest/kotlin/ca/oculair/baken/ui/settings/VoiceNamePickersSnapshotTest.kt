@@ -53,14 +53,15 @@ class VoiceNamePickersSnapshotTest {
     @Test
     fun phoneSelectionAndNetworkDisclosure() {
         for (dark in listOf(true, false)) {
-            phonePage(server = false, online = false, platform = false, dark = dark)
-            phonePage(server = true, online = true, platform = false, dark = dark)
+            phonePage(server = false, platform = false, dark = dark)
+            for (width in listOf(360, 1200)) phonePage(true, false, dark, width)
         }
-        phonePage(server = true, online = false, platform = true)
+        phonePage(server = true, platform = true)
     }
 
-    private fun phonePage(server: Boolean, online: Boolean, platform: Boolean, dark: Boolean = false) =
-        runDesktopComposeUiTest(width = 360, height = 780) {
+    private fun phonePage(server: Boolean, platform: Boolean, dark: Boolean = false, width: Int = 360) =
+        runDesktopComposeUiTest(width = width, height = 2200) {
+        val online = server && !platform
         val store = VoiceSetupStore(InMemorySecureSettingsStore(), null)
         if (server) store.save(VoiceSetupDraft("https://speech.example.invalid", consent = true))
         val ear = if (platform) LocalSpeechAvailability.PLATFORM_SERVICE else LocalSpeechAvailability.ON_DEVICE
@@ -79,7 +80,7 @@ class VoiceNamePickersSnapshotTest {
             }
         }
         waitForIdle()
-        val name = "settings-$server-${if (dark) "dark" else "light"}.png"
+        val name = "settings-$width-$server-${if (dark) "dark" else "light"}.png"
         val file = File("build/voice-card-render").apply { mkdirs() }.resolve(name)
         ImageIO.write(onAllNodes(isRoot())[0].captureToImage().toAwtImage(), "png", file)
         val choice = onNodeWithText("This device")

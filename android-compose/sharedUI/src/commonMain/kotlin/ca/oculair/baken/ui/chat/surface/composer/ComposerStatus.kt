@@ -63,8 +63,15 @@ internal fun contextWarning(usage: ContextWindowUsage?, agent: String?): LettaAt
             stringResource(Res.string.composer_context_nearly_full, formatContextPercent(usage.usedFraction))
         else -> return null
     }
+    val icon = when {
+        state?.running == true -> LettaIcons.Autorenew
+        state?.succeeded == true -> LettaIcons.Check
+        else -> null
+    }
+    val tone = if (icon == null) LettaPanelTone.Warning else LettaPanelTone.Neutral
     return LettaAttachedStatus(
-        notice = LettaNotice(message, tone = LettaPanelTone.Warning, contentTag = ComposerTestTags.CONTEXT_WARNING),
+        notice = LettaNotice(message, tone = tone, contentTag = ComposerTestTags.CONTEXT_WARNING),
+        icon = icon,
         edge = LettaStatusEdge.Bottom,
         action = state?.let { compactAction(it) },
         dismiss = state?.takeUnless { it.running }?.let {
