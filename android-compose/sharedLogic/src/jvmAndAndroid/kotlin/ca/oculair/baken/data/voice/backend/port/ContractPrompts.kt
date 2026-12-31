@@ -139,7 +139,7 @@ internal object ContractPrompts {
         val short = shortName(full, identity)
         val formal = if (short == full) "" else " ($full when formal)"
         if (compact) {
-            return "Your name is $short$formal. If asked your name, say \"$short\". Never say you have no name or are just " +
+            return "Your name is $short$formal. If asked, say \"$short\". Never say you have no name or are just " +
                 "the agent, an AI, a model or a voice agent."
         }
         return "Your name is $short$formal. You are $full itself, the same one the user talks with in the chat; right now you " +
