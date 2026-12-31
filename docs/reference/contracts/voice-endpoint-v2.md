@@ -26,7 +26,8 @@ Consequences the contract enforces:
 - The client never sends a device id, a lease epoch, a heartbeat, a persona, a voice-host URL or a credential. The host
   derives the device from the authenticated peer (`authenticated_endpoint_id`, the paired node id).
 - No client timers in the alpha. English acknowledgement, confirmation and timer phrasing stays server-side (the host
-  sends `text` and speech; the client never composes a sentence).
+  sends `text` and speech; the client never composes a sentence). A host that sends a reply's `text` without speech leaves
+  the voice to the device: a client with one of its own reads those words aloud as they are.
 - Every voice turn is a turn in a conversation of the bound agent, recorded in the host's journal
   ([conversation feed v1](conversation-feed-v1.md)). There is no voice-only transcript store and no carry-over line.
 - No sidecar internals reach a client: no sampling knobs, seeds, `0x09` seed frames, `/api/tune`, `/api/trace`,

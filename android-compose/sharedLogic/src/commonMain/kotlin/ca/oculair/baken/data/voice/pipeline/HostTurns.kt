@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
 import kotlin.concurrent.Volatile
@@ -94,6 +95,11 @@ class HostTurns(
     private val lock = SynchronizedObject()
     private val turns = LinkedHashMap<VoiceTurnRef, TurnStream>()
 
+    /** Whether the host has sent speech for any turn of this session: a host that never has leaves speaking to the device. */
+    @Volatile
+    var hostSpeaks: Boolean = false
+        private set
+
     /**
      * Starts [request] and suspends until the host has decided it, or the turn has ended or failed
      * first. The rest of its text and speech stay available through [sentences] and [speech] until
@@ -108,7 +114,8 @@ class HostTurns(
             old.mapNotNull { turns.remove(it) }
         }
         evicted.forEach { it.release() }
-        stream.job = scope.launch { stream.pump(link.startTurn(request)) }
+        val items = link.startTurn(request).onEach { if (it is HostTurnItem.Speech) hostSpeaks = true }
+        stream.job = scope.launch { stream.pump(items) }
         return stream.triage.await()
     }
 
