@@ -4,6 +4,8 @@ import ca.oculair.baken.data.model.LettaMessage
 import ca.oculair.baken.data.timeline.CanonicalTimelineCoordinator
 import ca.oculair.baken.data.timeline.api.TimelineExternalTransportWriter
 import ca.oculair.baken.data.timeline.signals.TimelineTurnSignal
+import kotlinx.coroutines.CancellationException
+import ca.oculair.baken.util.Telemetry
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -44,7 +46,7 @@ internal class CanonicalTurnReceiver(
     private suspend fun finish(signal: TimelineTurnSignal.Finished) {
         if (active.remove(signal.key) && active.isEmpty()) {
             writer.turnEnded(scope.agentId, scope.conversationId, signal.clean)
-            coordinator.reconcileRecent(owner)
+            repair()
         }
     }
 
@@ -53,6 +55,16 @@ internal class CanonicalTurnReceiver(
             writer.turnEnded(scope.agentId, scope.conversationId, false)
             active.clear()
         }
-        coordinator.reconcileRecent(owner)
+        repair()
+    }
+
+    private suspend fun repair() {
+        try {
+            coordinator.reconcileRecent(owner)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Telemetry.error("MemoryChat", "recent.repair.failed", failure)
+        }
     }
 }

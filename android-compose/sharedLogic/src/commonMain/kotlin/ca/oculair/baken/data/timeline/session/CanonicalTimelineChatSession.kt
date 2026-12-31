@@ -16,6 +16,7 @@ import ca.oculair.baken.data.timeline.snapshot.TimelineScope
 import ca.oculair.baken.data.timeline.toPendingTimelineEvent
 import ca.oculair.baken.ui.chat.session.TimelineChatSession
 import ca.oculair.baken.ui.chat.session.TimelineChatSessionPort
+import ca.oculair.baken.data.runtime.TurnInputAcknowledgementListener
 import ca.oculair.baken.ui.chat.session.TimelineSend
 import ca.oculair.baken.data.model.MessageId
 import kotlinx.atomicfu.AtomicRef
@@ -142,8 +143,16 @@ internal class CanonicalTimelineChatSession(
     }
 
     override suspend fun sendTracked(send: TimelineSend, receipt: CompletableDeferred<Unit>, handedOver: () -> Unit) {
+        val accepted = atomic(false)
+        fun accept() {
+            if (accepted.compareAndSet(false, true)) {
+                handedOver()
+                receipt.complete(Unit)
+            }
+        }
+        val listener = TurnInputAcknowledgementListener { if (it.accepted) accept() }
         val failure = try {
-            dispatch(send)
+            kotlinx.coroutines.withContext(listener) { dispatch(send) }
         } catch (cancelled: CancellationException) {
             receipt.cancel(cancelled)
             throw cancelled
@@ -152,8 +161,7 @@ internal class CanonicalTimelineChatSession(
             receipt.completeExceptionally(IllegalStateException(failure))
             return
         }
-        handedOver()
-        receipt.complete(Unit)
+        accept()
     }
 
     /** Only an explicit retry may resubmit. Check the host echo first and reuse the same identity. */

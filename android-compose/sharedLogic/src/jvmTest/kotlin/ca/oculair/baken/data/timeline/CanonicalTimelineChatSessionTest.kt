@@ -203,6 +203,24 @@ class CanonicalTimelineChatSessionTest {
         }
     }
 
+    @Test fun hostAcceptanceHandsDraftOverBeforeReplyEnds() = runBlocking {
+        val harness = CanonicalTurnHarness.open(scope, durable = emptyList())
+        var clears = 0
+        val receipt = CompletableDeferred<Unit>()
+        val surfaces = harness.openSurfaces(transport = CanonicalTimelineSend { _, _ ->
+            ca.oculair.baken.data.runtime.reportInputAcknowledgement(ca.oculair.baken.data.runtime.TurnInputAcknowledgement.Started)
+            assertEquals(1, clears)
+            assertEquals(true, receipt.isCompleted)
+        })
+        try {
+            surfaces.session.sendTracked(TimelineSend(USER_PROMPT_TEXT, emptyList()), receipt) { clears++ }
+            assertEquals(1, clears)
+        } finally {
+            surfaces.close()
+            harness.close()
+        }
+    }
+
     @Test fun trackedFailureKeepsDraftAndReportsOnce() = trackedDispatch(IllegalStateException("refused"))
 
     @Test fun trackedDeliveryClearsDraftOnce() = trackedDispatch(null)
