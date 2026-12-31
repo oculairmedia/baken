@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import ca.oculair.baken.data.timeline.signals.TimelineTurnSignal
 import kotlin.test.Test
 import kotlin.time.Duration.Companion.seconds
 import kotlin.test.assertEquals
@@ -139,6 +140,30 @@ class AppServerTimelineTransportTest {
         events.emit(streamDelta(ConversationId("conv-1")))
         assertEquals(1, received.size, "the parent's own stream must remain visible")
         collector.cancel()
+    }
+
+    @Test
+    fun foreignTurnRetainsTerminalAndIdentityAcrossDeltas() = runTest {
+        val events = MutableSharedFlow<AppServerReceivedFrame>()
+        val transport = transport(events = events)
+        val received = mutableListOf<TimelineTurnSignal>()
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            transport.turnSignals(ConversationId("conv-1")).collect { received += it }
+        }
+        runCurrent()
+        val delta = streamDelta(ConversationId("conv-1"))
+        val raw = delta.raw.toMutableMap()
+        raw["run_id"] = kotlinx.serialization.json.JsonPrimitive("foreign")
+        events.emit(delta.copy(raw = kotlinx.serialization.json.JsonObject(raw)))
+        val frame = delta.frame as AppServerInboundFrame.StreamDelta
+        events.emit(delta.copy(frame = AppServerInboundFrame.TurnFinished(
+            frame.runtime, 2, frame.emittedAt, "end", stopReason = "end_turn", runId = "foreign",
+        )))
+        runCurrent()
+        collector.cancel()
+        assertEquals(TimelineTurnSignal.Started("foreign"), received.first())
+        assertEquals("foreign", received.filterIsInstance<TimelineTurnSignal.Delta>().single().key)
+        assertEquals(TimelineTurnSignal.Finished("foreign", true), received.last())
     }
 
     private fun transport(

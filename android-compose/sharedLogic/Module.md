@@ -969,6 +969,10 @@ Headless timeline storage, replay and streaming-reveal state. Semantic behavior 
 
 Session-local storage for canonical timeline pages on hosts without a database. Transactions publish a complete scope snapshot or fail without evicting older rows. The store does not survive a process restart.
 
+# Package ca.oculair.baken.data.timeline.signals
+
+Turn-scoped stream events that retain terminal outcomes for the canonical timeline receiver.
+
 # Package ca.oculair.baken.data.timeline.snapshot
 
 Stored envelopes, scope keys, snapshot codecs and incremental persistence planning. Persistence formats stay separate from live rendering so storage preserves scoped identities and replayable rows. Keep rendering and connection policy outside storage encoding; implement [ConfirmedTimelineStore](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.timeline.snapshot/-confirmed-timeline-store/index.html) and image-body effects through [TimelineImageBodyReader](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.timeline.snapshot/-timeline-image-body-reader/index.html) and [TimelineImageBodyWriter](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.timeline.snapshot/-timeline-image-body-writer/index.html).

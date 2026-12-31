@@ -13,6 +13,7 @@ import ca.oculair.baken.data.model.MessageCreateRequest
 import ca.oculair.baken.data.runtime.AppServerRuntimeEventMapper
 import ca.oculair.baken.data.runtime.TurnFailureNotices
 import ca.oculair.baken.data.timeline.TimelineStreamFrame
+import ca.oculair.baken.data.timeline.signals.TimelineTurnSignal
 import ca.oculair.baken.data.timeline.TimelineTransport
 import ca.oculair.baken.data.timeline.TimelineTransportHttpException
 import ca.oculair.baken.data.timeline.turnFailureNoticeId
@@ -160,6 +161,45 @@ class AppServerTimelineTransport(
             throw TimelineTransportHttpException(502, failure.message ?: "${MESSAGE_LIST.value} failed", failure)
         }
         return decodeAppServerMessageList(result)
+    }
+
+    /** Independent of the legacy observer: an overlapping local send never hides a foreign terminal. */
+    internal fun turnSignals(conversation: ConversationId): Flow<TimelineTurnSignal> = flow {
+        val running = mutableSetOf<String>()
+        var generation: Long? = null
+        connection.events.collect { received ->
+            val next = received.connectionGeneration
+            if (next != null && generation != null && next != generation) {
+                running.clear()
+                emit(TimelineTurnSignal.Reconnected)
+            }
+            generation = next ?: generation
+            signalsFor(conversation, received, running).forEach { emit(it) }
+        }
+    }
+
+    private fun signalsFor(
+        conversation: ConversationId,
+        received: AppServerReceivedFrame,
+        running: MutableSet<String>,
+    ): List<TimelineTurnSignal> {
+        val frame = received.frame
+        if (frame.runtime?.conversationId != conversation.value) return emptyList()
+        if (frame is AppServerInboundFrame.TurnFinished) {
+            val key = frame.runId ?: frame.turnId?.value ?: running.singleOrNull() ?: return emptyList()
+            running.remove(key)
+            return listOf(TimelineTurnSignal.Finished(key, frame.error == null && frame.stopReason != "error"))
+        }
+        if (frame !is AppServerInboundFrame.StreamDelta || frame.subagentId != null) return emptyList()
+        val key = received.turnKey(frame) ?: running.singleOrNull() ?: return emptyList()
+        val ids = observerIds(conversation, AgentId(frame.runtime.agentId)).copy(turnId = key, fallbackRunId = key)
+        val command = turnCommand(ids, TurnInput.UserMessage(localMessageId = key, text = ""))
+        return buildList {
+            if (running.add(key)) add(TimelineTurnSignal.Started(key))
+            observerMapper.map(command, received).flatMap { it.toLettaMessages(ids) }.forEach {
+                add(TimelineTurnSignal.Delta(it, key))
+            }
+        }
     }
 
     private fun observedFrames(conversation: ConversationId, agent: AgentId): Flow<TimelineStreamFrame> = flow {
@@ -325,3 +365,10 @@ private const val APP_SERVER_TIMELINE_BACKEND_ID: String = "app-server"
 
 /** Idle-stream heartbeat, matching the Iroh admin gateway's, so the loop's silence timeout never fires on a quiet agent. */
 private const val APP_SERVER_STREAM_HEARTBEAT_MS: Long = 15_000L
+
+private fun AppServerReceivedFrame.turnKey(frame: AppServerInboundFrame.StreamDelta): String? {
+    val payload = frame.delta as? JsonObject
+    return listOf("run_id", "turn_id").firstNotNullOfOrNull { name ->
+        ((payload?.get(name) ?: raw[name]) as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
+    }
+}
