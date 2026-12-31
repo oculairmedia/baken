@@ -2,7 +2,6 @@ package ca.oculair.baken.data.pairing.journey.approve
 
 import ca.oculair.baken.data.pairing.join.ComparisonCode
 import ca.oculair.baken.data.pairing.join.JoinAccess
-import ca.oculair.baken.data.pairing.join.NearbyJoinAdminWire
 import ca.oculair.baken.data.pairing.join.machine.ApproveFailure
 import ca.oculair.baken.data.pairing.join.machine.JoinApproval
 import ca.oculair.baken.data.pairing.nearby.join.NearbyApproval
@@ -10,14 +9,10 @@ import ca.oculair.baken.data.pairing.nearby.join.NearbyApprovalState
 import ca.oculair.baken.data.repository.modelcontrol.AdminRpcInvoker
 import ca.oculair.baken.data.rpcwire.AdminRpcErrors
 import ca.oculair.baken.data.transport.ChannelTransportState
-import ca.oculair.baken.data.transport.ServerFrame
 import ca.oculair.baken.data.transport.api.IChannelTransport
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -27,9 +22,6 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapNotNull
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the approving device chooses for the new one: the prototype's three-way access switch. */
 enum class JoinAccessChoice(val access: JoinAccess) {
@@ -79,7 +71,7 @@ sealed interface JoinRequestCard {
  */
 class JoinRequestWatcher(
     rpc: AdminRpcInvoker,
-    private val interval: Duration = DEFAULT_INTERVAL,
+    internal val interval: Duration = DEFAULT_INTERVAL,
     /**
      * This device's own monotonic time in seconds, only ever compared with itself: a claim is timed out from the moment
      * it was claimed for the [NearbyApprovalClaim.expiresInSec] the host still waited then.
@@ -88,10 +80,11 @@ class JoinRequestWatcher(
     /** Whether the connected Baken applies picked agents in the admission (it advertises it). */
     private val canPickAgents: () -> Boolean = { true },
 ) {
-    private var lastFailure: ApproveFailure? = null
+    internal var lastFailure: ApproveFailure? = null
+        private set
 
     /** Your Baken has no nearby joins (a host without them answers "Unknown method"). */
-    private var unsupported = false
+    internal var unsupported = false
     private val approval = NearbyApproval { method, params ->
         try {
             rpc.invoke(method, params)
@@ -124,71 +117,6 @@ class JoinRequestWatcher(
             }?.distinctUntilChanged()?.collectLatest { connection ->
                 if (connection != null) watchConnected(transport)
             }
-        }
-    }
-
-    private suspend fun watchConnected(transport: IChannelTransport) {
-        val features = transport.hostCapabilities
-        if (NearbyJoinAdminWire.CAPABILITY !in features) return
-        unsupported = false
-        try {
-            if (NearbyJoinAdminWire.PUSH_CAPABILITY in features) {
-                watchPushes(transport.events.mapNotNull { frame ->
-                    if (frame is ServerFrame.Unknown && frame.type == NearbyJoinAdminWire.PUSH_FRAME) Unit else null
-                })
-            } else {
-                watch()
-            }
-        } finally {
-            dropEnded(connected = false)
-        }
-    }
-
-    /** Subscribe before the snapshot; keep a pending invalidation while a claim or decision is in flight. */
-    internal suspend fun watchPushes(pushes: Flow<Unit>) = coroutineScope {
-        val changes = Channel<Unit>(Channel.CONFLATED)
-        val subscription = launch(start = CoroutineStart.UNDISPATCHED) {
-            pushes.collect { changes.trySend(Unit) }
-        }
-        try {
-            followRequests(changes)
-        } finally {
-            subscription.cancel()
-        }
-    }
-
-    /** Looks once, then again after each decision, after each of [changes], and after a read that failed. */
-    private suspend fun followRequests(changes: Channel<Unit>) {
-        var retry = interval
-        awaitNoCard()
-        while (lookOnce()) {
-            // After a decision, look again at once: another request may have waited behind this one without a new push.
-            if (_card.value.open()) awaitDecision() else retry = awaitChange(changes, retry)
-            awaitNoCard()
-        }
-    }
-
-    /**
-     * Waits for the next of [changes], and returns the pause to use after the next failure. A read that failed may have
-     * hidden a request whose push will not come twice, so then the wait ends after [retry] at the latest.
-     */
-    private suspend fun awaitChange(changes: Channel<Unit>, retry: Duration): Duration {
-        if (lastFailure == null) {
-            changes.receive()
-            return interval
-        }
-        withTimeoutOrNull(retry) { changes.receive() }
-        return minOf(retry * 2, IDLE_INTERVAL)
-    }
-
-    private suspend fun awaitNoCard() {
-        card.first { it == JoinRequestCard.None }
-    }
-
-    private suspend fun awaitDecision() {
-        while (_card.value.open()) {
-            delay(interval)
-            dropEnded()
         }
     }
 
@@ -311,11 +239,12 @@ class JoinRequestWatcher(
         _card.value = JoinRequestCard.None
     }
 
-    /** A request still waiting on this person: asking, or asking again after a pick the Baken cannot apply. */
-    private fun JoinRequestCard.open(): Boolean = this is JoinRequestCard.Asking || this is JoinRequestCard.PickNeedsUpdate
 
     companion object {
         val DEFAULT_INTERVAL: Duration = 3.seconds
         internal val IDLE_INTERVAL: Duration = 60.seconds
     }
 }
+
+/** A request still waiting on this person: asking, or asking again after a pick the Baken cannot apply. */
+internal fun JoinRequestCard.open(): Boolean = this is JoinRequestCard.Asking || this is JoinRequestCard.PickNeedsUpdate
