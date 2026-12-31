@@ -68,8 +68,6 @@ internal fun LettaConfig?.localLettaCodeCreateReadiness(
 ): LocalLettaCodeCreateReadiness {
     val config = this
     val activeConfigIsLocal = config?.mode == LettaConfig.Mode.LOCAL
-    // A custom OpenAI-compatible endpoint replaces the on-device model
-    // entirely (letta-mobile-3icw7) — no download/import required.
     val customProviderConfigured = !config?.localProviderBaseUrl.isNullOrBlank() ||
         providerModel.isProviderChoice()
     val selectedModel = config?.selectedLocalModelHandle()
@@ -85,10 +83,7 @@ internal fun LettaConfig?.localLettaCodeCreateReadiness(
     )
 }
 
-private fun String?.isProviderChoice(): Boolean {
-    val handle = this?.trim().orEmpty()
-    return handle.isNotEmpty() && !handle.startsWith("local/")
-}
+private fun String?.isProviderChoice(): Boolean = !isNullOrBlank() && !trim().startsWith("local/")
 
 private fun LettaConfig.selectedLocalModelHandle(): String? = localModelHandle
     ?.trim()

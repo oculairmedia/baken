@@ -37,8 +37,7 @@ class AndroidLocalRuntimeDialer @Inject constructor(
     @param:ProcessScope private val scope: CoroutineScope,
 ) : LocalRuntimeDialer {
     override suspend fun dial(config: IrohConnectConfig): DirectAppServerDial {
-        // Once node's one launch is over the host refuses without launching (a terminal failure:
-        // the channel supervisor stops redialling, letta-mobile-by4vm.121.11).
+        // The first dial seeds the store before Node owns it.
         val config = settingsRepository.activeConfig.value
         val backendDir = launchSource.prepareModel(config)
         val lease = host.acquire()

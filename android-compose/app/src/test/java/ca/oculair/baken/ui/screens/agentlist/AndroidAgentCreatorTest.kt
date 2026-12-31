@@ -47,7 +47,8 @@ class AndroidAgentCreatorTest {
     @Test
     fun `a remote create forwards the request unchanged and refreshes the roster`() = runTest {
         activeConfig.value = remoteConfig()
-        val params = AgentCreateParams(name = "Remote", model = "openai/gpt-4o", toolIds = persistentListOf(ToolId("t1")), includeBaseTools = true)
+        val params = AgentCreateParams(name = "Remote", model = "openai/gpt-4o",
+            toolIds = persistentListOf(ToolId("t1")), includeBaseTools = true)
         val captured = slot<AgentCreateParams>()
         coEvery { agentRepository.createAgent(capture(captured)) } returns Agent(id = AgentId("a-remote"), name = "Remote")
 
@@ -120,7 +121,8 @@ class AndroidAgentCreatorTest {
         localModelMaxTokens = 8192,
     )
 
-    private fun remoteConfig(): LettaConfig = LettaConfig(id = "remote-config", mode = LettaConfig.Mode.SELF_HOSTED, serverUrl = "https://api.letta.com")
+    private fun remoteConfig(): LettaConfig = LettaConfig(
+        id = "remote-config", mode = LettaConfig.Mode.SELF_HOSTED, serverUrl = "https://api.letta.com")
 
     private fun downloadedModel(): EmbeddedModelCatalogItem = EmbeddedModelCatalogItem(
         entry = EmbeddedModelCatalogEntry(
