@@ -35349,6 +35349,71 @@ public final class ca/oculair/baken/data/pairing/join/machine/PhoneApproveState$
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/data/pairing/journey/FirstAgentDraft {
+	public fun <init> ()V
+	public synthetic fun <init> (Lca/oculair/baken/data/pairing/journey/agent/SetupPage;Ljava/lang/String;Lca/oculair/baken/data/pairing/journey/SetUpModel;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/pairing/journey/agent/SetupFailure;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lca/oculair/baken/data/pairing/journey/agent/SetupPage;Ljava/lang/String;Lca/oculair/baken/data/pairing/journey/SetUpModel;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/pairing/journey/agent/SetupFailure;ZZLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Lca/oculair/baken/data/pairing/journey/agent/SetupPage;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Lca/oculair/baken/data/pairing/journey/SetUpModel;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5-I8ngx40 ()Ljava/lang/String;
+	public final fun component6 ()Lca/oculair/baken/data/pairing/journey/agent/SetupFailure;
+	public final fun component7 ()Z
+	public final fun component8 ()Z
+	public final fun copy-iL4hP2I (Lca/oculair/baken/data/pairing/journey/agent/SetupPage;Ljava/lang/String;Lca/oculair/baken/data/pairing/journey/SetUpModel;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/pairing/journey/agent/SetupFailure;ZZ)Lca/oculair/baken/data/pairing/journey/FirstAgentDraft;
+	public static synthetic fun copy-iL4hP2I$default (Lca/oculair/baken/data/pairing/journey/FirstAgentDraft;Lca/oculair/baken/data/pairing/journey/agent/SetupPage;Ljava/lang/String;Lca/oculair/baken/data/pairing/journey/SetUpModel;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/pairing/journey/agent/SetupFailure;ZZILjava/lang/Object;)Lca/oculair/baken/data/pairing/journey/FirstAgentDraft;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCommitting ()Z
+	public final fun getCreated-I8ngx40 ()Ljava/lang/String;
+	public final fun getFailure ()Lca/oculair/baken/data/pairing/journey/agent/SetupFailure;
+	public final fun getModel ()Lca/oculair/baken/data/pairing/journey/SetUpModel;
+	public final fun getMoreProviders ()Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPage ()Lca/oculair/baken/data/pairing/journey/agent/SetupPage;
+	public final fun getProvider ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstAgentJourney {
+	public fun <init> (Lca/oculair/baken/data/pairing/journey/FirstAgentPorts;Lkotlin/jvm/functions/Function0;)V
+	public final fun back ()V
+	public final fun connect (Lca/oculair/baken/data/repository/modelcontrol/ProviderConnectForm;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun connected (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getBusy ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getDraft ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getModels ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getProviders ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun goHome (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun listProviders (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun local ()V
+	public final fun refresh (Lca/oculair/baken/data/pairing/journey/SetUpModels;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun rename (Ljava/lang/String;)V
+	public final fun select (Lca/oculair/baken/data/pairing/journey/SetUpModel;)V
+	public final fun submit (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public abstract interface class ca/oculair/baken/data/pairing/journey/FirstAgentPorts {
+	public abstract fun connect (Lca/oculair/baken/data/repository/modelcontrol/ProviderConnectRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun create-if8NY6c (Ljava/lang/String;Lca/oculair/baken/data/pairing/journey/SetUpModel;ZLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun getSupportsSignIn ()Z
+	public abstract fun goHome-9f_ko0I (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun models (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun openChat-9f_ko0I (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun pendingChat-faG8Vpw (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun providers (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun resumeProvider (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun signIn (Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/repository/modelcontrol/ProviderSignInController;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstAgentPorts$DefaultImpls {
+	public static fun getSupportsSignIn (Lca/oculair/baken/data/pairing/journey/FirstAgentPorts;)Z
+	public static fun pendingChat-faG8Vpw (Lca/oculair/baken/data/pairing/journey/FirstAgentPorts;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun resumeProvider (Lca/oculair/baken/data/pairing/journey/FirstAgentPorts;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun signIn (Lca/oculair/baken/data/pairing/journey/FirstAgentPorts;Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/repository/modelcontrol/ProviderSignInController;
+}
+
 public abstract interface class ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
 }
 
@@ -35361,6 +35426,13 @@ public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$AlreadyU
 
 public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$Back : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
 	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$Back;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenEvent$BuildAgent : ca/oculair/baken/data/pairing/journey/FirstOpenEvent {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenEvent$BuildAgent;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -35515,10 +35587,12 @@ public final class ca/oculair/baken/data/pairing/journey/FirstOpenJourney {
 	public final fun codesDiffer (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun connect (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun followLink (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getAgent ()Lca/oculair/baken/data/pairing/journey/FirstAgentJourney;
 	public final fun getLink ()Lca/oculair/baken/data/pairing/PairingFlow;
 	public final fun getLinkArrivals ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getStep ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun listen (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun resumeAgent (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun send (Lca/oculair/baken/data/pairing/journey/FirstOpenEvent;)V
 	public final fun setUpHere (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun setUpWith (Lca/oculair/baken/data/pairing/journey/SetUpModel;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -35528,6 +35602,7 @@ public final class ca/oculair/baken/data/pairing/journey/FirstOpenJourney {
 public abstract interface class ca/oculair/baken/data/pairing/journey/FirstOpenPorts {
 	public abstract fun connect (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun getCanSetUpHere ()Z
+	public fun getFirstAgent ()Lca/oculair/baken/data/pairing/journey/FirstAgentPorts;
 	public abstract fun getFirstOpen ()Z
 	public fun getLinkArrivals ()Lkotlinx/coroutines/flow/Flow;
 	public fun getModels ()Lca/oculair/baken/data/pairing/journey/SetUpModels;
@@ -35538,6 +35613,7 @@ public abstract interface class ca/oculair/baken/data/pairing/journey/FirstOpenP
 }
 
 public final class ca/oculair/baken/data/pairing/journey/FirstOpenPorts$DefaultImpls {
+	public static fun getFirstAgent (Lca/oculair/baken/data/pairing/journey/FirstOpenPorts;)Lca/oculair/baken/data/pairing/journey/FirstAgentPorts;
 	public static fun getLinkArrivals (Lca/oculair/baken/data/pairing/journey/FirstOpenPorts;)Lkotlinx/coroutines/flow/Flow;
 	public static fun getModels (Lca/oculair/baken/data/pairing/journey/FirstOpenPorts;)Lca/oculair/baken/data/pairing/journey/SetUpModels;
 	public static synthetic fun setUpHere$default (Lca/oculair/baken/data/pairing/journey/FirstOpenPorts;Lca/oculair/baken/data/pairing/journey/SetUpModel;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
@@ -35549,6 +35625,13 @@ public abstract interface class ca/oculair/baken/data/pairing/journey/FirstOpenS
 
 public final class ca/oculair/baken/data/pairing/journey/FirstOpenStep$Advanced : ca/oculair/baken/data/pairing/journey/FirstOpenStep {
 	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenStep$Advanced;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/FirstOpenStep$BuildAgent : ca/oculair/baken/data/pairing/journey/FirstOpenStep {
+	public static final field INSTANCE Lca/oculair/baken/data/pairing/journey/FirstOpenStep$BuildAgent;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
@@ -35710,6 +35793,29 @@ public final class ca/oculair/baken/data/pairing/journey/SetUpModels$DefaultImpl
 	public static fun refresh (Lca/oculair/baken/data/pairing/journey/SetUpModels;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class ca/oculair/baken/data/pairing/journey/agent/SetupFailure : java/lang/Enum {
+	public static final field CONNECT Lca/oculair/baken/data/pairing/journey/agent/SetupFailure;
+	public static final field CREATE Lca/oculair/baken/data/pairing/journey/agent/SetupFailure;
+	public static final field MODELS Lca/oculair/baken/data/pairing/journey/agent/SetupFailure;
+	public static final field OPEN Lca/oculair/baken/data/pairing/journey/agent/SetupFailure;
+	public static final field PROVIDERS Lca/oculair/baken/data/pairing/journey/agent/SetupFailure;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/data/pairing/journey/agent/SetupFailure;
+	public static fun values ()[Lca/oculair/baken/data/pairing/journey/agent/SetupFailure;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/agent/SetupPage : java/lang/Enum {
+	public static final field CREATING Lca/oculair/baken/data/pairing/journey/agent/SetupPage;
+	public static final field FINISHED Lca/oculair/baken/data/pairing/journey/agent/SetupPage;
+	public static final field MODELS Lca/oculair/baken/data/pairing/journey/agent/SetupPage;
+	public static final field NAME Lca/oculair/baken/data/pairing/journey/agent/SetupPage;
+	public static final field PROVIDERS Lca/oculair/baken/data/pairing/journey/agent/SetupPage;
+	public static final field SOURCE Lca/oculair/baken/data/pairing/journey/agent/SetupPage;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/data/pairing/journey/agent/SetupPage;
+	public static fun values ()[Lca/oculair/baken/data/pairing/journey/agent/SetupPage;
+}
+
 public final class ca/oculair/baken/data/pairing/journey/approve/JoinAccessChoice : java/lang/Enum {
 	public static final field CHAT_ONLY Lca/oculair/baken/data/pairing/journey/approve/JoinAccessChoice;
 	public static final field EVERYTHING Lca/oculair/baken/data/pairing/journey/approve/JoinAccessChoice;
@@ -35814,6 +35920,29 @@ public final class ca/oculair/baken/data/pairing/journey/approve/JoinRequestWatc
 
 public final class ca/oculair/baken/data/pairing/journey/approve/JoinRequestWatcher$Companion {
 	public final fun getDEFAULT_INTERVAL-UwyO8pc ()J
+}
+
+public abstract interface class ca/oculair/baken/data/pairing/journey/provision/FirstModelLaunch {
+	public abstract fun prepare (Lca/oculair/baken/data/model/LettaConfig;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/provision/LocalFirstAgent : ca/oculair/baken/data/pairing/journey/FirstAgentPorts {
+	public fun <init> (Lca/oculair/baken/data/runtime/host/LocalAppServerHost;Lkotlin/jvm/functions/Function1;Ljava/io/File;Lkotlin/jvm/functions/Function3;Lkotlin/jvm/functions/Function3;)V
+	public fun connect (Lca/oculair/baken/data/repository/modelcontrol/ProviderConnectRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun create-if8NY6c (Ljava/lang/String;Lca/oculair/baken/data/pairing/journey/SetUpModel;ZLkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun getSupportsSignIn ()Z
+	public fun goHome-9f_ko0I (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun models (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun openChat-9f_ko0I (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun pendingChat-faG8Vpw (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun providers (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun resumeProvider (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun signIn (Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/repository/modelcontrol/ProviderSignInController;
+}
+
+public final class ca/oculair/baken/data/pairing/journey/provision/SetupFiles {
+	public fun <init> (Ljava/io/File;)V
+	public final fun getProvider ()Ljava/io/File;
 }
 
 public final class ca/oculair/baken/data/pairing/nearby/NearbyHost {
@@ -44616,6 +44745,7 @@ public final class ca/oculair/baken/data/runtime/RowIdentity {
 public final class ca/oculair/baken/data/runtime/RunErrorAction : java/lang/Enum {
 	public static final field Compact Lca/oculair/baken/data/runtime/RunErrorAction;
 	public static final field None Lca/oculair/baken/data/runtime/RunErrorAction;
+	public static final field ProviderLogin Lca/oculair/baken/data/runtime/RunErrorAction;
 	public static final field Retry Lca/oculair/baken/data/runtime/RunErrorAction;
 	public static final field SwitchModel Lca/oculair/baken/data/runtime/RunErrorAction;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
@@ -44628,6 +44758,7 @@ public final class ca/oculair/baken/data/runtime/RunErrorClassifier {
 	public final fun classify (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/runtime/RunErrorKind;
 	public static synthetic fun classify$default (Lca/oculair/baken/data/runtime/RunErrorClassifier;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/runtime/RunErrorKind;
 	public final fun classifyDisplayed (Ljava/lang/String;)Lca/oculair/baken/data/runtime/RunErrorKind;
+	public final fun displayMessage (Ljava/lang/String;)Ljava/lang/String;
 }
 
 public final class ca/oculair/baken/data/runtime/RunErrorKind : java/lang/Enum {
@@ -44642,6 +44773,7 @@ public final class ca/oculair/baken/data/runtime/RunErrorKind : java/lang/Enum {
 	public static final field Network Lca/oculair/baken/data/runtime/RunErrorKind;
 	public static final field Other Lca/oculair/baken/data/runtime/RunErrorKind;
 	public static final field ProviderError Lca/oculair/baken/data/runtime/RunErrorKind;
+	public static final field ProviderLogin Lca/oculair/baken/data/runtime/RunErrorKind;
 	public static final field RateLimited Lca/oculair/baken/data/runtime/RunErrorKind;
 	public static final field Timeout Lca/oculair/baken/data/runtime/RunErrorKind;
 	public final fun getAction ()Lca/oculair/baken/data/runtime/RunErrorAction;
@@ -47618,6 +47750,10 @@ public class ca/oculair/baken/data/session/DefaultSessionRepositoryGraphProvider
 	public fun withCurrentSession (Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class ca/oculair/baken/data/session/ModelDialKt {
+	public static final fun dialWithCurrentModel (Lkotlinx/coroutines/flow/StateFlow;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function3;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public final class ca/oculair/baken/data/session/RemoteLettaBackendDescriptorsKt {
 	public static final field ANDROID_REMOTE_LETTA_ID_PREFIX Ljava/lang/String;
 	public static final fun remoteLettaBackendDescriptor (Lca/oculair/baken/data/model/LettaConfig;Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/runtime/BackendDescriptor;
@@ -48631,8 +48767,35 @@ public final class ca/oculair/baken/data/shell/ShellDestination$Projects : ca/oc
 	public fun toString ()Ljava/lang/String;
 }
 
-public final class ca/oculair/baken/data/shell/ShellDestination$Providers : ca/oculair/baken/data/shell/ShellDestination {
-	public static final field INSTANCE Lca/oculair/baken/data/shell/ShellDestination$Providers;
+public abstract interface class ca/oculair/baken/data/shell/ShellDestination$Providers : ca/oculair/baken/data/shell/ShellDestination {
+	public static final field Companion Lca/oculair/baken/data/shell/ShellDestination$Providers$Companion;
+	public fun getKind ()Lca/oculair/baken/data/shell/ShellPageKind;
+}
+
+public final class ca/oculair/baken/data/shell/ShellDestination$Providers$ApiKeys : ca/oculair/baken/data/shell/ShellDestination$Providers {
+	public static final field INSTANCE Lca/oculair/baken/data/shell/ShellDestination$Providers$ApiKeys;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getAgentId ()Ljava/lang/String;
+	public fun getConversationId ()Ljava/lang/String;
+	public fun getKind ()Lca/oculair/baken/data/shell/ShellPageKind;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class ca/oculair/baken/data/shell/ShellDestination$Providers$Companion : ca/oculair/baken/data/shell/ShellDestination$Providers {
+	public fun getAgentId ()Ljava/lang/String;
+	public fun getConversationId ()Ljava/lang/String;
+	public fun getKind ()Lca/oculair/baken/data/shell/ShellPageKind;
+}
+
+public final class ca/oculair/baken/data/shell/ShellDestination$Providers$DefaultImpls {
+	public static fun getAgentId (Lca/oculair/baken/data/shell/ShellDestination$Providers;)Ljava/lang/String;
+	public static fun getConversationId (Lca/oculair/baken/data/shell/ShellDestination$Providers;)Ljava/lang/String;
+	public static fun getKind (Lca/oculair/baken/data/shell/ShellDestination$Providers;)Lca/oculair/baken/data/shell/ShellPageKind;
+}
+
+public final class ca/oculair/baken/data/shell/ShellDestination$Providers$Voice : ca/oculair/baken/data/shell/ShellDestination$Providers {
+	public static final field INSTANCE Lca/oculair/baken/data/shell/ShellDestination$Providers$Voice;
 	public fun equals (Ljava/lang/Object;)Z
 	public fun getAgentId ()Ljava/lang/String;
 	public fun getConversationId ()Ljava/lang/String;
@@ -48884,6 +49047,10 @@ public final class ca/oculair/baken/data/shell/ShellWorkspaceNavigator {
 	public final fun openNewChat-GBJJ-iw (Ljava/lang/String;)V
 	public final fun sendToSelectedConversation (Ljava/lang/String;)V
 	public final fun submitHomePrompt (Lca/oculair/baken/data/shell/ShellHomePrompt;)V
+}
+
+public final class ca/oculair/baken/data/shell/ShellWorkspaceNavigatorKt {
+	public static final fun backFromProvidersOrHome (Lca/oculair/baken/data/shell/ShellWorkspaceNavigator;)V
 }
 
 public final class ca/oculair/baken/data/shell/ShellWorkspaceState {
