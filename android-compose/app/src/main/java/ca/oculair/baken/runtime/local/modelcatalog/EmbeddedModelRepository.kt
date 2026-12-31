@@ -220,7 +220,7 @@ private const val MODEL_DIRECTORY = "embedded-lettacode/models"
 private suspend fun Context.awaitModelWifi() {
     val manager = getSystemService(ConnectivityManager::class.java) ?: kotlinx.coroutines.awaitCancellation()
     callbackFlow<Unit> {
-        val check = { if (ModelNetwork.route(this@awaitModelWifi) != null) trySend(Unit); Unit }
+        val check: () -> Unit = { if (ModelNetwork.route(this@awaitModelWifi) != null) trySend(Unit) }
         val active = ModelNetwork(check)
         val underlying = ModelNetwork(check)
         manager.registerDefaultNetworkCallback(active)

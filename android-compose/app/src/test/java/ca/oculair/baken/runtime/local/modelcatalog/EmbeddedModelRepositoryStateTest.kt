@@ -53,7 +53,7 @@ class EmbeddedModelRepositoryStateTest {
             }
             error("completed on mobile data")
         } catch (failure: IllegalStateException) {
-            assertTrue(checks.last() in 1_048_577L..1_051_577L)
+            assertTrue(failure.toString(), checks.last() in 1_048_577L..1_051_577L)
         } finally {
             file.delete()
         }
