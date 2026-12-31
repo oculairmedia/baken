@@ -194,7 +194,8 @@ class AssetEmbeddedModelRepository @Inject constructor(
             } else {
                 stateFor(entry).value
             }
-            if (state == EmbeddedModelDownloadState.Idle && !entry.fitsDevice(totalRam, context.filesDir.usableSpace)) return@mapNotNull null
+            val fits = entry.fitsDevice(totalRam, context.filesDir.usableSpace)
+            if (state == EmbeddedModelDownloadState.Idle && !fits) return@mapNotNull null
             EmbeddedModelCatalogItem(entry = entry, state = state)
         }
     }
