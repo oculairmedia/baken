@@ -169,7 +169,6 @@ private fun webChatPage(shell: WebShell, page: WebPageInputs, port: WebChatSessi
     ShellPageContent<ShellDestination> { _, modifier ->
     val target = port.target
     val agentNames = shell.backend.roster.toMap()
-    // letta-mobile-zxk2n.8: subagents open in the dual view; the web has no registry, so a row opens its child's default conversation.
     val subagentViews = rememberSubagentDualView(ConversationId(target.conversationId), webSubagentViewSessions(page))
     val modelPicker = rememberOpenConversationChat(webContextSession(shell, page), port.openConversation(), port::updateContextUsage)
     val base = remember(agentNames, shell, modelPicker) {
