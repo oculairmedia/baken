@@ -25,10 +25,7 @@ internal fun resolveStartDestination(
     initialTarget: AppLaunchTarget?,
     restoredChatSelection: LastChatSelection?,
     fallbackAgentId: String?,
-): ShellDestination = when {
-    !hasConfig -> ShellDestination.Settings()
-    else -> ShellDestination.Home
-}
+): ShellDestination = if (hasConfig) ShellDestination.Home else ShellDestination.Settings()
 
 /** Feed one source-bound entry and a complete saved envelope through the shared arbitration. */
 internal fun initializeAndroidFocus(workspace: ShellWorkspaceState, inputs: CurrentFocusInputs): Boolean {
