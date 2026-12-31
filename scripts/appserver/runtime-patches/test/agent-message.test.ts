@@ -127,3 +127,7 @@ test('private socket generations', async () => {
     first.emit('close'); second.emit('close'); rmSync(root,{recursive:true,force:true});
   }
 });
+test('malformed frames ignored', () => {
+  for (const frame of ['{', 'null', '\u0000']) assert.equal(routing.lcpReadFrame(Buffer.from(frame)), null);
+  assert.equal(routing.lcpReadFrame('{}').type, undefined);
+});

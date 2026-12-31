@@ -3426,6 +3426,10 @@ export function lcpModeMatches(headers, actual) {
   return headers['x-turn-mode'] === actual;
 }
 
+export function lcpReadFrame(data) {
+  try { return JSON.parse(data.toString()); } catch { return null; }
+}
+
 async function lcpSendMessage(agentId, conversationId, text, files) {
   let endpoint;
   try { endpoint = await lcpMessageEndpoint(); } catch { return null; }
@@ -3459,8 +3463,8 @@ async function lcpSendMessage(agentId, conversationId, text, files) {
         ws.send(input);
       });
       ws.on('message', data => {
-        const frame = JSON.parse(data.toString());
-        if (frame.request_id === id && frame.type === 'input_accepted') finish(frame);
+        const frame = lcpReadFrame(data);
+        if (frame?.request_id === id && frame.type === 'input_accepted') finish(frame);
       });
     });
     if (ack) return ack.accepted ? {status:'queued', conversation_id:conversationId} :
@@ -3496,7 +3500,7 @@ function agentMessageTurns(state) {
     return;
   }
   for (const [token, addition] of edits) state.patched = state.patched.replace(token, () => token + addition);
-  state.patched = injectHelperAfterShebang(state.patched, `${lcpModeMatches}\n${lcpTarget}\n${lcpMessageEndpoint}\n${lcpSendMessage}\n`);
+  state.patched = injectHelperAfterShebang(state.patched, `${lcpReadFrame}\n${lcpModeMatches}\n${lcpTarget}\n${lcpMessageEndpoint}\n${lcpSendMessage}\n`);
   state.appliedPatches++;
 }
 
