@@ -1,5 +1,4 @@
 package ca.oculair.baken
-
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.Modifier
@@ -68,7 +67,6 @@ import ca.oculair.baken.ui.theme.LocalWindowSizeClass
 import ca.oculair.baken.ui.theme.LettaTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
-
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject
@@ -135,10 +133,7 @@ class MainActivity : ComponentActivity() {
                                             notificationTarget = firstOpen.get().chat?.let { (agent, chat) ->
                                                 NotificationNavigationTarget(agent.value, chat.value)
                                             } ?: launchTarget.value,
-                                            onNotificationTargetConsumed = {
-                                                firstOpen.get().chat = null
-                                                launchTarget.value = null
-                                            },
+                                            onNotificationTargetConsumed = { firstOpen.get().chat = null; launchTarget.value = null },
                                         ) }
                                     }
                                 }

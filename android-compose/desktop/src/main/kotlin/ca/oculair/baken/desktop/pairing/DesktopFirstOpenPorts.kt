@@ -3,7 +3,7 @@ package ca.oculair.baken.desktop.pairing
 import ca.oculair.baken.data.chat.runtime.BackendConfigPolicy
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaConfig
-import ca.oculair.baken.data.pairing.journey.agent.LocalFirstAgent
+import ca.oculair.baken.data.pairing.journey.provision.LocalFirstAgent
 import ca.oculair.baken.desktop.runtime.DesktopLettaCodeRuntimeLocator
 import ca.oculair.baken.desktop.runtime.DesktopLocalRuntimeHost
 import ca.oculair.baken.data.pairing.confirmed.ConfirmedHostSession

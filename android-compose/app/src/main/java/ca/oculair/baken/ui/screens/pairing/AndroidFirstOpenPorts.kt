@@ -4,10 +4,9 @@ import android.content.Context
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaConfig
-import ca.oculair.baken.data.pairing.journey.agent.LocalFirstAgent
+import ca.oculair.baken.data.pairing.journey.provision.LocalFirstAgent
 import ca.oculair.baken.data.runtime.host.LocalAppServerHost
-import ca.oculair.baken.runtime.local.AndroidLocalAppServerLaunchSource
-import ca.oculair.baken.runtime.local.EmbeddedLettaCodeModelSelection
+import java.io.File
 import dagger.hilt.android.qualifiers.ApplicationContext
 import ca.oculair.baken.data.pairing.journey.FirstOpenPorts
 import ca.oculair.baken.data.pairing.journey.SetUpModel
@@ -31,7 +30,7 @@ class AndroidFirstOpenPorts @Inject constructor(
     catalog: EmbeddedModelRepository,
     @ApplicationContext context: Context,
     host: dagger.Lazy<LocalAppServerHost>,
-    launch: dagger.Lazy<AndroidLocalAppServerLaunchSource>,
+    launch: dagger.Lazy<FirstModelLaunch>,
     @ProcessScope scope: CoroutineScope,
 ) : FirstOpenPorts {
     var chat: Pair<AgentId, ConversationId>? = null
@@ -39,14 +38,13 @@ class AndroidFirstOpenPorts @Inject constructor(
     override val firstAgent by lazy {
         LocalFirstAgent(
             host = host.get(),
-            directory = { launch.get().prepareModel(null) },
+            directory = { launch.get().prepare(null).first },
             checkpoint = context.filesDir.resolve("setup-provider"),
             prepare = { model, local ->
                 if (local) {
                     val config = downloaded(model)
-                    launch.get().prepareModel(config)
                     pending = config
-                    EmbeddedLettaCodeModelSelection.from(config).lettaCodeModelHandle
+                    checkNotNull(launch.get().prepare(config).second)
                 } else {
                     pending = LettaConfig(FIRST_DEVICE_CONFIG_ID, LettaConfig.Mode.LOCAL, LOCAL_RUNTIME_URL, localModelHandle = model.id)
                     model.id
@@ -106,4 +104,9 @@ class AndroidFirstOpenPorts @Inject constructor(
         const val LOCAL_RUNTIME_URL = "local-lettacode://device"
         const val LOCAL_MODEL_RUNTIME = "litert-lm"
     }
+}
+
+/** The local directory and (only for a download) the handle exposed by the device bridge. */
+fun interface FirstModelLaunch {
+    suspend fun prepare(config: LettaConfig?): Pair<File, String?>
 }

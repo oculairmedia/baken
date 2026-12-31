@@ -1,4 +1,4 @@
-package ca.oculair.baken.data.pairing.journey.agent
+package ca.oculair.baken.data.pairing.journey.provision
 
 import ca.oculair.baken.data.pairing.journey.FirstAgentPorts
 import ca.oculair.baken.data.pairing.journey.SetUpModel
