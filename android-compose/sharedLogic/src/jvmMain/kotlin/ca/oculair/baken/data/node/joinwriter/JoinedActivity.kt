@@ -154,9 +154,11 @@ internal class JoinedActivity(
         val state = scopes.getOrPut(scope) { ScopeSync(discoveredOnStream = true) }
         if (state.present) turns.observe(received.copy(connectionGeneration = generation))
         when (frame) {
+            is AppServerInboundFrame.UpdateDeviceStatus -> state.processes(frame)
+            is AppServerInboundFrame.UpdateSubagentState -> state.subagents()
             is AppServerInboundFrame.UpdateLoopStatus -> state.loop(frame)
             is AppServerInboundFrame.SyncResponse -> {
-                if (state.answer(frame)) reconnect.reset()
+                if (state.answer(frame, requireWorkers = target != null)) reconnect.reset()
                 pump(source)
             }
             else -> Unit

@@ -30,6 +30,9 @@ class HostMoveActivityTest {
                 assertFalse(control.quiesce(agent, 2.seconds))
                 assertTrue(dir.resolve("answered-a-default").exists())
                 running.delete()
+                val delayed = dir.resolve("delay-default").apply { createNewFile() }
+                assertFalse(control.quiesce(agent, 1.seconds))
+                delayed.delete()
                 assertTrue(control.quiesce(agent, 5.seconds))
                 control.checkpoint(agent)
                 running.createNewFile()
