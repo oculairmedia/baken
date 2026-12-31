@@ -55,6 +55,7 @@ internal object FirstOpenStrings {
 
     // Set up here.
     const val SET_UP_TITLE = "Set up $NAME here"
+    const val NO_RUNTIME = "This version of $NAME cannot run agents on this device."
     const val SET_UP_BODY = "This device becomes your first. You can add phones and computers later."
     const val NAME_DEVICE = "Name this device"
     const val CONTINUE = "Continue"

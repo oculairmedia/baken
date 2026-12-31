@@ -130,9 +130,14 @@ private fun Fallback(copy: Copy, inputs: FirstOpenInputs, actions: FirstOpenActi
 
 @Composable
 private fun SetUpHere(inputs: FirstOpenInputs, actions: FirstOpenActions) {
-    Heading(Copy(FirstOpenStrings.SET_UP_TITLE, FirstOpenStrings.SET_UP_BODY))
-    NamedCard(Copy(FirstOpenStrings.NAME_DEVICE, inputs.deviceName), Modifier.testTag(FirstOpenTags.DEVICE_NAME))
-    if (inputs.canSetUpHere) PrimaryAction(Action(FirstOpenStrings.CONTINUE, FirstOpenTags.CONTINUE, onClick = actions.onSetUpHere))
+    if (inputs.canSetUpHere) {
+        Heading(Copy(FirstOpenStrings.SET_UP_TITLE, FirstOpenStrings.SET_UP_BODY))
+        NamedCard(Copy(FirstOpenStrings.NAME_DEVICE, inputs.deviceName), Modifier.testTag(FirstOpenTags.DEVICE_NAME))
+        PrimaryAction(Action(FirstOpenStrings.CONTINUE, FirstOpenTags.CONTINUE, onClick = actions.onSetUpHere))
+    } else {
+        Heading(Copy(FirstOpenStrings.WELCOME_TITLE, FirstOpenStrings.NO_RUNTIME))
+        PrimaryAction(actions.event(FirstOpenStrings.ALREADY_USE, FirstOpenTags.ALREADY_USE, FirstOpenEvent.AlreadyUseBaken))
+    }
     QuietAction(actions.event(FirstOpenStrings.OWN_SERVER, FirstOpenTags.OWN_SERVER, FirstOpenEvent.OwnServer))
     QuietAction(actions.back())
 }
