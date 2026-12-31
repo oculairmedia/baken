@@ -830,6 +830,13 @@ jobs:
         with:
           fetch-depth: 0
 
+      # The app tests run on Java 26 (LiteRT-LM ships Java 25 classes); Gradle must find it to configure :app.
+      - name: Setup Java 26 as a toolchain
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: 26
+
       - name: Setup Java 21 for detekt
         uses: actions/setup-java@v4
         with:

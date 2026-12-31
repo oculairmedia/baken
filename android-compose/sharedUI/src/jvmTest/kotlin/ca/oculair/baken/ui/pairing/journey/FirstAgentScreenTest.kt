@@ -193,6 +193,13 @@ class FirstAgentScreenTest {
             onNodeWithText("Waiting for Wi-Fi…").assertExists()
             awaitTag("device_cancel")
             picture("waiting-$width")
+            // Cancelling leaves the transfer pages although the catalog itself does not change.
+            click("device_cancel")
+            awaitTag("device_choose")
+            click("first_open_model_s-download")
+            click(FirstOpenTags.BACK)
+            awaitTag("device_choose")
+            click("first_open_model_s-download")
             click("device_mobile")
             picture("progress-0.35-$width")
             fun show(label: String, state: SetUpModel.State) {
