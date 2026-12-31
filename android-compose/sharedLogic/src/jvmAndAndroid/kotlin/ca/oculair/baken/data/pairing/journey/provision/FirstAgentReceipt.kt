@@ -37,8 +37,8 @@ internal data class FirstAgentReceipt(
         return match?.getValue("id")?.jsonPrimitive?.content
     }
 
-    private companion object {
-        const val MARKER = "baken_first_setup"
+    companion object {
+        private const val MARKER = "baken_first_setup"
     }
 }
 
