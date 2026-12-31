@@ -23,7 +23,6 @@ import ca.oculair.baken.ui.chat.session.TimelineChatSessionOptions
 import ca.oculair.baken.ui.chat.session.TimelineChatSessionPort
 import ca.oculair.baken.ui.chat.session.TimelineChatTarget
 import ca.oculair.baken.ui.chat.session.TimelineChipSources
-import ca.oculair.baken.web.data.openingHistory
 import ca.oculair.baken.ui.chat.session.backgroundProcessHost
 import ca.oculair.baken.ui.chat.session.withChips
 import kotlinx.coroutines.CoroutineScope
@@ -74,7 +73,7 @@ class WebChatSessionPort(
         backgroundProcesses = binding.hostApprovals?.let { backgroundProcessHost(scope, it, binding.target) },
     ).withChips(scope, binding.target, binding.chips).withConversations(binding.conversations)
     private val port = SlashCommandSessionPort(TimelineChatSessionPort(
-        session = openingHistory(loop, settled),
+        session = OpeningHistory(loop, settled),
         target = binding.target,
         scope = scope,
         options = options,

@@ -19,14 +19,17 @@ internal class ChannelReads {
         val key = Read(method, params)
         while (true) {
             currentCoroutineContext().ensureActive()
+            val reply = CompletableDeferred<AdminRpcResponse>()
+            val existing = claim(key, reply) ?: return publish(key, reply, send)
+            awaitReply(existing)?.let { return it }
+        }
+    }
+
+    private fun claim(key: Read, reply: CompletableDeferred<AdminRpcResponse>): CompletableDeferred<AdminRpcResponse>? {
+        while (true) {
             val snapshot = pending.value
-            val existing = snapshot[key]
-            if (existing != null) {
-                awaitReply(existing)?.let { return it }
-            } else {
-                val reply = CompletableDeferred<AdminRpcResponse>()
-                if (pending.compareAndSet(snapshot, snapshot + (key to reply))) return publish(key, reply, send)
-            }
+            snapshot[key]?.let { return it }
+            if (pending.compareAndSet(snapshot, snapshot + (key to reply))) return null
         }
     }
 
