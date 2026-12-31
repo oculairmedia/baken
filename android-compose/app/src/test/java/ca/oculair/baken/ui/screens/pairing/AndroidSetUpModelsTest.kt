@@ -29,6 +29,8 @@ class AndroidSetUpModelsTest {
     )
 
     private inner class Repository : EmbeddedModelRepository {
+        var waited = false
+        override suspend fun awaitWifi() { waited = true }
         override fun metered() = true
         var failure: Exception? = IOException("Not enough storage")
         var downloads = 0
@@ -52,6 +54,8 @@ class AndroidSetUpModelsTest {
         testScheduler.runCurrent()
         models.downloadOnWifi(models.models.value.single())
         testScheduler.runCurrent()
+        models.awaitWifi()
+        assertTrue(repository.waited)
         assertEquals(0, repository.downloads)
         assertEquals(SetUpModel.State.Failed("wifi_lost"), models.models.value.single().state)
         watching.cancel()

@@ -26,6 +26,9 @@ interface SetUpModels {
     /** True if this connection requires explicit download permission. */
     fun metered(): Boolean = false
 
+    /** Suspend until the platform reports an unmetered route. */
+    suspend fun awaitWifi() {}
+
     val models: StateFlow<List<SetUpModel>>
 
     /** Loads the catalog (called when the model step shows). */

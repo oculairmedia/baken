@@ -10,10 +10,8 @@ import ca.oculair.baken.data.pairing.journey.device.DeviceStage
 import ca.oculair.baken.data.pairing.journey.FirstAgentJourney
 import ca.oculair.baken.data.pairing.journey.SetUpModel
 import ca.oculair.baken.data.pairing.journey.SetUpModels
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToLong
-import kotlin.time.Duration.Companion.seconds
 
 @Composable
 internal fun DeviceOffer(agent: FirstAgentJourney, local: SetUpModels, path: DevicePath, models: List<SetUpModel>) {
@@ -64,7 +62,7 @@ private fun ActiveModel(model: SetUpModel, path: DevicePath, local: SetUpModels,
         DeviceStage.WAITING -> {
             Hint(DeviceText.WAITING)
             LaunchedEffect(path) {
-                while (local.metered()) delay(2.seconds)
+                local.awaitWifi()
                 start(model)
             }
         }

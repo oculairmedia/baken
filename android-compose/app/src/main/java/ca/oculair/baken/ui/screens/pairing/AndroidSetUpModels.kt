@@ -22,6 +22,8 @@ import kotlinx.coroutines.launch
 class AndroidSetUpModels(private val repository: EmbeddedModelRepository, private val scope: CoroutineScope) : SetUpModels {
     override val capacity get() = repository.capacity
 
+    override suspend fun awaitWifi() = repository.awaitWifi()
+
     override fun metered(): Boolean = repository.metered()
 
     /** Downloads that failed before the catalog could report them (thrown, e.g. not enough storage), by model id. */

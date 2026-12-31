@@ -15,6 +15,9 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -70,6 +73,9 @@ data class EmbeddedModelCatalogItem(
 interface EmbeddedModelRepository {
     val capacity: DeviceCapacity? get() = null
     fun metered(): Boolean = false
+
+    /** Suspend until the platform reports an unmetered route. */
+    suspend fun awaitWifi() {}
     val catalog: StateFlow<List<EmbeddedModelCatalogItem>>
     suspend fun refresh()
     suspend fun downloadOnWifi(entry: EmbeddedModelCatalogEntry) {
@@ -90,6 +96,20 @@ class AssetEmbeddedModelRepository @Inject constructor(
         get() = DeviceCapacity(totalRam, context.filesDir.usableSpace, entries.associate { it.modelId to it.estimatedPeakMemoryInBytes })
 
     override fun metered(): Boolean = wifiNetwork() == null
+
+    override suspend fun awaitWifi() {
+        val manager = context.getSystemService(ConnectivityManager::class.java) ?: kotlinx.coroutines.awaitCancellation()
+        callbackFlow {
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
+                    if (!metered()) trySend(Unit)
+                }
+            }
+            manager.registerDefaultNetworkCallback(callback)
+            if (!metered()) trySend(Unit)
+            awaitClose { manager.unregisterNetworkCallback(callback) }
+        }.first()
+    }
 
     private val parser = EmbeddedModelCatalogParser()
     private val entries: List<EmbeddedModelCatalogEntry> by lazy {
