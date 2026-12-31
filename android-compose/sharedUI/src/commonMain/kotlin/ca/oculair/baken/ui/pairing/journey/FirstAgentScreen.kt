@@ -33,11 +33,7 @@ internal fun FirstAgentScreen(agent: FirstAgentJourney, ports: FirstAgentPorts, 
     FirstOpenPage {
         draft.failure?.let { Hint(it.message()) }
         when (draft.page) {
-            Page.SOURCE -> {
-                Heading(Copy(FirstOpenStrings.THINK))
-                PrimaryAction(Action(FirstOpenStrings.PROVIDER, "setup_provider") { scope.launch { agent.listProviders() } })
-                if (local != null) DeviceOption(local, agent::local)
-            }
+            Page.SOURCE -> ModelSource(local, agent::local) { scope.launch { agent.listProviders() } }
             Page.PROVIDERS -> Providers(agent, ports, busy)
             Page.MODELS -> Models(agent, draft, local, busy)
             Page.NAME -> NameAgent(agent, draft)
@@ -56,7 +52,10 @@ internal fun FirstAgentScreen(agent: FirstAgentJourney, ports: FirstAgentPorts, 
 }
 
 @Composable
-private fun DeviceOption(local: SetUpModels, choose: () -> Unit) {
+private fun ModelSource(local: SetUpModels?, choose: () -> Unit, listProviders: () -> Unit) {
+    Heading(Copy(FirstOpenStrings.THINK))
+    PrimaryAction(Action(FirstOpenStrings.PROVIDER, "setup_provider", onClick = listProviders))
+    if (local == null) return
     // This optional catalog must never occupy the provider journey's busy or error state.
     LaunchedEffect(local) {
         try {
@@ -108,20 +107,25 @@ private fun Models(agent: FirstAgentJourney, draft: FirstAgentDraft, local: SetU
     val scope = rememberCoroutineScope()
     val provider = draft.provider
     Heading(Copy(FirstOpenStrings.PICK))
-    if (provider == null && local != null) {
-        val models by local.models.collectAsState()
-        if (models.isEmpty()) {
-            if (busy) Hint(FirstOpenStrings.LOADING)
-            if (!busy && draft.failure == null) Hint(FirstOpenStrings.MODEL_NONE)
-            if (!busy) Retry { scope.launch { agent.refresh(local) } }
-        }
-        models.forEach { ModelRow(it, ModelActions(local::download, agent::select)) }
-    } else if (provider != null) {
-        if (busy) Hint(FirstOpenStrings.LOADING)
+    if (busy) Hint(FirstOpenStrings.LOADING)
+    if (provider != null) {
         if (draft.failure != null) Retry { scope.launch { agent.connected(provider) } }
         val models by agent.models.collectAsState()
         models.forEach { SecondaryAction(Action(it.name, "setup_model_${it.id}") { agent.select(it) }) }
+    } else if (local != null) {
+        DeviceModels(agent, local, busy, draft.failure)
     }
+}
+
+@Composable
+private fun DeviceModels(agent: FirstAgentJourney, local: SetUpModels, busy: Boolean, failure: Failure?) {
+    val models by local.models.collectAsState()
+    val scope = rememberCoroutineScope()
+    if (models.isEmpty() && !busy) {
+        if (failure == null) Hint(FirstOpenStrings.MODEL_NONE)
+        Retry { scope.launch { agent.refresh(local) } }
+    }
+    models.forEach { ModelRow(it, ModelActions(local::download, agent::select)) }
 }
 
 @Composable
