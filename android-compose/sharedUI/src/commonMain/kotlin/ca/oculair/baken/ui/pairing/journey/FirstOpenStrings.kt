@@ -199,23 +199,3 @@ internal object FirstOpenTags {
     const val JOIN_AGENTS = "join_request_agents"
     const val MODEL_ROW = "first_open_model_"
 }
-
-internal object DeviceText {
-    const val DOWNLOAD = "Download and use"
-    const val CHOOSE = "Choose another model"
-    const val WAIT = "Wait for Wi-Fi"
-    const val WAITING = "Waiting for Wi-Fi…"
-    const val MOBILE = "Use mobile data"
-    const val CHECKING = "Checking the download…"
-    const val CANCEL = "Cancel"
-    const val MEMORY = "This phone doesn’t have enough memory to run our smallest tested model. Connect a provider instead."
-
-    fun free(size: String) = "$size free on this device"
-    fun space(size: String) = "Free up $size to download this model."
-    fun recommended(size: String) = "Recommended · $size"
-    fun failure(reason: String) = when {
-        reason.contains("checksum", true) || reason.contains("empty", true) -> "The file was damaged. Download it again."
-        reason.contains("storage", true) || reason.contains("space", true) -> "Not enough space. Free up storage and try again."
-        else -> "Download failed. Check your internet connection and try again."
-    }
-}

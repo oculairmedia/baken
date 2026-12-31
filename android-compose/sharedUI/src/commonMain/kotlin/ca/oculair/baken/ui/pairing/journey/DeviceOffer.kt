@@ -1,6 +1,24 @@
 package ca.oculair.baken.ui.pairing.journey
 
 import androidx.compose.runtime.Composable
+import org.jetbrains.compose.resources.stringResource
+import ca.oculair.baken.sharedui.resources.Res
+import ca.oculair.baken.sharedui.resources.device_broken
+import ca.oculair.baken.sharedui.resources.device_cancel
+import ca.oculair.baken.sharedui.resources.device_checking
+import ca.oculair.baken.sharedui.resources.device_choose
+import ca.oculair.baken.sharedui.resources.device_download
+import ca.oculair.baken.sharedui.resources.device_failed
+import ca.oculair.baken.sharedui.resources.device_free
+import ca.oculair.baken.sharedui.resources.device_help
+import ca.oculair.baken.sharedui.resources.device_lost
+import ca.oculair.baken.sharedui.resources.device_memory
+import ca.oculair.baken.sharedui.resources.device_mobile
+import ca.oculair.baken.sharedui.resources.device_recommended
+import ca.oculair.baken.sharedui.resources.device_space
+import ca.oculair.baken.sharedui.resources.device_storage
+import ca.oculair.baken.sharedui.resources.device_wait
+import ca.oculair.baken.sharedui.resources.device_waiting
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,21 +46,22 @@ internal fun DeviceOffer(agent: FirstAgentJourney, local: SetUpModels, path: Dev
         active != null -> ActiveModel(active, path, local, agent, start)
         capacity != null && choices.none { capacity.missing(it) == 0L } -> {
             val missing = models.filter(capacity::runnable).minOfOrNull(capacity::missing)
-            Heading(Copy(missing?.let { DeviceText.space(gb(it, true)) } ?: DeviceText.MEMORY))
+            Heading(Copy(missing?.let { stringResource(Res.string.device_space, gb(it, true)) } ?: stringResource(Res.string.device_memory)))
             PrimaryAction(Action(FirstOpenStrings.PROVIDER, "device_provider") { scope.launch { agent.listProviders() } })
         }
         stage == DeviceStage.CHOICES -> choices.forEach { model ->
             val missing = capacity?.missing(model) ?: 0L
-            if (missing > 0L) Hint("${model.name} · ${DeviceText.space(gb(missing, true))}")
+            if (missing > 0L) Hint("${model.name} · ${stringResource(Res.string.device_space, gb(missing, true))}")
             else SecondaryAction(Action("${model.name} · ${gb(model.sizeBytes)}", model.id) { start(model) })
         }
         else -> {
             val model = choices.first()
-            Heading(Copy(model.name, DeviceText.recommended(gb(model.sizeBytes))))
-            capacity?.let { Hint(DeviceText.free(gb(it.free))) }
-            val label = if (model.state == SetUpModel.State.Ready) FirstOpenStrings.USE_MODEL else DeviceText.DOWNLOAD
+            Heading(Copy(model.name, stringResource(Res.string.device_recommended, gb(model.sizeBytes))))
+            if (model.name.contains("Gemma")) Hint(stringResource(Res.string.device_help))
+            capacity?.let { Hint(stringResource(Res.string.device_free, gb(it.free))) }
+            val label = if (model.state == SetUpModel.State.Ready) FirstOpenStrings.USE_MODEL else stringResource(Res.string.device_download)
             PrimaryAction(Action(label, "first_open_model_${model.id}-download") { start(model) })
-            if (choices.size > 1) QuietAction(Action(DeviceText.CHOOSE, "device_choose", onClick = path::choose))
+            if (choices.size > 1) QuietAction(Action(stringResource(Res.string.device_choose), "device_choose", onClick = path::choose))
         }
     }
 }
@@ -52,15 +71,15 @@ private fun ActiveModel(model: SetUpModel, path: DevicePath, local: SetUpModels,
     Heading(Copy(model.name, gb(model.sizeBytes)))
     when (path.stage.value) {
         DeviceStage.DATA -> {
-            if ((model.state as? SetUpModel.State.Failed)?.message == "wifi_lost") Hint("Wi-Fi disconnected. Download stopped.")
-            PrimaryAction(Action(DeviceText.WAIT, "device_wait", onClick = path::waitForWifi))
-            SecondaryAction(Action(DeviceText.MOBILE, "device_mobile") {
+            if ((model.state as? SetUpModel.State.Failed)?.message == "wifi_lost") Hint(stringResource(Res.string.device_lost))
+            PrimaryAction(Action(stringResource(Res.string.device_wait), "device_wait", onClick = path::waitForWifi))
+            SecondaryAction(Action(stringResource(Res.string.device_mobile), "device_mobile") {
                 path.request(model, false)
                 local.download(model)
             })
         }
         DeviceStage.WAITING -> {
-            Hint(DeviceText.WAITING)
+            Hint(stringResource(Res.string.device_waiting))
             LaunchedEffect(path) {
                 local.awaitWifi()
                 start(model)
@@ -79,13 +98,13 @@ private fun Transfer(model: SetUpModel, start: (SetUpModel) -> Unit, ready: () -
                 LaunchedEffect(model) { start(model) }
                 return
             }
-            Hint(DeviceText.failure(state.message))
+            Hint(stringResource(failure(state.message)))
             PrimaryAction(Action(FirstOpenStrings.RETRY, "device_retry") { start(model) })
         }
         else -> {
             val percent = (((state as? SetUpModel.State.Downloading)?.fraction ?: 0f) * 100).toInt()
-            Hint(if (percent >= 100) DeviceText.CHECKING else "$percent%")
-            QuietAction(Action(DeviceText.CANCEL, "device_cancel", onClick = cancel))
+            Hint(if (percent >= 100) stringResource(Res.string.device_checking) else "$percent%")
+            QuietAction(Action(stringResource(Res.string.device_cancel), "device_cancel", onClick = cancel))
         }
     }
 }
@@ -94,4 +113,10 @@ private fun gb(bytes: Long, roundUp: Boolean = false): String {
     val tenths = bytes / 100_000_000.0
     val value = if (roundUp) kotlin.math.ceil(tenths).toLong() else tenths.roundToLong()
     return "${value / 10}.${value % 10} GB"
+}
+
+private fun failure(reason: String) = when {
+        reason.contains("checksum", true) || reason.contains("empty", true) -> Res.string.device_broken
+        reason.contains("storage", true) || reason.contains("space", true) -> Res.string.device_storage
+        else -> Res.string.device_failed
 }
