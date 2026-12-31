@@ -48,6 +48,7 @@ class AndroidAgentCreator @Inject constructor(
         val toCreate = if (config?.mode == LettaConfig.Mode.LOCAL) {
             config.localLettaCodeCreateReadiness(
                 runtimeRunnable = embeddedRuntimeStatusProvider.status.runnable,
+                providerModel = params.model,
                 downloadedModelHandles = embeddedModelRepository.catalog.value.downloadedModelHandles(),
             ).setupMessage?.let { throw IllegalStateException(it) }
             params.withOnDeviceModel(config)
@@ -63,12 +64,14 @@ class AndroidAgentCreator @Inject constructor(
 internal fun LettaConfig?.localLettaCodeCreateReadiness(
     runtimeRunnable: Boolean,
     downloadedModelHandles: Set<String>,
+    providerModel: String? = null,
 ): LocalLettaCodeCreateReadiness {
     val config = this
     val activeConfigIsLocal = config?.mode == LettaConfig.Mode.LOCAL
     // A custom OpenAI-compatible endpoint replaces the on-device model
     // entirely (letta-mobile-3icw7) — no download/import required.
-    val customProviderConfigured = config?.localProviderBaseUrl?.trim()?.takeIf { it.isNotBlank() } != null
+    val customProviderConfigured = !config?.localProviderBaseUrl.isNullOrBlank() ||
+        providerModel.isProviderChoice()
     val selectedModel = config?.selectedLocalModelHandle()
     val selectedImportedPath = config?.localModelPath?.trim()?.takeIf { it.isNotBlank() }
     val modelDownloaded = customProviderConfigured ||
@@ -80,6 +83,11 @@ internal fun LettaConfig?.localLettaCodeCreateReadiness(
         modelDownloaded = modelDownloaded,
         activeConfigIsLocal = activeConfigIsLocal,
     )
+}
+
+private fun String?.isProviderChoice(): Boolean {
+    val handle = this?.trim().orEmpty()
+    return handle.isNotEmpty() && !handle.startsWith("local/")
 }
 
 private fun LettaConfig.selectedLocalModelHandle(): String? = localModelHandle

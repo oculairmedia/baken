@@ -85,6 +85,17 @@ class AndroidAgentCreatorTest {
     }
 
     @Test
+    fun `a connected provider model needs no download`() = runTest {
+        activeConfig.value = localConfig(null, null)
+        val captured = slot<AgentCreateParams>()
+        coEvery { agentRepository.createAgent(capture(captured)) } returns Agent(id = AgentId("l"), name = "Local")
+
+        creator.create(AgentCreateParams(name = "Local", model = "openai/gpt-4o"))
+
+        assertEquals("openai/gpt-4o", captured.captured.model)
+    }
+
+    @Test
     fun `a local create without a model says what to set up and creates nothing`() = runTest {
         activeConfig.value = localConfig(localModelHandle = "local/default", localModelPath = null)
 

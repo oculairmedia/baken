@@ -39,7 +39,8 @@ export function patchDeviceProvider(source) {
   const before = 'const provider2 = resolveProvider(getProviderConfigs(input2.target), input2.providerId);';
   const after = `const configured = resolveProvider(getProviderConfigs(input2.target), input2.providerId);
   const provider2 = input2.target === "local" && input2.providerId === "lmstudio" && input2.providerName === "lc-lmstudio"
-    ? { ...configured, providerName: "lc-lmstudio" } : configured;`;
+    ? { ...configured, providerName: "lc-lmstudio" } : configured;
+  if (provider2 !== configured) input2 = { ...input2, providerName: undefined };`;
   const start = source.indexOf('async function connectProvider(input2) {');
   if (start < 0 || !source.slice(start).split('\n')[1].includes(before)) throw new Error('Missing connectProvider anchor');
   return source.slice(0, start) + source.slice(start).replace(before, after);

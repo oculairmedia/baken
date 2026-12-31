@@ -61,14 +61,7 @@ class AndroidLocalAppServerLaunchSource @Inject constructor(
         val selection = config?.let(EmbeddedLettaCodeModelSelection::from) ?: return project.storageDirectory
         lock.withLock {
             if (bridge != null && client == null) return@withLock
-            val endpoint = if (selection.routesToOpenAiCompatibleProvider) {
-                ProviderEndpoint(
-                    baseUrl = requireNotNull(selection.effectiveProviderBaseUrl),
-                    apiKey = selection.effectiveProviderApiKey ?: EmbeddedLettaCodeModelSelection.DEFAULT_LM_STUDIO_API_KEY,
-                )
-            } else {
-                onDeviceEndpoint(selection)
-            }
+            val endpoint = endpointFor(selection)
             if (endpoint == configured) return@withLock
             if (client == null) project.storageDirectory.writeLocalProviderAuth(endpoint) else client.connectBridge(endpoint)
             configured = endpoint
@@ -78,6 +71,14 @@ class AndroidLocalAppServerLaunchSource @Inject constructor(
             }
         }
         return project.storageDirectory
+    }
+
+    private fun endpointFor(selection: EmbeddedLettaCodeModelSelection): ProviderEndpoint {
+        if (!selection.isCustomProvider) return onDeviceEndpoint(selection)
+        return ProviderEndpoint(
+            baseUrl = requireNotNull(selection.effectiveProviderBaseUrl),
+            apiKey = selection.effectiveProviderApiKey ?: EmbeddedLettaCodeModelSelection.DEFAULT_LM_STUDIO_API_KEY,
+        )
     }
 
     private suspend fun AppServerClient.connectBridge(endpoint: ProviderEndpoint) {
@@ -107,9 +108,6 @@ class AndroidLocalAppServerLaunchSource @Inject constructor(
         fun close() = session.close()
     }
 
-    private companion object {
-        const val TAG = "LocalAppServer"
-    }
 }
 
 /**

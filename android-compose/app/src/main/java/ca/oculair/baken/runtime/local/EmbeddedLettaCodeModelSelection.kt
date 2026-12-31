@@ -62,7 +62,8 @@ data class EmbeddedLettaCodeModelSelection(
             val customBaseUrl = config.localProviderBaseUrl?.trim()?.trimEnd('/')?.takeIf {
                 it.isNotBlank() && localModelPath == null
             }
-            if (customBaseUrl == null && localModelPath == null && (localModelHandle == null || localModelHandle == DEFAULT_MODEL_HANDLE)) return null
+            val handle = localModelHandle?.takeUnless { it == DEFAULT_MODEL_HANDLE }
+            if (listOfNotNull(customBaseUrl, localModelPath, handle).isEmpty()) return null
             return EmbeddedLettaCodeModelSelection(
                 modelHandle = if (customBaseUrl != null) {
                     providerModel.normalizedOr(DEFAULT_MODEL_HANDLE)
