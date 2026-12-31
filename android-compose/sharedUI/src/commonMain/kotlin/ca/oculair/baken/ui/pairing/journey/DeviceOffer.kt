@@ -5,8 +5,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
-import ca.oculair.baken.data.pairing.journey.DevicePath
-import ca.oculair.baken.data.pairing.journey.DeviceStage
+import ca.oculair.baken.data.pairing.journey.device.DevicePath
+import ca.oculair.baken.data.pairing.journey.device.DeviceStage
 import ca.oculair.baken.data.pairing.journey.FirstAgentJourney
 import ca.oculair.baken.data.pairing.journey.SetUpModel
 import ca.oculair.baken.data.pairing.journey.SetUpModels

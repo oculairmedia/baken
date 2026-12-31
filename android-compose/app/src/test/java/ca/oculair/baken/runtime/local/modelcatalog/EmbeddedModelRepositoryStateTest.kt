@@ -105,7 +105,7 @@ class EmbeddedModelRepositoryStateTest {
     }
 
     @Test
-    fun downloadedModelRemainsVisibleWithoutEnoughRam() = runTest {
+    fun truncatedModelIsNotReadyEvenIfFileExists() = runTest {
         val context = ApplicationProvider.getApplicationContext<Context>()
         shadowOf(context.getSystemService(ActivityManager::class.java)!!).setMemoryInfo(ActivityManager.MemoryInfo())
         val repository = AssetEmbeddedModelRepository(context, FakeSettingsRepository())
@@ -115,7 +115,7 @@ class EmbeddedModelRepositoryStateTest {
             file.writeText("downloaded")
             repository.refresh()
             val item = repository.catalog.value.single { it.entry.modelFile == file.name }
-            assertTrue(item.state is EmbeddedModelDownloadState.Downloaded)
+            assertTrue(item.state !is EmbeddedModelDownloadState.Downloaded)
         } finally {
             file.delete()
         }

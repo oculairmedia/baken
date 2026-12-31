@@ -1,5 +1,6 @@
-package ca.oculair.baken.data.pairing.journey
+package ca.oculair.baken.data.pairing.journey.device
 
+import ca.oculair.baken.data.pairing.journey.SetUpModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 

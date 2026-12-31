@@ -1,4 +1,6 @@
-package ca.oculair.baken.data.pairing.journey
+package ca.oculair.baken.data.pairing.journey.device
+
+import ca.oculair.baken.data.pairing.journey.SetUpModel
 
 /** Device limits in bytes, with peak memory keyed by catalog id. */
 data class DeviceCapacity(val memory: Long, val free: Long, val peaks: Map<String, Long>) {

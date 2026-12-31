@@ -2,8 +2,7 @@ package ca.oculair.baken.runtime.local.modelcatalog
 
 import android.app.ActivityManager
 import android.content.Context
-import android.net.ConnectivityManager
-import ca.oculair.baken.data.pairing.journey.DeviceCapacity
+import ca.oculair.baken.data.pairing.journey.device.DeviceCapacity
 import ca.oculair.baken.data.repository.api.ISettingsRepository
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
@@ -67,13 +66,7 @@ data class EmbeddedModelCatalogItem(
     val state: EmbeddedModelDownloadState,
 )
 
-interface EmbeddedModelRepository {
-    /** Hardware snapshot for setup. */
-    val capacity: DeviceCapacity? get() = null
-
-    /** Whether starting a transfer requires user consent. */
-    fun metered(): Boolean = false
-
+interface EmbeddedModelRepository : ModelEnvironment {
     val catalog: StateFlow<List<EmbeddedModelCatalogItem>>
     suspend fun refresh()
     suspend fun download(entry: EmbeddedModelCatalogEntry)
@@ -89,10 +82,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
     override val capacity: DeviceCapacity
         get() = DeviceCapacity(totalRam, context.filesDir.usableSpace, entries.associate { it.modelId to it.estimatedPeakMemoryInBytes })
 
-    override fun metered(): Boolean {
-        val network = context.getSystemService(ConnectivityManager::class.java) ?: return true
-        return network.activeNetwork != null && network.isActiveNetworkMetered
-    }
+    override fun metered(): Boolean = context.requiresDataConsent()
 
     private val parser = EmbeddedModelCatalogParser()
     private val entries: List<EmbeddedModelCatalogEntry> by lazy {

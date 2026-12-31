@@ -12,8 +12,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
-import ca.oculair.baken.data.pairing.journey.DevicePath
-import ca.oculair.baken.data.pairing.journey.DeviceStage
+import ca.oculair.baken.data.pairing.journey.device.DevicePath
+import ca.oculair.baken.data.pairing.journey.device.DeviceStage
 import ca.oculair.baken.data.pairing.journey.FirstAgentDraft
 import ca.oculair.baken.data.pairing.journey.FirstAgentJourney
 import ca.oculair.baken.data.pairing.journey.FirstAgentPorts

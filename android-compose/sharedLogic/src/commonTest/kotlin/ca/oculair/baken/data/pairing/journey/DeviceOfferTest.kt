@@ -1,5 +1,8 @@
 package ca.oculair.baken.data.pairing.journey
 
+import ca.oculair.baken.data.pairing.journey.device.DeviceCapacity
+import ca.oculair.baken.data.pairing.journey.device.DevicePath
+import ca.oculair.baken.data.pairing.journey.device.DeviceStage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
