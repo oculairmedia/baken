@@ -36,6 +36,7 @@ class SettingsOpenBenchmark {
             setupBlock = { pressHome() },
         ) {
             startActivityAndWait()
+            check(device.wait(Until.gone(By.textStartsWith("Loading conversations")), LOADING_MS)) { "Home is still loading" }
             if (mode == StartupMode.WARM) {
                 openSettings()
                 device.pressBack()
@@ -46,7 +47,7 @@ class SettingsOpenBenchmark {
     }
 
     private fun MacrobenchmarkScope.openSettings() {
-        device.wait(Until.findObject(By.desc("Menu")), WAIT_MS)?.click()
+        checkNotNull(device.wait(Until.findObject(By.desc("Agents and conversations")), WAIT_MS)).click()
         checkNotNull(device.wait(Until.findObject(By.text("Settings")), WAIT_MS)).click()
         check(device.wait(Until.hasObject(By.text("Search settings")), WAIT_MS))
         device.waitForIdle()
@@ -55,5 +56,6 @@ class SettingsOpenBenchmark {
     private companion object {
         const val TARGET_PACKAGE = "ca.oculair.baken.benchmark"
         const val WAIT_MS = 10_000L
+        const val LOADING_MS = 60_000L
     }
 }
