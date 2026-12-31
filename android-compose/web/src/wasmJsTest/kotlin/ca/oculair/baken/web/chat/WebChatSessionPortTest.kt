@@ -5,6 +5,9 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.Conversation
 import ca.oculair.baken.data.model.LlmModel
 import ca.oculair.baken.data.transport.appserver.AppServerAdminMethod
+import ca.oculair.baken.data.transport.appserver.AppServerCommand
+import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
+import ca.oculair.baken.data.transport.appserver.AppServerInputPayload
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerTimelineConnection
 import ca.oculair.baken.data.transport.appserver.AppServerTimelineTransport
@@ -217,6 +220,17 @@ private class FakeAppServer(
 ) {
     val turns = mutableListOf<TurnCommand>()
     val commands = mutableListOf<String>()
+    val followUps = mutableListOf<Pair<String, String>>()
+    var refuse = false
+    var loseAck = false
+
+    private fun submit(input: AppServerCommand.Input): AppServerInboundFrame.InputAccepted {
+        control("input")
+        val message = (input.payload as AppServerInputPayload.CreateMessage).messages.single()
+        followUps += checkNotNull(message.clientMessageId) to message.content.toString().trim('"')
+        if (loseAck) error("connection lost")
+        return AppServerInboundFrame.InputAccepted(checkNotNull(input.requestId), input.runtime, !refuse, "queued")
+    }
 
     fun control(type: String) {
         check(type in setOf("auth", "runtime_start", "input", "admin_rpc", "sync", "abort_message", "remove_queue_item", "resume_queue")) {
@@ -233,6 +247,7 @@ private class FakeAppServer(
             admin = { method, _ -> listing(method) },
             agentIdFor = { control("conversation_retrieve"); AgentId("agent-1") },
         ),
+        { input -> submit(input) },
     )
 
     private fun listing(method: AppServerAdminMethod): JsonElement {
@@ -283,6 +298,69 @@ class WebWrapperControlsTest {
         awaitState(port) { ui -> ui.messages.any { it.content == "pong" } }
         assertEquals(1, server.commands.count { it == "input" })
         assertEquals("agent-1", server.turns.single().agentId?.value)
+        port.close()
+    }
+
+    @Test
+    fun followUpsReachHostBeforeFirstReplyEnds() = runTest {
+        val release = CompletableDeferred<Unit>()
+        val server = FakeAppServer(EMPTY_HISTORY, REPLY_DELTA, release = release)
+        val port = streaming(server)
+        for (text in listOf("beta", "gamma")) {
+            port.actions.updateComposerText(text)
+            port.actions.send()
+            awaitState(port) { ui -> ui.messages.any { it.content == text } }
+            withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { port.composer.first { it.text.isEmpty() } } }
+        }
+        val shown = awaitState(port) { server.followUps.size == 2 && it.messages.any { row -> row.content == "gamma" } }
+        assertEquals(listOf("beta", "gamma"), server.followUps.map { it.second })
+        assertEquals(2, server.followUps.map { it.first }.distinct().size)
+        assertEquals(1, server.turns.size)
+        assertEquals(1, shown.messages.count { it.content == "beta" })
+        assertEquals(1, shown.messages.count { it.content == "gamma" })
+        release.complete(Unit)
+        port.close()
+    }
+
+    private suspend fun streaming(server: FakeAppServer): WebChatSessionPort {
+        val port = WebChatSessionPort(
+            WebChatBinding(target, server.transport(), TimelineChatRunControls(), slashCommands = { null }), scope,
+        )
+        awaitState(port) { it.conversationState is ConversationState.Ready }
+        port.actions.updateComposerText("ping")
+        port.actions.send()
+        awaitState(port) { ui -> ui.messages.any { it.content == "pong" } }
+        return port
+    }
+
+    @Test
+    fun refusedFollowUpReturnsDraft() = runTest {
+        val server = FakeAppServer(EMPTY_HISTORY, REPLY_DELTA, release = CompletableDeferred())
+        val port = streaming(server)
+        server.refuse = true
+        port.actions.updateComposerText("beta")
+        port.actions.send()
+        awaitState(port) { it.error != null }
+        withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { port.composer.first { it.text == "beta" } } }
+        assertEquals("beta", server.followUps.single().second)
+        port.close()
+    }
+
+    @Test
+    fun lostAcknowledgementRetryUsesSameIdentity() = runTest {
+        val server = FakeAppServer(EMPTY_HISTORY, REPLY_DELTA, release = CompletableDeferred())
+        val port = streaming(server)
+        server.loseAck = true
+        port.actions.updateComposerText("beta")
+        port.actions.send()
+        awaitState(port) { it.error != null }
+        val key = server.followUps.single().first
+        server.loseAck = false
+        val presentation = checkNotNull(port.presentation.value)
+        assertTrue(presentation.retry(ca.oculair.baken.data.model.MessageId(key)))
+        assertEquals(listOf(key, key), server.followUps.map { it.first })
+        val shown = awaitState(port) { ui -> ui.messages.any { it.content == "beta" } }
+        assertEquals(1, shown.messages.count { it.content == "beta" })
         port.close()
     }
 

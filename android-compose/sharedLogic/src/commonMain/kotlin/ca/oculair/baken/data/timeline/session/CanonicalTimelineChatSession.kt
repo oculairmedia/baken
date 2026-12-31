@@ -17,6 +17,7 @@ import ca.oculair.baken.data.timeline.toPendingTimelineEvent
 import ca.oculair.baken.ui.chat.session.TimelineChatSession
 import ca.oculair.baken.ui.chat.session.TimelineChatSessionPort
 import ca.oculair.baken.ui.chat.session.TimelineSend
+import ca.oculair.baken.data.model.MessageId
 import kotlinx.atomicfu.AtomicRef
 import kotlinx.atomicfu.atomic
 import kotlinx.collections.immutable.toPersistentList
@@ -155,6 +156,14 @@ internal class CanonicalTimelineChatSession(
         receipt.complete(Unit)
     }
 
+    /** Only an explicit retry may resubmit. Check the host echo first and reuse the same identity. */
+    internal suspend fun retryInPlace(identity: MessageId): Boolean {
+        if (!coordinator.retryPending(owner, identity)) return false
+        val pending = owner.session.pending.value.singleOrNull { it.otid == identity.value } ?: return true
+        val failure = deliver(pending.otid, TimelineSend(pending.content, pending.attachments), pending.attempt)
+        return failure == null
+    }
+
     private suspend fun dispatch(send: TimelineSend): String? {
         check(job.isActive) { "Session closed" }
         val otid = newOtid()
@@ -166,13 +175,19 @@ internal class CanonicalTimelineChatSession(
             otid = otid,
             attachments = send.attachments,
         )
+        return deliver(otid, send, 0)
+    }
+
+    private suspend fun deliver(otid: String, send: TimelineSend, attempt: Long): String? {
         try {
             transport.send(otid, send)
+            if (attempt > 0) coordinator.markPending(owner, otid, CanonicalPendingLocalStore.Delivery.Sent, attempt)
             return null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (expectedFailure: Exception) {
-            writer.markExternalTransportLocalFailed(
+            if (attempt > 0) coordinator.markPending(owner, otid, CanonicalPendingLocalStore.Delivery.Failed, attempt)
+            else writer.markExternalTransportLocalFailed(
                 agentId = conversationScope.agentId,
                 conversationId = conversationId,
                 otid = otid,

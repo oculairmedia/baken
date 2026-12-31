@@ -17,6 +17,13 @@ internal class CanonicalTurnReceiver(
     private val active = mutableSetOf<String>()
     private val lock = Mutex()
 
+    /** Only the first local input owns the send flow; subsequent inputs belong to the host. */
+    suspend fun beginInput(key: String): Boolean = lock.withLock {
+        if (active.isNotEmpty()) return@withLock false
+        start(key)
+        true
+    }
+
     suspend fun accept(signal: TimelineTurnSignal<LettaMessage>) = lock.withLock {
         when (signal) {
             is TimelineTurnSignal.Started -> start(signal.key)

@@ -248,7 +248,7 @@ class WasmAppServerClientGateway(
                 admin = { method, params -> session.admin(method.value, params, ::nextRequestId) },
                 agentIdFor = agentIdFor,
                 backendId = BackendId(WEB_BACKEND_ID),
-            ),
+            ), session.client::inputAwaitingAcceptance,
         )
 
     private fun monitor(session: WasmAppServerSession) {

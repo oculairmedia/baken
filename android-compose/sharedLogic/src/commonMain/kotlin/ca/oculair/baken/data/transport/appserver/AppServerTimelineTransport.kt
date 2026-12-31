@@ -11,6 +11,7 @@ import ca.oculair.baken.data.model.decodeAppServerMessageList
 import ca.oculair.baken.data.model.LettaMessage
 import ca.oculair.baken.data.model.MessageCreateRequest
 import ca.oculair.baken.data.runtime.AppServerRuntimeEventMapper
+import ca.oculair.baken.data.runtime.toInputCommand
 import ca.oculair.baken.data.runtime.TurnFailureNotices
 import ca.oculair.baken.data.timeline.TimelineStreamFrame
 import ca.oculair.baken.data.timeline.signals.TimelineTurnSignal
@@ -87,6 +88,28 @@ class AppServerTimelineConnection(
 class AppServerTimelineTransport(
     private val connection: AppServerTimelineConnection,
 ) : TimelineTransport {
+    private var acceptInput: (suspend (AppServerCommand.Input) -> AppServerInboundFrame.InputAccepted)? = null
+
+    /** Adds the host's correlated input path, without acquiring a second turn lease. */
+    constructor(
+        connection: AppServerTimelineConnection,
+        accept: suspend (AppServerCommand.Input) -> AppServerInboundFrame.InputAccepted,
+    ) : this(connection) {
+        acceptInput = accept
+    }
+
+    internal suspend fun followUp(conversation: ConversationId, agent: AgentId, request: MessageCreateRequest) {
+        val submit = checkNotNull(acceptInput)
+        val ids = sendIds(conversation, agent)
+        val command = turnCommand(ids, userInput(OutboundMessageCreate.decode(request)))
+        val target = AppServerRuntimeScope(agent.value, conversation.value)
+        val input = command.toInputCommand(target, null).copy(requestId = ids.turnId)
+        val response = submit(input)
+        check(response.runtime == target && response.requestId == input.requestId && response.accepted) {
+            response.error ?: "Input not accepted"
+        }
+    }
+
     private val activeSends = MutableStateFlow<Set<ConversationId>>(emptySet())
     private val observerMapper = AppServerRuntimeEventMapper()
 

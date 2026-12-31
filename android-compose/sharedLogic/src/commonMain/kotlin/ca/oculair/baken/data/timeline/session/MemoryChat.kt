@@ -45,6 +45,7 @@ private class MemoryChat(
     scope: CoroutineScope,
     presentation: MutableStateFlow<CanonicalTimelinePresentation?>,
 ) : TimelineChatSession {
+    override val acceptsFollowUps = true
     override val timeline = MutableStateFlow(Timeline(target.conversationId))
     override val events = MutableSharedFlow<TimelineSyncEvent>()
 
@@ -57,14 +58,19 @@ private class MemoryChat(
         val receiver = CanonicalTurnReceiver(coordinator, owner, writer)
         val transport = owner.session.transport
         val conversation = ConversationId(target.conversationId)
-        val sender = CanonicalTimelineSend { key, send -> receiver.deliver(transport, target, key, send) }
+        val sender = CanonicalTimelineSend { key, send ->
+            receiver.deliver(transport, target, key, send)
+            writer.markExternalTransportLocalSent(target.agentId, target.conversationId, key)
+        }
         val chat = CanonicalTimelineChatSession(coordinator, owner, writer, sender, scope)
         scope.launch(start = CoroutineStart.UNDISPATCHED) { chat.events.collect { events.emit(it) } }
         scope.launch { chat.timeline.collect { timeline.value = it } }
         if (transport is AppServerTimelineTransport) scope.launch(start = CoroutineStart.UNDISPATCHED) {
             transport.turnSignals(conversation).collect { receiver.accept(it) }
         }
-        presentation.value = CanonicalTimelinePresentation.open(coordinator, owner, scope)
+        presentation.value = CanonicalTimelinePresentation.open(coordinator, owner, scope).also {
+            it.retryInPlace = chat::retryInPlace
+        }
         chat
     }
 
@@ -80,12 +86,16 @@ private suspend fun CanonicalTurnReceiver.deliver(
     key: String,
     send: TimelineSend,
 ) {
-    accept(TimelineTurnSignal.Started(key))
+    val ownsTurn = beginInput(key)
     var clean = false
     try {
         val conversation = ConversationId(target.conversationId)
         val request = send.request(key)
         val agent = target.agentId
+        if (!ownsTurn && transport is AppServerTimelineTransport && agent != null) {
+            transport.followUp(conversation, AgentId(agent), request)
+            return
+        }
         val messages = if (transport is AppServerTimelineTransport && agent != null) {
             transport.sendAs(conversation, AgentId(agent), request)
         } else transport.sendConversationMessage(conversation, request)
@@ -98,7 +108,7 @@ private suspend fun CanonicalTurnReceiver.deliver(
     } catch (failure: Exception) {
         throw IllegalStateException("Your message was not sent. Try again.", failure)
     } finally {
-        accept(TimelineTurnSignal.Finished(key, clean))
+        if (ownsTurn) accept(TimelineTurnSignal.Finished(key, clean))
     }
 }
 

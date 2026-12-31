@@ -73,6 +73,8 @@ data class TimelineChatTarget(
  * [TimelineSyncLoopSession] is the production binding.
  */
 interface TimelineChatSession {
+    /** This host accepts further input while a reply is running. */
+    val acceptsFollowUps: Boolean get() = false
     val timeline: StateFlow<Timeline>
     val events: SharedFlow<TimelineSyncEvent>
 
@@ -241,8 +243,8 @@ class TimelineChatSessionPort(
     private val extensions = ChatSessionExtensions(options, scope)
 
     override val composer: StateFlow<ChatComposerUiState> = combine(draft, uiState, extensions.chrome) { current, ui, chrome ->
-        val gate = TimelineSendGate(ui.isRunInFlight, chrome.canQueueWhileStreaming)
-        timelineComposerUiState(current, gate, options).withChrome(chrome)
+        val gate = TimelineSendGate(ui.isRunInFlight, chrome.canQueueWhileStreaming || session.acceptsFollowUps)
+        timelineComposerUiState(current, gate, options).withChrome(chrome.copy(canQueueWhileStreaming = gate.canQueue))
     }.stateIn(
         scope,
         SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
@@ -404,7 +406,7 @@ class TimelineChatSessionPort(
     }
 
     private fun sendGate(runInFlight: Boolean = uiState.value.isRunInFlight) =
-        TimelineSendGate(runInFlight, extensions.canQueue.value)
+        TimelineSendGate(runInFlight, extensions.canQueue.value || session.acceptsFollowUps)
 
     private fun launchSend(send: TimelineSend, queued: Boolean, id: SendId? = null) {
         if (!queued) startCleanRun()
