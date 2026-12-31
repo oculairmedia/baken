@@ -356,7 +356,11 @@ class SessionScopedChannelTransport internal constructor(
         bound?.cancel(conversationId)
     override fun bye(): Boolean = bound?.bye() ?: false
     override fun subscribe(runId: String, cursor: Long): Boolean = bound?.subscribe(runId, cursor) ?: false
-    override suspend fun adminRpc(method: String, path: String, body: String?): ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse =
+    override suspend fun adminRpc(
+        method: String,
+        path: String,
+        body: String?,
+    ): ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.AdminRpcResponse =
         sessionManager.withBoundSession { it.channelTransport.adminRpc(method, path, body) }
     override fun adminRpcStream(
         method: String,
@@ -377,7 +381,9 @@ class SessionScopedChannelTransport internal constructor(
         agentId: String?,
         conversationId: String?,
         timeoutMs: Long,
-    ): ServerFrame.CronListResponse = sessionManager.withBoundSession { it.channelTransport.sendCronList(agentId, conversationId, timeoutMs) }
+    ): ServerFrame.CronListResponse = sessionManager.withBoundSession {
+        it.channelTransport.sendCronList(agentId, conversationId, timeoutMs)
+    }
 
     override suspend fun sendCronAdd(
         agentId: String,
