@@ -22,6 +22,7 @@ registerHooks({load(url, context, next) {
     .replace('  const until = Date.now() + 30000;', `
       const until = Date.now() + (text.endsWith('probe-gone') ? 1500 : 30000);
       let attempts = 0;`)
+    .replace("const headers = {'x-turn-agent':agentId,","if(text.endsWith('probe-before')) endpoint += '-gone'; const headers = {'x-turn-agent':agentId,")
     .replace('        ws.send(input);', `
       process.send({attempt: id, text});
       attempts++;
@@ -32,10 +33,10 @@ registerHooks({load(url, context, next) {
         if (text.endsWith('probe-lost') && attempts === 1) return ws.terminate();
         if (text.endsWith('probe-gone')) return ws.terminate();
       }`)
-    .replace('    const admission = reserveAdmittedInput(scopedRuntime, identity4);', `
+    .replace('  const inputPayload = parsed.payload;\n  if (inputPayload.kind !== \"create_message\") {', `
       if (JSON.stringify(parsed.payload).includes('probe-refuse')) {
         acknowledgeInput2(false, 'Test refusal'); return;
       }
-      const admission = reserveAdmittedInput(scopedRuntime, identity4);`);
+      const inputPayload = parsed.payload;\n  if (inputPayload.kind !== "create_message") {`);
   return {...result,source: source + `\n(${probe})();\n`};
 }});

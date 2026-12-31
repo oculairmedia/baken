@@ -152,8 +152,8 @@ async function exercise(context,home,child,runtime,frames,url) {
     child.send({id,sender:{agentId:'agent-'+id,conversationId:'local-conv-'+id,workingDirectory:home},args:{message,conversation_id:runtime.conversation_id,...args}});
   });
   const transcript=()=>{
-    const path=readdirSync(home,{recursive:true}).find(p=>p.endsWith('messages.jsonl')&&p.includes(Buffer.from("conversation:"+runtime.conversation_id).toString("base64url")));
-    if(!path)return [];
+    const path=join('state','conversations',Buffer.from('conversation:'+runtime.conversation_id).toString('base64url'),'messages.jsonl');
+    if(!existsSync(join(home,path)))return [];
     return readFileSync(join(home,path),'utf8').trim().split('\n').filter(Boolean).map(line=>JSON.parse(line).message).filter(Boolean);
   };
   const check=async n=>{
@@ -164,9 +164,34 @@ async function exercise(context,home,child,runtime,frames,url) {
     return JSON.stringify(rows);
   };
   const file=join(home,'attached.txt');writeFileSync(file,'test attachment');
+  await context.test('inside server, file and reply address', async()=>{
   const first=await send('probe-first',{file_paths:[file]});
   assert.equal(first.status,'queued',JSON.stringify(first));
   const rows=await check(1);
   assert(rows.includes(file));assert(rows.includes('local-conv-'+first.id));
   assert(frames.some(f=>JSON.stringify(f).includes('DONE')));
+  });
+  let count=1;
+  for (const [kind,status,launches,delivered] of [
+    ['before','spawned',1,0], ['unknown','submission_failed',0,0],
+    ['refuse','error',0,0], ['lost','queued',0,1], ['gone','unconfirmed',0,1],
+  ]) await context.test(kind,async()=>{
+    const name='probe-'+kind;
+    const result=await send(name,kind==='unknown'?{conversation_id:'local-conv-'+randomUUID()}:{});
+    assert.equal(result.status,status,JSON.stringify(result));
+    assert.equal(result.launches,launches);
+    count+=delivered;
+    const rows=await check(count);
+    assert.equal(rows.split(name).length-1,delivered);
+    if(kind==='lost') {
+      const ids=attempts.filter(a=>a.text.endsWith(name)).map(a=>a.attempt);
+      assert.equal(ids.length,2);assert.equal(ids[0],ids[1]);
+    }
+  });
+  await context.test('simultaneous',async()=>{
+    const both=await Promise.all(['probe-left','probe-right'].map(msg=>send(msg)));
+    assert.deepEqual(both.map(r=>r.status),['queued','queued']);
+    const rows=await check(count+=2);
+    for(const token of ['probe-left','probe-right'])assert.equal(rows.split(token).length,2);
+  });
 }
