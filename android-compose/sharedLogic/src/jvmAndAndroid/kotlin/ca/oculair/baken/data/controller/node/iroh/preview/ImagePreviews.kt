@@ -50,15 +50,17 @@ internal object ImagePreviews {
     private fun picture(part: JsonObject, id: String, index: Int, edge: Int): JsonObject {
         val source = part["source"] as? JsonObject ?: part
         val text = source.text("data") ?: return part
-        if (text.length <= INLINE * 4 / 3 && edge > 0) return part
+        if (travelsAsItIs(text, INLINE * 4 / 3, edge)) return part
         val bytes = runCatching { Base64.getDecoder().decode(text) }.getOrNull() ?: return unavailable()
-        val preview = scaled(bytes, edge)
+        val reference = Reference(id, index, bytes.size, mediaType(source, part))
         // A format this host cannot draw (WebP, say) may be fine for the client: it travels as it is while it fits.
-        if (preview == null && edge > 0 && text.length <= UNREADABLE_LIMIT) return part
-        val mime = mediaType(source, part)
-        return if (preview != null && preview.jpeg.size >= bytes.size) part
-        else encode(preview, Reference(id, index, bytes.size, mime))
+        val preview = scaled(bytes, edge)
+            ?: return if (travelsAsItIs(text, UNREADABLE_LIMIT, edge)) part else encode(null, reference)
+        return if (preview.jpeg.size >= bytes.size) part else encode(preview, reference)
     }
+
+    /** An [edge] of 0 is the last resort of a page that is still too large: no picture travels then. */
+    private fun travelsAsItIs(base64: String, limit: Int, edge: Int) = edge > 0 && base64.length <= limit
 
     private fun mediaType(source: JsonObject, part: JsonObject) =
         source.text("media_type") ?: part.text("mimeType") ?: "image/png"

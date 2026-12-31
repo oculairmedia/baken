@@ -50,8 +50,8 @@ internal suspend fun restoreHistoryImages(
     val fallback = mutableMapOf<String, JsonObject>()
     withTimeoutOrNull(2.seconds) {
         for (row in rows.filterIsInstance<JsonObject>()) {
-            val id = row["id"]?.stringOrNull() ?: continue
-            if (id !in ids || id in pictures || !row.fitsNativeReply()) continue
+            val id = row["id"]?.stringOrNull()
+            if (id == null || id !in ids || id in pictures || !row.fitsNativeReply()) continue
             val index = source.indexOfFirst { (it as? JsonObject)?.get("id") == row["id"] }
             if (index >= 0) rowOrNull { fetch(index) }?.let { fallback[id] = it }
         }
