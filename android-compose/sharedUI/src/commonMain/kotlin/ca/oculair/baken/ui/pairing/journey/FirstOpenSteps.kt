@@ -168,7 +168,7 @@ private fun ChooseModel(models: List<SetUpModel>, actions: FirstOpenActions) {
 }
 
 @Composable
-private fun ModelRow(model: SetUpModel, actions: ModelActions) {
+internal fun ModelRow(model: SetUpModel, actions: ModelActions) {
     val state = model.state
     val tag = FirstOpenTags.MODEL_ROW + model.id
     NamedCard(Copy(model.name, sizeLabel(model.sizeBytes)), Modifier.testTag(tag))
@@ -219,7 +219,7 @@ private fun FirstOpenActions.event(text: String, tag: String, event: FirstOpenEv
 private fun FirstOpenActions.back() = event(FirstOpenStrings.BACK, FirstOpenTags.BACK, FirstOpenEvent.Back)
 
 @Composable
-private fun Hint(text: String) {
+internal fun Hint(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodySmall,

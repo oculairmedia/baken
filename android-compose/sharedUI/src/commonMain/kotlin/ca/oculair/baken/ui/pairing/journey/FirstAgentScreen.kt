@@ -1,0 +1,130 @@
+package ca.oculair.baken.ui.pairing.journey
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import ca.oculair.baken.data.pairing.journey.FirstAgentDraft
+import ca.oculair.baken.data.pairing.journey.FirstAgentDraft.Failure
+import ca.oculair.baken.data.pairing.journey.FirstAgentDraft.Page
+import ca.oculair.baken.data.pairing.journey.FirstAgentJourney
+import ca.oculair.baken.data.pairing.journey.FirstAgentPorts
+import ca.oculair.baken.data.pairing.journey.SetUpModels
+import ca.oculair.baken.data.repository.modelcontrol.ProviderConnectForm
+import ca.oculair.baken.data.repository.modelcontrol.ProviderSignInState
+import ca.oculair.baken.ui.modelcontrol.ProviderConnectDialog
+import ca.oculair.baken.ui.modelcontrol.ProviderFormActions
+import ca.oculair.baken.ui.modelcontrol.ProviderSignInActions
+import ca.oculair.baken.ui.modelcontrol.ProviderSignInDialog
+import kotlinx.coroutines.launch
+
+@Composable
+internal fun FirstAgentScreen(agent: FirstAgentJourney, ports: FirstAgentPorts, local: SetUpModels?, leave: () -> Unit) {
+    val draft by agent.draft.collectAsState()
+    val busy by agent.busy.collectAsState()
+    val scope = rememberCoroutineScope()
+    FirstOpenPage {
+        draft.failure?.let { Hint(it.message()) }
+        when (draft.page) {
+            Page.SOURCE -> {
+                Heading(Copy(FirstOpenStrings.THINK))
+                PrimaryAction(Action(FirstOpenStrings.PROVIDER, "setup_provider") { scope.launch { agent.listProviders() } })
+                if (local != null) SecondaryAction(Action(FirstOpenStrings.LOCAL, "setup_local", onClick = agent::local))
+            }
+            Page.PROVIDERS -> Providers(agent, ports, busy)
+            Page.MODELS -> Models(agent, draft, local, busy)
+            Page.NAME -> NameAgent(agent, draft)
+            Page.CREATING, Page.FINISHED -> Heading(Copy(FirstOpenStrings.CREATING))
+        }
+        if (!busy && draft.created == null) {
+            QuietAction(Action(FirstOpenStrings.BACK, FirstOpenTags.BACK) {
+                when (draft.page) {
+                    Page.SOURCE -> leave()
+                    Page.MODELS -> if (draft.provider == null) agent.back() else scope.launch { agent.listProviders() }
+                    else -> agent.back()
+                }
+            })
+        }
+    }
+}
+
+@Composable
+private fun Providers(agent: FirstAgentJourney, ports: FirstAgentPorts, busy: Boolean) {
+    val scope = rememberCoroutineScope()
+    val oauth = remember(ports) { ports.signIn(scope) }
+    val state = oauth?.state?.collectAsState()?.value
+    var form by remember { mutableStateOf<ProviderConnectForm?>(null) }
+    Heading(Copy(FirstOpenStrings.PROVIDER))
+    if (busy) Hint(FirstOpenStrings.LOADING)
+    val providers by agent.providers.collectAsState()
+    providers.forEach { provider ->
+        SecondaryAction(Action(provider.displayName, "setup_${provider.id}", !busy) {
+            when {
+                provider.isConnected -> scope.launch { agent.connected(provider.id) }
+                provider.isOauth -> oauth?.start(provider)
+                else -> form = ProviderConnectForm(provider)
+            }
+        })
+    }
+    if (!busy && providers.isEmpty()) Retry { scope.launch { agent.listProviders() } }
+    form?.let { active ->
+        ProviderConnectDialog(active, busy, ProviderFormActions({ form = it }, {
+            form = null
+            scope.launch { agent.connect(active) }
+        }, { form = null }))
+    }
+    if (state is ProviderSignInState.Connected) {
+        LaunchedEffect(state) { agent.connected(state.provider.id) }
+    } else if (state != null && state != ProviderSignInState.Idle) {
+        ProviderSignInDialog(state, ProviderSignInActions.bind(oauth))
+    }
+}
+
+@Composable
+private fun Models(agent: FirstAgentJourney, draft: FirstAgentDraft, local: SetUpModels?, busy: Boolean) {
+    val scope = rememberCoroutineScope()
+    val provider = draft.provider
+    Heading(Copy(FirstOpenStrings.PICK))
+    if (provider == null && local != null) {
+        LaunchedEffect(local) { local.refresh() }
+        val models by local.models.collectAsState()
+        if (models.isEmpty()) {
+            Hint(FirstOpenStrings.MODEL_NONE)
+            Retry { scope.launch { local.refresh() } }
+        }
+        models.forEach { ModelRow(it, ModelActions(local::download, agent::select)) }
+    } else if (provider != null) {
+        if (busy) Hint(FirstOpenStrings.LOADING)
+        if (draft.failure != null) Retry { scope.launch { agent.connected(provider) } }
+        val models by agent.models.collectAsState()
+        models.forEach { SecondaryAction(Action(it.name, "setup_model_${it.id}") { agent.select(it) }) }
+    }
+}
+
+@Composable
+private fun NameAgent(agent: FirstAgentJourney, draft: FirstAgentDraft) {
+    val scope = rememberCoroutineScope()
+    Heading(Copy(FirstOpenStrings.NAME_AGENT, draft.model?.name))
+    if (draft.created == null) {
+        LabelledField(Copy(FirstOpenStrings.AGENT_NAME), FieldState(draft.name, agent::rename), Modifier.testTag("setup_name"))
+    }
+    val label = if (draft.failure == null) FirstOpenStrings.CREATE else FirstOpenStrings.RETRY
+    PrimaryAction(Action(label, "setup_create", draft.name.isNotBlank()) { scope.launch { agent.submit() } })
+}
+
+@Composable
+private fun Retry(click: () -> Unit) = SecondaryAction(Action(FirstOpenStrings.RETRY, "setup_retry", onClick = click))
+
+private fun Failure.message() = when (this) {
+    Failure.PROVIDERS -> FirstOpenStrings.NO_PROVIDERS
+    Failure.CONNECT -> FirstOpenStrings.REJECTED
+    Failure.MODELS -> FirstOpenStrings.NO_MODELS
+    Failure.CREATE -> FirstOpenStrings.NOT_CREATED
+    Failure.OPEN -> FirstOpenStrings.NOT_OPEN
+}

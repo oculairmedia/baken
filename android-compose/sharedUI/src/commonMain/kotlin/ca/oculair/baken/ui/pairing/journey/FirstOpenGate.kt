@@ -88,7 +88,12 @@ private fun FirstOpenFlow(ports: FirstOpenPorts, camera: ScanCamera, onDone: () 
             onUse = { model -> scope.launch { journey.setUpWith(model) } },
         ),
     )
-    FirstOpenStepScreen(step, inputs, actions)
+    val agent = journey.agent
+    if (step == FirstOpenStep.BuildAgent && agent != null) {
+        FirstAgentScreen(agent, checkNotNull(ports.firstAgent), ports.models) { journey.send(FirstOpenEvent.Back) }
+    } else {
+        FirstOpenStepScreen(step, inputs, actions)
+    }
 }
 
 /** What runs behind the screens: listening, following a link, noticing the camera, and leaving when done. */
@@ -98,6 +103,7 @@ private fun FirstOpenEffects(journey: FirstOpenJourney, step: FirstOpenStep, cam
     val joining = step == FirstOpenStep.Listening || step is FirstOpenStep.CheckCode
     LaunchedEffect(journey, joining) { if (joining) journey.listen() }
     LaunchedEffect(journey) { journey.followLink() }
+    LaunchedEffect(journey) { journey.resumeAgent() }
     // A link that opened the app, and any opened again while the journey shows: each taken once, at its trust prompt.
     LaunchedEffect(journey) { journey.linkArrivals.collect { journey.takePendingLink() } }
     LaunchedEffect(step, camera) {
