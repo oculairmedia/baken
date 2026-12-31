@@ -70,13 +70,12 @@ class LocalFirstAgent(
 
     override suspend fun models(provider: String): List<SetUpModel> {
         val connected = session.providers.refresh()
-        check(connected.any { it.id == provider && it.isConnected })
+        val login = connected.first { it.id == provider && it.isConnected }
         withContext(Dispatchers.IO) {
             checkpoint.parentFile?.mkdirs()
             checkpoint.writeText(provider)
         }
-        val sections = ProviderCatalogComposer.compose(connected, session.catalog.refresh(force = true))
-        return sections.single { it.provider?.id == provider }.models.map {
+        return ProviderCatalogComposer.modelsOf(login, session.catalog.refresh(force = true)).map {
             SetUpModel(it.handle.value, it.model.model.displayName.ifBlank { it.handle.value }, 0, SetUpModel.State.Ready)
         }
     }

@@ -43462,6 +43462,7 @@ public final class ca/oculair/baken/data/repository/modelcontrol/ProviderCatalog
 	public final fun aliases (Lca/oculair/baken/data/repository/modelcontrol/ConnectableProvider;)Ljava/util/Set;
 	public final fun compose (Ljava/util/List;Ljava/util/List;)Ljava/util/List;
 	public final fun identity (Lca/oculair/baken/data/repository/modelcontrol/CatalogModel;)Ljava/lang/String;
+	public final fun modelsOf (Lca/oculair/baken/data/repository/modelcontrol/ConnectableProvider;Ljava/util/List;)Ljava/util/List;
 	public final fun routeKey (Lca/oculair/baken/data/repository/modelcontrol/CatalogModel;)Ljava/lang/String;
 }
 
