@@ -194,9 +194,12 @@ object TimelineRemotePageAdapter {
 private object TimelineRemotePageValidation {
     fun validate(page: TimelineRemotePageResult.Page, budget: TimelinePageBudget): TimelineRemotePageResult.Page {
         if (page.records.size > budget.maxMetadataRows) throw TimelineRemotePageException.BudgetExceeded("metadata row budget exceeded")
-        if (page.decodedBodyBytes > budget.maxDecodedBodyBytes) throw TimelineRemotePageException.BudgetExceeded("decoded body byte budget exceeded")
-        if (page.hasMore && page.nextContinuation == null) throw TimelineRemotePageException.MalformedPage("hasMore requires next continuation")
-        if (!page.hasMore && page.nextContinuation != null) throw TimelineRemotePageException.MalformedPage("terminal page cannot carry continuation")
+        if (page.decodedBodyBytes > budget.maxDecodedBodyBytes)
+            throw TimelineRemotePageException.BudgetExceeded("decoded body byte budget exceeded")
+        if (page.hasMore && page.nextContinuation == null)
+            throw TimelineRemotePageException.MalformedPage("hasMore requires next continuation")
+        if (!page.hasMore && page.nextContinuation != null)
+            throw TimelineRemotePageException.MalformedPage("terminal page cannot carry continuation")
         return page
     }
 }
