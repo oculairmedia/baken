@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.controller.node.iroh.voice.v2.decision
 
+import ca.oculair.baken.data.controller.node.iroh.voice.v2.live.REMINDER
+import ca.oculair.baken.data.controller.node.iroh.voice.v2.live.REQUEST_LIMIT
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.live.DelegationPhase
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.live.DelegationResult
 import ca.oculair.baken.data.controller.node.iroh.voice.v2.live.Delegations
@@ -64,6 +66,8 @@ internal class LiveDelegationGate(
     private val answerProgress: Boolean = false,
 ) {
     private class Line(val item: String) {
+        var finalized = false
+        var context: String? = null
         var model: ToolCallId? = null
         var host: ToolCallId? = null
         var hostResult: DelegationResult? = null
@@ -93,9 +97,11 @@ internal class LiveDelegationGate(
     private val turns = ArrayDeque<String>()
     private val judging = mutableListOf<Job>()
 
-    /** Delegations under way (between their start and their result), and those that may stream no further chunk. */
-    private val running = HashSet<ToolCallId>()
-    private val quiet = HashSet<ToolCallId>()
+    private val task = RunningDelegation(scope, delegations, send) { id, result ->
+        starts.withLock { delegations.stop(id) }
+        closeCalls(id, result)
+        status(id, DelegationPhase.READY)
+    }
     private var speaking: String? = null
     private var lastUser: String? = null
     private var hostCalls = 0
@@ -106,8 +112,8 @@ internal class LiveDelegationGate(
             BackendEventType.USER_SPEECH_STARTED, BackendEventType.USER_SPEECH_ENDED, BackendEventType.USER_TRANSCRIPT_PARTIAL ->
                 event.itemId?.let { item -> synchronized(lines) { lineOf(item) } }
             BackendEventType.USER_TRANSCRIPT_FINAL -> final(event)
-            BackendEventType.BARGE_IN -> synchronized(lines) { quiet += running }
-            BackendEventType.TOOL_CANCELLED -> event.callId?.let { id -> synchronized(lines) { quiet += ToolCallId(id) } }
+            BackendEventType.BARGE_IN -> task.silence()
+            BackendEventType.TOOL_CANCELLED -> event.callId?.let { id -> task.silence(ToolCallId(id)) }
             BackendEventType.REPLY_STARTED -> synchronized(lines) { speaking = "" }
             BackendEventType.REPLY_TEXT -> synchronized(lines) { speaking = speaking?.plus(event.delta.orEmpty()) }
             BackendEventType.REPLY_DONE -> synchronized(lines) {
@@ -122,7 +128,9 @@ internal class LiveDelegationGate(
     /** The model's own `tool.call` [id] with [request]: delegated, unless the host already delegates the line it belongs to. */
     suspend fun modelCall(id: ToolCallId, request: String?) = starts.withLock {
         when (val join = synchronized(lines) { join(id) }) {
-            Join.Delegate -> delegations.request(id, request)
+            Join.Delegate -> delegations.request(id, request?.takeUnless { it.isBlank() }?.let {
+                LiveDelegationGate.request(it, synchronized(lines) { lastUser?.let(lines::get)?.context })
+            })
             Join.Answered -> Unit
             is Join.Answer -> send(join.event)
         }
@@ -149,6 +157,7 @@ internal class LiveDelegationGate(
 
     /** Stops delegated work and pending judgements: the call is over. */
     fun cancel() {
+        task.cancel()
         delegations.cancel()
         synchronized(lines) { judging.toList() }.forEach { it.cancel() }
     }
@@ -157,17 +166,26 @@ internal class LiveDelegationGate(
         val item = event.itemId ?: return
         val text = event.text?.trim().orEmpty()
         val (context, line) = synchronized(lines) {
+            if (lines[item]?.finalized == true) return
             val context = turns.takeLast(CONTEXT_TURNS).joinToString("\n").ifBlank { null }
             if (text.isNotEmpty()) remember("$USER$text")
-            context to lineOf(item)
+            context to lineOf(item).also { it.context = context; it.finalized = text.isNotEmpty() }
         }
         val judge = judge ?: return
         // Nothing to judge, or the model already delegated this line itself: no question is sent.
-        if (text.isEmpty() || synchronized(lines) { line.model != null }) return
-        val job = scope.launch { judgeAndMaybeDelegate(judge, line, text, context) }
-        synchronized(lines) {
-            judging.removeAll { it.isCompleted }
-            judging += job
+        if (text.isEmpty()) return
+        val lookup = {
+            val job = scope.launch { judgeAndMaybeDelegate(judge, line, text, context) }
+            synchronized(lines) {
+                judging.removeAll { it.isCompleted }
+                judging += job
+            }
+        }
+        val active = delegations.active
+        val model = synchronized(lines) { line.model }
+        when {
+            active != null && active != model -> task.judge(active, judge, text, context, lookup)
+            model == null -> lookup()
         }
     }
 
@@ -202,9 +220,9 @@ internal class LiveDelegationGate(
     private suspend fun status(id: ToolCallId, phase: DelegationPhase) {
         if (phase == DelegationPhase.CHECKING) {
             val item = synchronized(lines) {
-                running += id
                 hostLines[id]?.also { it.started = true }?.item
             }
+            task.started(id, item)
             if (item != null) {
                 send(BackendEvent(type = BackendEventType.TOOL_PROGRESS, callId = id.value, text = HOST_LOOKUP_STARTED, inReplyTo = item))
             }
@@ -217,14 +235,12 @@ internal class LiveDelegationGate(
      * barge-in or the plugin's cancel quieted the delegation; false then, and the rest of the reply goes in its result.
      */
     private suspend fun chunk(id: ToolCallId, text: String): Boolean {
-        val item = synchronized(lines) {
-            if (id in quiet) return false
-            hostLines[id]?.item
-        }
+        if (!task.audible(id)) return false
+        val item = synchronized(lines) { hostLines[id]?.item }
         if (id.value.startsWith(HOST_PREFIX) && item == null) return false
         // Checked again when the chunk's turn in the backend's write order comes: a barge-in or cancel that arrives while the
         // chunk waits drops it there, and it stays in the result.
-        val stillLoud = WriteCondition { synchronized(lines) { id !in quiet } }
+        val stillLoud = WriteCondition { task.audible(id) }
         withContext(stillLoud) {
             send(
                 BackendEvent(
@@ -235,11 +251,14 @@ internal class LiveDelegationGate(
         return !stillLoud.refused
     }
 
-    private suspend fun deliver(id: ToolCallId, result: DelegationResult) {
+    private suspend fun deliver(id: ToolCallId, result: DelegationResult): Boolean {
+        if (!task.finish(id, result)) return false
+        closeCalls(id, result)
+        return true
+    }
+
+    private suspend fun closeCalls(id: ToolCallId, result: DelegationResult) {
         val replies = synchronized(lines) {
-            running -= id
-            quiet -= id
-            // A host mapping lives until its result is delivered, however many newer lines came since.
             val line = hostLines.remove(id)
                 ?: return@synchronized listOfNotNull(answer(id, result).takeUnless { id.value.startsWith(HOST_PREFIX) })
             line.hostResult = result
@@ -265,16 +284,6 @@ internal class LiveDelegationGate(
     }
 
     /** The answer to model call [id], carrying the part of the reply [text] picks. */
-    private fun answer(id: ToolCallId, result: DelegationResult, text: ResultText = ResultText.UNSENT): BackendEvent = when (result) {
-        is DelegationResult.Text ->
-            BackendEvent(
-                type = BackendEventType.TOOL_RESULT,
-                callId = id.value,
-                text = if (text == ResultText.WHOLE_REPLY) result.full else result.text,
-            )
-        is DelegationResult.Failed -> BackendEvent(type = BackendEventType.TOOL_ERROR, callId = id.value, code = toolError(result.code))
-    }
-
     private fun remember(turn: String) {
         turns.addLast(turn.take(TURN_CHARS))
         while (turns.size > CONTEXT_TURNS + 1) turns.removeFirst()
@@ -318,11 +327,25 @@ internal class LiveDelegationGate(
         private const val USER = "User: "
         private const val ASSISTANT = "Assistant: "
 
-        /** The delegated request: the line alone, or the preceding turns of the call and then the line. */
-        fun request(line: String, context: String?): String =
-            if (context == null) line else "Earlier in this voice call:\n$context\n\nThe user now says: $line"
+        /** The delegated request: the newest words first, followed by any earlier turns. */
+        fun request(line: String, context: String?): String {
+            val header = "\n\nEarlier in this voice call:\n"
+            val room = REQUEST_LIMIT - line.length - REMINDER.length - header.length
+            if (context == null || room <= 0) return line
+            return line + header + context.takeLast(room).dropWhile { it.isLowSurrogate() }
+        }
 
-        private fun toolError(code: String): ToolErrorCode =
-            ToolErrorCode.entries.firstOrNull { "voice.${it.wire}" == code } ?: ToolErrorCode.DELEGATION_FAILED
     }
 }
+
+private fun answer(id: ToolCallId, result: DelegationResult, text: ResultText = ResultText.UNSENT): BackendEvent = when (result) {
+    is DelegationResult.Text -> BackendEvent(
+        type = BackendEventType.TOOL_RESULT,
+        callId = id.value,
+        text = if (text == ResultText.WHOLE_REPLY) result.full else result.text,
+    )
+    is DelegationResult.Failed -> BackendEvent(type = BackendEventType.TOOL_ERROR, callId = id.value, code = toolError(result.code))
+}
+
+private fun toolError(code: String): ToolErrorCode =
+    ToolErrorCode.entries.firstOrNull { "voice.${it.wire}" == code } ?: ToolErrorCode.DELEGATION_FAILED

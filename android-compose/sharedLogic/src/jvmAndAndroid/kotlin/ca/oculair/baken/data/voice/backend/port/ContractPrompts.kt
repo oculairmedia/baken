@@ -51,7 +51,7 @@ internal class ContractPrompt(
  */
 internal object ContractPrompts {
     /** The sentence that makes the voice the agent without announcing it; part of the identity, never of a style. */
-    const val NO_INTRODUCTION = "Don't introduce yourself or say your name unless asked."
+    const val NO_INTRODUCTION = "You are in a live call with the user now. Don't introduce yourself or say your name unless asked."
 
     /** The line that tells the voice the persona below is itself, not a character to play. */
     const val OWN_WORDS = "This is you, in your own words. You are speaking by voice: same self, quicker and more conversational."
@@ -139,7 +139,7 @@ internal object ContractPrompts {
         val short = shortName(full, identity)
         val formal = if (short == full) "" else " ($full when formal)"
         if (compact) {
-            return "Your name is $short$formal. If asked your name, say \"$short\". Never say you have no name or are just " +
+            return "Your name is $short$formal. If asked, say \"$short\". Never say you have no name or are just " +
                 "the agent, an AI, a model or a voice agent."
         }
         return "Your name is $short$formal. You are $full itself, the same one the user talks with in the chat; right now you " +
@@ -180,7 +180,8 @@ private object PersonaFraming {
     /**
      * The agent's [block] opening the text and closing the instructions, then [ContractPrompts.OWN_WORDS] and the persona block
      * ([persona]) cut to what is left of [room], and [ContractPrompts.NO_INTRODUCTION]. Without room for any of the persona, the
-     * block and [ContractPrompts.NO_INTRODUCTION] alone; without room for the closing either, no closing; then the block cut at a sentence; null when not even its
+     * block and [ContractPrompts.NO_INTRODUCTION] alone; without room for the closing either, no closing; then the block cut at a sentence;
+     * null when not even its
      * first sentence fits (the one line, fitted, is used).
      */
     fun withBlock(block: String, persona: String?, room: Int): PersonaPayload? {

@@ -22,7 +22,7 @@ import kotlinx.serialization.json.contentOrNull
  *
  * Single reader: only the turn's listener calls [claims] and [wasCancelledBy], in socket order.
  */
-internal class OwnTurn(private val request: String, private val clientMessageId: String) {
+internal class OwnTurn(private val request: String, val clientMessageId: String) {
     private val foreign = mutableSetOf<String>()
     private var acknowledged = false
 
@@ -39,6 +39,8 @@ internal class OwnTurn(private val request: String, private val clientMessageId:
         private set
 
     /** Whether [frame] is this turn's: its reply text or its end. Bookkeeping frames are read here and never claimed. */
+    fun exclude(run: String?) { if (run != null) foreign += run }
+
     fun claims(frame: AppServerInboundFrame): Boolean = when (frame) {
         is AppServerInboundFrame.InputAccepted -> { acknowledge(frame); false }
         is AppServerInboundFrame.UpdateQueue -> { dequeue(frame); false }

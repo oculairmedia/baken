@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh.voice.v2.routes
 
+import ca.oculair.baken.data.timeline.stripEnvelopeReminders
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcInvocation
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcRequestContext
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcRouter
@@ -412,7 +413,7 @@ class VoiceCallJournalTest {
             )
         }
         withTimeout(WAIT_MS) { while (delegated.isEmpty()) delay(POLL_MS) }
-        assertEquals(listOf("weather in Lisbon"), delegated.toList(), "the delegation is still submitted as its own turn")
+        assertEquals(listOf("weather in Lisbon"), delegated.map { it.stripEnvelopeReminders() }, "one distinct delegation")
         assertEquals(listOf("Weather?"), record.lines.map { it.text }, "the journal holds the call's words, not the delegation")
     }
 
@@ -457,7 +458,7 @@ class VoiceCallJournalTest {
                 ),
             )
         }
-        assertEquals(listOf("Toronto this weekend?"), delegated.toList(), "one host delegation, its own turn")
+        assertEquals(listOf("Toronto this weekend?"), delegated.map { it.stripEnvelopeReminders() }, "one distinct host delegation")
         assertEquals(
             listOf(
                 "host_1" to BackendEventType.TOOL_PROGRESS,
