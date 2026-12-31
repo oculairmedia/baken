@@ -26,6 +26,7 @@ internal class DiskHolderRecords(
     private val file: Path,
     private val maxBytes: Long = 32L * 1024 * 1024,
     private val closedLimit: Int = 1024,
+    private val afterFileOperation: () -> Unit = {},
 ) : HolderRecordSource {
     private val states = mutableMapOf<HolderRecordKey, HolderRecordState>()
     internal var appendForces = 0L
@@ -169,9 +170,16 @@ internal class DiskHolderRecords(
         revision.value++
     }
 
+    internal val retrying = java.util.concurrent.ConcurrentHashMap.newKeySet<HolderRecordKey>()
+
     val checkpointFailure: (AgentId) -> String = { agent ->
         synchronized(this) {
-            archive.blocked ?: HolderHistoryText().text(if (refused.keys.any { it.agent == agent }) "connect" else "wait")
+            val action = when {
+                retrying.any { it.agent == agent } -> "retry"
+                refused.keys.any { it.agent == agent } -> "connect"
+                else -> "wait"
+            }
+            archive.blocked ?: HolderHistoryText().text(action)
         }
     }
 
@@ -180,8 +188,7 @@ internal class DiskHolderRecords(
         val state = states.getValue(key)
         val row = state.records.find { it.seq == seq } as? HolderRecord.Delta ?: return retryOrRefuse(key)
         val id = archive.save(key, listOf(row)) ?: return
-        val text = HolderHistoryText().run { text("notice", text("other")) }
-        val marker = row.copy(json = """{"message_type":"assistant_message","logical_message_id":"notice-$id","text":"$text"}""")
+        val marker = row.copy(json = markerText(id))
         if (row == marker || row.json.contains("notice-")) return retryOrRefuse(key)
         storage.compact(replacements = key to mapOf(seq to marker))
         state.records[state.records.indexOf(row)] = marker
@@ -193,7 +200,7 @@ internal class DiskHolderRecords(
         val belonging = states.filterKeys { it.agent == agent }.values
         return CommitProgress(
             belonging.sumOf { it.watermark },
-            belonging.none { it.open.isNotEmpty() || it.records.isNotEmpty() },
+            belonging.none { it.open.isNotEmpty() || it.records.isNotEmpty() } && archive.flushDamage(),
         )
     }
 
@@ -233,15 +240,17 @@ internal class DiskHolderRecords(
                     }
                 }
             }
-            AtomicJsonFile.write(file, text, requireAtomic = true)
-            size = text.encodeToByteArray().size.toLong()
+            val bytes = archive.withDeferredDamage(text.encodeToByteArray())
+            AtomicJsonFile.writeBytes(file, bytes, requireAtomic = true)
+            afterFileOperation()
+            size = bytes.size.toLong()
             states.values.forEach { it.resetGarbage() }
             compactions++
         }
 
         fun persist(row: HolderRecordRow, reservation: Long = 0) {
             val bytes = row.line()
-            if (size + bytes.size + reserved + reservation > maxBytes) throw HolderRecordCapacity()
+            if (reservation >= 0 && size + bytes.size + reserved + reservation > maxBytes) throw HolderRecordCapacity()
             val fresh = Files.notExists(file)
             FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
                 channel.position(size)
@@ -252,28 +261,53 @@ internal class DiskHolderRecords(
             }
             if (fresh && AtomicJsonFile.directorySyncSupported) AtomicJsonFile.syncDirectory(file.toAbsolutePath().parent)
             size += bytes.size
+            afterFileOperation()
         }
 
         fun recover() {
             if (Files.notExists(file)) return
-            check(Files.size(file) <= maxBytes)
             val bytes = Files.readAllBytes(file)
-            val end = bytes.indexOfLast { it == '\n'.code.toByte() } + 1
-            bytes.decodeToString(endIndex = end).lineSequence().filter(String::isNotEmpty).forEach {
-                val row = try {
-                    Json.decodeFromString<HolderRecordRow>(it)
-                } catch (_: IllegalArgumentException) {
-                    java.util.logging.Logger.getLogger("JoinedHolderRecords").warning("Damaged history row in $file")
-                    return@forEach
-                }
-                val state = states.getOrPut(row.key(), { HolderRecordState(closedLimit) })
-                reserved += state.recover(row)
+            afterFileOperation()
+            val entries = readHistory(bytes)
+            val damaged = mutableMapOf<HolderRecordKey, MutableSet<RequestId>>()
+            var rewrite = false
+            entries.asSequence().mapNotNull(::applyEntry).forEach { loss ->
+                archive.retain(loss.bytes)
+                afterFileOperation()
+                if (!loss.retained) markOpenTurns(loss, damaged)
+                rewrite = true
             }
-            if (end != bytes.size) FileChannel.open(file, StandardOpenOption.WRITE).use { it.truncate(end.toLong()).force(true) }
-            size = end.toLong()
+            size = bytes.size.toLong()
+            damaged.forEach { (key, turns) -> turns.forEach { closeDamaged(key, it) } }
+            if (rewrite) compact()
+        }
+
+        private fun applyEntry(entry: RecoveryEntry): RecoveryEntry.Damaged? {
+            if (entry is RecoveryEntry.Damaged) return entry
+            require(entry is RecoveryEntry.Valid)
+            val state = states[entry.key] ?: HolderRecordState(closedLimit)
+            val room = state.applyEntry(entry) ?: return RecoveryEntry.Damaged(entry.bytes, entry.key, entry.turn)
+            states[entry.key] = state
+            reserved += room
+            return null
+        }
+
+        private fun markOpenTurns(loss: RecoveryEntry.Damaged, damaged: MutableMap<HolderRecordKey, MutableSet<RequestId>>) {
+            ca.oculair.baken.util.Telemetry.event("HolderRecords", "row.damaged", level = ca.oculair.baken.util.Telemetry.Level.WARN)
+            val keys = loss.owner?.let { listOf(it) } ?: states.keys
+            for (key in keys) {
+                val turn = states[key]?.affectedTurn(loss.turn) ?: continue
+                damaged.getOrPut(key) { mutableSetOf() }.add(turn)
+            }
+        }
+
+        private fun closeDamaged(key: HolderRecordKey, turn: RequestId) {
+            val state = states.getValue(key)
+            val end = HolderRecordRow.start(key, turn).copy(seq = state.next + 1, lost = false)
+            if (turn !in state.open) return
+            reserved += checkNotNull(state.applyEntry(end.valid(end.line())))
         }
     }
-
 }
 
 internal fun HolderRecordRow.line(): ByteArray = (Json.encodeToString(this) + "\n").encodeToByteArray()
@@ -299,3 +333,10 @@ private suspend fun MutableStateFlow<Long>.awaitProgress(idleMs: Long, progress:
     }
     return true
 }
+
+private fun markerText(id: String): String {
+    val text = HolderHistoryText().run { text("notice", text("other")) }
+    return """{"message_type":"assistant_message","logical_message_id":"notice-$id","text":"$text"}"""
+}
+
+internal fun lossMarker(turn: RequestId): String = markerText(java.util.UUID.nameUUIDFromBytes(turn.value.encodeToByteArray()).toString())

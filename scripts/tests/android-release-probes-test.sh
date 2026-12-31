@@ -11,6 +11,7 @@ set -eu
 echo "$*" >> "$CASE_DIR/calls"
 case "$*" in
   wait-for-device|install\ *|"logcat -c"|"shell input keyevent KEYCODE_WAKEUP") ;;
+  "shell am force-stop com.google.android.apps.nexuslauncher") ;;
   "shell getprop ro.kernel.qemu") echo "$IS_EMULATOR" ;;
   "shell settings get global hide_error_dialogs") echo 0 ;;
   "shell settings put global hide_error_dialogs 1") ;;
@@ -70,7 +71,8 @@ run_case() {
   if [[ "$name" == focus-* ]]; then
     local owner type title=hidden-window-title
     case "$name" in
-      focus-named-anr) owner=android; type=SYSTEM_ERROR; title='Application Not Responding: com.google.android.apps.nexuslauncher' ;;
+      focus-named-anr | focus-emulator-anr) owner=android; type=SYSTEM_ERROR; title='Application Not Responding: com.google.android.apps.nexuslauncher' ;;
+      focus-own-anr) owner=android; type=SYSTEM_ERROR; title='Application Not Responding: ca.oculair.baken.benchmark' ;;
       focus-dialog) owner=android; type=SYSTEM_ERROR; title="Application Not Responding: $title" ;;
       focus-launcher | focus-recreated | focus-old-anr) owner=com.google.android.apps.nexuslauncher; type=BASE_APPLICATION ;;
       focus-probe) owner=ca.oculair.baken.benchmark; type=BASE_APPLICATION ;;
@@ -119,6 +121,15 @@ grep -q 'not responding process=unknown' "$work/focus-dialog/output"
 run_case focus-named-anr 1 0
 grep -q 'not responding process=com.google.android.apps.nexuslauncher$' "$work/focus-named-anr/output"
 if grep -q 'not responding' "$work/focus-launcher/output"; then echo 'no dialog, but a process was named' >&2; exit 1; fi
+
+# Only the emulator's launcher is stopped: never on a device, and never our own app.
+run_case focus-emulator-anr 1 1
+grep -q '^shell am force-stop com.google.android.apps.nexuslauncher$' "$work/focus-emulator-anr/calls"
+grep -q 'stopping the launcher, which is not responding' "$work/focus-emulator-anr/output"
+run_case focus-own-anr 1 1
+for spared in named-anr own-anr launcher; do
+  if grep -q 'force-stop' "$work/focus-$spared/calls"; then echo "$spared must not stop anything" >&2; exit 1; fi
+done
 
 # An error dialog saved with an earlier ANR is not an open one.
 run_case focus-old-anr 1 0

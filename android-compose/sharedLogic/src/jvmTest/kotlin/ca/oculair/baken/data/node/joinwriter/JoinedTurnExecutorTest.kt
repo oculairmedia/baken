@@ -80,6 +80,28 @@ internal abstract class JoinedTurnFixture {
 
 internal class JoinedTurnExecutorTest : JoinedTurnFixture() {
     @Test
+    fun storageRefusalReleasesReservation() = runBlocking {
+        val dir = Files.createTempDirectory("joined-full")
+        try {
+            val journal = JoinedTurnJournal(dir)
+            assertNull(journal.reserve(request.id, request.createdAtMillis))
+            val source = ca.oculair.baken.data.node.joinwriter.turn.DiskHolderRecords(dir.resolve("records"), 0)
+            val connection = ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnConnection(100, source) {
+                error("must not connect")
+            }
+            val admission = ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnAdmission.Reserved({ input, accepted ->
+                connection.run(input, accepted) { it }
+            }, journal)
+            val replies = mutableListOf<HolderTurnFrame>()
+            ca.oculair.baken.data.node.joinwriter.turn.JoinedTurnExecutor({ admission }, {}).execute(request) { replies.add(it) }
+            assertEquals(listOf<HolderTurnFrame>(HolderTurnFrame.Refused(request.id, "holder storage; not sent")), replies)
+            assertNull(journal.reserve(request.id, request.createdAtMillis))
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+
+    @Test
     fun closeFailureStillFinishesReservation() = runBlocking {
         val dir = Files.createTempDirectory("joined-close")
         try {
