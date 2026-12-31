@@ -15,15 +15,17 @@ internal class MemoryLedger(
     val images: MemoryImages,
     var bytes: Long = 0,
     val tools: MemoryToolIndex = MemoryToolIndex(),
+    private var sequence: Long = 0,
 ) {
     val index get() = MemoryPageIndex(rows)
     val entries get() = evidence.size + tools.entries.size
     fun snapshot() = MemoryLedger(
-        current, rows.build().builder(), evidence.build().builder(), images.snapshot(), bytes, tools.snapshot(),
+        current, rows.build().builder(), evidence.build().builder(), images.snapshot(), bytes, tools.snapshot(), sequence,
     )
 
     fun put(record: TimelineStoredRecord) {
-        val previous = rows.put(record.key, record.copy(body = record.body.copyOf()))
+        val key = rows[record.key]?.key ?: record.key.inSequence(++sequence)
+        val previous = rows.put(key, record.copy(key = key, body = record.body.copyOf()))
         bytes += record.body.size - (previous?.body?.size ?: 0)
     }
 

@@ -147,6 +147,15 @@ object TimelineRemotePageAdapter {
         explicitNextContinuation: TimelineContinuation? = null,
     ): TimelineRemotePageResult.Page {
         val canonical = messages.sortedWith(compareBy({ it.date.orEmpty() }, { it.otid ?: it.id }))
+        return fromOrderedMessages(request, canonical, hasMore, explicitNextContinuation)
+    }
+
+    internal fun fromOrderedMessages(
+        request: TimelineRemotePageRequest,
+        canonical: List<LettaMessage>,
+        hasMore: Boolean,
+        explicitNextContinuation: TimelineContinuation?,
+    ): TimelineRemotePageResult.Page {
         val records = canonical.map { message ->
             TimelineRemoteRecord(
                 identity = TimelineMessageId(message.id),

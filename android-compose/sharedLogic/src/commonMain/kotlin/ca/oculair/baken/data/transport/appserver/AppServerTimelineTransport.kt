@@ -216,7 +216,9 @@ class AppServerTimelineTransport(
         val next = envelope?.nextCursor()
         val more = (envelope?.get("has_more") as? JsonPrimitive)?.content?.toBooleanStrictOrNull()
             ?: (next != null || messages.size >= limit)
-        val page = TimelineRemotePageAdapter.fromMessages(request, messages, more, next.takeIf { more })
+        // A batched input has one timestamp for multiple prompts. The server's order is authoritative.
+        val chronological = if (query.order == "desc") messages.asReversed() else messages
+        val page = TimelineRemotePageAdapter.fromOrderedMessages(request, chronological, more, next.takeIf { more })
         return progress?.let { TimelineRemotePageProgressClassifier.classify(request, page, it) } ?: page
     }
 

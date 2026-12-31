@@ -215,6 +215,25 @@ class AppServerTimelineTransportTest {
         assertEquals(listOf(250, 125), sizes)
     }
 
+    @Test fun equalTimestampPromptsKeepHostOrderAcrossReload() = runTest {
+        val date = "2026-12-31T23:27:37.720Z"
+        val rows = Json.parseToJsonElement(
+            """[{"id":"a","date":"$date","message_type":"user_message","content":"gamma","otid":"z"},""" +
+                """{"id":"z","date":"$date","message_type":"user_message","content":"beta","otid":"a"}]""",
+        )
+        val host = transport(admin = { _, _ -> rows })
+        val coordinator = ca.oculair.baken.data.timeline.memory.memoryTimelineCoordinator(host)
+        val owner = coordinator.acquire(window().scope)
+        repeat(2) {
+            coordinator.reconcileRecent(owner)
+            coordinator.pendingStorage.read(window().scope) {
+                val keys = metadata(ca.oculair.baken.data.timeline.TimelineReadPosition.Tail, 2).rows
+                assertEquals(listOf("z", "a"), keys.map { it.key.identity.value })
+            }
+        }
+        coordinator.revoke()
+    }
+
     private fun window() = TimelineRemotePageRequest(
         TimelineScope("host", "conv-1"), TimelineRequestId("first"), TimelineSelectionGeneration(1),
         TimelineRemoteOrder.NewestFirst, TimelineContinuation.Initial, TimelinePageBudget(250, 2L * 1024 * 1024),
