@@ -376,7 +376,7 @@ class WebWrapperControlsTest {
     }
 
     @Test
-    fun stopDuringStreamAndApprovalUseWrapperControls() = runTest {
+    fun stopWithHostQueuedInputDoesNotResubmitOrResume() = runTest {
         val release = CompletableDeferred<Unit>()
         val server = FakeAppServer(EMPTY_HISTORY, REPLY_DELTA, release = release)
         val approved = CompletableDeferred<Unit>()
@@ -391,8 +391,14 @@ class WebWrapperControlsTest {
         awaitState(port) { ui -> ui.messages.any { it.content == "pong" } }
         port.actions.submitApproval(ChatApprovalAnswer("request", listOf("tool"), true, null))
         withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { approved.await() } }
+        port.actions.updateComposerText("beta")
+        port.actions.send()
+        awaitState(port) { ui -> server.followUps.size == 1 && ui.messages.any { it.content == "beta" } }
         port.actions.stopRun()
         withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { release.await() } }
+        assertEquals(listOf("beta"), server.followUps.map { it.second })
+        assertEquals(1, server.turns.size)
+        assertEquals(0, server.commands.count { it == "resume_queue" || it == "remove_queue_item" })
         assertEquals(1, server.commands.count { it == "abort_message" })
         port.close()
     }
