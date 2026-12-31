@@ -2,6 +2,7 @@
 
 package ca.oculair.baken.data.transport.appserver
 
+import ca.oculair.baken.data.timeline.retrySmallerPages
 import ca.oculair.baken.data.timeline.TimelineRemotePageRequest
 import ca.oculair.baken.data.timeline.TimelineRemotePageResult
 import ca.oculair.baken.data.timeline.TimelineContinuation
@@ -195,7 +196,7 @@ class AppServerTimelineTransport(
     override suspend fun listConversationMessagePage(
         request: TimelineRemotePageRequest,
         progress: TimelinePageProgress?,
-    ): TimelineRemotePageResult = readWindow(request, progress)
+    ): TimelineRemotePageResult = request.retrySmallerPages { readWindow(it, progress) }
 
     private suspend fun readWindow(request: TimelineRemotePageRequest, progress: TimelinePageProgress?): TimelineRemotePageResult {
         val cursor = request.continuation

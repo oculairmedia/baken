@@ -184,6 +184,18 @@ class AppServerTimelineTransportTest {
         assertEquals(true, page.hasMore)
     }
 
+    @Test fun oversizedTailRetriesHalfWindow() = runTest {
+        val sizes = mutableListOf<Int>()
+        val host = transport(admin = { _, params ->
+            val limit = params.getValue("limit").jsonPrimitive.content.toInt()
+            sizes += limit
+            val content = if (limit == 250) "x".repeat(2048) else "ok"
+            Json.parseToJsonElement("[$ASSISTANT_ROW]".replace("hello", content))
+        })
+        host.listConversationMessagePage(window().copy(budget = TimelinePageBudget(250, 1024)))
+        assertEquals(listOf(250, 125), sizes)
+    }
+
     private fun window() = TimelineRemotePageRequest(
         TimelineScope("host", "conv-1"), TimelineRequestId("first"), TimelineSelectionGeneration(1),
         TimelineRemoteOrder.NewestFirst, TimelineContinuation.Initial, TimelinePageBudget(250, 2L * 1024 * 1024),

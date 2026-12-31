@@ -89,3 +89,18 @@ sealed interface TimelineStreamFrame {
         val id: String?,
     ) : TimelineStreamFrame
 }
+
+internal suspend fun TimelineRemotePageRequest.retrySmallerPages(
+    read: suspend (TimelineRemotePageRequest) -> TimelineRemotePageResult,
+): TimelineRemotePageResult {
+    var window = this
+    while (true) {
+        try {
+            return read(window)
+        } catch (_: TimelineRemotePageException.BudgetExceeded) {
+            val limit = window.budget.maxMetadataRows / 2
+            if (limit == 0) throw TimelineRemotePageException.BudgetExceeded("Older messages are too large to load.")
+            window = window.copy(budget = window.budget.copy(maxMetadataRows = limit))
+        }
+    }
+}
