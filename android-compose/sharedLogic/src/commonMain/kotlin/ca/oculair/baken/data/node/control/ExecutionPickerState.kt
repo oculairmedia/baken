@@ -26,7 +26,7 @@ enum class ExecutionAction(val label: String) {
  */
 enum class ExecutionBlock(val text: String) {
     /** The core's membership view revoked the device. */
-    REVOKED("Revoked from this constellation"),
+    REVOKED("Removed from your Baken"),
 
     /** The device moved to a new key; the old key is retired. */
     ROTATED("Moved to a new key"),

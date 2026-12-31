@@ -1,5 +1,9 @@
 package ca.oculair.baken.ui.shell.execution
 
+import ca.oculair.baken.sharedui.resources.shell_execution_add
+import ca.oculair.baken.sharedui.resources.shell_execution_confirm
+import ca.oculair.baken.sharedui.resources.Res
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -38,7 +42,7 @@ internal fun AdoptionPrompt(action: AgentAdoption, agent: AgentId, close: (() ->
         verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.md),
     ) {
         Header(close)
-        Text("To move this agent, first add it to your constellation.")
+        Text(stringResource(Res.string.shell_execution_add))
         if (failed) Text("Could not confirm adoption. Check the agent and your host connection before trying again.")
         FilledTonalButton(
             onClick = { confirming = true }, enabled = !submitting,
@@ -48,7 +52,7 @@ internal fun AdoptionPrompt(action: AgentAdoption, agent: AgentId, close: (() ->
     if (confirming && host != null) {
         LettaConfirmPane(
             request = LettaConfirmRequest(
-                title = "Add this agent to your constellation?",
+                title = stringResource(Res.string.shell_execution_confirm),
                 message = "${agent.value} will be managed by host ${host.hex.take(8)}. Its state will replicate to storage devices. " +
                     "This remains in effect even if you never move the agent.",
                 confirmLabel = "Add this agent",
