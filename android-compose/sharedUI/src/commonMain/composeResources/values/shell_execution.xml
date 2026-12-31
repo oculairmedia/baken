@@ -11,5 +11,5 @@
     <string name="shell_execution_unavailable">This device does not support moving agents.</string>
     <string name="shell_execution_add">To move this agent, first add it to your Baken.</string>
     <string name="shell_execution_confirm">Add this agent to your Baken?</string>
-    <string name="shell_execution_ineligible">That device cannot run agents in your Baken.</string>
+    <string name="shell_execution_ineligible">That device can\'t run agents</string>
 </resources>
