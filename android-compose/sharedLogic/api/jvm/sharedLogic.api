@@ -68420,6 +68420,7 @@ public final class ca/oculair/baken/data/transport/iroh/IrohFrameCodec {
 	public static final field DEFAULT_MAX_FRAME_BYTES I
 	public static final field DEFAULT_MAX_REASSEMBLED_BYTES I
 	public static final field FRAME_PART_CAPABILITY Ljava/lang/String;
+	public static final field GZIP_CAPABILITY Ljava/lang/String;
 	public static final field INSTANCE Lca/oculair/baken/data/transport/iroh/IrohFrameCodec;
 	public final fun encodeFrame (Ljava/lang/String;I)[B
 	public final fun encodeFrame ([BI)[B

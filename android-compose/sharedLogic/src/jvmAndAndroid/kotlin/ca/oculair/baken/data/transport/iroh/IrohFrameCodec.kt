@@ -1,5 +1,11 @@
 package ca.oculair.baken.data.transport.iroh
 
+import ca.oculair.baken.util.Telemetry
+import ca.oculair.baken.util.attr
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 import computer.iroh.RecvStream
 import computer.iroh.SendStream
 
@@ -38,6 +44,31 @@ object IrohFrameCodec {
 
     /** Capability string advertised in the auth handshake (`capabilities` array). */
     const val FRAME_PART_CAPABILITY: String = "frame_part"
+
+    /** A logical payload may be a gzip member (magic 1f 8b, impossible in UTF-8 JSON), before splitting. */
+    const val GZIP_CAPABILITY: String = "frame_gzip_v1"
+    private const val GZIP_THRESHOLD = 8192
+
+    /** Keep small and incompressible frames plain. The original logical size limit always applies. */
+    internal fun pack(frame: String, gzip: Boolean, method: String = "unknown"): ByteArray {
+        val raw = frame.encodeToByteArray()
+        if (raw.size > DEFAULT_MAX_REASSEMBLED_BYTES) throw FrameTooLargeException("Logical frame exceeds 32 MiB")
+        if (!gzip || raw.size <= GZIP_THRESHOLD) return raw
+        val output = ByteArrayOutputStream()
+        GZIPOutputStream(output).use { it.write(raw) }
+        val packed = if (output.size() < raw.size) output.toByteArray() else raw
+        Telemetry.event(
+            "IrohTransport", "frame.gzip", "method" attr method,
+            "rawBytes" attr raw.size, "packedBytes" attr packed.size,
+        )
+        return packed
+    }
+
+    /** Writes a negotiated logical frame, sharing the same continuation format as plain JSON. */
+    internal suspend fun writeLogical(send: SendStream, frame: String, parts: Boolean, gzip: Boolean, method: String) {
+        val payload = pack(frame, gzip, method)
+        if (parts) encodeFrameParts(payload).forEach { send.writeAll(it) } else send.writeAll(encodeFrame(payload))
+    }
 
     private const val LENGTH_PREFIX_BYTES = 4
     private const val PART_SENTINEL = 0x7FFFFFFF
@@ -117,6 +148,30 @@ object IrohFrameCodec {
             maxReassembledBytes: Int,
         ) : this(maxFrameBytes, { maxReassembledBytes })
 
+        /** Checked after reassembly so a persistent lane can switch at authentication. */
+        internal var gzipAllowed: () -> Boolean = { false }
+
+        private fun unpack(bytes: ByteArray): String {
+            if (bytes.size < 2 || bytes[0] != 0x1f.toByte() || bytes[1] != 0x8b.toByte()) return bytes.decodeToString()
+            if (!gzipAllowed()) throw ProtocolException("Unnegotiated gzip frame")
+            val limit = minOf(DEFAULT_MAX_REASSEMBLED_BYTES, maxReassembledBytesProvider())
+            val output = ByteArrayOutputStream()
+            try {
+                GZIPInputStream(bytes.inputStream()).use { input ->
+                    val buffer = ByteArray(8192)
+                    while (true) {
+                        val count = input.read(buffer, 0, minOf(buffer.size, limit - output.size() + 1))
+                        if (count < 0) break
+                        if (count > limit - output.size()) throw FrameTooLargeException("Unpacked frame exceeds $limit bytes")
+                        output.write(buffer, 0, count)
+                    }
+                }
+            } catch (_: IOException) {
+                throw ProtocolException("Invalid or truncated gzip frame")
+            }
+            return output.toString("UTF-8")
+        }
+
         private var expectedLength: Int? = null
         private val prefix = ByteArray(LENGTH_PREFIX_BYTES)
         private var prefixBytes = 0
@@ -193,7 +248,7 @@ object IrohFrameCodec {
                                 frames += drainPendingParts()
                             }
                         } else {
-                            frames += payload.decodeToString()
+                            frames += unpack(payload)
                             resetSegment()
                         }
                     }
@@ -248,7 +303,7 @@ object IrohFrameCodec {
             pendingParts.clear()
             pendingBytes = 0
             expectedPartIndex = 0
-            return out.decodeToString()
+            return unpack(out)
         }
 
         private fun resetSegment() {
