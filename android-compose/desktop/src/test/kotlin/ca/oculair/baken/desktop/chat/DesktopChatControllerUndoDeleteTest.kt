@@ -390,6 +390,11 @@ class DesktopChatControllerUndoDeleteTest {
         runCurrent()
         assertEquals(ConversationDeleteBehavior.RemovesFromLists, controller.deleteBehavior.value)
 
+        controller.selectConversation("conv-2")
+        runCurrent()
+        controller.updateComposerText("keep across undo")
+        controller.selectConversation("conv-1")
+        runCurrent()
         controller.deleteConversation("conv-2")
         runCurrent()
         val offer = assertNotNull(controller.deletionUndo.pending.value)
@@ -403,6 +408,9 @@ class DesktopChatControllerUndoDeleteTest {
         assertEquals(listOf("conv-2" to false), gateway.restored)
         assertNull(controller.deletionUndo.pending.value)
         assertEquals(mapOf("conv-1" to false, "conv-2" to false, "conv-3" to false), controller.listed())
+        controller.selectConversation("conv-2")
+        runCurrent()
+        assertEquals("keep across undo", controller.state.value.composerText)
         controller.close()
     }
 

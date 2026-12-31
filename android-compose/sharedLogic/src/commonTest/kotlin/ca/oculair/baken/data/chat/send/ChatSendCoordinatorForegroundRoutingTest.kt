@@ -51,6 +51,23 @@ internal class ChatSendCoordinatorForegroundRoutingTest : ChatSendCoordinatorCon
         assertFalse(dropped)
     }
 
+    @Test fun replacingCoordinatorRetiresQueuedInputOnce() = runTest {
+        val old = FakeChannelTransport(mutableListOf(true))
+        val sender = coordinator(RecordingTimelineWriter(), RecordingUiSink(), old, backgroundScope) { CONV_A }
+        sender.send("first").join()
+        sender.handleEvent(WsTimelineEvent.TurnStarted("turn-a", AGENT_ID, CONV_A, "run-a"))
+        var drops = 0
+        sender.sendTracked("second", emptyList(), {}, { drops++ }).join()
+        sender.retireDrafts()
+        sender.retireDrafts()
+        val replacement = FakeChannelTransport(mutableListOf(true))
+        coordinator(RecordingTimelineWriter(), RecordingUiSink(), replacement, backgroundScope) { CONV_A }
+        runCurrent()
+        assertEquals(1, drops)
+        assertEquals(listOf("first"), old.sentTexts)
+        assertTrue(replacement.sentTexts.isEmpty())
+    }
+
     @Test fun queueDropsOnlyUndeliveredDrafts() {
         for (reason in listOf("refused", "retired", "removed", "dispatched")) {
             val queue = ChatSendQueue()

@@ -113,6 +113,15 @@ class DraftInvariantTest {
         assertEquals(id.draft, settled.composer)
     }
 
+    @Test
+    fun switchingAccountForgetsAllDraftsAndIgnoresOldCompletion() {
+        val sameChat = state.draftKey
+        val id = SendId(sameChat, ChatComposerState("old", listOf(image), appContext = "selected"))
+        val old = id.reserve(state.copy(composer = id.draft, parked = mapOf(sameChat to listOf(id.draft))))
+        val fresh = old.forgetDrafts()
+        assertEquals(state, id.settle(fresh, "refused"))
+    }
+
     private enum class Event { Append, Enqueue, Finish, Refuse, Cancel, Close, CancelAfterAppend, RetireCaptured, AcceptedAppendFailure }
 
     @Test
