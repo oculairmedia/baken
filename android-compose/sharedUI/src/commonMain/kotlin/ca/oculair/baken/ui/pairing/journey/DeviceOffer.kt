@@ -83,6 +83,11 @@ private fun ActiveModel(model: SetUpModel, path: DevicePath, local: SetUpModels,
         }
         DeviceStage.WAITING -> {
             Hint(stringResource(Res.string.device_waiting))
+            QuietAction(Action(stringResource(Res.string.device_mobile), "device_mobile") {
+                path.request(model, false)
+                local.download(model)
+            })
+            QuietAction(Action(stringResource(Res.string.device_cancel), "device_cancel") { path.back() })
             LaunchedEffect(path) {
                 local.awaitWifi()
                 start(model)

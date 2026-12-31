@@ -151,33 +151,52 @@ class FirstAgentScreenTest {
         runDesktopComposeUiTest(width = width, height = 780) {
             val runtime = Runtime()
             val journey = FirstAgentJourney(runtime) {}
-            val path = ca.oculair.baken.data.pairing.journey.device.DevicePath()
             val gemma = SetUpModel("s", "Gemma 4 E2B", 2_500_000_000, SetUpModel.State.NotDownloaded)
+            val phone = ca.oculair.baken.data.pairing.journey.DeviceCapacity(16L, 6_000_000_000, mapOf("s" to 8L, "l" to 12L))
+            val limits = mutableStateOf(phone)
             val catalog = object : SetUpModels by runtime {
-                override val capacity = ca.oculair.baken.data.pairing.journey.DeviceCapacity(16L, 6_000_000_000, emptyMap())
+                override val capacity get() = limits.value
+                override fun metered() = true
                 override suspend fun awaitWifi(): Unit = kotlinx.coroutines.awaitCancellation()
+                override fun download(model: SetUpModel) {
+                    runtime.models.value = listOf(gemma.copy(state = SetUpModel.State.Downloading(0.35f)))
+                }
             }
-            val list = mutableStateOf(listOf(gemma, gemma.copy(id = "l", name = "Gemma 4 E4B", sizeBytes = 3_486_040_064)))
+            runtime.models.value = listOf(gemma, gemma.copy(id = "l", name = "Gemma 4 E4B", sizeBytes = 3_486_040_064))
+            journey.local()
             setContent {
                 SharedMaterialTheme(darkTheme = false) {
-                    androidx.compose.foundation.layout.Column { DeviceOffer(journey, catalog, path, list.value) }
+                    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+                        FirstAgentScreen(journey, runtime, catalog) {}
+                    }
                 }
             }
             picture("offer-$width")
-            runOnIdle { path.choose() }
+            limits.value = phone.copy(memory = 1L)
+            picture("memory-$width")
+            limits.value = phone.copy(free = 0L)
+            picture("space-$width")
+            limits.value = phone
+            click("device_choose")
             picture("choices-$width")
-            runOnIdle { path.request(gemma, true) }
+            click("s")
             picture("data-$width")
-            runOnIdle { path.waitForWifi() }
+            click("device_wait")
             onNodeWithText("Waiting for Wi-Fi…").assertExists()
+            awaitTag("device_cancel")
             picture("waiting-$width")
-            runOnIdle { path.request(gemma, false) }
-            listOf(0.35f, 1f).forEach { fraction ->
-                list.value = listOf(gemma.copy(state = SetUpModel.State.Downloading(fraction)))
-                picture("progress-$fraction-$width")
+            click("device_mobile")
+            picture("progress-0.35-$width")
+            fun show(label: String, state: SetUpModel.State) {
+                runtime.models.value = listOf(gemma.copy(state = state))
+                picture("$label-$width")
             }
-            list.value = listOf(gemma.copy(state = SetUpModel.State.Failed("checksum")))
-            picture("failed-$width")
+            show("progress-1.0", SetUpModel.State.Downloading(1f))
+            show("failed", SetUpModel.State.Failed("checksum"))
+            show("offline", SetUpModel.State.Failed("no network"))
+            show("lost", SetUpModel.State.Failed("wifi_lost"))
+            awaitTag("device_wait")
+            picture("lost-$width")
         }
     }
 
