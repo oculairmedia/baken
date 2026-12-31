@@ -6746,6 +6746,8 @@ abstract interface ca.oculair.baken.data.pairing.composition/PairingPorts { // c
         abstract fun <get-network>(): ca.oculair.baken.data.pairing.composition/PairingNetwork // ca.oculair.baken.data.pairing.composition/PairingPorts.network.<get-network>|<get-network>(){}[0]
     abstract val qrEncoder // ca.oculair.baken.data.pairing.composition/PairingPorts.qrEncoder|{}qrEncoder[0]
         abstract fun <get-qrEncoder>(): ca.oculair.baken.data.pairing/QrEncoder // ca.oculair.baken.data.pairing.composition/PairingPorts.qrEncoder.<get-qrEncoder>|<get-qrEncoder>(){}[0]
+    open val joinTransports // ca.oculair.baken.data.pairing.composition/PairingPorts.joinTransports|{}joinTransports[0]
+        open fun <get-joinTransports>(): kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.transport.api/IChannelTransport?>? // ca.oculair.baken.data.pairing.composition/PairingPorts.joinTransports.<get-joinTransports>|<get-joinTransports>(){}[0]
     open val nearbyHostDiscovery // ca.oculair.baken.data.pairing.composition/PairingPorts.nearbyHostDiscovery|{}nearbyHostDiscovery[0]
         open fun <get-nearbyHostDiscovery>(): ca.oculair.baken.data.pairing.nearby/NearbyHostDiscoveryPort? // ca.oculair.baken.data.pairing.composition/PairingPorts.nearbyHostDiscovery.<get-nearbyHostDiscovery>|<get-nearbyHostDiscovery>(){}[0]
 
@@ -48753,6 +48755,7 @@ final class ca.oculair.baken.data.pairing.journey.approve/JoinRequestWatcher { /
     final suspend fun lookOnce(): kotlin/Boolean // ca.oculair.baken.data.pairing.journey.approve/JoinRequestWatcher.lookOnce|lookOnce(){}[0]
     final suspend fun notMe() // ca.oculair.baken.data.pairing.journey.approve/JoinRequestWatcher.notMe|notMe(){}[0]
     final suspend fun watch(kotlin/Function0<kotlin/Boolean> = ...) // ca.oculair.baken.data.pairing.journey.approve/JoinRequestWatcher.watch|watch(kotlin.Function0<kotlin.Boolean>){}[0]
+    final suspend fun watchHosts(kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.transport.api/IChannelTransport?>) // ca.oculair.baken.data.pairing.journey.approve/JoinRequestWatcher.watchHosts|watchHosts(kotlinx.coroutines.flow.Flow<ca.oculair.baken.data.transport.api.IChannelTransport?>){}[0]
 
     final object Companion { // ca.oculair.baken.data.pairing.journey.approve/JoinRequestWatcher.Companion|null[0]
         final val DEFAULT_INTERVAL // ca.oculair.baken.data.pairing.journey.approve/JoinRequestWatcher.Companion.DEFAULT_INTERVAL|{}DEFAULT_INTERVAL[0]

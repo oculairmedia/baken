@@ -38,6 +38,7 @@ class AndroidPairingPorts @Inject constructor(
     override val adminRpc: AdminRpcInvoker,
     private val transport: IChannelTransport,
 ) : PairingPorts {
+    override val joinTransports = kotlinx.coroutines.flow.flowOf(transport)
     override fun hostCapabilities(): Set<String> = transport.hostCapabilities
 
     private val identity by lazy { KeystoreIrohIdentityStore.forApp(context) }

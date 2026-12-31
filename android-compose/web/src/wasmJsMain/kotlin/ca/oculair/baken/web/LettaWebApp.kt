@@ -60,7 +60,7 @@ fun LettaWebApp(telemetry: ca.oculair.baken.util.TelemetryRecorder) {
     ShellHomeBackendFleetEffect(controllers.home, chat.list.state.conversations, backend.agents.value)
     val hosts = remember(backend) { WebPairedHostStore(backend.config, app.settingsStore) }
     val pairing = remember(backend, workspace, scope) {
-        WebPairingPorts(backend, workspace, hosts, app.gateway.adminRpc, scope, app.gateway::hostCapabilities) }
+        WebPairingPorts(backend, workspace, hosts, app.gateway.adminRpc, scope, app.gateway.sessionGraphProvider) }
     val settings = webSettingsServices(backend.config, app.settingsStore, app.gateway, pairing)
     val session = WebPagesSession(graph, controllers, app.services) { scope.launch { backend.reloadRoster(graph, workspace) } }
     val page = WebPageInputs(chat, connection, app.canvas, settings, session)

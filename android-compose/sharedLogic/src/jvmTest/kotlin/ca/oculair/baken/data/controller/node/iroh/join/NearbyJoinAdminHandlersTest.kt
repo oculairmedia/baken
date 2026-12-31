@@ -65,7 +65,10 @@ class NearbyJoinAdminHandlersTest {
         val host = { JoinFixtures.host }
         val pending = PendingJoins(network.dialer(host()), pairing, host, backgroundScope, now)
         val coordinator = NearbyJoinCoordinator(NearbyJoinQueue(host, now), pending, pairing, backgroundScope, now)
+        val changes = kotlinx.coroutines.flow.MutableSharedFlow<Unit>()
+        coordinator.notifyApprovers = { changes.emit(Unit) }
         val router = AdminRpcRouter().also { JoinAdminHandlers.register(it, pending, coordinator) }
+        assertTrue(NearbyJoinAdminWire.PUSH_CAPABILITY in router.featureCapabilities)
         val watcher = JoinRequestWatcher(AdminRpcInvoker { method, params -> router.call(method, claimant, params).result() })
         val listener = network.listen(host())
         val protocol = NearbyJoinProtocol(coordinator, host)
@@ -74,9 +77,10 @@ class NearbyJoinAdminHandlersTest {
         val journey = FirstOpenJourney(phone(network, saved))
         journey.send(FirstOpenEvent.AlreadyUseBaken)
         assertEquals(FirstOpenStep.Listening, journey.step.value)
-        backgroundScope.launch { journey.listen() }
+        backgroundScope.launch { watcher.watchPushes(changes) }
         testScheduler.runCurrent()
-        assertTrue(watcher.lookOnce())
+        assertEquals(JoinRequestCard.None, watcher.card.value)
+        backgroundScope.launch { journey.listen() }
         testScheduler.runCurrent()
         val card = kotlin.test.assertIs<JoinRequestCard.Asking>(watcher.card.value)
         assertEquals("Pixel 9 Pro", card.name)

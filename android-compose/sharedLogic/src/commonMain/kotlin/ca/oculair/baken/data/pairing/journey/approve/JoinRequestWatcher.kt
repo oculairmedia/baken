@@ -9,7 +9,21 @@ import ca.oculair.baken.data.pairing.nearby.join.NearbyApprovalState
 import ca.oculair.baken.data.repository.modelcontrol.AdminRpcInvoker
 import ca.oculair.baken.data.rpcwire.AdminRpcErrors
 import kotlinx.coroutines.CancellationException
+import ca.oculair.baken.data.pairing.join.NearbyJoinAdminWire
+import ca.oculair.baken.data.transport.ChannelTransportState
+import ca.oculair.baken.data.transport.ServerFrame
+import ca.oculair.baken.data.transport.api.IChannelTransport
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -58,7 +72,7 @@ sealed interface JoinRequestCard {
 
 /**
  * Shows a device that already has access, unprompted, that another one wants to join (journey 1): it asks your
- * Baken for waiting join requests every [interval], takes the first one so both screens show the same code, and
+ * Baken for waiting join requests on connection and invalidation, takes the first one so both screens show the same code, and
  * leaves the decision to the person. Nothing is approved without Approve. A device that may not add others stops
  * asking at the first refusal and never shows a card.
  */
@@ -93,7 +107,7 @@ class JoinRequestWatcher(
     val card: StateFlow<JoinRequestCard> = _card.asStateFlow()
 
     /**
-     * Looks for requests every [interval] while [available] (connected to a Baken that takes nearby joins) until
+     * Legacy fallback: looks for requests each minute while [available] (connected to a Baken that takes nearby joins) until
      * cancelled. A refusal ("may not add others", or a Baken without joins) stops the asking only for that connection:
      * once [available] goes false and true again (disconnected, or switched to another host) it starts afresh.
      */
@@ -101,43 +115,72 @@ class JoinRequestWatcher(
         watchWithActivity(available = available)
     }
 
-    /**
-     * Polls at [interval] while [fastPoll] is true or a join card is active, and backs off exponentially up to
-     * [IDLE_INTERVAL] while idle so an open admin desktop stays at a few polls per minute. Wakes within [interval]
-     * whenever [fastPoll] turns true or [available] drops.
-     */
+    /** Follow each transport and connection epoch, cancelling the old subscription before the next snapshot. */
+    suspend fun watchHosts(transports: Flow<IChannelTransport?>) {
+        transports.distinctUntilChanged().collectLatest { transport ->
+            transport?.state?.map { state ->
+                (state as? ChannelTransportState.Connected)?.let { it.sessionId to it.connectionEpoch }
+            }?.distinctUntilChanged()?.collectLatest { connection ->
+                if (connection != null) watchConnected(transport)
+            }
+        }
+    }
+
+    private suspend fun watchConnected(transport: IChannelTransport) {
+        val features = transport.hostCapabilities
+        if (NearbyJoinAdminWire.CAPABILITY !in features) return
+        unsupported = false
+        try {
+            if (NearbyJoinAdminWire.PUSH_CAPABILITY in features) {
+                watchPushes(transport.events.mapNotNull { frame ->
+                    if (frame is ServerFrame.Unknown && frame.type == NearbyJoinAdminWire.PUSH_FRAME) Unit else null
+                })
+            } else {
+                watch()
+            }
+        } finally {
+            dropEnded(connected = false)
+        }
+    }
+
+    /** Subscribe before the snapshot; keep a pending invalidation while a claim or decision is in flight. */
+    internal suspend fun watchPushes(pushes: Flow<Unit>) = coroutineScope {
+        val changes = Channel<Unit>(Channel.CONFLATED)
+        val subscription = launch(start = CoroutineStart.UNDISPATCHED) {
+            pushes.collect { changes.trySend(Unit) }
+        }
+        try {
+            do {
+                card.first { it == JoinRequestCard.None }
+                if (!lookOnce()) break
+                while (card.value.open()) {
+                    delay(interval)
+                    dropEnded()
+                }
+                changes.receive()
+            } while (true)
+        } finally {
+            subscription.cancel()
+        }
+    }
+
+    /** Legacy hosts only: idle reads are spaced a full minute apart. */
     internal suspend fun watchWithActivity(
         available: () -> Boolean = { true },
         fastPoll: () -> Boolean = { false },
     ) {
         var refused = false
-        var wasConnected = false
-        var currentDelay = interval
         while (true) {
             val connected = available()
             if (!connected) {
-                // A new connection may be a different host: forget what the last one refused or lacked.
                 refused = false
                 unsupported = false
             }
-            val connectionChanged = connected != wasConnected
-            wasConnected = connected
             dropEnded(connected)
-            val looked = !refused && shouldLook(connected)
-            if (looked) refused = !lookOnce()
-            val reset = connectionChanged || shouldResetBackoff(connected, fastPoll())
-            currentDelay = nextDelay(currentDelay, idleLook = looked && !refused, reset = reset)
-            waitUntilNextLook(currentDelay, available, fastPoll)
+            if (!refused && shouldLook(connected)) refused = !lookOnce()
+            val idle = !refused && shouldLook(connected) && !fastPoll() && lastFailure == null
+            waitUntilNextLook(if (idle) IDLE_INTERVAL else interval, available, fastPoll)
         }
-    }
-
-    private fun shouldResetBackoff(connected: Boolean, fast: Boolean): Boolean =
-        !connected || fast || _card.value != JoinRequestCard.None || lastFailure != null
-
-    private fun nextDelay(current: Duration, idleLook: Boolean, reset: Boolean): Duration = when {
-        reset -> interval
-        idleLook -> (current * 2).coerceAtMost(maxOf(interval, IDLE_INTERVAL))
-        else -> interval
     }
 
     private suspend fun waitUntilNextLook(
@@ -245,6 +288,6 @@ class JoinRequestWatcher(
 
     companion object {
         val DEFAULT_INTERVAL: Duration = 3.seconds
-        internal val IDLE_INTERVAL: Duration = 10.seconds
+        internal val IDLE_INTERVAL: Duration = 60.seconds
     }
 }

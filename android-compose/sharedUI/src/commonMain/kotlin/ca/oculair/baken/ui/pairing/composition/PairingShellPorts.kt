@@ -47,5 +47,7 @@ fun installAndPairBindings(ports: PairingPorts, shell: PairingShellPorts): Insta
             joins = { NearbyJoinAdminWire.CAPABILITY in ports.hostCapabilities() },
             pickAgents = { NearbyJoinAdminWire.PICK_AGENTS_CAPABILITY in ports.hostCapabilities() },
         ),
-    )
+    ).also { bindings ->
+        ports.joinTransports?.let { transports -> bindings.watchJoins = { it.watchHosts(transports) } }
+    }
 }
