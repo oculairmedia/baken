@@ -422,13 +422,17 @@ class CanonicalTimelineEngine(
                 }
             }
             currentCoroutineContext().ensureActive()
-            // Only the first remote tail seeds the older cursor. Later catch-ups must not rewind it.
-            if (recentBudget != budget && checkpoint().continuation == TimelineContinuation.Initial) {
-                cursor(page.nextContinuation, page.hasMore)
-                changed = true
-            }
-            (if (changed) nextRevision() else checkpoint().revision) to appended
+            finishReconcile(page, changed) to appended
         }
+    }
+
+    private suspend fun TimelineStoreTransaction.finishReconcile(page: TimelineRemotePageResult.Page, changed: Boolean): Long {
+        // Only the first remote tail seeds the older cursor. Later catch-ups must not rewind it.
+        if (recentBudget != budget && checkpoint().continuation == TimelineContinuation.Initial) {
+            cursor(page.nextContinuation, page.hasMore)
+            return nextRevision()
+        }
+        return if (changed) nextRevision() else checkpoint().revision
     }
 
     private suspend fun TimelineStoreReader.canonicalRecordIdentity(

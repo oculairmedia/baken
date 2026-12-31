@@ -2,6 +2,7 @@ package ca.oculair.baken.data.timeline.session
 
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.model.LettaMessage
 import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.model.MessageCreate
 import ca.oculair.baken.data.model.MessageCreateRequest
@@ -25,6 +26,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -89,16 +91,7 @@ private suspend fun CanonicalTurnReceiver.deliver(
     val ownsTurn = beginInput(key)
     var clean = false
     try {
-        val conversation = ConversationId(target.conversationId)
-        val request = send.request(key)
-        val agent = target.agentId
-        if (!ownsTurn && transport is AppServerTimelineTransport && agent != null) {
-            transport.followUp(conversation, AgentId(agent), request)
-            return
-        }
-        val messages = if (transport is AppServerTimelineTransport && agent != null) {
-            transport.sendAs(conversation, AgentId(agent), request)
-        } else transport.sendConversationMessage(conversation, request)
+        val messages = transport.submit(target, send.request(key), ownsTurn) ?: return
         messages.collect {
             accept(TimelineTurnSignal.Delta(it, key))
         }
@@ -110,6 +103,20 @@ private suspend fun CanonicalTurnReceiver.deliver(
     } finally {
         if (ownsTurn) accept(TimelineTurnSignal.Finished(key, clean))
     }
+}
+
+/** Follow-ups are acknowledged by the host; the existing turn already owns the reply stream. */
+private suspend fun TimelineTransport.submit(
+    target: TimelineScope,
+    request: MessageCreateRequest,
+    ownsTurn: Boolean,
+): Flow<LettaMessage>? {
+    val conversation = ConversationId(target.conversationId)
+    val agent = target.agentId
+    if (this !is AppServerTimelineTransport || agent == null) return sendConversationMessage(conversation, request)
+    if (ownsTurn) return sendAs(conversation, AgentId(agent), request)
+    followUp(conversation, AgentId(agent), request)
+    return null
 }
 
 private fun TimelineSend.request(key: String): MessageCreateRequest {

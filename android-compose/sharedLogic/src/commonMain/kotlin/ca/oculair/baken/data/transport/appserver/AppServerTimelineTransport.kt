@@ -195,12 +195,12 @@ class AppServerTimelineTransport(
         val running = mutableSetOf<String>()
         var generation: Long? = null
         connection.events.collect { received ->
-            val next = received.connectionGeneration
-            if (next != null && generation != null && next != generation) {
+            val next = received.connectionGeneration ?: generation
+            if (generation != null && next != generation) {
                 running.clear()
                 emit(TimelineTurnSignal.Reconnected)
             }
-            generation = next ?: generation
+            generation = next
             signalsFor(conversation, received, running).forEach { emit(it) }
         }
     }
