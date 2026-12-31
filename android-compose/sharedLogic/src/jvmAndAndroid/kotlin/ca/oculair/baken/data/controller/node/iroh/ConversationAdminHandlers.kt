@@ -546,30 +546,19 @@ object ConversationAdminHandlers {
             }
             ImagePreviews.page(restored)
         }
-        router.registerScoped("message.get") { params, context ->
-            val convId = params.requireParam(AdminParamKey("conversation_id"))
-            requireConversationAccess(context, convId)
-            val msgId = params.requireParam(AdminParamKey("message_id"))
-            val part = param(params, AdminParamKey("part_index"))?.toIntOrNull()
-            if (part == null) {
-                retrieveMessageNative(nativeClient, convId, msgId, op = NativeAdminOp.MessageGet)
-            } else {
-                val row = localStore?.imageRows(ConversationId(convId), setOf(msgId))?.get(msgId)
-                    ?: retrieveMessageNative(nativeClient, convId, msgId, op = NativeAdminOp.MessageGet)
-                ImagePreviews.original(row, part)
-            }
-        }
-        router.registerScoped("tool_return.get") { params, context ->
-            val convId = params.requireParam(AdminParamKey("conversation_id"))
-            requireConversationAccess(context, convId)
-            val msgId = params.requireParam(AdminParamKey("message_id"))
-            val part = param(params, AdminParamKey("part_index"))?.toIntOrNull()
-            if (part == null) {
-                retrieveMessageNative(nativeClient, convId, msgId, op = NativeAdminOp.ToolReturnGet)
-            } else {
-                val row = localStore?.imageRows(ConversationId(convId), setOf(msgId))?.get(msgId)
-                    ?: retrieveMessageNative(nativeClient, convId, msgId, op = NativeAdminOp.ToolReturnGet)
-                ImagePreviews.original(row, part)
+        for ((method, op) in listOf("message.get" to NativeAdminOp.MessageGet, "tool_return.get" to NativeAdminOp.ToolReturnGet)) {
+            router.registerScoped(method) { params, context ->
+                val convId = params.requireParam(AdminParamKey("conversation_id"))
+                requireConversationAccess(context, convId)
+                val msgId = params.requireParam(AdminParamKey("message_id"))
+                val part = param(params, AdminParamKey("part_index"))?.toIntOrNull()
+                if (part == null) {
+                    retrieveMessageNative(nativeClient, convId, msgId, op)
+                } else {
+                    val row = localStore?.imageRows(ConversationId(convId), setOf(msgId))?.get(msgId)
+                        ?: retrieveMessageNative(nativeClient, convId, msgId, op)
+                    ImagePreviews.original(row, part)
+                }
             }
         }
     }
