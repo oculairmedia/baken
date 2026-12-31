@@ -10,7 +10,7 @@ import java.security.MessageDigest
 internal class NoticePlacements(private val root: Path?) {
     fun grant(peer: String, key: HolderRecordKey): Boolean = try {
         remember(peer, key)
-        true
+        has(peer, key)
     } catch (_: java.io.IOException) {
         ca.oculair.baken.util.Telemetry.event("HolderTurns", "grant.failed", level = ca.oculair.baken.util.Telemetry.Level.WARN)
         false
@@ -18,7 +18,7 @@ internal class NoticePlacements(private val root: Path?) {
 
     fun remember(peer: String, key: HolderRecordKey) {
         val file = path(peer, key) ?: return
-        if (Files.notExists(file)) AtomicJsonFile.write(file, "true", requireAtomic = true)
+        if (!Files.isRegularFile(file)) AtomicJsonFile.write(file, "true", requireAtomic = true)
     }
 
     fun has(peer: String, key: HolderRecordKey): Boolean = path(peer, key)?.let { Files.isRegularFile(it) } == true

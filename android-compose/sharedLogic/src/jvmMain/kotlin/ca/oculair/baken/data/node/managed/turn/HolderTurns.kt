@@ -16,7 +16,7 @@ internal sealed interface HolderTurnResult {
 }
 
 internal class HolderTurns(
-    private val timeoutMillis: Long = 120_000, private val placements: NoticePlacements = NoticePlacements(null),
+    private val timeoutMillis: Long = 120_000, private val placements: NoticePlacements? = null,
 ) {
     private class Channel(val link: HolderLink) {
         val turn = Mutex()
@@ -64,7 +64,7 @@ internal class HolderTurns(
     ): HolderTurnResult.Refused? {
         if (!current()) return refused("moving; not sent")
         val key = ca.oculair.baken.data.node.carrier.turn.HolderRecordKey(request.agent, request.conversation, request.epoch)
-        return if (placements.grant(peer, key)) null else refused("server storage; not sent")
+        return if (placements?.grant(peer, key) != false) null else refused("server storage; not sent")
     }
 
     private suspend fun exchange(

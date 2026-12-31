@@ -111,17 +111,21 @@ class FeedJournalStore internal constructor(
         override fun notice(key: HolderRecordKey, peer: String, device: String): Boolean {
             val agent = key.agent
             val requested = key.feedKey()
+            val fallback = JournalKey.of(agent, ConversationId(IdFormats.DEFAULT_CONVERSATION_ID))
             val feed = synchronized(lock) {
                 requested.takeIf { it.agentId == agent && existingLog(it) != null }
-                    ?: JournalKey.of(agent, ConversationId(IdFormats.DEFAULT_CONVERSATION_ID))
+                    ?: fallback
             }
             val turn = requested.noticeTurn(peer)
             val previous = requested.previousNotices(key, peer)
             val head = try {
                 synchronized(lock) {
-                    val live = logFor(feed)
+                    val saved = listOfNotNull(existingLog(fallback), existingLog(feed)).firstOrNull { log ->
+                        previous.any { log.turns[it]?.closed == true }
+                    }
+                    val live = saved ?: logFor(feed)
                     if (live.file == null || live.degraded) return false
-                    if (previous.any { live.turns[it]?.closed == true }) {
+                    if (saved != null) {
                         files.checkedImports.syncImport(live)
                         return true
                     }

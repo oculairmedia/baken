@@ -22,6 +22,12 @@ import kotlin.test.assertTrue
 class HolderTurnsTest {
     private val id = RequestId("request")
 
+    @Test fun missingPlacementCannotGrant() {
+        val placements = ca.oculair.baken.data.node.managed.turn.NoticePlacements(null)
+        val key = ca.oculair.baken.data.node.carrier.turn.HolderRecordKey(request.agent, request.conversation, request.epoch)
+        assertEquals(false, placements.grant("peer", key))
+    }
+
     @Test fun storageRefusalPrecedesSend() = runTest {
         val file = java.nio.file.Files.createTempFile("not-directory", ".tmp")
         val link = FakeLink(FakeStream())

@@ -44,6 +44,18 @@ class HolderDurabilityTest : FeedJournalTestBase() {
         assertEquals(page, store.page(feed, null, 100))
     }
 
+    @Test fun creatingChatDoesNotDuplicateFallbackNotice() {
+        val root = directory()
+        val store = start(root)
+        assertTrue(store.holderRecordSink.notice(key, "peer", "Desk"))
+        store.openTurn(key.agent, key.conversation, "first").close(true)
+        val reopened = start(root)
+        val feed = JournalKey.of(key.agent, key.conversation)
+        val before = reopened.page(feed, null, 100)
+        assertTrue(reopened.holderRecordSink.notice(key, "peer", "Desk"))
+        assertEquals(before, reopened.page(feed, null, 100))
+    }
+
     @Test fun oneNoticePerPeerInExistingConversation() {
         val root = directory()
         val before = start(root)
