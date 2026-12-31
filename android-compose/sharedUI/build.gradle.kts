@@ -1,3 +1,4 @@
+import java.time.Duration
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
@@ -228,9 +229,9 @@ val coldResourceTest by tasks.registering(Test::class) {
     val suite = tasks.named<Test>("jvmTest").get()
     testClassesDirs = suite.testClassesDirs
     classpath = suite.classpath
-    testLauncher.set(suite.testLauncher)
+    javaLauncher.set(suite.javaLauncher)
     filter.includeTestsMatching("*ChatSurfaceRecompositionTest.streamingTokensDoNotRecomposeThePageLayersOrSettledRows")
-    timeout.set(java.time.Duration.ofSeconds(60))
+    timeout.set(Duration.ofSeconds(60))
 }
 tasks.named("check") { dependsOn(coldResourceTest) }
 
