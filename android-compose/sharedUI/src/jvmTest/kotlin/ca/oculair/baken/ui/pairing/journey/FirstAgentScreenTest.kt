@@ -209,7 +209,11 @@ class FirstAgentScreenTest {
             show("progress-1.0", SetUpModel.State.Downloading(1f))
             show("failed", SetUpModel.State.Failed("checksum"))
             show("offline", SetUpModel.State.Failed("no network"))
+            show("oom", SetUpModel.State.Failed("out of memory"))
+            onNodeWithText("The download ran out of memory. Close other apps and try again.").assertExists()
             show("lost", SetUpModel.State.Failed("wifi_lost"))
+            awaitTag("device_retry")
+            click("device_retry")
             awaitTag("device_wait")
             picture("lost-$width")
         }
