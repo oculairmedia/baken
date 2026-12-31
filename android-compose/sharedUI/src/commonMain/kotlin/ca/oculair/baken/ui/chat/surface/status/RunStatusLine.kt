@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import ca.oculair.baken.ui.components.foundation.panelActionColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -347,7 +348,11 @@ private fun CommandCard(command: CommandActivity, onDismiss: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
                 if (!command.running) {
-                    TextButton(onClick = onDismiss, modifier = Modifier.testTag(RunStatusTestTags.COMMAND_DISMISS)) {
+                    TextButton(
+                        onClick = onDismiss,
+                        modifier = Modifier.testTag(RunStatusTestTags.COMMAND_DISMISS),
+                        colors = panelActionColors(),
+                    ) {
                         Text(stringResource(Res.string.run_status_command_dismiss))
                     }
                 }

@@ -65,7 +65,11 @@ class WarningToneSnapshotTest {
     private fun WarningSurfaces() {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             for (tone in LettaPanelTone.entries) {
-                val ink = tone.contentColor().luminance() + 0.05f
+                val foreground = tone.contentColor()
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides foreground) {
+                    assertEquals(foreground, panelActionColors().contentColor)
+                }
+                val ink = foreground.luminance() + 0.05f
                 val fill = tone.containerColor().luminance() + 0.05f
                 assertTrue(maxOf(ink, fill) / minOf(ink, fill) >= 4.5f, "Low contrast: $tone")
                 LettaInlineNotice(

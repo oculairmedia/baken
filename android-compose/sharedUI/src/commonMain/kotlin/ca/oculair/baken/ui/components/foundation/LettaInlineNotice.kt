@@ -87,7 +87,7 @@ internal fun LettaInlineNotice(
                         onClick = it.onClick,
                         enabled = it.enabled,
                         modifier = Modifier.testTag(it.tag),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalContentColor.current),
+                        colors = panelActionColors(),
                         border = BorderStroke(LettaStrokeTokens.hairline, LocalContentColor.current),
                     ) { Text(it.label) }
                 }
@@ -163,7 +163,7 @@ private fun NoticeDismiss(dismiss: LettaNoticeAction) {
             onClick = dismiss.onClick,
             enabled = dismiss.enabled,
             modifier = Modifier.testTag(dismiss.tag),
-            colors = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current),
+            colors = panelActionColors(),
         ) { Text(dismiss.label) }
     }
 }
@@ -174,3 +174,7 @@ private val LettaPanelTone.glyph: ImageVector
         LettaPanelTone.Warning -> LettaIcons.Warning
         LettaPanelTone.Neutral, LettaPanelTone.Info -> LettaIcons.Info
     }
+
+/** Transparent actions inherit the container's contrasting foreground, not the page accent. */
+@Composable
+internal fun panelActionColors() = ButtonDefaults.textButtonColors(contentColor = LocalContentColor.current)
