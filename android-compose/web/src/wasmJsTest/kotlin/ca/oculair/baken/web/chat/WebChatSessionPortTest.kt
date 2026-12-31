@@ -77,6 +77,8 @@ class WebChatSessionPortTest {
         )
         val port = WebChatSessionPort(binding, scope)
         withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { settled.await() } }
+        val state = awaitState(port) { it.conversationState is ConversationState.Error }
+        assertTrue(state.messages.isEmpty())
         port.close()
     }
 
