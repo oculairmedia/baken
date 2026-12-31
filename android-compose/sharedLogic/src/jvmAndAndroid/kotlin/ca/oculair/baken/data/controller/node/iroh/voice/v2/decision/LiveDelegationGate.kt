@@ -280,16 +280,6 @@ internal class LiveDelegationGate(
     }
 
     /** The answer to model call [id], carrying the part of the reply [text] picks. */
-    private fun answer(id: ToolCallId, result: DelegationResult, text: ResultText = ResultText.UNSENT): BackendEvent = when (result) {
-        is DelegationResult.Text ->
-            BackendEvent(
-                type = BackendEventType.TOOL_RESULT,
-                callId = id.value,
-                text = if (text == ResultText.WHOLE_REPLY) result.full else result.text,
-            )
-        is DelegationResult.Failed -> BackendEvent(type = BackendEventType.TOOL_ERROR, callId = id.value, code = toolError(result.code))
-    }
-
     private fun remember(turn: String) {
         turns.addLast(turn.take(TURN_CHARS))
         while (turns.size > CONTEXT_TURNS + 1) turns.removeFirst()
@@ -341,7 +331,17 @@ internal class LiveDelegationGate(
             return line + header + context.takeLast(room).dropWhile { it.isLowSurrogate() }
         }
 
-        private fun toolError(code: String): ToolErrorCode =
-            ToolErrorCode.entries.firstOrNull { "voice.${it.wire}" == code } ?: ToolErrorCode.DELEGATION_FAILED
     }
 }
+
+private fun answer(id: ToolCallId, result: DelegationResult, text: ResultText = ResultText.UNSENT): BackendEvent = when (result) {
+    is DelegationResult.Text -> BackendEvent(
+        type = BackendEventType.TOOL_RESULT,
+        callId = id.value,
+        text = if (text == ResultText.WHOLE_REPLY) result.full else result.text,
+    )
+    is DelegationResult.Failed -> BackendEvent(type = BackendEventType.TOOL_ERROR, callId = id.value, code = toolError(result.code))
+}
+
+private fun toolError(code: String): ToolErrorCode =
+    ToolErrorCode.entries.firstOrNull { "voice.${it.wire}" == code } ?: ToolErrorCode.DELEGATION_FAILED

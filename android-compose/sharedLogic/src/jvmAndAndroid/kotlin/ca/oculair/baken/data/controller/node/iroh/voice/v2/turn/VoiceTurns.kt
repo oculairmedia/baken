@@ -113,7 +113,7 @@ internal class AppServerVoiceTurns(
         try {
             send(runtime, request, message, text)
             return true
-        } catch (failure: Exception) {
+        } catch (failure: VoiceV2Refusal) {
             if (currentCoroutineContext().isActive) chain.failed(request)
             throw failure
         }
