@@ -36494,6 +36494,14 @@ public final class ca/oculair/baken/data/pairing/journey/device/DeviceStage : ja
 	public static fun values ()[Lca/oculair/baken/data/pairing/journey/device/DeviceStage;
 }
 
+public final class ca/oculair/baken/data/pairing/journey/device/ModelDownloadFilesKt {
+	public static final fun cleanPartialModels (Ljava/io/File;Ljava/util/Set;)V
+	public static final fun copyModelFile (Ljava/io/InputStream;Ljava/io/File;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun sanitizeEmbeddedModelDownloadFailure (Ljava/lang/String;)Ljava/lang/String;
+	public static final fun sha256 (Ljava/io/File;)Ljava/lang/String;
+	public static final fun shouldPublishEmbeddedModelProgress (Ljava/lang/Long;JLjava/lang/Long;)Z
+}
+
 public abstract interface class ca/oculair/baken/data/pairing/journey/provision/FirstModelLaunch {
 	public abstract fun prepare (Lca/oculair/baken/data/model/LettaConfig;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }

@@ -1,0 +1,85 @@
+package ca.oculair.baken.data.pairing.journey.device
+
+import java.io.File
+import java.io.InputStream
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import java.security.MessageDigest
+
+/** Hash a completed download before publishing it. */
+fun File.sha256(): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    inputStream().use { input ->
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        while (true) {
+            val read = input.read(buffer)
+            if (read == -1) break
+            digest.update(buffer, 0, read)
+        }
+    }
+    return digest.digest().joinToString(separator = "") { byte -> "%02x".format(byte) }
+}
+
+/** Remove abandoned catalog transfers before the first download. */
+fun cleanPartialModels(directory: File, names: Set<String>) {
+    directory.listFiles()?.forEach { file ->
+        val base = file.name.removeSuffix(".tmp")
+        val partial = file.extension == "tmp" && base.substringAfterLast('.').toLongOrNull() != null
+        if (partial && base.substringBeforeLast('.') in names) {
+            file.delete()
+        }
+    }
+}
+
+/** Copy one transfer and check permission at each progress interval. */
+suspend fun copyModelFile(input: InputStream, target: File, progress: (Long) -> Unit) {
+    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    var downloaded = 0L
+    var nextCheck = 0L
+    target.outputStream().use { output ->
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            if (downloaded >= nextCheck) {
+                progress(downloaded)
+                nextCheck = downloaded + MIN_EMBEDDED_MODEL_PROGRESS_UPDATE_BYTES
+            }
+            val read = input.read(buffer)
+            if (read == -1) break
+            output.write(buffer, 0, read)
+            downloaded += read
+        }
+    }
+    progress(downloaded)
+}
+
+/** Throttle progress without hiding completion. */
+fun shouldPublishEmbeddedModelProgress(
+    previousBytesDownloaded: Long?,
+    bytesDownloaded: Long,
+    totalBytes: Long?,
+): Boolean {
+    val minDelta = totalBytes?.takeIf { it > 0L }?.let {
+        (it / EMBEDDED_MODEL_PROGRESS_UPDATE_STEPS).coerceAtLeast(MIN_EMBEDDED_MODEL_PROGRESS_UPDATE_BYTES)
+    } ?: MIN_EMBEDDED_MODEL_PROGRESS_UPDATE_BYTES
+    return previousBytesDownloaded == null ||
+        bytesDownloaded >= (totalBytes ?: Long.MAX_VALUE) ||
+        bytesDownloaded - previousBytesDownloaded >= minDelta
+}
+
+/** Limit errors shown in the download screen. */
+fun sanitizeEmbeddedModelDownloadFailure(message: String?): String {
+    val firstLine = message
+        ?.lineSequence()
+        ?.firstOrNull()
+        ?.takeIf { it.isNotBlank() }
+        ?: return "Download failed."
+    val lower = firstLine.lowercase()
+    if (lower.contains("outofmemory") || lower.contains("out of memory") || lower.contains("failed to allocate")) {
+        return "Download failed because the app ran out of memory. Please retry after closing other apps."
+    }
+    return firstLine.take(MAX_EMBEDDED_MODEL_FAILURE_MESSAGE_CHARS)
+}
+
+private const val MIN_EMBEDDED_MODEL_PROGRESS_UPDATE_BYTES = 1L * 1024L * 1024L
+private const val EMBEDDED_MODEL_PROGRESS_UPDATE_STEPS = 100L
+private const val MAX_EMBEDDED_MODEL_FAILURE_MESSAGE_CHARS = 160

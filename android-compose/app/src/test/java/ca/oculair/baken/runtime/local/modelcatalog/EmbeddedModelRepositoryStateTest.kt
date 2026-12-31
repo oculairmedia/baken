@@ -1,5 +1,8 @@
 package ca.oculair.baken.runtime.local.modelcatalog
 
+import ca.oculair.baken.data.pairing.journey.device.cleanPartialModels
+import ca.oculair.baken.data.pairing.journey.device.sanitizeEmbeddedModelDownloadFailure
+import ca.oculair.baken.data.pairing.journey.device.shouldPublishEmbeddedModelProgress
 import android.app.ActivityManager
 import android.content.Context
 import org.robolectric.Shadows.shadowOf
