@@ -136,11 +136,11 @@ jobs:
     needs: perf-scripts
     if: needs.perf-scripts.outputs.run_benchmark == 'true'
     runs-on: ubuntu-latest
-    # Healthy runs take 36-47 min. The 2026-11-25 main run f460c90f hung for
-    # ~53 min with no cap (GitHub's default job limit is 360) until a human
-    # killed it. 60 ends the next hang as a clear job timeout instead; it
-    # retries nothing (reruns stay a human decision, letta-mobile-by4vm.32).
-    timeout-minutes: 60
+    # Building and measuring have their own limits below (45 and 25). 85 leaves
+    # room for the setup and for the reports; a hang still ends as a clear
+    # timeout (the 2026-11-25 main run f460c90f hung until a human killed it).
+    # It retries nothing (reruns stay a human decision, letta-mobile-by4vm.32).
+    timeout-minutes: 85
     defaults:
       run:
         working-directory: android-compose
@@ -184,13 +184,22 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # Before the emulator starts: next to it, on the same four cores, building
+      # and shrinking the app took 30 to 45 of the measuring step's 50 minutes,
+      # and three main runs on 2026-12-31 were cut off before both benchmarks
+      # had finished.
+      - name: Build the app and the benchmarks
+        id: build
+        timeout-minutes: 45
+        run: ./gradlew :app:assemblePlayBenchmark :macrobenchmark:assembleBenchmark
+
       # The 2026-11-25 hang lived in this exact step (run 45664445540 never
-      # finished it). 50 covers the healthy worst case (47) and ends a hang as
-      # a clear step timeout while the job keeps room (60) to still publish
-      # its summaries and the regression report below.
+      # finished it). Booting takes 1 to 2 min and both benchmarks 13 to 15; 25
+      # ends a hang as a clear step timeout while the job keeps room to still
+      # publish its summaries and the regression report below.
       - name: Run macrobenchmarks on API 33 emulator
         id: macrobenchmark
-        timeout-minutes: 50
+        timeout-minutes: 25
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
@@ -319,7 +328,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
   # Safety net for the one failure the step above cannot report: a job killed
-  # by its `timeout-minutes: 60` runs no further steps, so nothing left in
+  # by its `timeout-minutes: 85` runs no further steps, so nothing left in
   # perf-gate can append to the summary. This tiny job runs on every
   # perf-gate failure, reads this run's own job data with actions read permission,
   # and stays silent
@@ -372,7 +381,7 @@ jobs:
             echo "## perf-gate regression"
             echo
             echo "The Android Perf Gate failed and its own job could not write this"
-            echo "report — most likely the job's \`timeout-minutes: 60\` killed it"
+            echo "report — most likely the job's \`timeout-minutes: 85\` killed it"
             echo "mid-step."
             echo
             echo "- Run: ${RUN_URL}"
