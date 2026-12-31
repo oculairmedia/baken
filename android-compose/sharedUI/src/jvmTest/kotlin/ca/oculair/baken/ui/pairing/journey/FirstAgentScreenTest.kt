@@ -46,7 +46,7 @@ import kotlinx.coroutines.yield
 
 class FirstAgentScreenTest {
     private class Runtime(private val hasDownload: Boolean = true, private val failOpen: Boolean = false) : FirstAgentPorts, SetUpModels {
-        private val local = SetUpModel("device", "Gemma", 1_500_000_000, SetUpModel.State.NotDownloaded)
+        private val local = SetUpModel("device", "Gemma 4 E2B", 2_500_000_000, SetUpModel.State.NotDownloaded)
         private val remote = SetUpModel("cloud/fast", "Cloud Fast", 0, SetUpModel.State.Ready)
         override val models = MutableStateFlow<List<SetUpModel>>(emptyList())
         override suspend fun refresh() {
@@ -143,6 +143,40 @@ class FirstAgentScreenTest {
             back()
             click(FirstOpenTags.CONTINUE)
             awaitTag("setup_provider")
+        }
+    }
+
+    @Test
+    fun deviceStates() = listOf(360, 1200).forEach { width ->
+        runDesktopComposeUiTest(width = width, height = 780) {
+            val runtime = Runtime()
+            val journey = FirstAgentJourney(runtime) {}
+            val path = ca.oculair.baken.data.pairing.journey.device.DevicePath()
+            val gemma = SetUpModel("s", "Gemma 4 E2B", 2_500_000_000, SetUpModel.State.NotDownloaded)
+            val catalog = object : SetUpModels by runtime {
+                override val capacity = ca.oculair.baken.data.pairing.journey.DeviceCapacity(16L, 6_000_000_000, emptyMap())
+                override suspend fun awaitWifi(): Unit = kotlinx.coroutines.awaitCancellation()
+            }
+            val list = mutableStateOf(listOf(gemma, gemma.copy(id = "l", name = "Gemma 4 E4B", sizeBytes = 3_486_040_064)))
+            setContent {
+                SharedMaterialTheme(darkTheme = false) {
+                    androidx.compose.foundation.layout.Column { DeviceOffer(journey, catalog, path, list.value) }
+                }
+            }
+            picture("offer-$width")
+            runOnIdle { path.choose() }
+            picture("choices-$width")
+            runOnIdle { path.request(gemma, true) }
+            picture("data-$width")
+            runOnIdle { path.waitForWifi() }
+            picture("waiting-$width")
+            runOnIdle { path.request(gemma, false) }
+            listOf(0.35f, 1f).forEach { fraction ->
+                list.value = listOf(gemma.copy(state = SetUpModel.State.Downloading(fraction)))
+                picture("progress-$fraction-$width")
+            }
+            list.value = listOf(gemma.copy(state = SetUpModel.State.Failed("checksum")))
+            picture("failed-$width")
         }
     }
 
