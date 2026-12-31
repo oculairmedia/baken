@@ -3397,6 +3397,18 @@ async function lcpMessageEndpoint(publish) {
   fs.renameSync(endpoint + '.tmp', pointer);
 }
 
+export async function lcpTarget(backend, destination) {
+  const { agentId, conversationId } = destination;
+  if (conversationId === 'default') {
+    await backend.retrieveAgent(agentId);
+    return agentId;
+  }
+  const target = await backend.retrieveConversation(conversationId);
+  if (target.is_subagent || !target.agent_id) return null;
+  if (agentId && agentId !== target.agent_id) throw Error('Target agent does not own conversation');
+  return target.agent_id;
+}
+
 async function lcpSendMessage(agentId, conversationId, text, files) {
   let endpoint;
   try { endpoint = await lcpMessageEndpoint(); } catch { return null; }
@@ -3452,7 +3464,8 @@ function agentMessageTurns(state) {
     }}).catch(() => options.onLog?.('Local turn socket unavailable'));
   }`],
     ['    if (!backend.capabilities.environmentRouting) {\n      const launcher = resolveLettaCliLauncher(buildLocalSendArgs(destination, buildAgentSendReminder(sender, true) + args.message));', `
-      const receipt = await lcpSendMessage(destination.agentId, destination.conversationId, buildAgentSendReminder(sender, true) + args.message, files);
+      const recipient = await lcpTarget(backend, destination);
+      const receipt = recipient && await lcpSendMessage(recipient, destination.conversationId, buildAgentSendReminder(sender, true) + args.message, files);
       if (receipt) return {content:JSON.stringify(receipt), status:receipt.status === 'error' ? 'error' : 'success'};`],
   ];
   if (edits.some(([token]) => countOccurrences(state.patched, token) !== 1)) {
@@ -3461,7 +3474,7 @@ function agentMessageTurns(state) {
     return;
   }
   for (const [token, addition] of edits) state.patched = state.patched.replace(token, () => token + addition);
-  state.patched = injectHelperAfterShebang(state.patched, `${lcpMessageEndpoint}\n${lcpSendMessage}\n`);
+  state.patched = injectHelperAfterShebang(state.patched, `${lcpTarget}\n${lcpMessageEndpoint}\n${lcpSendMessage}\n`);
   state.appliedPatches++;
 }
 

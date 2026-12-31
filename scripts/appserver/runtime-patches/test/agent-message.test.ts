@@ -76,3 +76,7 @@ assert(decisions>0);
 clearTimeout(timer);socket?.close();await Promise.all([worker,child].filter(p=>p&&p.exitCode===null&&!p.signalCode).map(p=>{const exited=once(p,"exit");p.kill("SIGKILL");return exited;}));provider.close();rmSync(home,{recursive:true,force:true});
 }
 });
+import * as routing from '../letta-code-patch-loader.mjs';
+test('busy and idle subagents retain headless ownership',async()=>{
+ for(const busy of [true,false]) assert.equal(await routing.lcpTarget({retrieveConversation:async()=>({is_subagent:true, busy, agent_id:'a'})},{conversationId:'c'}),null);
+});
