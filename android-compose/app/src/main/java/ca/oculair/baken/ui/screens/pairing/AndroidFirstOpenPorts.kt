@@ -42,6 +42,7 @@ class AndroidFirstOpenPorts @Inject constructor(
             checkpoint = context.filesDir.resolve("setup-provider"),
             prepare = { model, local ->
                 if (local) {
+                    if (onDevice.itemOf(model) == null) onDevice.refresh()
                     val config = downloaded(model)
                     pending = config
                     checkNotNull(launch.get().prepare(config).second)

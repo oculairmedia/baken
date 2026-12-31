@@ -48,6 +48,13 @@ class LocalFirstAgent(
         }
     })
 
+    private val receipt = checkpoint.resolveSibling("setup-agent")
+    private var prepared = false
+
+    override suspend fun pendingChat(): AgentId? = withContext(Dispatchers.IO) {
+        runCatching { receipt.readLines().first().takeIf(String::isNotBlank)?.let(::AgentId) }.getOrNull()
+    }
+
     override suspend fun resumeProvider(): String? = withContext(Dispatchers.IO) {
         runCatching { checkpoint.readText().takeIf(String::isNotBlank) }.getOrNull()
     }
@@ -81,16 +88,31 @@ class LocalFirstAgent(
     }
 
     override suspend fun create(name: String, model: SetUpModel, onDevice: Boolean): AgentId {
+        pendingChat()?.let { return it }
         val handle = prepare(model, onDevice)
-        return admin { it.createAgent(AgentCreateParams(name = name, model = handle)).id }
+        val id = admin { it.createAgent(AgentCreateParams(name = name, model = handle)).id }
+        prepared = true
+        withContext(Dispatchers.IO) {
+            receipt.parentFile?.mkdirs()
+            receipt.writeText(listOf(id.value, onDevice.toString(), model.id).joinToString("\n"))
+        }
+        return id
     }
 
     override suspend fun openChat(id: AgentId) {
+        if (!prepared) {
+            val (_, local, model) = withContext(Dispatchers.IO) { receipt.readLines() }
+            prepare(SetUpModel(model, model, 0, SetUpModel.State.Ready), local.toBooleanStrict())
+            prepared = true
+        }
         val chat = admin {
             it.listAgentConversations(AgentConversationPage(id)).firstOrNull() ?: it.createConversation(id, null)
         }
         finish(id, chat.id)
-        withContext(Dispatchers.IO) { checkpoint.delete() }
+        withContext(Dispatchers.IO) {
+            checkpoint.delete()
+            receipt.delete()
+        }
     }
 
     private suspend fun <T> admin(run: suspend (AppServerLocalAdminGateway) -> T) = dial {

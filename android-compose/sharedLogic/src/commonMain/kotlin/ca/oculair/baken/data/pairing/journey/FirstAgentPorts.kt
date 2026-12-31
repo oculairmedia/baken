@@ -7,6 +7,7 @@ import ca.oculair.baken.data.repository.modelcontrol.ProviderSignInController
 import kotlinx.coroutines.CoroutineScope
 
 interface FirstAgentPorts {
+    suspend fun pendingChat(): AgentId? = null
     suspend fun resumeProvider(): String? = null
     suspend fun providers(): List<ConnectableProvider>
     suspend fun connect(request: ProviderConnectRequest)

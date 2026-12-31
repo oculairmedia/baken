@@ -72,9 +72,12 @@ class FirstOpenJourney(private val ports: FirstOpenPorts, canScan: Boolean = tru
 
     suspend fun resumeAgent() {
         if (!ports.canSetUpHere || step.value != FirstOpenStep.Welcome) return
-        val provider = ports.firstAgent?.resumeProvider() ?: return
+        val setup = ports.firstAgent ?: return
+        val chat = setup.pendingChat()
+        val provider = setup.resumeProvider()
+        if (chat == null && provider == null) return
         if (!_step.compareAndSet(FirstOpenStep.Welcome, FirstOpenStep.BuildAgent)) return
-        agent?.connected(provider)
+        if (chat != null) agent?.restore(chat) else agent?.connected(checkNotNull(provider))
     }
 
     /** Ticks for each pairing link that opens the app (the first one already there): take it with [takePendingLink]. */

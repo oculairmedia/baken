@@ -24,6 +24,7 @@ class FirstAgentJourneyTest {
         var connected = false
         var creates = 0
         var opens = 0
+        override suspend fun pendingChat() = AgentId("a").takeIf { creates == 1 }
         override suspend fun providers() = listOf(provider)
         override suspend fun resumeProvider() = provider.id.takeIf { connected }
         override suspend fun connect(request: ProviderConnectRequest) {
@@ -76,5 +77,9 @@ class FirstAgentJourneyTest {
         assertEquals(1, fake.creates)
         assertEquals(2, fake.opens)
         assertEquals(FirstOpenStep.Done, resumed.step.value)
+        val restored = FirstOpenJourney(ports)
+        restored.resumeAgent()
+        assertEquals(FirstOpenStep.Done, restored.step.value)
+        assertEquals(1, fake.creates)
     }
 }

@@ -23,8 +23,15 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
 
     fun back() = current.update { it.back() }
     fun rename(name: String) = current.update { it.copy(name = name) }
-    fun select(choice: SetUpModel) = current.update { it.select(choice) }
+    fun select(choice: SetUpModel) {
+        if (!busy.value) current.update { it.select(choice) }
+    }
     fun local() = current.update { it.modelsFrom(null) }
+
+    suspend fun refresh(local: SetUpModels) {
+        current.update { it.copy(failure = null) }
+        attempt(Failure.MODELS) { local.refresh() }
+    }
 
     suspend fun listProviders() {
         current.update { it.copy(page = Page.PROVIDERS, failure = null) }
@@ -47,16 +54,25 @@ class FirstAgentJourney(private val ports: FirstAgentPorts, private val done: ()
         }
     }
 
+    suspend fun restore(id: ca.oculair.baken.data.model.AgentId) {
+        current.value = FirstAgentDraft(page = Page.CREATING, created = id)
+        withContext(NonCancellable) { open() }
+    }
+
     suspend fun submit() {
         val before = current.value
         val saving = before.submitting() ?: return
         if (!current.compareAndSet(before, saving)) return
         withContext(NonCancellable) {
             if (saving.created == null && !create(saving)) return@withContext
-            if (attempt(Failure.OPEN) { ports.openChat(checkNotNull(current.value.created)) }) {
-                current.update { it.copy(page = Page.FINISHED) }
-                done()
-            }
+            open()
+        }
+    }
+
+    private suspend fun open() {
+        if (attempt(Failure.OPEN) { ports.openChat(checkNotNull(current.value.created)) }) {
+            current.update { it.copy(page = Page.FINISHED) }
+            done()
         }
     }
 

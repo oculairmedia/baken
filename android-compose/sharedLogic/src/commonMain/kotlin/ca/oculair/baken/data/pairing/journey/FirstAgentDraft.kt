@@ -29,6 +29,6 @@ data class FirstAgentDraft(
             this
         }
 
-    fun submitting(): FirstAgentDraft? = takeIf { page == Page.NAME && model != null && name.isNotBlank() }
+    fun submitting(): FirstAgentDraft? = takeIf { page == Page.NAME && (model != null || created != null) && name.isNotBlank() }
         ?.copy(page = Page.CREATING, failure = null)
 }

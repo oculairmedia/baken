@@ -92,11 +92,12 @@ private fun Models(agent: FirstAgentJourney, draft: FirstAgentDraft, local: SetU
     val provider = draft.provider
     Heading(Copy(FirstOpenStrings.PICK))
     if (provider == null && local != null) {
-        LaunchedEffect(local) { local.refresh() }
+        LaunchedEffect(local) { agent.refresh(local) }
         val models by local.models.collectAsState()
         if (models.isEmpty()) {
-            Hint(FirstOpenStrings.MODEL_NONE)
-            Retry { scope.launch { local.refresh() } }
+            if (busy) Hint(FirstOpenStrings.LOADING)
+            if (!busy && draft.failure == null) Hint(FirstOpenStrings.MODEL_NONE)
+            if (!busy) Retry { scope.launch { agent.refresh(local) } }
         }
         models.forEach { ModelRow(it, ModelActions(local::download, agent::select)) }
     } else if (provider != null) {
