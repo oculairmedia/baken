@@ -340,13 +340,13 @@ class ContractPersonaTest {
     }
 
     @Test
-    fun aChatThatLapsesDuringThePluginHandshakeIsNotSentButTheIdentityIs() = runBlocking {
-        // The call's own handshake outlasts the chat's freshness window: the chat may no longer go out when session.open does.
-        val backend = contractBackend(hold = { connection -> if (connection == 1) delay(CHAT_LAPSE_MS) })
+    fun aSlowPluginHandshakeDoesNotCostTheCallItsChat() = runBlocking {
+        // The chat was read well over a second before session.open goes out; only a revoked peer loses it (the next test).
+        val backend = contractBackend(hold = { connection -> if (connection == 1) delay(SLOW_HANDSHAKE_MS) })
         val outcome = liveCall(backend, Chat(trip))
         val open = sessionOpen()
         assertTrue(outcome.opened, "an authorized peer's call still opens: ${outcome.refusals}")
-        assertNull(open["context"], "no chat once its release lapsed before session.open was sent: ${open["context"]}")
+        assertTrue("Portugal" in open["context"].toString(), "the chat goes out with session.open: ${open["context"]}")
         assertTrue("Lester" in open.persona(), "the identity still goes out: ${open.persona()}")
         assertEquals("Lester", open.getValue("agent").jsonObject.getValue("name").jsonPrimitive.content)
     }
@@ -607,6 +607,6 @@ class ContractPersonaTest {
         const val AMPHION_MAX_CHARS = 11000
 
         /** Longer than the chat's one-second freshness window: what the held handshake costs the chat. */
-        const val CHAT_LAPSE_MS = 1_200L
+        const val SLOW_HANDSHAKE_MS = 1_200L
     }
 }

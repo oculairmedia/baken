@@ -295,7 +295,7 @@ class LiveContextTest {
 
     @Test fun typedSelectionStillKeepsTheUnnumberedOptionsAndTheChoiceTogether() = runTest {
         // The original scenario of typedSelectionBeatsKeywordOnSyntheticUnnumberedOptions, under the token budget: the options
-        // and the user's choice are both retained, with the judgment asked once and a changed snapshot refused.
+        // and the user's choice are both retained, with the judgment asked once, and not again for a chat that changed.
         val fixture = Json.parseToJsonElement(
             """[{"id":"noise","role":"assistant","content":"Unrelated weather aside"},
                 {"id":"choice","role":"user","content":"Defer Copper; keep Indigo first."},
@@ -325,7 +325,8 @@ class LiveContextTest {
         assertEquals(1, calls)
         var reads = 0
         val changing = LiveSources({ if (++reads == 1) fixture else rows }, selection = fake.evidenceSelection(request.agent))
-        assertNull(prepared.prepare(changing))
+        assertNotNull(prepared.prepare(changing))
+        assertEquals(2, calls, "asked once per preparation, not again for the newer rows")
     }
 
     @Test fun slowDecisionFallsBackToKeyword() = runTest {
