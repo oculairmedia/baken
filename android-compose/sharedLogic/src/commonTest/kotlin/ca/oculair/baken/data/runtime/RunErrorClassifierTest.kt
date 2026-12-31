@@ -12,8 +12,6 @@ class RunErrorClassifierTest {
     @Test
     fun rejectedKeysAndProviderFailuresNeverEchoTheResponse() {
         val failures = mapOf(
-            "401 authentication_error invalid x-api-key" to RunErrorKind.ProviderLogin,
-            "invalid_api_key" to RunErrorKind.ProviderLogin,
             "credit balance is too low" to RunErrorKind.CreditLimit,
             "permission_error" to RunErrorKind.ModelNotSupported,
             "fetch failed" to RunErrorKind.Network,
@@ -26,6 +24,20 @@ class RunErrorClassifierTest {
             assertEquals(kind, RunErrorClassifier.classifyDisplayed(copy))
         }
         assertEquals(RunErrorAction.ProviderLogin, RunErrorKind.ProviderLogin.action)
+    }
+
+    @Test
+    fun onlyStructuredAuthenticationFailuresOfferLogin() {
+        val anthropic = """{"error":{"type":"authentication_error","message":"invalid x-api-key"}}"""
+        val openAi = """{"error":{"code":"invalid_api_key"}}"""
+        for (response in listOf(anthropic, openAi, "401 $anthropic", "authentication_error")) {
+            assertEquals(RunErrorKind.ProviderLogin, RunErrorClassifier.classifyDisplayed(response))
+        }
+        val proxy = "<html>401 unauthorized</html>"
+        val wrongStatus = """{"status":503,"error":{"type":"authentication_error"}}"""
+        for (other in listOf(proxy, wrongStatus, "503 $openAi", "403 $anthropic", "429 $openAi", "401", "invalid api key")) {
+            kotlin.test.assertNotEquals(RunErrorKind.ProviderLogin, RunErrorClassifier.classifyDisplayed(other))
+        }
     }
 
     @Test

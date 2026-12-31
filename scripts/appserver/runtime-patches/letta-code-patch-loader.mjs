@@ -4452,21 +4452,33 @@ const firstSetupIdentity = exactOncePatch("lcp-first-setup-identity", [{
 const providerLoginFailure = exactOncePatch("lcp-provider-login-failure", [
   {
     token: "function isRetryableLocalProviderError(error65) {",
-    replacement: `function __lcpRejectedLogin(detail) {
-  return typeof detail === "string" && /authentication_error|invalid x-api-key|invalid_api_key|invalid api[ -]key|incorrect api key|api_key_invalid|401 unauthorized/i.test(detail);
+    replacement: `function __lcpRejectedLogin(detail, status) {
+  if (status != null) return status === 401;
+  if (detail === "authentication_error") return true;
+  if (typeof detail !== "string") return false;
+  const match = /^(?:([0-9]{3}) +)?([{].*[}])$/s.exec(detail.trim());
+  if (!match || (match[1] && match[1] !== "401")) return false;
+  try {
+    const root = JSON.parse(match[2]);
+    const provider = root.error ?? root;
+    const code = root.status ?? root.statusCode ?? provider.status;
+    if (code != null && code !== 401) return false;
+    return [provider.type, provider.code].some(value =>
+      ["authentication_error", "invalid_api_key", "api_key_invalid"].includes(value));
+  } catch { return false; }
 }
 function isRetryableLocalProviderError(error65) {
-  if (statusCode(error65) === 401 || __lcpRejectedLogin(localProviderErrorDetail(error65))) return false;`,
+  if (__lcpRejectedLogin(localProviderErrorDetail(error65), statusCode(error65))) return false;`,
   },
   {
     token: "function shouldRetryPostStreamRunError(opts) {",
     replacement: `function shouldRetryPostStreamRunError(opts) {
-  if (__lcpRejectedLogin(opts.detail)) return false;`,
+  if (__lcpRejectedLogin(opts.detail, opts.status ?? opts.statusCode)) return false;`,
   },
   {
     token: "function normalizeLocalProviderError(error65) {",
     replacement: `function normalizeLocalProviderError(error65) {
-  if (statusCode(error65) === 401 || __lcpRejectedLogin(localProviderErrorDetail(error65))) {
+  if (__lcpRejectedLogin(localProviderErrorDetail(error65), statusCode(error65))) {
     return { message: "authentication_error", detail: "authentication_error", error_type: "llm_error", retryable: false, stop_reason: "error" };
   }`,
   },

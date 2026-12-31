@@ -1,5 +1,8 @@
 package ca.oculair.baken.data.runtime
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import ca.oculair.baken.data.runtime.delivery.DeliveryFailureNotices
 import ca.oculair.baken.data.runtime.delivery.INPUT_DELIVERY_UNCONFIRMED_REASON
 import ca.oculair.baken.data.runtime.delivery.INPUT_NOT_ENQUEUED_MARKER
@@ -15,6 +18,7 @@ import ca.oculair.baken.data.runtime.delivery.INPUT_NOT_ENQUEUED_MARKER
 internal fun terminalReasonKind(reason: String?): String? {
     if (reason.isNullOrBlank()) return null
     DeliveryFailureNotices.holderRefusalKind(reason)?.let { return it }
+    if (rejectedProviderLogin(reason.trim())) return "provider_login"
     val r = reason.lowercase()
     return TERMINAL_REASON_FAMILIES.firstOrNull { r.isIn(it) }?.kind ?: "other"
 }
@@ -50,13 +54,6 @@ private val TERMINAL_REASON_FAMILIES = listOf(
     ReasonFamily(TurnFailureNotices.OTHER_DEVICE_BUSY_KIND, anyOf = listOf("already active", "already busy")),
     ReasonFamily("conversation_busy", allOf = listOf("conversation", "busy")),
     ReasonFamily("empty_response", anyOf = listOf("empty content in", "empty response")),
-    ReasonFamily(
-        "provider_login",
-        anyOf = listOf(
-            "authentication_error", "invalid x-api-key", "invalid_api_key", "invalid api key", "incorrect api key",
-            "invalid api-key", "invalid bearer token", "api_key_invalid", "401 unauthorized",
-        ),
-    ),
     // letta-mobile-bzvro.9 (F09): the actionable families. Credit before rate limiting: an
     // exhausted quota is often sent as a 429 too, and the fix is different (top up, not wait).
     ReasonFamily(
@@ -96,3 +93,17 @@ private val TERMINAL_REASON_FAMILIES = listOf(
     // provider error keeps its own actionable copy.
     ReasonFamily(DeliveryFailureNotices.ENQUEUE_FAILED_KIND, anyOf = listOf(INPUT_NOT_ENQUEUED_MARKER.trim().lowercase())),
 )
+
+/** A message mentioning authentication is not itself an authentication error. */
+private fun rejectedProviderLogin(reason: String): Boolean {
+    if (reason == "authentication_error") return true
+    val body = reason.removePrefix("401 ")
+    if (!body.startsWith('{')) return false
+    val root = runCatching { Json.parseToJsonElement(body) as? JsonObject }.getOrNull() ?: return false
+    val error = root["error"] as? JsonObject ?: root
+    val status = root["status"] ?: root["statusCode"] ?: error["status"]
+    if (status != null && status != JsonPrimitive(401)) return false
+    return listOf(error["type"], error["code"]).any { (it as? JsonPrimitive)?.content in LOGIN_CODES }
+}
+
+private val LOGIN_CODES = setOf("authentication_error", "invalid_api_key", "api_key_invalid")

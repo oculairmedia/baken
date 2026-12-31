@@ -83,7 +83,7 @@ The 0.34.98 pin with this patch set reports `applied=61 skipped=0` and
 `firstSetupIdentity` recognizes repeated setup tags before inserting a local agent.
 
 `providerLoginFailure` stops retries when the local provider rejects credentials, even when
-the adapter labels the 401 retryable. Stored OAuth credentials still refresh before inference.
+the adapter labels the 401 retryable. A known non-401 status always takes precedence over the body. Stored OAuth credentials still refresh before inference.
 
 On the 0.34.98 pin, `lcp-turn-identity` exposes the current lifecycle lease UUID as
 `loop_status.turn_id` (including the loop snapshot emitted during `sync`) and as the

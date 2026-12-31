@@ -19,6 +19,16 @@ test("a rejected provider key is terminal at both retry boundaries and has no ra
   }).join("\n");
   const load = new Function("statusCode", "localProviderErrorDetail", `${code}\nreturn {${functions.join(",")}}`);
   const api = load((error: {status?: number}) => error.status, (error: Error) => error.message);
+  for (const status of [403, 429, 503]) {
+    const detail = '401 unauthorized {"error":{"type":"authentication_error"}}';
+    assert.equal(api.shouldRetryPostStreamRunError({ status, detail, retryable: true }), true);
+  }
+  for (const detail of ["<html>401 unauthorized</html>", '{"error":{"message":"invalid api key"}}', "503 invalid api key"]) {
+    assert.equal(api.shouldRetryPostStreamRunError({ detail, retryable: true }), true);
+  }
+  for (const detail of ['{"error":{"type":"authentication_error"}}', '{"error":{"code":"invalid_api_key"}}']) {
+    assert.equal(api.shouldRetryPostStreamRunError({ detail, retryable: true }), false);
+  }
   const failure = new Error('401 {"type":"authentication_error","message":"invalid x-api-key","request_id":"private"}');
   assert.equal(api.isRetryableLocalProviderError(failure), false);
   assert.equal(api.shouldRetryPostStreamRunError({ retryable: true, detail: failure.message }), false);
@@ -34,6 +44,7 @@ test("401 wins over a retry flag; ordinary terminal 401s stay terminal", () => {
     const start = source.indexOf("function isRetryableLocalProviderError(");
     const end = source.indexOf("\n}", start);
     return new Function("error", `
+      ${source.includes("function __lcpRejectedLogin(") ? source.slice(source.indexOf("function __lcpRejectedLogin("), start) : ""}
       const isContextWindowOverflowError = () => false, isQuotaLimitErrorDetail = () => false;
       const statusCode = e => e.status, localProviderErrorDetail = e => e.message;
       const isRecord2 = () => true, hasRetryableLocalProviderDetail = () => false;
@@ -43,6 +54,9 @@ test("401 wins over a retry flag; ordinary terminal 401s stay terminal", () => {
   };
   const before = classify(raw), after = classify(result.source);
   const refused = {status: 401, message: "Unauthorized"};
+  for (const status of [403, 429, 503]) {
+    assert.equal(after({ status, message: "401 unauthorized", isRetryable: true }), true);
+  }
   assert.equal(before(refused), false);
   assert.equal(after(refused), false);
   assert.equal(before({...refused, isRetryable: true}), true);
