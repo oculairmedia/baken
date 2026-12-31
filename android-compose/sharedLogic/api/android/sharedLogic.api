@@ -35349,6 +35349,24 @@ public final class ca/oculair/baken/data/pairing/join/machine/PhoneApproveState$
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/data/pairing/journey/DeviceCapacity {
+	public fun <init> (JJLjava/util/Map;)V
+	public final fun component1 ()J
+	public final fun component2 ()J
+	public final fun component3 ()Ljava/util/Map;
+	public final fun copy (JJLjava/util/Map;)Lca/oculair/baken/data/pairing/journey/DeviceCapacity;
+	public static synthetic fun copy$default (Lca/oculair/baken/data/pairing/journey/DeviceCapacity;JJLjava/util/Map;ILjava/lang/Object;)Lca/oculair/baken/data/pairing/journey/DeviceCapacity;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFree ()J
+	public final fun getMemory ()J
+	public final fun getPeaks ()Ljava/util/Map;
+	public fun hashCode ()I
+	public final fun missing (Lca/oculair/baken/data/pairing/journey/SetUpModel;)J
+	public final fun options (Ljava/util/List;)Ljava/util/List;
+	public final fun runnable (Lca/oculair/baken/data/pairing/journey/SetUpModel;)Z
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class ca/oculair/baken/data/pairing/journey/FirstAgentDraft {
 	public fun <init> ()V
 	public synthetic fun <init> (Lca/oculair/baken/data/pairing/journey/agent/SetupPage;Ljava/lang/String;Lca/oculair/baken/data/pairing/journey/SetUpModel;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/pairing/journey/agent/SetupFailure;ZZILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -35785,11 +35803,15 @@ public final class ca/oculair/baken/data/pairing/journey/SetUpModel$State$Ready 
 public abstract interface class ca/oculair/baken/data/pairing/journey/SetUpModels {
 	public abstract fun cancel (Lca/oculair/baken/data/pairing/journey/SetUpModel;)V
 	public abstract fun download (Lca/oculair/baken/data/pairing/journey/SetUpModel;)V
+	public fun getCapacity ()Lca/oculair/baken/data/pairing/journey/DeviceCapacity;
 	public abstract fun getModels ()Lkotlinx/coroutines/flow/StateFlow;
+	public fun metered ()Z
 	public fun refresh (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/data/pairing/journey/SetUpModels$DefaultImpls {
+	public static fun getCapacity (Lca/oculair/baken/data/pairing/journey/SetUpModels;)Lca/oculair/baken/data/pairing/journey/DeviceCapacity;
+	public static fun metered (Lca/oculair/baken/data/pairing/journey/SetUpModels;)Z
 	public static fun refresh (Lca/oculair/baken/data/pairing/journey/SetUpModels;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
@@ -35920,6 +35942,28 @@ public final class ca/oculair/baken/data/pairing/journey/approve/JoinRequestWatc
 
 public final class ca/oculair/baken/data/pairing/journey/approve/JoinRequestWatcher$Companion {
 	public final fun getDEFAULT_INTERVAL-UwyO8pc ()J
+}
+
+public final class ca/oculair/baken/data/pairing/journey/device/DevicePath {
+	public fun <init> ()V
+	public final fun back ()Lca/oculair/baken/data/pairing/journey/SetUpModel;
+	public final fun choose ()V
+	public final fun consume (Lca/oculair/baken/data/pairing/journey/SetUpModel;)Z
+	public final fun getPending ()Lca/oculair/baken/data/pairing/journey/SetUpModel;
+	public final fun getStage ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun request (Lca/oculair/baken/data/pairing/journey/SetUpModel;Z)V
+	public final fun waitForWifi ()V
+}
+
+public final class ca/oculair/baken/data/pairing/journey/device/DeviceStage : java/lang/Enum {
+	public static final field CHOICES Lca/oculair/baken/data/pairing/journey/device/DeviceStage;
+	public static final field DATA Lca/oculair/baken/data/pairing/journey/device/DeviceStage;
+	public static final field OFFER Lca/oculair/baken/data/pairing/journey/device/DeviceStage;
+	public static final field TRANSFER Lca/oculair/baken/data/pairing/journey/device/DeviceStage;
+	public static final field WAITING Lca/oculair/baken/data/pairing/journey/device/DeviceStage;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/data/pairing/journey/device/DeviceStage;
+	public static fun values ()[Lca/oculair/baken/data/pairing/journey/device/DeviceStage;
 }
 
 public abstract interface class ca/oculair/baken/data/pairing/journey/provision/FirstModelLaunch {

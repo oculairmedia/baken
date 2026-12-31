@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 
 class DeviceOfferTest {
     private val small = SetUpModel("s", "Gemma 4 E2B", 2_500_000_000, SetUpModel.State.NotDownloaded)
-    private val large = small.copy(name = "Gemma 4 E4B", id = "l")
+    private val large = small.copy(name = "Gemma 4 E4B", id = "l", sizeBytes = 3_486_040_064)
     private val ram = mapOf("s" to 7_000_000_000L, "l" to 11_000_000_000L)
 
     @Test
