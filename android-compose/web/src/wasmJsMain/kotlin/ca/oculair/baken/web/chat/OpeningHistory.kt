@@ -3,6 +3,8 @@ package ca.oculair.baken.web.chat
 import ca.oculair.baken.data.timeline.TimelineSyncLoop
 import ca.oculair.baken.ui.chat.session.TimelineChatSession
 import ca.oculair.baken.ui.chat.session.TimelineSyncLoopSession
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.job
 
 /** Release the graph on completion of the first hydrate, including failure or cancellation. */
 internal class OpeningHistory(
@@ -18,4 +20,13 @@ internal class OpeningHistory(
             settled()
         }
     }
+}
+
+/** Acquire before chip construction, but only for a port that has a page lifetime. */
+internal fun <T> WebChatBinding.open(scope: CoroutineScope, construct: (() -> Unit) -> T): T {
+    val owner = scope.coroutineContext.job
+    val release = beginHistory()
+    val cleanup = owner.invokeOnCompletion { release() }
+    val settle = { cleanup.dispose(); release() }
+    return runCatching { construct(settle) }.onFailure { settle() }.getOrThrow()
 }

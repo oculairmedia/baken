@@ -26,7 +26,6 @@ import ca.oculair.baken.ui.chat.session.TimelineChipSources
 import ca.oculair.baken.ui.chat.session.backgroundProcessHost
 import ca.oculair.baken.ui.chat.session.withChips
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -48,16 +47,7 @@ class WebChatBinding(
     val conversations: TimelineConversationChat? = null,
     val beginHistory: () -> (() -> Unit) = { {} },
     val slashCommands: SlashCommandBinding,
-) {
-    /** Acquire before chip construction, but only for a port that has a page lifetime. */
-    internal fun <T> open(scope: CoroutineScope, construct: (() -> Unit) -> T): T {
-        val owner = scope.coroutineContext.job
-        val release = beginHistory()
-        val cleanup = owner.invokeOnCompletion { release() }
-        val settle = { cleanup.dispose(); release() }
-        return runCatching { construct(settle) }.onFailure { settle() }.getOrThrow()
-    }
-}
+)
 
 /**
  * The browser's chat host: binds its timeline, chips and shared command submission to one
