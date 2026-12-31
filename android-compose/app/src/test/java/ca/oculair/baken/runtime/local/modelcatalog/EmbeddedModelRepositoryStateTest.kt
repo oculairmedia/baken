@@ -38,6 +38,17 @@ import org.robolectric.annotation.Config
 @Tag("unit")
 class EmbeddedModelRepositoryStateTest {
     @Test
+    fun duplicatesJoinAndMobileReplacesWifi() = runTest {
+        val slot = ModelTransfer(this)
+        var calls = 0
+        val wifi = slot.start(true) { calls++; kotlinx.coroutines.awaitCancellation() }
+        testScheduler.runCurrent()
+        assertTrue(wifi === slot.start(true) { calls++ })
+        slot.start(false) { calls++ }.join()
+        assertTrue(wifi.isCompleted && wifi.isCancelled && calls == 2)
+    }
+
+    @Test
     fun costUsesVpnUnderlayAndNotTransport() {
         val wifi = link(true, TRANSPORT_WIFI)
         val mobile = link(false, TRANSPORT_CELLULAR)

@@ -26,6 +26,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** The bundled on-device model catalog (asset path). */
@@ -61,6 +68,34 @@ interface EmbeddedModelRepository {
     fun localPathFor(entry: EmbeddedModelCatalogEntry): String?
 }
 
+/** Serialize even a rapid cancel, restart, cancel sequence through the same lock. */
+internal class ModelTransfer(private val scope: CoroutineScope) {
+    private val serial = Mutex()
+    private var running: Job? = null
+    private var restricted = false
+
+    @Synchronized
+    fun start(wifi: Boolean, block: suspend () -> Unit): Job {
+        running?.takeIf { it.isActive }?.let {
+            if (wifi || !restricted) return it
+            it.cancel()
+        }
+        restricted = wifi
+        return scope.launch { serial.withLock { block() } }.also { running = it }
+    }
+
+    @Synchronized
+    fun cancel() {
+        running?.cancel()
+    }
+
+    @Synchronized
+    fun publish(job: Job, block: () -> Unit) {
+        job.ensureActive()
+        block()
+    }
+}
+
 @Singleton
 class AssetEmbeddedModelRepository @Inject constructor(
     @param:ApplicationContext private val context: Context,
@@ -90,14 +125,18 @@ class AssetEmbeddedModelRepository @Inject constructor(
         publishCatalog()
     }
 
-    override suspend fun download(entry: EmbeddedModelCatalogEntry) = transfer(entry, null)
+    private val transfers = mutableMapOf<String, ModelTransfer>()
+    private val scope = CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
 
-    override suspend fun downloadOnWifi(entry: EmbeddedModelCatalogEntry) {
-        val network = checkNotNull(ModelNetwork.route(context)) { "wifi_lost" }
-        transfer(entry, network)
-    }
+    @Synchronized
+    private fun slot(entry: EmbeddedModelCatalogEntry) = transfers.getOrPut(entry.id) { ModelTransfer(scope) }
 
-    private suspend fun transfer(entry: EmbeddedModelCatalogEntry, network: android.net.Network?) = withContext(Dispatchers.IO) {
+    override suspend fun download(entry: EmbeddedModelCatalogEntry) = slot(entry).start(false) { transfer(entry, false) }.join()
+
+    override suspend fun downloadOnWifi(entry: EmbeddedModelCatalogEntry) = slot(entry).start(true) { transfer(entry, true) }.join()
+
+    private suspend fun transfer(entry: EmbeddedModelCatalogEntry, wifi: Boolean) {
+        val network = if (wifi) ModelNetwork.route(context) else null
         cleaned
         require(entry.isSupported) { entry.unsupportedReason ?: "Model is not supported by the embedded runtime." }
         entry.downloadUrl?.takeIf { it.isNotBlank() }
@@ -112,6 +151,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
         state.value = EmbeddedModelDownloadState.Downloading(bytesDownloaded = 0L, totalBytes = entry.sizeInBytes)
         publishCatalog()
         try {
+            check(!wifi || network != null) { "wifi_lost" }
             streamDownloadToFile(network, entry, temp, state)
             if (!currentCoroutineContext().isActive || state.value == EmbeddedModelDownloadState.Cancelled) throw CancellationException()
             if (temp.length() == 0L) throw IllegalStateException("Downloaded model file is empty.")
@@ -121,26 +161,28 @@ class AssetEmbeddedModelRepository @Inject constructor(
                     throw IllegalStateException("Downloaded checksum did not match the catalog metadata.")
                 }
             }
-            if (state.value == EmbeddedModelDownloadState.Cancelled) throw CancellationException()
-            check(temp.renameTo(target)) { "Not enough storage to install the model." }
-            state.value = EmbeddedModelDownloadState.Downloaded(target.absolutePath)
+            slot(entry).publish(checkNotNull(currentCoroutineContext()[Job])) {
+                check(temp.renameTo(target)) { "Not enough storage to install the model." }
+                state.value = EmbeddedModelDownloadState.Downloaded(target.absolutePath)
+            }
         } catch (e: CancellationException) {
             temp.delete()
             state.value = EmbeddedModelDownloadState.Cancelled
             throw e
         } catch (e: Exception) {
             temp.delete()
+            currentCoroutineContext().ensureActive()
             val lost = network != null && network != ModelNetwork.route(context)
             val reason = if (lost) "wifi_lost" else sanitizeEmbeddedModelDownloadFailure(e.message)
             state.value = EmbeddedModelDownloadState.Failed(reason)
         } finally {
+            if (!currentCoroutineContext().isActive) state.value = EmbeddedModelDownloadState.Cancelled
             publishCatalog()
         }
     }
 
     override fun cancel(entry: EmbeddedModelCatalogEntry) {
-        stateFor(entry).value = EmbeddedModelDownloadState.Cancelled
-        publishCatalog()
+        slot(entry).cancel()
     }
 
     override fun localPathFor(entry: EmbeddedModelCatalogEntry): String? {
@@ -162,7 +204,15 @@ class AssetEmbeddedModelRepository @Inject constructor(
             requestMethod = "GET"
             huggingFaceTokenFor(url)?.let { token -> setRequestProperty("Authorization", "Bearer $token") }
         }
+        val closer = CoroutineScope(currentCoroutineContext()).launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                kotlinx.coroutines.awaitCancellation()
+            } finally {
+                connection.disconnect()
+            }
+        }
         try {
+            currentCoroutineContext().ensureActive()
             val status = connection.responseCode
             if (status !in 200..299) {
                 throw IllegalStateException(embeddedModelDownloadFailureMessage(url, status))
@@ -176,13 +226,14 @@ class AssetEmbeddedModelRepository @Inject constructor(
                 }
             }
         } finally {
-            connection.disconnect()
+            closer.cancel()
         }
     }
 
     private val totalRam by lazy { ActivityManager.MemoryInfo().apply {
         context.getSystemService(ActivityManager::class.java)?.getMemoryInfo(this)
     }.totalMem }
+    @Synchronized
     private fun publishCatalog() {
         _catalog.value = entries.map { entry ->
             val downloadedPath = localPathFor(entry)
@@ -195,6 +246,7 @@ class AssetEmbeddedModelRepository @Inject constructor(
         }
     }
 
+    @Synchronized
     private fun stateFor(entry: EmbeddedModelCatalogEntry): MutableStateFlow<EmbeddedModelDownloadState> =
         downloadStates.getOrPut(entry.id) { MutableStateFlow(EmbeddedModelDownloadState.Idle) }
 
