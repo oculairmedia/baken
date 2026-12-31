@@ -1,6 +1,6 @@
 [
   {
-    "name": "gemma-4-E2B-it",
+    "name": "Gemma 4 E2B",
     "modelId": "litert-community/gemma-4-E2B-it-litert-lm",
     "modelFile": "gemma-4-E2B-it.litertlm",
     "sizeInBytes": 2481831936,
@@ -20,7 +20,7 @@
     "downloadUrl": "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm"
   },
   {
-    "name": "gemma-4-E4B-it",
+    "name": "Gemma 4 E4B",
     "modelId": "litert-community/gemma-4-E4B-it-litert-lm",
     "modelFile": "gemma-4-E4B-it.litertlm",
     "sizeInBytes": 3486040064,
