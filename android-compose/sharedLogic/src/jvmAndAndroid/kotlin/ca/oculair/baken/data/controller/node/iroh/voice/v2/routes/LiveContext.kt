@@ -61,14 +61,14 @@ internal class LiveContext(
 ) {
     val binding = "${request.call.value}:${request.agent.value}:${request.conversation.value}:$revision"
 
-    /** Whether the chat excerpt may still go out: authorized and no older than the freshness window. */
+    /** Whether the chat excerpt may still go out: authorized, and read no longer ago than a call takes to connect. */
     fun canRelease(): Boolean = mayRelease()
 
     /** Whether the call may still be told who it is, which does not go stale with the chat. */
     fun stillAuthorized(): Boolean = authorized()
     val hasIdentity: Boolean get() = content.meta.hasIdentity
 
-    /** [withChat] false leaves out the summary and excerpt, as for a snapshot that went stale before the call attached. */
+    /** [withChat] false leaves out the summary and excerpt, as for a call that took too long to connect. */
     fun frame(withChat: Boolean = true) = buildJsonObject {
         put("type", "baken.live_context.v1")
         put("call", request.call.value)
@@ -123,11 +123,15 @@ internal fun interface LiveEvidenceSelection {
     suspend fun select(spans: List<TranscriptSpan>, mayRead: () -> Boolean): TurnSet?
 }
 
-/** What one preparation reads: the chat, who the voice is, and the optional judgment of which old turns to keep. */
+/**
+ * What one preparation reads: the chat, who the voice is, and the optional judgment of which old turns to keep. [voiceWords]
+ * says whether the note of an earlier call may tell what the voice said on it.
+ */
 internal class LiveSources(
     val rows: LiveTranscriptReader,
     val meta: LiveMetaReader = LiveMetaReader.None,
     val selection: LiveEvidenceSelection = LiveEvidenceSelection { _, _ -> null },
+    val voiceWords: Boolean = false,
 )
 
 /** Prepares the handoff while its connection still owns the selected conversation. */
@@ -137,14 +141,15 @@ internal class LiveContextPreparation(
     private val clock: TimeSource = TimeSource.Monotonic,
     private val budget: HandoffBudget = HandoffBudget.DEFAULT,
     /** The handoff's budget once the voice's identity is known: a contract plugin's shrinks by the persona actually sent. */
+    private val callAuthorized: () -> Boolean = isAuthorized,
     private val budgetFor: (LiveMeta) -> HandoffBudget = { budget },
 ) {
     suspend fun prepare(sources: LiveSources, seedFollows: Boolean = false): LiveContext? {
         if (!request.hasWireIds() || !isAuthorized()) return null
         val started = clock.markNow()
-        val mayRead = { isAuthorized() && started.elapsedNow().inWholeMilliseconds < FRESH_MS }
+        val within = { limitMs: Long -> isAuthorized() && started.elapsedNow().inWholeMilliseconds < limitMs }
         return try {
-            withTimeoutOrNull(PREPARE_MS) { readHandoff(sources, seedFollows, mayRead) }
+            withTimeoutOrNull(PREPARE_MS) { readHandoff(sources, seedFollows, { within(READ_MS) }, { within(RELEASE_MS) }) }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
@@ -155,27 +160,52 @@ internal class LiveContextPreparation(
     /** Convenience for a caller with only a transcript reader. */
     suspend fun prepare(rows: LiveTranscriptReader): LiveContext? = prepare(LiveSources(rows))
 
-    private suspend fun readHandoff(sources: LiveSources, seedFollows: Boolean, mayRead: () -> Boolean): LiveContext? =
+    private suspend fun readHandoff(
+        sources: LiveSources,
+        seedFollows: Boolean,
+        mayRead: () -> Boolean,
+        mayRelease: () -> Boolean,
+    ): LiveContext? =
         coroutineScope {
             val meta = async { runCatchingMeta(sources.meta, mayRead) }
             val snapshot = if (request.chat) readSnapshot(sources.rows, mayRead) else EMPTY
             val identity = meta.await()
             if (!mayRead()) return@coroutineScope null
-            // A chat that cannot be read, or changed while it was read, costs the excerpt and never the identity.
-            val handoff = handoffOf(snapshot, identity, sources, mayRead)
+            // A chat that cannot be read costs the excerpt and never the identity.
+            val (chat, handoff) = handoffOf(snapshot, identity, sources, mayRead)
             if (!mayRead() || hasNothingToSay(handoff, identity)) return@coroutineScope null
             val content = LiveContent(identity, handoff, seedFollows)
-            LiveContext(request, digest(snapshot?.toString().orEmpty()), content, mayRead, isAuthorized)
+            LiveContext(request, digest(chat?.toString().orEmpty()), content, mayRelease, callAuthorized)
         }
 
     private fun hasNothingToSay(handoff: LiveHandoff, identity: LiveMeta) = handoff.isEmpty && !identity.hasIdentity
 
-    private suspend fun handoffOf(snapshot: JsonArray?, identity: LiveMeta, sources: LiveSources, mayRead: () -> Boolean): LiveHandoff {
-        val transcript = snapshot?.let(::parseTranscript) ?: return LiveHandoff(null, null)
+    /**
+     * The handoff, with the rows it was made from. The chat is read again once it is composed: when a message arrived
+     * meanwhile, the newer rows are used instead, without asking the selector again (its judgment was about the older turns).
+     */
+    private suspend fun handoffOf(
+        snapshot: JsonArray?,
+        identity: LiveMeta,
+        sources: LiveSources,
+        mayRead: () -> Boolean,
+    ): Pair<JsonArray?, LiveHandoff> {
+        val nothing = snapshot to LiveHandoff(null, null)
+        val transcript = snapshot?.let { parseTranscript(it, sources.voiceWords) } ?: return nothing
         val pinned = if (transcript.spans.isEmpty()) null else sources.selection.select(transcript.spans, mayRead)
+        val composed = compose(transcript, identity, pinned ?: TurnSet.NONE)
+        if (!request.chat) return snapshot to composed
+        val latest = if (mayRead()) readSnapshot(sources.rows, mayRead) else null
+        return when (latest) {
+            null -> nothing
+            snapshot -> snapshot to composed
+            else -> parseTranscript(latest, sources.voiceWords)?.let { latest to compose(it, identity, TurnSet.NONE) } ?: nothing
+        }
+    }
+
+    private fun compose(transcript: LiveTranscript, identity: LiveMeta, pinned: TurnSet): LiveHandoff {
         val title = identity.title?.takeIf { request.chat }?.let(::Title)
-        val composed = composeHandoff(transcript, title, budgetFor(identity), pinned ?: TurnSet.NONE)
-        return composed.takeIf { !request.chat || sameSnapshot(sources.rows, snapshot, mayRead) } ?: LiveHandoff(null, null)
+        return composeHandoff(transcript, title, budgetFor(identity), pinned)
     }
 
     private suspend fun runCatchingMeta(reader: LiveMetaReader, mayRead: () -> Boolean): LiveMeta = try {
@@ -189,14 +219,18 @@ internal class LiveContextPreparation(
     private suspend fun readSnapshot(rows: LiveTranscriptReader, mayRead: () -> Boolean): JsonArray? =
         rows.read(mayRead)?.takeIf { it.size <= LIVE_CONTEXT_ROWS }?.takeIf { mayRead() }
 
-    private suspend fun sameSnapshot(rows: LiveTranscriptReader, snapshot: JsonArray, mayRead: () -> Boolean): Boolean {
-        if (!mayRead()) return false
-        return rows.read(mayRead) == snapshot && mayRead()
-    }
-
     private companion object {
         val EMPTY = JsonArray(emptyList())
-        const val FRESH_MS = 1_000
+
+        /** How long after the preparation began the chat may still be read. */
+        const val READ_MS = 1_000L
         const val PREPARE_MS = 900L
+
+        /**
+         * How long after the preparation began the chat may still go out: longer than a call may take to connect (ten seconds
+         * to attach, then ten to open the backend), so a slow connection does not cost the voice the chat. Authorization is
+         * asked again when it goes out, however recent the read was.
+         */
+        const val RELEASE_MS = 30_000L
     }
 }

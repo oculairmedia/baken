@@ -192,12 +192,18 @@ private class Summary(private val transcript: LiveTranscript, private val budget
         TurnSet(turns.toSet()).inChatOrder().map { gistOf(transcript.spans[it.position], budget) }
 }
 
-/** A past call as one line that reads as over and settled; null when the person said nothing on it. */
+/** A past call as one line that reads as over and settled; null when nothing said on it is told. */
 private fun noteLine(note: VoiceCallNote, budget: HandoffBudget): String? {
-    if (note.raised.isEmpty()) return null
-    val topics = note.raised.joinToString("; ") { it.oneLine().telegraphic().trimEnd('.', '?', '!') }
-    return "Earlier voice call, over and nothing pending: the user raised $topics.".clipHead(budget.gist)
+    val raised = note.raised.asTopics()?.let { "Earlier voice call, over and nothing pending: the user raised $it." }
+    val told = note.told.asTopics()?.let {
+        // A call can end after the voice's first answer, before the user said anything on it.
+        if (raised == null) "Earlier voice call, over and nothing pending: you told them $it." else "You told them on that call: $it."
+    }
+    return listOfNotNull(raised, told).map { it.clipHead(budget.gist) }.ifEmpty { null }?.joinToString(" ")
 }
+
+private fun List<String>.asTopics(): String? =
+    joinToString("; ") { it.oneLine().telegraphic().trimEnd('.', '?', '!') }.ifEmpty { null }
 
 private fun gistScore(span: TranscriptSpan, budget: HandoffBudget): GistScore {
     val size = minOf(span.tokens, budget.gistScoreCap)

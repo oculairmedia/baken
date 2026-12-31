@@ -81,6 +81,9 @@ frames. The adapter trims whatever it receives: over-budget excerpts are trimmed
 
 ## What the host sends
 
+The conversation is the focused chat, the one a seeded call escalated from, or, for a call opened with no chat (a wake phrase),
+the agent's dedicated voice conversation, so such a call knows the earlier ones. The peer must be allowed to read it.
+
 The host reads the 64 newest rows of the selected conversation (the earlier 8 left a long assistant answer or any task
 set up before small talk out of the excerpt). Before any limit it removes automatic system-reminder and
 environment-context blocks, and ignores tool calls, tool returns and reasoning rows. A user or assistant row must carry an id
@@ -98,6 +101,10 @@ costs the whole excerpt, never the identity. Row ids are only checked: they neve
    gist (`User: …`, cut at the end) of each highest-scoring older turn: user turns score by length and by a question
    mark, assistant turns a quarter as much. No model call is needed for any of this.
 
+An earlier voice call is never quoted as turns. It is one line of the summary: what the person raised and, for a contract
+plugin only, the last two things of substance the voice said (`You told them on that call: ...`). The legacy adapter is not
+told the voice's words, because the small model behind it copies its own recent lines from call to call.
+
 If the optional Jev selector is configured (`BAKEN_LIVE_CONTEXT_JEV_PORT`, a trusted loopback System One endpoint, 400 ms
 inside the 900 ms window) it only *marks* turns to keep verbatim; ranking by recency and the summary are deterministic.
 A slow or absent selector changes nothing else. No LLM summary is generated: the compaction summary Letta already
@@ -111,14 +118,17 @@ it has no effect. `BAKEN_LIVE_CONTEXT_JEV_PORT` still enables the optional selec
 originating connection must hold chat-read and its scope must include the agent and conversation (a peer that lacks them
 gets an identity-only frame, which is access control, not a switch), the App Server confirms the conversation belongs to
 the agent, the call must be current with the active device epoch, authorization is checked before every read, after every
-asynchronous step and immediately before enqueueing, and a stale snapshot (older than one second, or changed between two
-identical reads) is discarded.
+asynchronous step and immediately before enqueueing. The chat is read twice: when a message arrived between the two reads, the
+handoff is composed again from the newer rows (without the selector), never discarded. A prepared chat may go out for 30
+seconds from the start of its preparation, longer than a call may take to attach and open its backend (ten seconds each), so
+a slow connection does not cost the voice the chat. Its age never stands in for authorization, which is asked again when it
+goes out.
 
 The relay still waits at most 900 ms for preparation before opening the adapter, never during audio forwarding.
 Behaviour change from the 1 KB prototype: preparation that **fails or times out** now starts the call without a frame
 (logged `live.context.degraded` with the reason, never the text) instead of failing it with `voice.context_unavailable`,
 because an always-on handoff would otherwise break every call in an empty chat or when the App Server is slow. A **revoked
-authorization** or a failed send still fails the call. A chat excerpt that goes stale between preparation and attach is
+authorization** or a failed send still fails the call. A chat excerpt past its 30 seconds is
 withheld and the identity-only frame is sent (`live.context.sent_identity_only`).
 
 Correlate with SHA-256 over the UTF-8 `\n`-joined present fields in the order name, persona, summary, evidence, plus

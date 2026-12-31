@@ -48,7 +48,8 @@ fun interface HostTurnAccess {
  *   ([LocalVoiceEar], paused while the app speaks unless it is echo-cancelled) wrapped by a
  *   [ServerTriageEar] that sends each turn's words to the host, a [TriageResponder] that follows the
  *   host's turn, and a [VoiceHostMouth] that plays the speech the host streamed with it through the
- *   app's own speaker. One [HostTurns] ties the three to one stream per turn. The session's chat
+ *   app's own speaker, or, where the device has a voice of its own and the host sends no speech, reads the
+ *   host's words in it. One [HostTurns] ties the three to one stream per turn. The session's chat
  *   session still anchors the conversation: the turn goes to its agent and, when it is open, its
  *   conversation. A wake phrase that started the session names its model, and the host resolves the agent.
  *
@@ -88,10 +89,16 @@ class HostTriageEngineFactory(
             localEar, turns, context, afterAnswer = { if (wakeModel() != null) FollowUp.WINDOW else FollowUp.LOOP_MODE },
         )
         val speaker = request.controls.speaker(TelemetryPlayer(audio.speaker(request.scope), telemetry))
-        val mouth = TelemetryMouth(VoiceHostMouth(turns, speaker, request.scope, MouthOptions.SEQUENTIAL), telemetry)
+        // The device's voice, for a host that sends its replies as words only; null where the platform has none.
+        val deviceSpeech = audio.openSpeech(request.scope)
+        val options = MouthOptions(maxInFlight = 1, prefetch = 1, speed = request.controls::speed)
+        val mouth = TelemetryMouth(VoiceHostMouth(turns, speaker, request.scope, options, deviceSpeech), telemetry)
         val engines = VoiceEngines(ear, TriageResponder(turns, context), mouth, standby() ?: MicrophoneHandoff.None)
         val echoCancelled = local.echoCancelled
-        return VoiceEngineSet(engines, echoCancelled, echoCancelled, localEar.handover, usesHostDevice = true) { localEar.close() }
+        return VoiceEngineSet(engines, echoCancelled, echoCancelled, localEar.handover, usesHostDevice = true) {
+            localEar.close()
+            deviceSpeech?.close()
+        }
     }
 
     override fun listensOnServer(setup: VoiceSetup): Boolean =

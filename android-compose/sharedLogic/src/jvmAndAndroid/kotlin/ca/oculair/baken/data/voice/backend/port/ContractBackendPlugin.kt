@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.voice.backend.port
 
 import ca.oculair.baken.data.serialization.LettaJson
+import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.data.voice.backend.manifest.AudioTransport
 import ca.oculair.baken.data.voice.backend.manifest.BargeInMode
 import ca.oculair.baken.data.voice.backend.manifest.ManifestMode
@@ -117,7 +118,12 @@ private class ContractConnection(
             session.cancel()
             throw failure
         }
-        session.send(Frame.Text(WireCodec.encode(released(request, open))))
+        val outgoing = released(request, open)
+        session.send(Frame.Text(WireCodec.encode(outgoing)))
+        if (open.context != null) {
+            val stage = if (outgoing.context == null) "sent_identity_only" else "sent"
+            Telemetry.event("VoiceLiveRoutes", "live.context.$stage")
+        }
         return ContractCall(session, manifest, extensions)
     }
 
