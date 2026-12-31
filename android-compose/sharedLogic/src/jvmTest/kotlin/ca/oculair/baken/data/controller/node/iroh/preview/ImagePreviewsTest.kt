@@ -5,6 +5,8 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import ca.oculair.baken.data.controller.node.iroh.LocalBackendAdminStore
+import ca.oculair.baken.data.model.ConversationId
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import java.nio.file.Files
@@ -20,6 +22,26 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 class ImagePreviewsTest {
+    @Test
+    fun nativeToolResultUsesTranscriptIdAndOriginalPartOrder() {
+        val dir = Files.createTempDirectory("native-tool").toFile()
+        try {
+            val key = Base64.getUrlEncoder().withoutPadding().encodeToString("conversation:local-conv-1".encodeToByteArray())
+            val folder = dir.resolve("conversations/$key").apply { mkdirs() }
+            folder.resolve("conversation.json").writeText("""{"id":"local-conv-1","agent_id":"agent-local-1"}""")
+            folder.resolve("messages.jsonl").writeText(
+                """{"id":"ui-msg-643","role":"toolResult","toolCallId":"call641","content":[
+                    {"type":"image","mimeType":"image/png","data":"YWJj"},{"type":"text","text":"caption"}]}
+                """.trimIndent().replace("\n", ""),
+            )
+            val rows = LocalBackendAdminStore(dir).imageRows(ConversationId("local-conv-1"), setOf("ui-msg-643"))
+            val original = ImagePreviews.original(rows.getValue("ui-msg-643"), 0)
+            assertEquals("YWJj", original.getValue("source").jsonObject.getValue("data").jsonPrimitive.content)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun fallbackSkipsOversizedRowsAndSharesOneDeadline() = runTest {
