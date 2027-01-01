@@ -3,6 +3,11 @@ package ca.oculair.baken.data.compaction
 import ca.oculair.baken.data.repository.modelcontrol.AdminRpcInvoker
 import ca.oculair.baken.data.transport.iroh.AdminRpcErrors
 import ca.oculair.baken.util.runCatchingCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.serialization.json.JsonObject
+import kotlin.time.Duration.Companion.seconds
+import kotlin.uuid.Uuid
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.buildJsonObject
@@ -20,25 +25,50 @@ internal class AdminRpcCompactionRepository(
     private val rpc: AdminRpcInvoker,
     private val json: Json = Json { ignoreUnknownKeys = true },
 ) : CompactionRepository {
+    @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
     override suspend fun compact(request: CompactionRequest): CompactionOutcome {
         val params = buildJsonObject {
+            put(OPERATION, Uuid.random().toString())
             put(ConversationCompactRpc.AGENT_ID, request.agentId.value)
             put(ConversationCompactRpc.CONVERSATION_ID, request.wireConversationId)
             request.mode?.let { put(ConversationCompactRpc.MODE, it.wire) }
         }
-        return runCatchingCancellable { rpc.invoke(ConversationCompactRpc.METHOD, params) }.fold(
-            onSuccess = { result ->
-                result?.let(::decode) ?: CompactionOutcome.Failed("The host returned no compaction result")
-            },
-            onFailure = { classify(it.message.orEmpty()) },
-        )
+        return call(params).getOrElse { error ->
+            if (lost(error)) recover(params) else classify(error.message.orEmpty())
+        }
     }
 
-    /**
-     * A result this client cannot read (a mismatched host) is a failed
-     * compaction, not an exception out of [compact]. ([kotlinx.serialization.SerializationException]
-     * is an [IllegalArgumentException].)
-     */
+    private suspend fun call(params: JsonObject) = runCatchingCancellable {
+        rpc.invoke(ConversationCompactRpc.METHOD, params)
+    }.map { result -> result?.let(::decode) ?: CompactionOutcome.Failed("") }
+
+    // Never include agent_id: legacy hosts require it, so a probe cannot execute there.
+    private suspend fun recover(params: JsonObject): CompactionOutcome {
+        currentCoroutineContext()[CheckingCompact]?.notifyLost?.invoke()
+        val probe = buildJsonObject {
+            put(CHECK, params.getValue("agent_id"))
+            put(OPERATION, params.getValue(OPERATION))
+            put("conversation_id", params.getValue("conversation_id"))
+        }
+        for (pause in RECONNECT_DELAYS) {
+            delay(pause.seconds)
+            val answer = runCatchingCancellable { rpc.invoke(ConversationCompactRpc.METHOD, probe) }
+            val failure = answer.exceptionOrNull()
+            if (failure != null && lost(failure)) continue
+            val result = answer.getOrNull()
+            return when (result) {
+                null -> CompactionOutcome.Failed("")
+                notReceived -> call(params).getOrElse { CompactionOutcome.Failed("") }
+                else -> decode(result)
+            }
+        }
+        return CompactionOutcome.Failed("")
+    }
+
+    private fun lost(error: Throwable): Boolean = error.message.orEmpty().let {
+        it.contains("NodeLinkClosure") || it.contains("Not connected", ignoreCase = true)
+    }
+
     private fun decode(result: JsonElement): CompactionOutcome = try {
         json.decodeFromJsonElement(ConversationCompactResult.serializer(), result).toOutcome()
     } catch (@Suppress("SwallowedException") unreadable: IllegalArgumentException) {
@@ -55,6 +85,7 @@ internal class AdminRpcCompactionRepository(
     private companion object {
         const val CAPABILITY_UNAVAILABLE = "capability_unavailable"
         const val NO_ADMIN_RPC = "admin_rpc is not supported"
+        val RECONNECT_DELAYS = listOf(1, 2, 4, 8, 15)
         const val PENDING = "compaction_pending"
         const val FAILED_PREFIX = "compaction_failed: "
     }

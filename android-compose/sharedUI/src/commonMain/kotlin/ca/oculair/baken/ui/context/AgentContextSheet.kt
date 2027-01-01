@@ -289,7 +289,7 @@ private fun CompactControls(model: AgentContextCardModel, onCompact: () -> Unit)
         }
         Text(text = label)
     }
-    AgentContextStrings.notice(model.notice, model.messageCounts, model.noticeDetail)?.let {
+    AgentContextStrings.notice(model.notice, model.messageCounts, null)?.let {
         Caption(it, Modifier.testTag(AgentContextTags.NOTICE))
     }
 }

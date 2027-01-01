@@ -27,6 +27,7 @@ import ca.oculair.baken.sharedui.resources.composer_compact_busy
 import ca.oculair.baken.sharedui.resources.composer_compact_cancel
 import ca.oculair.baken.sharedui.resources.composer_compact_done
 import ca.oculair.baken.sharedui.resources.composer_compact_failed
+import ca.oculair.baken.sharedui.resources.composer_compact_unknown
 import ca.oculair.baken.sharedui.resources.composer_compact_pending
 import ca.oculair.baken.sharedui.resources.composer_compact_percent
 import ca.oculair.baken.sharedui.resources.composer_compact_retry
@@ -164,9 +165,17 @@ internal fun compactMessage(result: CompactionOutcome, max: Int?): String = when
     CompactionOutcome.Busy -> stringResource(Res.string.composer_compact_busy)
     CompactionOutcome.Pending -> stringResource(Res.string.composer_compact_pending)
     CompactionOutcome.Unsupported -> stringResource(Res.string.composer_compact_unsupported)
-    is CompactionOutcome.Failed -> stringResource(Res.string.composer_compact_failed, result.message)
+    is CompactionOutcome.Failed -> stringResource(
+        if (result.message.isEmpty()) Res.string.composer_compact_unknown else Res.string.composer_compact_failed,
+    )
 }
 
 /** Any visible or host-owned turn blocks compaction, including a remote tool run without local tokens. */
 fun replyActive(local: Boolean, stop: ChatStop?, phaseBusy: Boolean): Boolean =
     local || phaseBusy || (stop != null && stop != ChatStop.Hidden)
+
+@Composable
+internal fun BarCompaction.checkingResult(): Boolean {
+    val key = request?.key ?: return false
+    return key in deps?.compaction?.checking?.collectAsState()?.value.orEmpty()
+}
