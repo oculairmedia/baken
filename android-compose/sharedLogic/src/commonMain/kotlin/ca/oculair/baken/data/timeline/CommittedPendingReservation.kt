@@ -77,9 +77,7 @@ private suspend fun TimelineBoundedStore.reserve(
         val now = timelineCurrentTimeMillis()
         val previous = readOutbox(now)
         val candidate = record.toOutboxEntry(now).stampedHere()
-        if (record.attempt > 0 && previous.none { it.otid == record.otid && it.attempt == record.attempt }) {
-            return@transaction null
-        }
+        if (record.attempt > 0 && previous.none(record::isSameAttempt)) return@transaction null
         if (admitted(previous, candidate)) {
             val entries = previous + candidate
             val revision = commitPendingOutbox(entries, OUTBOX_ADMISSION_MAX_BYTES)
@@ -94,6 +92,10 @@ private suspend fun TimelineBoundedStore.reserve(
         CommittedPendingReservation(scope.storageKey, revision, entries.takeIf { keepSnapshot }.orEmpty(), before, written)
     }
 }
+
+/** A retry may only dispatch the attempt it was queued for; an echo or a dismissal has removed any other. */
+private fun CanonicalPendingLocalStore.Record.isSameAttempt(entry: OutboxEntry): Boolean =
+    entry.otid == otid && entry.attempt == attempt
 
 internal suspend fun TimelineStoreTransaction.commitPendingOutbox(
     entries: List<OutboxEntry>,
