@@ -228,6 +228,12 @@ class CanonicalTimelinePresentation private constructor(
         return retryInPlace?.invoke(identity) ?: coordinator.retryPending(owner, identity)
     }
 
+    /** Removal is not an echo: the overlay must not hold this row for a durable replacement. */
+    internal suspend fun removedByHost(identity: MessageId) {
+        sentPrompts.forget(identity.value)
+        owner.session.removeCancelled(identity)
+    }
+
     /** Explicitly discard only this conversation's failed prompt. */
     suspend fun dismiss(identity: MessageId): Boolean {
         check(job.isActive) { "Presentation closed" }

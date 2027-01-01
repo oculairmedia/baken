@@ -26,6 +26,15 @@ class HostQueueRowsTest {
         assertEquals(listOf("kept"), CanonicalPendingLocalStore(ledger).load(scope).map { it.otid })
     }
 
+    @Test fun confirmedRemoveClearsAlreadyHeldBubble() {
+        val id = "client-beta"
+        val overlay = ca.oculair.baken.data.timeline.handover.HandedOverPrompts<String>({ it }, { 100L })
+        overlay.hold(listOf(id), emptySet(), 0L)
+        assertEquals(listOf(id), overlay.hold(emptyList(), emptySet(), 0L))
+        overlay.forget(id)
+        assertEquals(emptyList(), overlay.hold(emptyList(), emptySet(), 0L))
+    }
+
     @Test fun snapshotAloneControlsWaitingAndPause() = runTest {
         val key = TurnRuntimeKey("agent", "conversation")
         val item = AppServerQueueItem("host", "client")

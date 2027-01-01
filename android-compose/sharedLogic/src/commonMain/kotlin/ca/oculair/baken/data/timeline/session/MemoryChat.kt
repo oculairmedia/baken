@@ -88,7 +88,7 @@ private class MemoryChat(
             it.hostQueue = (transport as? AppServerTimelineTransport)?.hostRows(target, scope, failure = { message ->
                 events.emit(TimelineSyncEvent.StreamError("queue", message))
             }) { id ->
-                owner.session.removeCancelled(ca.oculair.baken.data.model.MessageId(id.value))
+                it.removedByHost(ca.oculair.baken.data.model.MessageId(id.value))
             }
         }
         chat

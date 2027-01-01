@@ -42,7 +42,7 @@ internal class HandedOverPrompts<R : Any>(
         previous = pending
         held.values.removeAll { record ->
             val otid = otidOf(record)
-            otid in current || otid in residentOtids || (sentAtMillisOf(record) ?: 0L) < residentNewest
+            otid in forgotten || otid in current || otid in residentOtids || (sentAtMillisOf(record) ?: 0L) < residentNewest
         }
         if (forgotten.isNotEmpty()) dismissed.update { it.intersect(current) }
         return if (held.isEmpty()) pending else pending + held.values
