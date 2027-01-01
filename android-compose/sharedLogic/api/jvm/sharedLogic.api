@@ -54143,6 +54143,7 @@ public final class ca/oculair/baken/data/timeline/CanonicalTimelinePresentation 
 	public final fun close (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun dismiss-LWOZ0Wk (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getFeedFrame ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getHostQueue ()Lca/oculair/baken/ui/chat/session/ChatSendQueueSource;
 	public final fun getLive ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getMissingTarget ()Ljava/lang/String;
 	public final fun getSettled ()Lkotlinx/coroutines/flow/Flow;
@@ -67455,6 +67456,7 @@ public final class ca/oculair/baken/data/transport/appserver/AppServerTimelineCo
 
 public final class ca/oculair/baken/data/transport/appserver/AppServerTimelineTransport : ca/oculair/baken/data/timeline/TimelineTransport {
 	public fun <init> (Lca/oculair/baken/data/transport/appserver/AppServerTimelineConnection;)V
+	public fun <init> (Lca/oculair/baken/data/transport/appserver/AppServerTimelineConnection;Lca/oculair/baken/data/transport/appserver/AppServerClient;)V
 	public fun <init> (Lca/oculair/baken/data/transport/appserver/AppServerTimelineConnection;Lkotlin/jvm/functions/Function2;)V
 	public fun getToolReturn-Lrn067E (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun list-Y-TR5jE (Ljava/lang/String;Lca/oculair/baken/data/transport/appserver/AppServerMessagePage;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

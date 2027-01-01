@@ -1,0 +1,82 @@
+package ca.oculair.baken.data.timeline.session
+
+import ca.oculair.baken.data.chat.send.ConversationSendQueue
+import ca.oculair.baken.data.chat.send.QueueConversationId
+import ca.oculair.baken.data.chat.send.QueuedChatSend
+import ca.oculair.baken.data.chat.send.QueuedSendId
+import ca.oculair.baken.data.runtime.AppServerQueueSnapshot
+import ca.oculair.baken.data.runtime.TurnRuntimeKey
+import ca.oculair.baken.ui.chat.session.ChatSendQueueSource
+import ca.oculair.baken.data.timeline.snapshot.TimelineScope
+import ca.oculair.baken.data.transport.appserver.AppServerTimelineTransport
+import ca.oculair.baken.data.transport.appserver.AppServerCommand
+import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
+import ca.oculair.baken.util.Telemetry
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+
+/** A view of the host's queue, not a second queue. Recheck the latest snapshot on every tap. */
+internal class HostQueueRows(
+    private val key: TurnRuntimeKey,
+    private val snapshots: StateFlow<Map<TurnRuntimeKey, AppServerQueueSnapshot>>,
+    private val remove: (String) -> Unit,
+    private val resumeHost: () -> Unit,
+) : ChatSendQueueSource {
+    override val canQueueWhileStreaming = MutableStateFlow(true)
+    override val queue = snapshots.map { project(it[key]) }.distinctUntilChanged()
+
+    private fun project(snapshot: AppServerQueueSnapshot?): ConversationSendQueue {
+        if (snapshot == null) return ConversationSendQueue()
+        val conversation = QueueConversationId(key.conversationId)
+        val rows = snapshot.items.mapNotNull { item ->
+            val name = item.clientMessageId?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            QueuedChatSend(QueuedSendId(name), conversation, "")
+        }
+        return ConversationSendQueue(rows, paused = snapshot.paused || snapshot.items.any { it.paused })
+    }
+
+    private fun current(id: QueuedSendId) = snapshots.value[key]?.items?.singleOrNull { it.clientMessageId == id.value }
+
+    override fun cancel(id: QueuedSendId) {
+        current(id)?.let { remove(it.id) }
+    }
+
+    override fun sendNow(id: QueuedSendId) {
+        if (current(id) != null) resume()
+    }
+
+    override fun resume() {
+        if (project(snapshots.value[key]).paused) resumeHost()
+    }
+}
+
+internal fun AppServerTimelineTransport.hostRows(target: TimelineScope, scope: CoroutineScope): ChatSendQueueSource? {
+    val client = hostClient ?: return null
+    val engine = queueEngine ?: return null
+    val key = TurnRuntimeKey(target.agentId ?: return null, target.conversationId)
+    val runtime = AppServerRuntimeScope(key.agentId, key.conversationId)
+    return HostQueueRows(
+        key, engine.queueSnapshots,
+        remove = { item -> scope.requestQueueChange {
+            client.removeQueueItem(AppServerCommand.RemoveQueueItem(it, runtime, item)).success
+        } },
+        resumeHost = { scope.requestQueueChange { client.resumeQueue(AppServerCommand.ResumeQueue(runtime, it)).success } },
+    )
+}
+
+private fun CoroutineScope.requestQueueChange(request: suspend (String) -> Boolean) {
+    launch {
+        try {
+            check(request(ca.oculair.baken.data.timeline.newOtid())) { "Queue command refused" }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            Telemetry.error("MemoryChat", "queue.command.failed", failure)
+        }
+    }
+}

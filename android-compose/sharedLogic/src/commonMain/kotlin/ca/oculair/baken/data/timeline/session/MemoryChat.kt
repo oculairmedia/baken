@@ -85,6 +85,7 @@ private class MemoryChat(
         }
         presentation.value = CanonicalTimelinePresentation.open(coordinator, owner, scope).also {
             it.retryInPlace = chat::retryInPlace
+            it.hostQueue = (transport as? AppServerTimelineTransport)?.hostRows(target, scope)
         }
         chat
     }

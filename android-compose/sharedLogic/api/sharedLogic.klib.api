@@ -60012,6 +60012,8 @@ final class ca.oculair.baken.data.timeline/CanonicalTimelinePresentation { // ca
         final fun <get-isFeedBacked>(): kotlin/Boolean // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.isFeedBacked.<get-isFeedBacked>|<get-isFeedBacked>(){}[0]
     final val isOpenTraced // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.isOpenTraced|{}isOpenTraced[0]
         final fun <get-isOpenTraced>(): kotlin/Boolean // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.isOpenTraced.<get-isOpenTraced>|<get-isOpenTraced>(){}[0]
+    final val hostQueue // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.hostQueue|{}hostQueue[0]
+        final fun <get-hostQueue>(): ca.oculair.baken.ui.chat.session/ChatSendQueueSource? // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.hostQueue.<get-hostQueue>|<get-hostQueue>(){}[0]
     final val live // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.live|{}live[0]
         final fun <get-live>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/List<ca.oculair.baken.data.chat.projection/ChatRenderItem>> // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.live.<get-live>|<get-live>(){}[0]
     final val missingTarget // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.missingTarget|{}missingTarget[0]
@@ -63396,6 +63398,7 @@ final class ca.oculair.baken.data.transport.appserver/AppServerTimelineConnectio
 
 final class ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport : ca.oculair.baken.data.timeline/TimelineTransport { // ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport|null[0]
     constructor <init>(ca.oculair.baken.data.transport.appserver/AppServerTimelineConnection) // ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport.<init>|<init>(ca.oculair.baken.data.transport.appserver.AppServerTimelineConnection){}[0]
+    constructor <init>(ca.oculair.baken.data.transport.appserver/AppServerTimelineConnection, ca.oculair.baken.data.transport.appserver/AppServerClient) // ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport.<init>|<init>(ca.oculair.baken.data.transport.appserver.AppServerTimelineConnection;ca.oculair.baken.data.transport.appserver.AppServerClient){}[0]
     constructor <init>(ca.oculair.baken.data.transport.appserver/AppServerTimelineConnection, kotlin.coroutines/SuspendFunction1<ca.oculair.baken.data.transport.appserver/AppServerCommand.Input, ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.InputAccepted>) // ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport.<init>|<init>(ca.oculair.baken.data.transport.appserver.AppServerTimelineConnection;kotlin.coroutines.SuspendFunction1<ca.oculair.baken.data.transport.appserver.AppServerCommand.Input,ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.InputAccepted>){}[0]
 
     final suspend fun list(ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.transport.appserver/AppServerMessagePage): kotlin.collections/List<ca.oculair.baken.data.model/LettaMessage> // ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport.list|list(ca.oculair.baken.data.model.ConversationId;ca.oculair.baken.data.transport.appserver.AppServerMessagePage){}[0]

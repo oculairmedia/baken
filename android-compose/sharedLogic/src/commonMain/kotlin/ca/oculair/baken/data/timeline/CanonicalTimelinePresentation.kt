@@ -72,6 +72,10 @@ class CanonicalTimelinePresentation private constructor(
 
     /** Whether this presentation draws the host feed instead of the ledger. */
     val isFeedBacked: Boolean get() = feedRows != null
+    /** Snapshot-backed row actions, separate from sender-owned queued drafts. */
+    var hostQueue: ca.oculair.baken.ui.chat.session.ChatSendQueueSource? = null
+        internal set
+
     private val owner = lease.owner
 
     internal val conversationId = ConversationId(owner.selection.scope.conversationId)

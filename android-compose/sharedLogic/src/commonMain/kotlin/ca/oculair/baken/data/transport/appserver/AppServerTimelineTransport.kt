@@ -101,6 +101,16 @@ class AppServerTimelineConnection(
 class AppServerTimelineTransport(
     private val connection: AppServerTimelineConnection,
 ) : TimelineTransport {
+    internal var hostClient: AppServerClient? = null
+        private set
+
+    /** The live connection supplies both input acknowledgements and queue controls. */
+    constructor(connection: AppServerTimelineConnection, client: AppServerClient) : this(connection, client::inputAwaitingAcceptance) {
+        hostClient = client
+    }
+
+    internal val queueEngine get() = connection.turnEngine as? ca.oculair.baken.data.runtime.AppServerTurnEngine
+
     private var acceptInput: (suspend (AppServerCommand.Input) -> AppServerInboundFrame.InputAccepted)? = null
 
     /** Adds the host's correlated input path, without acquiring a second turn lease. */
@@ -246,6 +256,7 @@ class AppServerTimelineTransport(
         val running = TurnSignals()
         var generation: Long? = null
         connection.events.collect { received ->
+            if (received.frame is AppServerInboundFrame.UpdateQueue) queueEngine?.observeQueueFrame(received.frame)
             val next = received.connectionGeneration ?: generation
             if (generation != null && next != generation) {
                 running.clear()
