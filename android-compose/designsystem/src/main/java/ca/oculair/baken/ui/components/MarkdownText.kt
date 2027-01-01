@@ -32,7 +32,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
 import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.compose.elements.MarkdownCodeFence
 import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeBlock
@@ -563,7 +562,6 @@ private fun MarkdownTextRaw(
             components = components,
             referenceLinkHandler = rememberMessageReferenceLinks(),
             extendedSpans = extendedSpans,
-            imageTransformer = Coil3ImageTransformerImpl,
             // letta-mobile: MUST stay true. retainState caches the parsed AST +
             // span layout across recompositions so committed markdown blocks do
             // NOT reparse on every streaming tick — per-chunk reparse is a

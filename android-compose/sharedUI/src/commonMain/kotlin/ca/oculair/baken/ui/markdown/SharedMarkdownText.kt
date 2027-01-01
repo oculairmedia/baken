@@ -106,7 +106,13 @@ fun SharedMarkdownText(
         LocalUriHandler provides (handler ?: LocalUriHandler.current),
         LocalBackgroundLink provides background,
     ) {
-        RenderSharedMarkdownText(text, paint, modifier, isStreaming)
+        if ("![" in text) {
+            ReplyParts(text, modifier, isStreaming) { body, streaming ->
+                RenderSharedMarkdownText(body, paint, Modifier, streaming)
+            }
+        } else {
+            RenderSharedMarkdownText(text, paint, modifier, isStreaming)
+        }
     }
 }
 

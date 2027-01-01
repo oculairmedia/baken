@@ -1,0 +1,118 @@
+package ca.oculair.baken.ui.markdown
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import ca.oculair.baken.sharedui.resources.Res
+import ca.oculair.baken.sharedui.resources.reply_image_failed
+import ca.oculair.baken.sharedui.resources.reply_image_missing
+import ca.oculair.baken.sharedui.resources.reply_image_open
+import ca.oculair.baken.sharedui.resources.reply_image_retry
+import coil3.PlatformContext
+import coil3.compose.LocalPlatformContext
+import org.jetbrains.compose.resources.stringResource
+
+/** A null port means this host does not automatically fetch assistant media. */
+internal fun interface ReplyImageLoader {
+    suspend fun load(address: String): Painter?
+}
+
+internal expect fun replyImageLoader(context: PlatformContext): ReplyImageLoader?
+
+/** Only the unfinished text receives the host streaming cursor. */
+@Composable
+internal fun ReplyParts(text: String, modifier: Modifier, streaming: Boolean, render: @Composable (String, Boolean) -> Unit) {
+    val parts = remember(text, streaming) { replyParts(text, streaming) }
+    val context = LocalPlatformContext.current
+    val loader = remember(context) { replyImageLoader(context) }
+    Column(modifier) {
+        parts.forEachIndexed { index, part ->
+            when (part) {
+                is ReplyPart.Body -> render(part.text, streaming && index == parts.lastIndex)
+                is ReplyPart.Picture -> key(part) { ReplyImage(part, loader) }
+            }
+        }
+    }
+}
+
+internal sealed interface Preview {
+    data object Loading : Preview
+    data object Failed : Preview
+    data object Unavailable : Preview
+    class Shown(val painter: Painter) : Preview
+}
+
+/** A failed attempt never exposes transport details to the user. */
+internal suspend fun ReplyPart.Picture.preview(loader: ReplyImageLoader?): Preview {
+    if (loader == null || kind == ReplyAddress.Unavailable) return Preview.Unavailable
+    return loader.load(address)?.let { Preview.Shown(it) } ?: Preview.Failed
+}
+
+private val slot = Modifier.fillMaxWidth().height(88.dp)
+
+/** One effect per attempt. Keep both the inline preview and its error in the same slot. */
+@Composable
+internal fun ReplyImage(picture: ReplyPart.Picture, loader: ReplyImageLoader?) {
+    var attempt by remember(picture) { mutableIntStateOf(0) }
+    val state by produceState<Preview>(Preview.Loading, picture, loader, attempt) {
+        value = Preview.Loading
+        value = picture.preview(loader)
+    }
+    when (val preview = state) {
+        Preview.Loading -> Column(slot) {
+            Text(picture.alt, maxLines = 1)
+            LinearProgressIndicator()
+        }
+        is Preview.Shown -> ImagePreview(preview.painter, picture.alt)
+        else -> ImageNotice(picture, preview == Preview.Failed) { attempt++ }
+    }
+}
+
+@Composable
+private fun ImagePreview(painter: Painter, alt: String) {
+    var enlarged by remember { mutableStateOf(false) }
+    Image(painter, alt, slot.clickable { enlarged = true }, contentScale = ContentScale.Fit)
+    if (enlarged) {
+        Dialog(onDismissRequest = { enlarged = false }) {
+            Image(painter, alt, Modifier.fillMaxWidth().clickable { enlarged = false })
+        }
+    }
+}
+
+@Composable
+private fun ImageNotice(picture: ReplyPart.Picture, failed: Boolean, retry: () -> Unit) {
+    val handler = LocalUriHandler.current
+    val reason = if (failed) Res.string.reply_image_failed else Res.string.reply_image_missing
+    Row(slot, verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(picture.alt, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(reason), maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        picture.link?.let { url ->
+            TextButton(onClick = { runCatching { handler.openUri(url) } }) { Text(stringResource(Res.string.reply_image_open)) }
+            if (failed) TextButton(onClick = retry) { Text(stringResource(Res.string.reply_image_retry)) }
+        }
+    }
+}
