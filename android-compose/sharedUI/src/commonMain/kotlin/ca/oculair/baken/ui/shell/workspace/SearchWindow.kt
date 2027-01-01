@@ -10,6 +10,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.ui.shell.header.SearchWindow
+import ca.oculair.baken.ui.shell.header.MessageOpen
+import ca.oculair.baken.data.shell.FocusAvailability
 import ca.oculair.baken.data.shell.ShellWorkspaceNavigator
 import ca.oculair.baken.data.shell.ShellWorkspaceState
 import ca.oculair.baken.data.timeline.CanonicalTimelinePresentation
@@ -27,7 +29,7 @@ private val recipients = mutableMapOf<ShellWorkspaceState, SearchWindow>()
 @Composable
 fun bindWindowSearch(sources: UnifiedSearchSources, navigator: ShellWorkspaceNavigator): UnifiedSearchSources {
     val state = navigator.state
-    val window = remember(state) { SearchWindow(state) }
+    val window = remember(state) { SearchWindow() }
     DisposableEffect(state) {
         recipients[state] = window
         onDispose { if (recipients[state] === window) recipients.remove(state) }
@@ -37,6 +39,18 @@ fun bindWindowSearch(sources: UnifiedSearchSources, navigator: ShellWorkspaceNav
         window.expireInvalid()
     }
     return sources.also { it.window = window }
+}
+
+internal fun SearchWindow.open(navigator: ShellWorkspaceNavigator, hit: UnifiedSearchHit) {
+    request = null
+    navigator.openConversation(ConversationId(hit.id))
+    val identity = hit.messageIdentity ?: return
+    val state = navigator.state
+    if (state.currentFocus.conversationId?.value != hit.id) return
+    val token = state.requestToken()
+    request = MessageOpen(hit.id, identity) {
+        state.accepts(token) && state.conversationAvailability != FocusAvailability.Unavailable
+    }
 }
 
 internal fun ShellWorkspaceNavigator.openMessage(hit: UnifiedSearchHit) {

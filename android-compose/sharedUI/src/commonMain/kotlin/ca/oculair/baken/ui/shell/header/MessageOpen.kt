@@ -3,29 +3,13 @@ package ca.oculair.baken.ui.shell.header
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import ca.oculair.baken.data.model.ConversationId
-import ca.oculair.baken.data.shell.CurrentFocusRequest
-import ca.oculair.baken.data.shell.FocusAvailability
-import ca.oculair.baken.data.shell.ShellWorkspaceNavigator
-import ca.oculair.baken.data.shell.ShellWorkspaceState
-import ca.oculair.baken.ui.shell.header.UnifiedSearchHit
+internal class MessageOpen(val chat: String, val identity: String, val valid: () -> Boolean)
 
-internal class MessageOpen(val token: CurrentFocusRequest, val chat: String, val identity: String)
-
-internal class SearchWindow(private val state: ShellWorkspaceState) {
+internal class SearchWindow {
     var request by mutableStateOf<MessageOpen?>(null)
-        private set
-
-    fun open(navigator: ShellWorkspaceNavigator, hit: UnifiedSearchHit) {
-        request = null
-        navigator.openConversation(ConversationId(hit.id))
-        val identity = hit.messageIdentity ?: return
-        if (state.currentFocus.conversationId?.value == hit.id) request = MessageOpen(state.requestToken(), hit.id, identity)
-    }
 
     fun expireInvalid() {
-        val pending = request ?: return
-        if (!state.accepts(pending.token) || state.conversationAvailability == FocusAvailability.Unavailable) request = null
+        if (request?.valid?.invoke() == false) request = null
     }
 
     suspend fun consume(chat: String, navigate: suspend (String) -> Boolean): String? {
