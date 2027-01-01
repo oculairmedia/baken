@@ -51,11 +51,7 @@ import ca.oculair.baken.sharedui.resources.timeline_missing_target
 import ca.oculair.baken.sharedui.resources.timeline_retry_history
 import ca.oculair.baken.sharedui.resources.run_error_action_retry
 import ca.oculair.baken.sharedui.resources.rows_dismiss
-import ca.oculair.baken.sharedui.resources.rows_host_waiting
-import ca.oculair.baken.sharedui.resources.rows_host_resume
-import ca.oculair.baken.sharedui.resources.rows_host_remove
-import ca.oculair.baken.data.chat.send.ConversationSendQueue
-import ca.oculair.baken.data.chat.send.QueuedSendId
+import ca.oculair.baken.ui.chat.HostQueueActions
 import ca.oculair.baken.sharedui.resources.pending_retry_rejected
 import ca.oculair.baken.sharedui.resources.pending_dismiss_rejected
 import ca.oculair.baken.ui.chat.ChatColumnMaxWidth
@@ -384,7 +380,7 @@ internal fun PendingPromptActions(item: ChatRenderItem, presentation: CanonicalT
     val actions = rememberCoroutineScope()
     val message = (item as? ChatRenderItem.Single)?.message ?: return
     val identity = message.clientMessageId ?: return
-    HostQueueActions(presentation, QueuedSendId(identity))
+    presentation.hostQueue?.let { HostQueueActions(it, identity) }
     var rejected by remember(identity) { mutableStateOf<String?>(null) }
     var busy by remember(identity) { mutableStateOf(false) }
     val retryRejected = stringResource(Res.string.pending_retry_rejected)
@@ -512,20 +508,5 @@ private fun RecordReadingPosition(
                 val row = current.value.settledRowAt(index) ?: return@collect
                 presentation.viewport = row.identity.value to offset
             }
-    }
-}
-
-/** Leave the prompt in the transcript while the remote host holds it. */
-@Composable
-private fun HostQueueActions(presentation: CanonicalTimelinePresentation, identity: QueuedSendId) {
-    val source = presentation.hostQueue ?: return
-    val snapshot by source.queue.collectAsState(ConversationSendQueue())
-    if (snapshot.positionOf(identity) == null) return
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(Res.string.rows_host_waiting))
-        if (snapshot.paused) {
-            TextButton(onClick = { source.sendNow(identity) }) { Text(stringResource(Res.string.rows_host_resume)) }
-        }
-        TextButton(onClick = { source.cancel(identity) }) { Text(stringResource(Res.string.rows_host_remove)) }
     }
 }
