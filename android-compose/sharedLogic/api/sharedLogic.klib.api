@@ -8179,6 +8179,7 @@ abstract interface ca.oculair.baken.data.voice.audio.port/VoiceAudio { // ca.ocu
     abstract fun speaker(): ca.oculair.baken.data.voice.audio/AudioPlayer // ca.oculair.baken.data.voice.audio.port/VoiceAudio.speaker|speaker(){}[0]
     open fun localRecognizer(): ca.oculair.baken.data.voice.local/LocalSpeechRecognizer? // ca.oculair.baken.data.voice.audio.port/VoiceAudio.localRecognizer|localRecognizer(){}[0]
     open fun openSpeech(kotlinx.coroutines/CoroutineScope): ca.oculair.baken.data.voice.audio.port/DeviceSpeech? // ca.oculair.baken.data.voice.audio.port/VoiceAudio.openSpeech|openSpeech(kotlinx.coroutines.CoroutineScope){}[0]
+    open fun selectedSpeech(kotlinx.coroutines/CoroutineScope, ca.oculair.baken.data.voice.endpoint/StreamingSpeechSynthesizer): ca.oculair.baken.data.voice.audio.port/DeviceSpeech? // ca.oculair.baken.data.voice.audio.port/VoiceAudio.selectedSpeech|selectedSpeech(kotlinx.coroutines.CoroutineScope;ca.oculair.baken.data.voice.endpoint.StreamingSpeechSynthesizer){}[0]
     open fun speaker(kotlinx.coroutines/CoroutineScope): ca.oculair.baken.data.voice.audio/AudioPlayer // ca.oculair.baken.data.voice.audio.port/VoiceAudio.speaker|speaker(kotlinx.coroutines.CoroutineScope){}[0]
     open fun speakerModel(): ca.oculair.baken.data.voice.speaker/SpeakerModelEnvironment? // ca.oculair.baken.data.voice.audio.port/VoiceAudio.speakerModel|speakerModel(){}[0]
     open fun wakeWords(): ca.oculair.baken.data.voice.session.choice/WakeWordEnvironment? // ca.oculair.baken.data.voice.audio.port/VoiceAudio.wakeWords|wakeWords(){}[0]

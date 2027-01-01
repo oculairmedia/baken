@@ -69495,6 +69495,7 @@ public final class ca/oculair/baken/data/voice/audio/desktop/DesktopVoiceAudio :
 	public fun localRecognizer ()Lca/oculair/baken/data/voice/local/LocalSpeechRecognizer;
 	public fun microphone (Lca/oculair/baken/data/voice/audio/AudioFrameFormat;)Lca/oculair/baken/data/voice/audio/AudioFrameSource;
 	public fun openSpeech (Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/voice/audio/port/DeviceSpeech;
+	public fun selectedSpeech (Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/voice/endpoint/StreamingSpeechSynthesizer;)Lca/oculair/baken/data/voice/audio/port/DeviceSpeech;
 	public fun speaker ()Lca/oculair/baken/data/voice/audio/AudioPlayer;
 	public fun speaker (Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/voice/audio/AudioPlayer;
 	public fun speakerModel ()Lca/oculair/baken/data/voice/speaker/SpeakerModelEnvironment;
@@ -69606,6 +69607,7 @@ public abstract interface class ca/oculair/baken/data/voice/audio/port/VoiceAudi
 	public fun localRecognizer ()Lca/oculair/baken/data/voice/local/LocalSpeechRecognizer;
 	public abstract fun microphone (Lca/oculair/baken/data/voice/audio/AudioFrameFormat;)Lca/oculair/baken/data/voice/audio/AudioFrameSource;
 	public fun openSpeech (Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/voice/audio/port/DeviceSpeech;
+	public fun selectedSpeech (Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/voice/endpoint/StreamingSpeechSynthesizer;)Lca/oculair/baken/data/voice/audio/port/DeviceSpeech;
 	public abstract fun speaker ()Lca/oculair/baken/data/voice/audio/AudioPlayer;
 	public fun speaker (Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/voice/audio/AudioPlayer;
 	public fun speakerModel ()Lca/oculair/baken/data/voice/speaker/SpeakerModelEnvironment;
@@ -69616,6 +69618,7 @@ public final class ca/oculair/baken/data/voice/audio/port/VoiceAudio$DefaultImpl
 	public static fun getDeviceSpeech (Lca/oculair/baken/data/voice/audio/port/VoiceAudio;)Z
 	public static fun localRecognizer (Lca/oculair/baken/data/voice/audio/port/VoiceAudio;)Lca/oculair/baken/data/voice/local/LocalSpeechRecognizer;
 	public static fun openSpeech (Lca/oculair/baken/data/voice/audio/port/VoiceAudio;Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/voice/audio/port/DeviceSpeech;
+	public static fun selectedSpeech (Lca/oculair/baken/data/voice/audio/port/VoiceAudio;Lkotlinx/coroutines/CoroutineScope;Lca/oculair/baken/data/voice/endpoint/StreamingSpeechSynthesizer;)Lca/oculair/baken/data/voice/audio/port/DeviceSpeech;
 	public static fun speaker (Lca/oculair/baken/data/voice/audio/port/VoiceAudio;Lkotlinx/coroutines/CoroutineScope;)Lca/oculair/baken/data/voice/audio/AudioPlayer;
 	public static fun speakerModel (Lca/oculair/baken/data/voice/audio/port/VoiceAudio;)Lca/oculair/baken/data/voice/speaker/SpeakerModelEnvironment;
 	public static fun wakeWords (Lca/oculair/baken/data/voice/audio/port/VoiceAudio;)Lca/oculair/baken/data/voice/session/choice/WakeWordEnvironment;
@@ -72345,6 +72348,7 @@ public final class ca/oculair/baken/data/voice/plugin/DesktopPluginsKt {
 }
 
 public final class ca/oculair/baken/data/voice/plugin/SpeechPlugins {
+	public final fun adjustableSpeed (Ljava/lang/String;)Z
 	public final fun audio (Lca/oculair/baken/data/voice/audio/port/VoiceAudio;)Lca/oculair/baken/data/voice/audio/port/VoiceAudio;
 	public final fun catalog (Lkotlin/jvm/functions/Function5;)V
 	public final fun choose (Ljava/lang/String;)V
@@ -72354,6 +72358,7 @@ public final class ca/oculair/baken/data/voice/plugin/SpeechPlugins {
 	public final fun listener (Lca/oculair/baken/data/voice/local/LocalSpeechRecognizer;)Lca/oculair/baken/data/voice/local/LocalSpeechRecognizer;
 	public final fun remove (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun restore (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun speakerDetails (Ljava/lang/String;)Ljava/util/Map;
 	public final fun speakers (Lkotlin/jvm/functions/Function6;)V
 }
 
