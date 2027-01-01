@@ -98,6 +98,7 @@ class FactoryCaptureTest {
                 f.configure(trace, failure)
                 if (local) f.original = f.platform
                 val set = with(ListenerFactoryTest()) { f.build(this@withTimeout, host, false) }
+                if (!local) assertTrue(!set.bargeInByVoice)
                 val listen = launch {
                     set.engines.ear.listen().collect {
                         if (it == VoiceEarEvent.ListeningStarted) {

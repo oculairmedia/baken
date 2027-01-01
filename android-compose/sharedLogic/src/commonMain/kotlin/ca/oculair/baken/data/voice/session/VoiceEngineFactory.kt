@@ -379,7 +379,8 @@ class EndpointVoiceEngineFactory(
     ): Hearing {
         val source = microphone(request)
         val echoCancelled = source.echoCancelled
-        val bargeInByVoice = request.setup.bargeInByVoice(echoCancelled)
+        // A preferred device ear pauses during replies. Keep the same policy through handover.
+        val bargeInByVoice = selected == null && request.setup.bargeInByVoice(echoCancelled)
         val microphone = capture(request, !bargeInByVoice, source)
         val ear = serverEar(request, speech, microphone, halfDuplex = !bargeInByVoice)
         if (fallback == null) return Hearing(CapturingEar(ear, microphone), echoCancelled, bargeInByVoice, null)
