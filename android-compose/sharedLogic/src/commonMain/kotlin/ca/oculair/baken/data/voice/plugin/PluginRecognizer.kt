@@ -17,6 +17,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
@@ -135,8 +136,18 @@ private class Recognition(
 
     private fun accepting() = !closed.value && !stopping.value
 
-    private fun input(): Flow<Frame> = channelFlow<Frame> {
-        val source = launch { frames().collect { send(it) } }
+    private class Delivery(val frame: Frame) {
+        val consumed = CompletableDeferred<Unit>()
+    }
+
+    private fun input(): Flow<Delivery> = channelFlow<Delivery> {
+        val source = launch {
+            frames().collect {
+                val next = Delivery(it)
+                send(next)
+                next.consumed.await()
+            }
+        }
         val cancel = launch { closed.first { it }; source.cancel() }
         val flush = launch { stopping.first { it }; source.cancel() }
         try {
@@ -153,13 +164,14 @@ private class Recognition(
         input().onEach {
             if (first) publish(Event.Ready)
             first = false
-        }.takeWhile { accepting() && gate.accept(it, turn) }
+        }.takeWhile { accepting() && gate.accept(it.frame, turn) }
             .takeWhile {
                 if (gate.started) result = turn.finalText()
                 result == null
             }.collect {
                 val previews = claims.partials || turn is BatchTurn
                 if (gate.started && previews) turn.partial()?.let { publish(Event.Partial(it)) }
+                it.consumed.complete(Unit)
             }
         return result
     }
