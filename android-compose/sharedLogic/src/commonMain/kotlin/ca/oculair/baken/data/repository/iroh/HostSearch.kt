@@ -1,4 +1,11 @@
-package ca.oculair.baken.data.search
+package ca.oculair.baken.data.repository.iroh
+
+import ca.oculair.baken.data.search.MessageSearchCapabilities
+import ca.oculair.baken.data.search.MessageSearchHit
+import ca.oculair.baken.data.search.MessageSearchQuery
+import ca.oculair.baken.data.search.MessageSearchRole
+import ca.oculair.baken.data.search.MessageSearchSource
+import ca.oculair.baken.data.search.RecentResult
 
 import ca.oculair.baken.data.transport.api.IChannelTransport
 import kotlinx.serialization.json.JsonObject

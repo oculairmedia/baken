@@ -42858,6 +42858,10 @@ public final class ca/oculair/baken/data/repository/iroh/AdminRpcPath$Companion 
 	public final fun serializer ()Lkotlinx/serialization/KSerializer;
 }
 
+public final class ca/oculair/baken/data/repository/iroh/HostSearchKt {
+	public static final fun hostSearch (Lca/oculair/baken/data/transport/api/IChannelTransport;)Lca/oculair/baken/data/search/MessageSearchSource;
+}
+
 public final class ca/oculair/baken/data/repository/iroh/IrohAdminRpcAgentDirectory {
 	public static final field AGENT_BLOCK_LIST_MAX_PAGES I
 	public static final field AGENT_BLOCK_LIST_PAGE_SIZE I
@@ -46099,10 +46103,6 @@ public final class ca/oculair/baken/data/search/IndexedConversation {
 	public final fun getRevision ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
-}
-
-public final class ca/oculair/baken/data/search/HostSearchKt {
-	public static final fun hostSearch (Lca/oculair/baken/data/transport/api/IChannelTransport;)Lca/oculair/baken/data/search/MessageSearchSource;
 }
 
 public final class ca/oculair/baken/data/search/MessageIndexLimits {

@@ -1,6 +1,6 @@
 package ca.oculair.baken.ui.navigation
 import android.widget.Toast
-import ca.oculair.baken.data.search.hostSearch
+import ca.oculair.baken.data.repository.iroh.hostSearch
 import androidx.activity.compose.BackHandler
 import ca.oculair.baken.data.repository.homeRoster
 import androidx.compose.runtime.Composable

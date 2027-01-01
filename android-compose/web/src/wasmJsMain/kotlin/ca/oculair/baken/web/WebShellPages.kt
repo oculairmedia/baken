@@ -1,6 +1,6 @@
 package ca.oculair.baken.web
 
-import ca.oculair.baken.data.search.hostSearch
+import ca.oculair.baken.data.repository.iroh.hostSearch
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.ui.chat.session.TimelineSubagentViewSessions
 import ca.oculair.baken.ui.chat.subagents.rememberSubagentDualView
@@ -60,7 +60,6 @@ import ca.oculair.baken.ui.shell.workspace.rememberShellChatPresentation
 import ca.oculair.baken.data.chat.runtime.toChatConversationSummaries
 import ca.oculair.baken.web.chat.WebChatSessionPort
 import kotlin.time.Instant
-
 /**
  * letta-mobile-ckmub.17.4: the browser binds the same [ca.oculair.baken.ui.shell.workspace.LettaShellWorkspace]
  * the desktop window does: the shared navigation over the workspace and its roster, the shared pages
@@ -73,7 +72,6 @@ internal fun WebShell.workspaceState(
     layout: ShellWorkspaceLayout,
 ) =
     LettaShellWorkspaceState(header, workspace.workspaceNavigation(backend.roster, now, conversations = page.chat.list), layout)
-
 /** The web's part in the workspace, kept across passes: every slot reads the [page] as it now stands. */
 internal fun webWorkspaceHost(shell: WebShell, page: androidx.compose.runtime.State<WebPageInputs>): LettaShellWorkspaceHost {
     val workspace = shell.workspace
@@ -109,11 +107,9 @@ internal fun webWorkspaceHost(shell: WebShell, page: androidx.compose.runtime.St
         ),
     )
 }
-
 /** The header search and the palette look through the roster, the conversations and the Settings rows. */
 internal fun webSearch(shell: WebShell, page: WebPageInputs) =
     ShellWorkspaceSearch(home = page.session.controllers.home, sources = webSearchSources(shell, page))
-
 private fun webSearchSources(shell: WebShell, page: WebPageInputs) = UnifiedSearchSources(
     messageSearch = page.session.graph.channelTransport.hostSearch(),
     conversations = page.chat.list.state.conversations.toChatConversationSummaries(shell.backend.roster.toMap()),
@@ -123,19 +119,16 @@ private fun webSearchSources(shell: WebShell, page: WebPageInputs) = UnifiedSear
     prepareConversations = page.chat.owner?.lists?.let { it::prepareSearch },
     conversationPreparationError = page.chat.list.state.searchError,
 )
-
 private fun webOverlayData(shell: WebShell, page: WebPageInputs) = ShellWorkspaceOverlayData(
     searchSources = webSearchSources(shell, page),
     railAgents = shell.backend.roster,
     rosterAgents = shell.backend.agents.value,
 )
-
 private fun webOverlayActions(shell: WebShell) = ShellWorkspaceOverlayActions(
     onOpenAgent = { shell.navigator.openAgent(AgentId(it)) },
     onNewAgent = shell.workspace::openNewAgent,
     onOpenSearchHit = { shell.navigator.openSearchHit(it) },
 )
-
 private fun webPageHost(shell: WebShell, page: WebPageInputs): ShellPageHost {
     val workspace = shell.workspace
     val focused = workspace.focusedAgentId
@@ -161,7 +154,6 @@ private fun webPageHost(shell: WebShell, page: WebPageInputs): ShellPageHost {
         settings = services.settings,
     )
 }
-
 /**
  * letta-mobile-o4ygk.4.5: the conversation is the shared [ShellChatDestination] in the Pointer idiom,
  * on its board in the browser's store. The mascot beside the composer brings the agents back.
@@ -190,7 +182,6 @@ private fun webChatPage(shell: WebShell, page: WebPageInputs, port: WebChatSessi
         look = ShellChatLook(subagentViews = subagentViews),
     )
 }
-
 /** A conversation that has not opened: the connection and the way on. */
 private fun webWaitingPage(shell: WebShell, page: WebPageInputs) = ShellPageContent<ShellDestination> { _, modifier ->
     ShellChatWaitingPage(
@@ -207,7 +198,6 @@ private fun webWaitingPage(shell: WebShell, page: WebPageInputs) = ShellPageCont
         modifier = modifier,
     )
 }
-
 /** What the shared context meter, card and model picker read: the live graph, the gateway's routes and the roster. */
 internal fun webContextSession(shell: WebShell, page: WebPageInputs) = OpenConversationContextSession(
     graph = page.session.graph,

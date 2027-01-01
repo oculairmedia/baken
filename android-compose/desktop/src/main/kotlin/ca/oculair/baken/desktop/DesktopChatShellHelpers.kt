@@ -1,6 +1,6 @@
 package ca.oculair.baken.desktop
 
-import ca.oculair.baken.data.search.hostSearch
+import ca.oculair.baken.data.repository.iroh.hostSearch
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceOverlayActions
 import ca.oculair.baken.data.shell.ShellRoute
 import androidx.compose.runtime.Composable
@@ -48,7 +48,6 @@ import ca.oculair.baken.data.memory.MemoryParityControllerState
 import ca.oculair.baken.data.commands.AgentSlashCommand
 import kotlinx.coroutines.launch
 import ca.oculair.baken.ui.shell.pages.providersEntry
-
 /**
  * Distinct agents (by id, since many agents share a display name) that have
  * conversations — the rail orbs — ordered most-recent-first so each stack's
@@ -98,7 +97,6 @@ internal fun buildRailAgents(
         (fromConversations + fromRoster).distinctBy { it.first },
     )
 }
-
 /**
  * Each agent's activity for the rail's recents cut: its newest conversation. Queued work sorts
  * newest and an unparseable label oldest, as everywhere on the rail.
@@ -109,7 +107,6 @@ internal fun railAgentActivity(conversations: List<DesktopConversationSummary>):
             conversation.agentId?.let { it to ShellRailMapping.recency(conversation.updatedAtLabel) }
         },
     )
-
 /** The desktop's recency preference over the shared cut, including every scoped pin before capping. */
 @Composable
 internal fun rememberRecentRailAgents(context: DesktopShellContext, frame: DesktopShellFrame): RecentAgentsCut {
@@ -125,7 +122,6 @@ internal fun rememberRecentRailAgents(context: DesktopShellContext, frame: Deskt
         )
     }
 }
-
 /** Each agent's newest conversation, for the rail's hover card. */
 @Composable
 internal fun rememberRailActivityByAgentId(
@@ -139,7 +135,6 @@ internal fun rememberRailActivityByAgentId(
             ShellRailActivity(updatedAtLabel = latest.updatedAtLabel, preview = latest.lastMessagePreview)
         }
 }
-
 /**
  * The selected stack's conversations under the archive filter, newest first.
  *
@@ -216,7 +211,6 @@ internal fun filterStackConversations(
     // duplicate is an instant crash (seen live: Key "conv-…" already used).
     return members.distinctBy { it.id }.applyArchiveFilterNewestFirst(archiveFilter)
 }
-
 /** Apply the active/archived/all filter and sort newest-first. */
 private fun List<DesktopConversationSummary>.applyArchiveFilterNewestFirst(
     archiveFilter: ConversationArchiveFilter,
@@ -229,7 +223,6 @@ private fun List<DesktopConversationSummary>.applyArchiveFilterNewestFirst(
         }
     }
     .sortedByDescending { sharedConversationRecency(it.updatedAtLabel) }
-
 /**
  * @mention candidates: the other agents (an `@agent` reference their messaging tools can address,
  * letta-mobile-zxk2n.6) + the focused agent's memory blocks. Files come from the workspace search.
@@ -279,14 +272,18 @@ internal fun buildPaletteDestinations(workPlayMode: WorkPlayMode): List<UnifiedS
         // Picker rows are keyed by id: a page reached through two lens entries is listed once.
         .distinctBy { it.id }
 
-private val PaletteAdminDestinations = listOf(DesktopDestination.Runs, DesktopDestination.Templates, DesktopDestination.Projects, DesktopDestination.Plugins)
+private val PaletteAdminDestinations = listOf(
+    DesktopDestination.Runs, DesktopDestination.Templates, DesktopDestination.Projects, DesktopDestination.Plugins,
+)
 
 /**
  * The window's one unified search, shared by the header, the command palette and the quick-query bar:
  * what the shell holds (its Settings options included), plus message text from a host-side index.
  */
 @Composable
-internal fun rememberDesktopSearchSources(context: DesktopShellContext, conversations: List<DesktopConversationSummary>, focus: DesktopAgentFocus): UnifiedSearchSources {
+internal fun rememberDesktopSearchSources(
+    context: DesktopShellContext, conversations: List<DesktopConversationSummary>, focus: DesktopAgentFocus,
+): UnifiedSearchSources {
     val chat = context.core.chatController
     val canvasLibrary by context.core.canvasShell.library.state.collectAsState()
     val canvases = canvasLibrary.documents
