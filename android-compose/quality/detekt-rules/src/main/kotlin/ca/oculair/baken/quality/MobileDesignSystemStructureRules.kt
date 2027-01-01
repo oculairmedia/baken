@@ -297,12 +297,89 @@ internal class BareClickable(config: Config = Config.empty) : MobileRule(
     private companion object {
         const val ENABLED_ROLE_SLOT = 2
         const val INDICATION_ROLE_SLOT = 4
-        val CLICK_MODIFIERS = setOf("clickable", "combinedClickable", "selectable", "toggleable")
     }
 }
 
 /** The foundation package, where the shared container primitives (LettaCard, LettaPanel) are built. */
 private const val FOUNDATION_PATH = "/ui/components/foundation/"
+
+private val CLICK_MODIFIERS = setOf("clickable", "selectable", "combinedClickable", "toggleable")
+
+/** A feature must not assemble its own tab from a role and a raw click modifier. */
+internal class RawSectionTab(config: Config = Config.empty) : MobileRule(
+    config,
+    "RawSectionTab",
+    "Use shared navigation components for consistent selection, focus and hover.",
+) {
+    override fun visitCallExpression(expression: KtCallExpression) {
+        super.visitCallExpression(expression)
+        if (expression.calleeName() !in CLICK_MODIFIERS || !expression.hasTabRole()) return
+        val file = expression.containingKtFile
+        if (file.isUiSource() && FOUNDATION_PATH !in file.uiPath()) {
+            report(
+                expression,
+                "Use LettaSectionRail with LettaSectionTab for page navigation, LettaChipTab for chips, " +
+                    "or a shared clipped target for custom cells.",
+            )
+        }
+    }
+
+    private fun KtCallExpression.hasTabRole(): Boolean = valueArguments.any { argument ->
+        val role = argument.getArgumentExpression()?.compactText()
+        role == "Role.Tab" || role == "androidx.compose.ui.semantics.Role.Tab"
+    }
+}
+
+/** Walk the actual modifier chain in source order. A clip on a child or after a click cannot bound its indication. */
+private fun KtExpression.modifierCalls(): List<KtCallExpression> =
+    generateSequence(this as? KtDotQualifiedExpression) { it.receiverExpression as? KtDotQualifiedExpression }
+        .mapNotNull { it.selectorExpression as? KtCallExpression }
+        .toList()
+        .asReversed()
+
+/** Surface clips its content, and background paints a shape. Neither clips an outer indication. */
+internal class UnclippedSurfaceInteraction(config: Config = Config.empty) : MobileRule(
+    config,
+    "UnclippedSurfaceInteraction",
+    "Clip interactions to the shape of the surface they decorate.",
+) {
+    override fun visitCallExpression(expression: KtCallExpression) {
+        super.visitCallExpression(expression)
+        val click = when (expression.calleeName()) {
+            "Surface" -> expression.outerInteraction()
+            in CLICK_MODIFIERS -> expression.takeIf { it.followsShapedBackground() }
+            else -> null
+        } ?: return
+        if (!expression.containingKtFile.isUiSource()) return
+        report(
+            click,
+            "A painted shape does not clip the indication. Clip before the interaction, " +
+                "use a shaped lettaClickable target, or put the action on Surface itself.",
+        )
+    }
+
+    private fun KtCallExpression.outerInteraction(): KtCallExpression? {
+        if (!hasShape()) return null
+        val modifier = valueArguments.firstOrNull { it.name() == "modifier" }
+            ?: valueArguments.firstOrNull()?.takeIf { it.name() == null }
+        return modifier?.getArgumentExpression()?.modifierCalls()
+            ?.takeWhile { it.calleeName() != "clip" }
+            ?.firstOrNull { it.calleeName() in CLICK_MODIFIERS }
+    }
+
+    private fun KtCallExpression.followsShapedBackground(): Boolean {
+        val chain = (parent as? KtDotQualifiedExpression)?.receiverExpression?.modifierCalls() ?: return false
+        return chain.none { it.calleeName() == "clip" } &&
+            chain.any { it.calleeName() == "background" && it.hasShape() }
+    }
+
+    private fun KtCallExpression.hasShape(): Boolean {
+        val shape = valueArguments.firstOrNull { it.name() == "shape" }
+            ?: valueArguments.getOrNull(1)?.takeIf { calleeName() == "background" && it.name() == null }
+        val value = shape?.getArgumentExpression()?.compactText() ?: return false
+        return !value.endsWith("RectangleShape")
+    }
+}
 
 /**
  * A raw Material `Card`, `OutlinedCard` or `ElevatedCard` outside the foundation package.

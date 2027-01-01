@@ -1,7 +1,6 @@
 package ca.oculair.baken.ui.schedules
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -18,9 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -90,11 +87,10 @@ private fun MonthCell(
         modifier
             .drawBehind { drawLine(rule, Offset(0f, 0f), Offset(size.width, 0f)) }
             .then(if (day.selected) Modifier.background(selectedWash, MaterialTheme.shapes.small) else Modifier)
-            .clickable(role = Role.Tab) { onSelect(day) }
+            .calendarDayTarget { onSelect(day) }
             .semantics {
                 contentDescription = day.description
                 selected = day.selected
-                role = Role.Button
             }
             .padding(LettaDimens.Space.xs),
         horizontalAlignment = Alignment.CenterHorizontally,
