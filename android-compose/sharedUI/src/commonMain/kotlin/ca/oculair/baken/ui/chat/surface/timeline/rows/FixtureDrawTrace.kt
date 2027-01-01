@@ -17,10 +17,9 @@ internal fun rememberFixtureDrawTrace(text: String, prefix: String, key: Any, st
         var drawn = false
         Modifier.drawWithContent {
             drawContent()
-            if (!drawn && size.width > 0f && size.height > 0f) {
-                drawn = true
-                Telemetry.measure("InteractiveSend", "$stage.$id") {}
-            }
+            if (drawn || size.minDimension <= 0f) return@drawWithContent
+            drawn = true
+            Telemetry.measure("InteractiveSend", "$stage.$id") {}
         }
     }
 }
