@@ -10,6 +10,7 @@ import ca.oculair.baken.data.voice.host.v2.base.VoiceCallId
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
 import java.security.MessageDigest
+import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -149,12 +150,9 @@ internal class LiveContextPreparation(
         if (!request.hasWireIds() || !isAuthorized()) return null
         val started = clock.markNow()
         val within = { limitMs: Long -> isAuthorized() && started.elapsedNow().inWholeMilliseconds < limitMs }
-        val window = ReadWindow({ within(READ_MS) }) {
-            PREPARE_MS - started.elapsedNow().inWholeMilliseconds - FINALIZE_MS
-        }
         return try {
             withTimeoutOrNull(PREPARE_MS) {
-                readHandoff(sources, seedFollows, window) { within(RELEASE_MS) }
+                readHandoff(sources, seedFollows, started) { within(RELEASE_MS) }
             }
         } catch (cancel: CancellationException) {
             throw cancel
@@ -169,17 +167,17 @@ internal class LiveContextPreparation(
     private suspend fun readHandoff(
         sources: LiveSources,
         seedFollows: Boolean,
-        window: ReadWindow,
+        started: TimeMark,
         mayRelease: () -> Boolean,
     ): LiveContext? =
         coroutineScope {
-            val mayRead = window.mayRead
+            val mayRead = started.mayRead()
             val meta = async { runCatchingMeta(sources.meta, mayRead) }
             val snapshot = if (request.chat) readSnapshot(sources.rows, mayRead) else EMPTY
             val identity = meta.await()
             if (!mayRead()) return@coroutineScope null
             // A chat that cannot be read costs the excerpt and never the identity.
-            val (chat, handoff) = handoffOf(snapshot, identity, sources, window)
+            val (chat, handoff) = handoffOf(snapshot, identity, sources, started)
             if (!mayRead() || hasNothingToSay(handoff, identity)) return@coroutineScope null
             val content = LiveContent(identity, handoff, seedFollows)
             LiveContext(
@@ -199,18 +197,19 @@ internal class LiveContextPreparation(
         snapshot: JsonArray?,
         identity: LiveMeta,
         sources: LiveSources,
-        window: ReadWindow,
+        started: TimeMark,
     ): Pair<JsonArray?, LiveHandoff> {
+        val mayRead = started.mayRead()
         val nothing = snapshot to LiveHandoff(null, null)
         val transcript = snapshot?.let { parseTranscript(it, sources.voiceWords) } ?: return nothing
-        val pinned = selectTurns(transcript, sources.selection, window)
+        val pinned = selectTurns(transcript, sources.selection, started)
         val composed = compose(transcript, identity, pinned ?: TurnSet.NONE)
         if (!request.chat) return snapshot to composed
-        if (!window.mayRead()) return nothing
-        val refresh = minOf(window.optionalMs(), REFRESH_MS)
+        if (!mayRead()) return nothing
+        val refresh = minOf(started.optionalMs(), REFRESH_MS)
         // A skipped/timed-out refresh is different from a completed read that returned no authorized rows.
-        val latest = withTimeoutOrNull(refresh) { SnapshotRefresh(readSnapshot(sources.rows, window.mayRead)) }
-        val rows = if (latest == null) snapshot else latest.rows
+        val latest = withTimeoutOrNull(refresh) { Result.success(readSnapshot(sources.rows, mayRead)) }
+        val rows = if (latest == null) snapshot else latest.getOrNull()
         return when (rows) {
             null -> nothing
             snapshot -> snapshot to composed
@@ -218,13 +217,15 @@ internal class LiveContextPreparation(
         }
     }
 
-    private suspend fun selectTurns(transcript: LiveTranscript, selection: LiveEvidenceSelection, window: ReadWindow): TurnSet? {
+    private suspend fun selectTurns(transcript: LiveTranscript, selection: LiveEvidenceSelection, started: TimeMark): TurnSet? {
         if (transcript.spans.isEmpty()) return null
-        return withTimeoutOrNull(window.optionalMs()) { selection.select(transcript.spans, window.mayRead) }
+        return withTimeoutOrNull(started.optionalMs()) { selection.select(transcript.spans, started.mayRead()) }
     }
 
-    private class ReadWindow(val mayRead: () -> Boolean, val optionalMs: () -> Long)
-    private class SnapshotRefresh(val rows: JsonArray?)
+    private fun TimeMark.mayRead(): () -> Boolean = { isAuthorized() && elapsedNow().inWholeMilliseconds < READ_MS }
+
+    /** What is left for work the handoff can do without. */
+    private fun TimeMark.optionalMs(): Long = PREPARE_MS - elapsedNow().inWholeMilliseconds - FINALIZE_MS
 
     private fun compose(transcript: LiveTranscript, identity: LiveMeta, pinned: TurnSet): LiveHandoff {
         val title = identity.title?.takeIf { request.chat }?.let(::Title)
