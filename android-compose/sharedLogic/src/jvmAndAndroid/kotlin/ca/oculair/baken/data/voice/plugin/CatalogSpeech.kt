@@ -43,15 +43,6 @@ internal class CatalogSpeech(
 }
 
 internal fun localSpeaker(directory: File, nora: Boolean): Long {
-    val resources = System.getProperty("compose.application.resources.dir")
-    try {
-        for (name in listOf("neutts", "neutts_bridge")) {
-            if (resources == null) System.loadLibrary(name)
-            else System.load(File(resources, System.mapLibraryName(name)).absolutePath)
-        }
-    } catch (failure: LinkageError) {
-        throw IllegalStateException("Speech library unavailable", failure)
-    }
     for (language in listOf("base", "english")) {
         val dest = directory.resolve("neutts-data/$language")
         dest.mkdirs()

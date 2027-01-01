@@ -41,32 +41,53 @@ internal class SpeechMemory(val total: Long, val available: Long) {
 
 internal class SpeechHost(val root: File, val supported: Boolean, val memory: () -> SpeechMemory)
 
-private fun parakeetAvailable(load: (String) -> Unit): Boolean = try {
-    listOf("onnxruntime", "sherpa-onnx-c-api", "parakeet").forEach(load)
-    true
-} catch (_: LinkageError) {
-    false
-} catch (_: SecurityException) {
-    false
-} catch (_: IllegalStateException) {
-    false
+/** Shared per process by the platform bindings. Only IO workers force a probe. */
+internal class SpeechLibraries(private val load: (String) -> Unit, cpu: () -> Boolean = ::supportsSpeechCpu) {
+    private val small = lazy { available { load("miskal") } }
+    private val recognition = lazy { available { listOf("onnxruntime", "sherpa-onnx-c-api", "parakeet").forEach(load) } }
+    private val synthesis = lazy { available { check(cpu()); listOf("neutts", "neutts_bridge").forEach(load) } }
+
+    fun listener(engine: SpeechManifest): NativeBatchPort {
+        if (engine == parakeet) {
+            check(recognition.value)
+            return ParakeetJni
+        }
+        check(small.value)
+        return MiskalJni
+    }
+
+    fun requireSpeaker() = check(synthesis.value)
+
+    fun probe(memory: SpeechMemory) {
+        small.value
+        if (memory.supported) recognition.value
+        synthesis.value
+    }
+
+    fun visible(engine: SpeechManifest): Boolean = when (engine) {
+        miskal -> !small.isInitialized() || small.value
+        parakeet -> recognition.isInitialized() && recognition.value
+        mini -> synthesis.isInitialized() && synthesis.value
+        else -> true
+    }
+
+    private fun available(checkLibraries: () -> Unit): Boolean = try {
+        checkLibraries()
+        true
+    } catch (_: LinkageError) {
+        false
+    } catch (_: SecurityException) {
+        false
+    } catch (_: IllegalStateException) {
+        false
+    }
 }
 
-internal fun SpeechHost.plugins(setup: VoiceSetupStore, load: (String) -> Unit): SpeechPlugins {
-    val catalog = buildList {
-        addAll(supportedEngines(supported, ::supportsSpeechCpu))
-        if (supported && memory().supported) {
-            if (parakeetAvailable(load)) add(parakeet)
-        }
-    }
-    return catalogPlugins(catalog, setup) { engine ->
-        if (engine == parakeet) {
-            ParakeetJni
-        } else {
-            load("miskal")
-            MiskalJni
-        }
-    }
+internal fun SpeechHost.plugins(setup: VoiceSetupStore, load: (String) -> Unit) = plugins(setup, SpeechLibraries(load))
+
+internal fun SpeechHost.plugins(setup: VoiceSetupStore, libraries: SpeechLibraries): SpeechPlugins {
+    val engines = if (supported) listOf(miskal, parakeet, mini) else emptyList()
+    return catalogPlugins(engines, setup, libraries::listener).also { it.probes = libraries }
 }
 
 internal fun supportedEngines(supported: Boolean, cpu: () -> Boolean) =
@@ -91,7 +112,9 @@ class SpeechPlugins internal constructor(
     private val speakerPort: NeuPort = NeuNative,
     private val library: (SpeechManifest) -> NativeBatchPort,
 ) {
+    internal var probes: SpeechLibraries? = null
     private val files = pool.files
+    private val visible get() = registry.engines.filter { probes?.visible(it) != false }
     /** User-facing name from the manifest, falling back to the stable ID. */
     fun displayName(id: String): String = registry.engines.single { it.id == id }.displayName
 
@@ -100,7 +123,7 @@ class SpeechPlugins internal constructor(
 
     /** Installed or available listening engines, including their size and attribution. */
     fun catalog(visit: (String, String, String, Long, Boolean) -> Unit) {
-        registry.engines.filter { it.kind == Role.LISTENING }.forEach { engine ->
+        visible.filter { it.kind == Role.LISTENING }.forEach { engine ->
             visit(engine.id, engine.languages.joinToString(), engine.license, engine.files.sumOf { it.size }, files.installed(engine))
         }
     }
@@ -113,7 +136,7 @@ class SpeechPlugins internal constructor(
 
     /** Speaking entries and their declared presets. */
     fun speakers(visit: (String, String, String, Long, Boolean, List<String>) -> Unit) {
-        registry.engines.filter { it.kind == Role.SPEAKING }.forEach { item ->
+        visible.filter { it.kind == Role.SPEAKING }.forEach { item ->
             visit(item.id, item.languages.joinToString(), item.license, item.files.sumOf { it.size },
                 files.installed(item), item.capabilities.presets)
         }
@@ -123,7 +146,10 @@ class SpeechPlugins internal constructor(
     fun chooseSpeaker(id: String?) = registry.choose(Role.SPEAKING, id)
 
     /** Refresh local installation state without downloading anything. */
-    suspend fun restore() = files.restore(registry.engines)
+    suspend fun restore() = withContext(Dispatchers.IO) {
+        if (registry.engines.isNotEmpty()) probes?.probe(memory())
+        files.restore(visible)
+    }
 
     /** Select a verified local listener, or null for the platform default. */
     fun choose(id: String?) {
@@ -155,6 +181,7 @@ class SpeechPlugins internal constructor(
         if (!hasSpeaker) return fallback()
         val preset = setup.speakingPreset
         val speech = NeuSpeech(owner, speakerPort) {
+            probes?.requireSpeaker()
             check(files.verify(mini))
             val path = files.directory(mini)
             if (speakerPort === NeuNative) localSpeaker(path, preset == "Nora")

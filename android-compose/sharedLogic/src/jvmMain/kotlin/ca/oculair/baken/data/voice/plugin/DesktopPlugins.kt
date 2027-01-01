@@ -30,7 +30,7 @@ fun desktopPlugins(setup: VoiceSetupStore): SpeechPlugins =
 internal fun desktopPlugins(setup: VoiceSetupStore, os: String, arch: String): SpeechPlugins {
     val supported = (os.startsWith("Windows") || os == "Linux") && arch in setOf("amd64", "x86_64")
     val root = File(System.getProperty("user.home"), ".baken/speech")
-    return SpeechHost(root, supported, ::desktopMemory).plugins(setup, ::loadSpeechLibrary)
+    return SpeechHost(root, supported, ::desktopMemory).plugins(setup, processLibraries)
 }
 
 /** Avoid JVM management extensions, which native-image may omit. */
@@ -63,3 +63,5 @@ private fun windowsMemory(): SpeechMemory = Memory(64).use { status ->
     if (kernel32.GlobalMemoryStatusEx(status) == 0) SpeechMemory(0, 0)
     else SpeechMemory(status.getLong(8), status.getLong(16))
 }
+
+private val processLibraries = SpeechLibraries(::loadSpeechLibrary)

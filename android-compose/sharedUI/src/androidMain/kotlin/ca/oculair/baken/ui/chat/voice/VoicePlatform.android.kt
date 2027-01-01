@@ -39,10 +39,8 @@ internal actual fun rememberVoiceAudio(): VoiceAudio? {
     val store = LocalVoiceSetup.current?.store
     return remember(context, decorator, store) {
         val audio = AndroidVoiceAudio(context, devBuild = dev, microphoneDecorator = decorator)
-        val catalog = store?.let { androidPlugins(context.applicationContext, it) }
-        if (catalog == null) audio else {
-            audio.bind { catalog.listener(it) }
-            catalog.audio(audio)
+        if (store == null) audio else DeferredSpeechAudio(audio, store) {
+            androidPlugins(context.applicationContext, store)
         }
     }
 }

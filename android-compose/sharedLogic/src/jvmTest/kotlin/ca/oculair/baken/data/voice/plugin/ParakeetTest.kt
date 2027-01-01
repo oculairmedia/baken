@@ -28,6 +28,40 @@ class ParakeetTest {
         assertTrue(original === catalog.listener(original))
     }
 
+    @Test fun settingsProbeOnce() = runBlocking {
+        val calls = mutableListOf<String>()
+        val caller = Thread.currentThread()
+        val libraries = SpeechLibraries({ assertFalse(Thread.currentThread() === caller); calls.add(it) }) { true }
+        val host = SpeechHost(File("."), true) { ample }
+        fun rows() = buildList { host.plugins(setup, libraries).catalog { id, _, _, _, _ -> add(id) } }
+        assertEquals(listOf(miskal.id), rows())
+        assertTrue(calls.isEmpty())
+        repeat(2) { host.plugins(setup, libraries).restore() }
+        assertEquals(listOf(miskal.id, parakeet.id), rows())
+        assertEquals(listOf("miskal", "onnxruntime", "sherpa-onnx-c-api", "parakeet", "neutts", "neutts_bridge"), calls)
+    }
+
+    @Test fun missingProbeIsolated() = runBlocking {
+        val host = SpeechHost(File("."), true) { ample }
+        val catalog = host.plugins(setup, SpeechLibraries({ if (it == "parakeet") throw UnsatisfiedLinkError() }) { true })
+        catalog.restore()
+        assertEquals(listOf(miskal.id), buildList { catalog.catalog { id, _, _, _, _ -> add(id) } })
+        assertEquals(listOf(mini.id), buildList { catalog.speakers { id, _, _, _, _, _ -> add(id) } })
+    }
+
+    @Test fun independentLibraries() {
+        val calls = mutableListOf<String>()
+        val libraries = SpeechLibraries({ calls.add(it) }) { true }
+        libraries.requireSpeaker()
+        assertEquals(listOf("neutts", "neutts_bridge"), calls)
+        calls.clear()
+        libraries.listener(parakeet)
+        assertEquals(listOf("onnxruntime", "sherpa-onnx-c-api", "parakeet"), calls)
+        calls.clear()
+        libraries.listener(miskal)
+        assertEquals(listOf("miskal"), calls)
+    }
+
     @Test fun spaceAndResume() = runBlocking {
         val root = createTempDirectory().toFile()
         try {
