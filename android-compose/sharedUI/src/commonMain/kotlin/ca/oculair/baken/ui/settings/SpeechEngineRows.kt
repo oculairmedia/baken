@@ -15,6 +15,8 @@ import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.voice_engine_cancel
 import ca.oculair.baken.sharedui.resources.voice_engine_default
 import ca.oculair.baken.sharedui.resources.voice_engine_failed
+import ca.oculair.baken.sharedui.resources.voice_engine_memory
+import ca.oculair.baken.sharedui.resources.voice_engine_space
 import ca.oculair.baken.sharedui.resources.voice_engine_fallback
 import ca.oculair.baken.sharedui.resources.voice_engine_install
 import ca.oculair.baken.sharedui.resources.voice_engine_remove
@@ -36,7 +38,7 @@ internal fun SettingsScope.SpeechEngineRows(access: VoiceSetupAccess, server: Bo
     if (panel.entries.isEmpty()) return
     LaunchedEffect(panel) { panel.restore() }
     var choice by remember(panel) { mutableStateOf(store.listeningEngineId) }
-    val select: (String?) -> Unit = { panel.choose(it); choice = it }
+    val select: (String?) -> Unit = { if (panel.choose(it)) choice = it }
     val title = stringResource(Res.string.voice_engine_title)
     NoteRow(SettingsRow.Note("engine-title", SettingsStatus(title)))
     if (server) NoteRow(SettingsRow.Note("engine-server", SettingsStatus(stringResource(Res.string.voice_engine_server))))
@@ -44,14 +46,18 @@ internal fun SettingsScope.SpeechEngineRows(access: VoiceSetupAccess, server: Bo
     val reset = ActionButton("engine-default", default, { select(null) }, enabled = choice != null)
     ActionRow("engine-default-row", listOf(reset))
     panel.entries.forEach { EngineRow(it, panel, it.id == choice, select) }
-    EngineProblem(failed = panel.failed, missing = panel.missing(choice))
+    EngineProblem(panel, missing = panel.missing(choice))
 }
 
 /** What went wrong with the last change, else that the chosen engine is not there. */
 @Composable
-private fun SettingsScope.EngineProblem(failed: Boolean, missing: Boolean) {
+private fun SettingsScope.EngineProblem(panel: EnginePanel, missing: Boolean) {
     val message = when {
-        failed -> Res.string.voice_engine_failed
+        panel.failed -> when (panel.problem) {
+            "speech.memory" -> Res.string.voice_engine_memory
+            "speech.space" -> Res.string.voice_engine_space
+            else -> Res.string.voice_engine_failed
+        }
         missing -> Res.string.voice_engine_fallback
         else -> return
     }
@@ -64,7 +70,7 @@ private fun SettingsScope.EngineRow(entry: EngineEntry, panel: EnginePanel, sele
     val busy = panel.busy == id
     val percent = if (busy) " ${panel.progress * 100 / entry.bytes}%" else ""
     val mb = "${entry.bytes / 1_000_000}.${entry.bytes / 100_000 % 10}"
-    val detail = "${entry.name} / ${entry.languages} / $mb MB / ${entry.license}$percent"
+    val detail = "${entry.name} / ${entry.languages} / $mb MB / ${entry.license}$percent / ${entry.details}"
     NoteRow(SettingsRow.Note("engine-$id", SettingsStatus(detail)))
     val discard = {
         if (selected) select(null)

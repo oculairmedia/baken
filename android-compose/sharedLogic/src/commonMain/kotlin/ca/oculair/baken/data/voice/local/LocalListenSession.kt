@@ -332,6 +332,10 @@ private val measuredPolicy = TranscriptPolicy()
 
 internal fun LocalRecognitionEvent.Final.discardReason(platform: TranscriptPolicy): TurnDiscardReason? {
     val measured = report ?: return platform.discardReason(text, EarTurnReport.Unmeasured)
+    return measuredDiscard(text, measured)
+}
+
+internal fun measuredDiscard(text: VoiceText, measured: EarTurnReport): TurnDiscardReason? {
     val sounds = text.value.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
     if (sounds.isNotEmpty() && sounds.all { it in hesitation }) return TurnDiscardReason.FILLER_WORD
     return measuredPolicy.discardReason(text, measured)

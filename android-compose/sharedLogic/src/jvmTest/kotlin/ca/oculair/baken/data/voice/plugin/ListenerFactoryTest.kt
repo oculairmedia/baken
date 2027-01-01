@@ -15,6 +15,8 @@ import ca.oculair.baken.data.voice.pipeline.factory.HostTriageEngineFactory
 import ca.oculair.baken.data.voice.pipeline.factory.HostTurnAccess
 import ca.oculair.baken.data.voice.local.LocalHandoverReason
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
+import ca.oculair.baken.data.voice.engine.VoiceEarEvent
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -81,6 +83,7 @@ class ListenerFactoryTest {
     private class Mic : AudioFrameSource, SharedEarMicrophone {
         override val format = AudioFrameFormat()
         override val echoCancelled = true
+        var paced = false
         var opens = 0
         var shared = false
         val done = CompletableDeferred<Unit>()
@@ -92,6 +95,7 @@ class ListenerFactoryTest {
             opens++
             repeat(90) { frame ->
                 val pcm = ShortArray(512) { if (frame in 20..48) (8000 * sin(it * 0.12)).toInt().toShort() else 0 }
+                if (paced) kotlinx.coroutines.delay(4)
                 emit(AudioFrame(pcm, SamplePosition(frame * 512L)))
             }
             done.complete(Unit)
@@ -103,8 +107,10 @@ class ListenerFactoryTest {
         val platform = FakeLocalRecognizer()
         val mic = Mic()
         val root = createTempDirectory().toFile()
-        val setup = VoiceSetupStore(InMemorySecureSettingsStore(), null)
-        val manifest = SpeechManifest("test", "1", Role.LISTENING, "test", "test", listOf("en"), listOf(
+        val settings = InMemorySecureSettingsStore()
+        val setup = VoiceSetupStore(settings, null)
+        var memory = SpeechMemory(8_000_000_000, 2_147_483_648)
+        val manifest = SpeechManifest(parakeet.id, "1", Role.LISTENING, "test", "test", listOf("en"), listOf(
             Weight("miskal-en.fry", 1, "0".repeat(64)), Weight("spm-en-1024-v1.model", 1, "0".repeat(64)),
         ))
         var hashes = 0
@@ -140,7 +146,7 @@ class ListenerFactoryTest {
             setup.listeningEngineId = manifest.id
         }
         var missing = false
-        val plugins = SpeechPlugins(setup, pool, registry) {
+        val plugins = SpeechPlugins(setup, pool, registry, { memory }) {
             if (missing) throw UnsatisfiedLinkError()
             port
         }
@@ -209,7 +215,7 @@ class ListenerFactoryTest {
             fun rows(os: String, arch: String) = buildList<String> {
                 desktopPlugins(f.setup, os, arch).catalog { id, _, _, _, _ -> add(id) }
             }
-            assertEquals(listOf("miskal-en"), rows("Windows 11", "amd64"))
+            assertEquals("miskal-en", rows("Windows 11", "amd64").first())
             assertTrue(rows("Linux", "arm64").isEmpty())
             assertTrue(rows("Mac OS X", "x86_64").isEmpty())
         }
@@ -221,6 +227,19 @@ class ListenerFactoryTest {
             val ear = f.listener()
             repeat(2) { ear.prepare(LocalRecognitionRequest(), { false }) {}.close() }
             assertEquals(1, f.notices)
+        }
+    }
+
+    @Test fun liveWordsThroughFactory() = runBlocking {
+        Fixture().use { fixture ->
+            fixture.mic.paced = true
+            val set = fixture.build(this, false, false)
+            try {
+                val event = withTimeout(5000) {
+                    set.engines.ear.listen().first { it is VoiceEarEvent.PartialTranscript }
+                }
+                assertEquals("yes", (event as VoiceEarEvent.PartialTranscript).text.value)
+            } finally { set.release() }
         }
     }
 
@@ -237,6 +256,27 @@ class ListenerFactoryTest {
             listen.cancelAndJoin()
             set.release()
             assertEquals(0, f.hashes)
+        }
+    }
+
+    @Test fun lowMemoryKeepsSelection() = runBlocking {
+        Fixture().use { f ->
+            f.files.restore(listOf(f.manifest))
+            f.memory = SpeechMemory(8_000_000_000, 2_147_483_647)
+            f.plugins.choose(null)
+            f.plugins.choose(parakeet.id)
+            val set = f.build(this, false, false)
+            val listen = launch { set.engines.ear.listen().collect {} }
+            try {
+                withTimeout(3000) { while (f.platform.recognitions.isEmpty()) yield() }
+                assertEquals(LocalHandoverReason.ENGINE_UNAVAILABLE, set.handover.value)
+            } finally {
+                listen.cancelAndJoin()
+                set.release()
+            }
+            assertEquals(0, f.loads)
+            assertEquals(1, f.notices)
+            assertEquals(parakeet.id, VoiceSetupStore(f.settings, null).listeningEngineId)
         }
     }
 

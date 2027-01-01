@@ -17,6 +17,7 @@ internal data class EngineEntry(
     val bytes: Long,
     val installed: Boolean,
     val name: String = id,
+    val details: String = "",
 )
 
 internal interface EngineCatalog {
@@ -33,13 +34,22 @@ internal expect fun rememberEngineCatalog(store: VoiceSetupStore): EngineCatalog
 internal class EnginePanel(private val catalog: EngineCatalog, private val scope: CoroutineScope) {
     var entries by mutableStateOf(catalog.entries())
     var failed by mutableStateOf(false)
+    var problem by mutableStateOf<String?>(null)
     var progress by mutableStateOf(0L)
     var busy by mutableStateOf<String?>(null)
     private var job: Job? = null
 
     fun missing(choice: String?) = choice != null && entries.none { it.id == choice && it.installed }
     fun cancel() { job?.cancel() }
-    fun choose(id: String?) = catalog.choose(id)
+    fun choose(id: String?): Boolean = try {
+        catalog.choose(id)
+        failed = false
+        true
+    } catch (failure: IllegalStateException) {
+        problem = failure.message
+        failed = true
+        false
+    }
     fun restore() = runAction("") { catalog.restore() }
     fun remove(id: String) = runAction(id) { catalog.remove(id) }
     fun install(id: String) = runAction(id) { catalog.install(id) { progress = it } }
@@ -54,7 +64,11 @@ internal class EnginePanel(private val catalog: EngineCatalog, private val scope
                 action()
             } catch (cancel: CancellationException) {
                 throw cancel
+            } catch (failure: IllegalStateException) {
+                problem = failure.message
+                failed = true
             } catch (_: Exception) {
+                problem = null
                 failed = true
             } finally {
                 entries = catalog.entries()

@@ -72341,11 +72341,13 @@ public final class ca/oculair/baken/data/voice/pipeline/wake/WakeStandbyHolder :
 public final class ca/oculair/baken/data/voice/plugin/DesktopPluginsKt {
 	public static final fun desktopPlugins (Lca/oculair/baken/data/voice/session/VoiceSetupStore;)Lca/oculair/baken/data/voice/plugin/SpeechPlugins;
 	public static final fun loadDesktopSpeech ()V
+	public static final fun probeDesktopParakeet ()Ljava/lang/String;
 }
 
 public final class ca/oculair/baken/data/voice/plugin/SpeechPlugins {
 	public final fun catalog (Lkotlin/jvm/functions/Function5;)V
 	public final fun choose (Ljava/lang/String;)V
+	public final fun details (Ljava/lang/String;)Ljava/lang/String;
 	public final fun displayName (Ljava/lang/String;)Ljava/lang/String;
 	public final fun install (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun listener (Lca/oculair/baken/data/voice/local/LocalSpeechRecognizer;)Lca/oculair/baken/data/voice/local/LocalSpeechRecognizer;

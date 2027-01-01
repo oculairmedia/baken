@@ -7,7 +7,7 @@ internal fun SpeechPlugins.rows(): EngineCatalog {
     return object : EngineCatalog {
         override fun entries() = buildList {
             plugins.catalog { id, languages, license, size, installed ->
-                add(EngineEntry(id, languages, license, size, installed, plugins.displayName(id)))
+                add(EngineEntry(id, languages, license, size, installed, plugins.displayName(id), plugins.details(id)))
             }
         }
         override fun choose(id: String?) = plugins.choose(id)
