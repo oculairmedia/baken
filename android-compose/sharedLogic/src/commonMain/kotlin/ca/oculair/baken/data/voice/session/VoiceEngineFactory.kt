@@ -427,10 +427,6 @@ class EndpointVoiceEngineFactory(
         return RecoveringFrameSource(request.controls.microphone(source), deviceChanges = audio.deviceChanges())
     }
 
-    private fun capture(request: VoiceEngineRequest) = CaptureSession(microphone(request), request.controls.microphoneMuted) {
-        request.telemetry.event("capture.overflow")
-    }
-
     private fun serverEar(
         request: VoiceEngineRequest,
         speech: Speech,
@@ -499,3 +495,6 @@ private fun LocalSpeechRecognizer?.preferredBeforeServer(setting: VoiceListening
     if (setting != VoiceListening.AUTOMATIC) return null
     return (this as? PreparedRecognizer)?.takeIf { it.serverDefault }
 }
+
+private fun EndpointVoiceEngineFactory.capture(request: VoiceEngineRequest) =
+    CaptureSession(microphone(request), request.controls.microphoneMuted) { request.telemetry.event("capture.overflow") }
