@@ -84,6 +84,7 @@ class ListenerFactoryTest {
     internal class Mic : AudioFrameSource, SharedEarMicrophone {
         override val format = AudioFrameFormat()
         override val echoCancelled = true
+        var scripted: Flow<AudioFrame>? = null
         var paced = false
         var opens = 0
         var shared = false
@@ -94,6 +95,7 @@ class ListenerFactoryTest {
         override fun reclaim() = Unit
         override fun frames() = flow {
             opens++
+            scripted?.let { input -> input.collect { emit(it) }; return@flow }
             repeat(90) { frame ->
                 val pcm = ShortArray(512) { if (frame in 20..48) (8000 * sin(it * 0.12)).toInt().toShort() else 0 }
                 if (paced) kotlinx.coroutines.delay(4)
@@ -104,7 +106,7 @@ class ListenerFactoryTest {
         }
     }
 
-    private class Fixture(listenerId: String = parakeet.id) : AutoCloseable {
+    internal class Fixture(listenerId: String = parakeet.id) : AutoCloseable {
         val platform = FakeLocalRecognizer()
         val mic = Mic()
         val root = createTempDirectory().toFile()
@@ -126,6 +128,10 @@ class ListenerFactoryTest {
         val decoded = CompletableDeferred<Unit>()
         val loading = CompletableDeferred<Unit>()
         val freed = CompletableDeferred<Unit>()
+        var original: LocalSpeechRecognizer = platform
+        var onSamples: (ShortArray) -> Unit = {}
+        var network = { MockEngine { error("network") } }
+        var grants = VoiceEndpointGrants()
         var delayLoad = false
         val resume = java.util.concurrent.CountDownLatch(1)
         val pool = ModelPool(files)
@@ -138,6 +144,7 @@ class ListenerFactoryTest {
             }
             override fun decode(handle: Long, samples: ShortArray): String {
                 check(samples.any { it.toInt() != 0 })
+                onSamples(samples)
                 decoded.complete(Unit)
                 return "yes"
             }
@@ -169,16 +176,17 @@ class ListenerFactoryTest {
         override fun close() { resume.countDown(); root.deleteRecursively() }
     }
 
-    private fun Fixture.build(scope: CoroutineScope, host: Boolean, mute: Boolean): VoiceEngineSet {
-        val local = plugins.listener(platform)
+    internal fun Fixture.build(scope: CoroutineScope, host: Boolean, mute: Boolean): VoiceEngineSet {
+        val local = plugins.listener(original)
         val audio = plugins.audio(Audio(mic, local))
-        val cascade = EndpointVoiceEngineFactory(audio, { MockEngine { error("network") } }, wake = { mic })
+        val cascade = EndpointVoiceEngineFactory(audio, network, wake = { mic })
         val factory = HostTriageEngineFactory(cascade, audio, HostTurnAccess { HostSimulator() })
         val config = VoiceSetup(
             endpoint = VoiceEndpointSettings(SpeechEndpointUrl("http://127.0.0.1:8880")),
+            tuning = setup.setup.value.tuning,
             pipeline = if (host) VoicePipeline.HOST_TRIAGE else VoicePipeline.CASCADE,
         )
-        val request = VoiceEngineRequest(Session, config, null, { VoiceEndpointGrants() }, scope)
+        val request = VoiceEngineRequest(Session, config, null, { grants }, scope)
         request.controls.setMicrophoneMuted(mute)
         return factory.create(request)
     }
@@ -260,7 +268,7 @@ class ListenerFactoryTest {
 
     @Test fun chosenCascade() = scenario { decoded.await(); assertTrue(platform.recognitions.isEmpty()) }
     @Test fun chosenHost() = scenario(host = true) { decoded.await(); assertTrue(platform.recognitions.isEmpty()) }
-    @Test fun muteSilences() = scenario(mute = true) { mic.done.await(); assertFalse(decoded.isCompleted) }
+    @Test fun muteSilences() = scenario(mute = true) { loading.await(); assertEquals(0, mic.opens); assertFalse(decoded.isCompleted) }
     @Test fun wakeShares() = scenario { decoded.await(); assertTrue(mic.shared); assertEquals(1, mic.opens) }
     @Test fun defaultNoCatalog() = runBlocking {
         Fixture().use { f ->

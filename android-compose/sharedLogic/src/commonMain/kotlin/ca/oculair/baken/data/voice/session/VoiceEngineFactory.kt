@@ -505,7 +505,7 @@ private fun LocalSpeechRecognizer?.preferredBeforeServer(setting: VoiceListening
     return (this as? PreparedRecognizer)?.takeIf { it.serverDefault }
 }
 
-private fun EndpointVoiceEngineFactory.capture(
+internal fun EndpointVoiceEngineFactory.capture(
     request: VoiceEngineRequest,
     halfDuplex: Boolean,
     source: AudioFrameSource = microphone(request),
