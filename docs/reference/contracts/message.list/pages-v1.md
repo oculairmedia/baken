@@ -23,12 +23,15 @@
 - Rows: every row also carries the host turn identity ledger's `logical_message_id` and `turn_id` when the
   ledger knows it (letta-mobile-r1xkl).
 - Errors: `forbidden: conversation out of authorized scope`;
-  `app_server_error: message.list native command unsuccessful` when the App Server refuses the list (for
-  example an unknown conversation); `capability_unavailable: ...` when there is no App Server v2 client.
+  `app_server_error: message.list failed: Conversation <id> not found` when the App Server does not know the
+  conversation (apps then say that the chat was not found);
+  `app_server_error: message.list native command unsuccessful` for every other refusal, without its reason;
+  `capability_unavailable: ...` when there is no App Server v2 client. Older hosts send the second text for an
+  unknown conversation too.
 - Old peers: older hosts keep the newest rows of every page and wrap only with `next_before`. Clients that
   page on from the last row they received are correct against both. `next_after` is additive.
 
 Fixture: `message.list/pages-v1.json`. Its cases run through the real route and the wrapper's turn identity
-ledger, over a copy of letta.js 0.34.39 paging (`LettaJsMessagePaging`): an unknown conversation fails, an
+ledger, over a copy of letta.js 0.34.39 paging (`LettaJsMessagePaging`): an unknown conversation fails by name, an
 unknown cursor is ignored, and the page is cut to `limit`. Three 400 KB image tool returns make each direction
 need two pages. Synthetic image rows keep the file small.
