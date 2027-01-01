@@ -11,6 +11,21 @@ import kotlin.test.assertEquals
 
 /** Desktop uses the same opt-in rows and readable names as the phone. */
 class DesktopEngineRowsTest {
+    @Test fun linuxAvailabilityFollowsChoice() {
+        if (System.getProperty("os.name") != "Linux" || System.getProperty("os.arch") !in setOf("amd64", "x86_64")) return
+        val store = VoiceSetupStore(InMemorySecureSettingsStore(), null)
+        val audio = DeferredSpeechAudio(DesktopVoiceAudio, store) { desktopPlugins(store) }
+        val selection = store.listeningSelection
+        fun available() = audio.localRecognizer()?.availability(null)?.available == true
+        assertEquals(false, available())
+        store.listeningEngineId = "miskal-en"
+        assertEquals("miskal-en", selection.value)
+        assertEquals(true, available())
+        store.listeningEngineId = null
+        assertEquals(null, selection.value)
+        assertEquals(false, available())
+    }
+
     @Test fun defaultChatAndVoiceSkipCatalog() = runBlocking {
         val store = VoiceSetupStore(InMemorySecureSettingsStore(), null)
         var creations = 0

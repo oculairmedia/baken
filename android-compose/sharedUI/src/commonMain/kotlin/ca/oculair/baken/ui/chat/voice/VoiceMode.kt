@@ -28,6 +28,7 @@ import ca.oculair.baken.data.voice.session.VoiceModeState
 import ca.oculair.baken.data.voice.session.VoicePress
 import ca.oculair.baken.data.voice.session.VoiceSetupDraft
 import ca.oculair.baken.data.voice.session.VoiceSetupStore
+import androidx.compose.runtime.collectAsState
 import ca.oculair.baken.data.voice.session.choice.VoicePipeline
 import ca.oculair.baken.data.voice.session.migration.VoiceSetupMigration
 import ca.oculair.baken.data.voice.audio.port.echoCancelled
@@ -106,12 +107,13 @@ internal val LocalVoiceMode = staticCompositionLocalOf<VoiceModeHandle?> { null 
 @Composable
 internal fun rememberVoiceSetupAccess(settings: SecureSettingsStore, hostLink: HostVoiceLink? = null): VoiceSetupAccess? {
     if (!voiceModeSupported) return null
-    val audio = rememberVoiceAudio()
-    return remember(settings, audio, hostLink) {
-        val store = VoiceSetupStore(settings = settings, secrets = settings)
+    val store = remember(settings) { VoiceSetupStore(settings = settings, secrets = settings) }
+    val audio = rememberVoiceAudio(store)
+    val selected = store.listeningSelection.collectAsState().value
+    val shared = remember(hostLink) { hostLink?.let(::SharedVoiceSetup) }
+    return remember(store, audio, hostLink, selected) {
         val echoCancelled = audio?.echoCancelled == true
         val local = audio?.localRecognizer()?.availability(null) ?: LocalSpeechAvailability.UNAVAILABLE
-        val shared = hostLink?.let(::SharedVoiceSetup)
         // The wake phrase is offered only where this platform can run it and a host assigns the phrases.
         val wakeWords = hostLink?.let { link ->
             audio?.wakeWords()?.let { environment -> HostWakeWords(link, environment, enabled = { store.setup.value.wakeWord }) }

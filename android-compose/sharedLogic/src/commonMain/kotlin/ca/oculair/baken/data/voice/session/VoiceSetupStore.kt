@@ -232,10 +232,18 @@ class VoiceSetupStore(
             phone.value = enabled
         }
 
+    private val selectedListener = MutableStateFlow(settings.getString("voice.engine.listening"))
+
+    /** Changes to the listening preference, including removal of a selected model. */
+    val listeningSelection: StateFlow<String?> = selectedListener.asStateFlow()
+
     /** Preferred local listening plugin, or null for existing routing. */
     var listeningEngineId: String?
         get() = settings.getString("voice.engine.listening")
-        set(value) = settings.writeName("voice.engine.listening", value.orEmpty())
+        set(value) {
+            settings.writeName("voice.engine.listening", value.orEmpty())
+            selectedListener.value = listeningEngineId
+        }
 
     /** The last preset chosen for the speaking engine. */
     var speakingPreset: String?

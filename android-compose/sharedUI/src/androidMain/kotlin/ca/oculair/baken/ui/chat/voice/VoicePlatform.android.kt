@@ -31,12 +31,11 @@ internal actual fun newSpeechHttpEngine(target: String?): HttpClientEngine = Spe
 
 /** `AudioRecord` and `AudioTrack` over the application context. */
 @Composable
-internal actual fun rememberVoiceAudio(): VoiceAudio? {
+internal actual fun rememberVoiceAudio(store: ca.oculair.baken.data.voice.session.VoiceSetupStore?): VoiceAudio? {
     val context = LocalContext.current
     // A debuggable build is a dev build: the host's non-commercial wake models are offered there only.
     val dev = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     val decorator = LocalMicrophoneDecorator.current
-    val store = LocalVoiceSetup.current?.store
     return remember(context, decorator, store) {
         val audio = AndroidVoiceAudio(context, devBuild = dev, microphoneDecorator = decorator)
         if (store == null) audio else DeferredSpeechAudio(audio, store) {

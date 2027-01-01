@@ -72941,6 +72941,7 @@ public final class ca/oculair/baken/data/voice/session/VoiceSetupStore {
 	public final fun getHasDownloadToken ()Z
 	public final fun getKeepsApiKey ()Z
 	public final fun getListeningEngineId ()Ljava/lang/String;
+	public final fun getListeningSelection ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getLivePartials ()Z
 	public final fun getPhoneSelected ()Z
 	public final fun getPhoneSpeech ()Lkotlinx/coroutines/flow/StateFlow;
