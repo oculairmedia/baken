@@ -66,13 +66,10 @@ internal object NativeAdmin {
     private suspend fun disconnected(client: AppServerClient): Boolean =
         withTimeoutOrNull(100.milliseconds) { client.isConnected.firstOrNull() } == false
 
-    /**
-     * False when no connection took the request, as while the App Server still starts. That says nothing about
-     * the command, and a breaker set by it would refuse the command for a minute after the server is ready.
-     */
-    private fun wasAsked(failure: Exception): Boolean = failure !is AppServerNotConnectedException
-
-    private suspend fun tripBreaker(client: AppServerClient, op: String) {
+    private suspend fun tripBreaker(client: AppServerClient, op: String, failure: Exception) {
+        // No connection took the request, as while the App Server still starts. That says nothing about the
+        // command, and a breaker set by it would refuse the command for a minute after the server is ready.
+        if (failure is AppServerNotConnectedException) return
         // A failed page says nothing about other conversations. Only a known disconnect
         // warrants suppressing reads across the client.
         if (op == NativeAdminOp.MessageList.method && !disconnected(client)) return
@@ -151,13 +148,13 @@ internal object NativeAdmin {
         return try {
             completeRequire(client, method, kotlinx.coroutines.withTimeout(timeoutMs.milliseconds) { block(client) })
         } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-            onRequireTimeout(client, method, op.policy)
+            onRequireTimeout(client, op, e)
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: IllegalArgumentException) {
             throw e
         } catch (e: Exception) {
-            if (wasAsked(e)) tripBreaker(client, method)
+            tripBreaker(client, method, e)
             markSelected(method, "error", e.message ?: e::class.simpleName ?: "error")
             adminError("app_server_error: $method native command failed")
         }
@@ -185,10 +182,12 @@ internal object NativeAdmin {
         adminError("app_server_error: ${op.method} failed: $detail")
     }
 
-    private suspend fun onRequireTimeout(client: AppServerClient, op: String, policy: NativeAdminOperationPolicy): Nothing {
+    private suspend fun onRequireTimeout(client: AppServerClient, command: NativeAdminOp, timeout: Exception): Nothing {
+        val op = command.method
+        val policy = command.policy
         // Mutations: report timeout but do not trip the breaker — a late success
         // on the server must not black-hole subsequent reads/writes for 60s.
-        if (policy == NativeAdminOperationPolicy.Read || policy == NativeAdminOperationPolicy.ReadScan) tripBreaker(client, op)
+        if (policy == NativeAdminOperationPolicy.Read || policy == NativeAdminOperationPolicy.ReadScan) tripBreaker(client, op, timeout)
         markSelected(op, "unavailable", "native_timeout")
         adminError("capability_unavailable: $op App Server v2 timed out")
     }
@@ -218,13 +217,13 @@ internal object NativeAdmin {
             }
             result
         } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-            tripBreaker(client, op)
+            tripBreaker(client, op, e)
             markLegacyNull(op, "native_timeout")
             null
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            if (wasAsked(e)) tripBreaker(client, op)
+            tripBreaker(client, op, e)
             markLegacyNull(op, e.message ?: e::class.simpleName ?: "error")
             null
         }
