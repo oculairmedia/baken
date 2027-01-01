@@ -55,6 +55,17 @@ class HostQueueRowsTest {
         assertEquals(listOf("resume", "host"), calls)
     }
 
+    @Test fun confirmedPromptDropsStaleWaitingBadgeWithoutEmptySnapshot() = runTest {
+        val key = TurnRuntimeKey("agent-local-1", "local-conv-82")
+        val snapshot = AppServerQueueSnapshot(listOf(AppServerQueueItem("q-2", "beta")))
+        val pending = MutableStateFlow(setOf("beta"))
+        val rows = HostQueueRows(key, MutableStateFlow(mapOf(key to snapshot)), { _, _ -> error("stale tap") }, {}, pending)
+        assertEquals(false, rows.queue.first().isEmpty)
+        pending.value = emptySet()
+        assertEquals(true, rows.queue.first().isEmpty)
+        rows.cancel(QueuedSendId("beta"))
+    }
+
     @Test fun repeatedTapReportsOneRefusal() = runTest {
         var calls = 0
         val failures = mutableListOf<String>()

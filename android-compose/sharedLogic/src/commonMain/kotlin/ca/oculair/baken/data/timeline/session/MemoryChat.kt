@@ -85,7 +85,7 @@ private class MemoryChat(
         }
         presentation.value = CanonicalTimelinePresentation.open(coordinator, owner, scope).also {
             it.retryInPlace = chat::retryInPlace
-            it.hostQueue = (transport as? AppServerTimelineTransport)?.hostRows(target, scope, failure = { message ->
+            it.hostQueue = (transport as? AppServerTimelineTransport)?.hostRows(target, owner.session, scope, failure = { message ->
                 events.emit(TimelineSyncEvent.StreamError("queue", message))
             }) { id ->
                 it.removedByHost(ca.oculair.baken.data.model.MessageId(id.value))

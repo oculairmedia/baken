@@ -18,7 +18,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import ca.oculair.baken.data.flow.DerivedStateFlow
+import ca.oculair.baken.data.timeline.CanonicalTimelineSession
 
 /** A view of the host's queue, not a second queue. Recheck the latest snapshot on every tap. */
 internal class HostQueueRows(
@@ -26,21 +28,27 @@ internal class HostQueueRows(
     private val snapshots: StateFlow<Map<TurnRuntimeKey, AppServerQueueSnapshot>>,
     private val remove: (String, QueuedSendId) -> Unit,
     private val resumeHost: () -> Unit,
+    private val pending: StateFlow<Set<String>?> = MutableStateFlow(null),
 ) : ChatSendQueueSource {
     override val canQueueWhileStreaming = MutableStateFlow(true)
-    override val queue = snapshots.map { project(it[key]) }.distinctUntilChanged()
+    override val queue = combine(snapshots, pending) { state, ids ->
+        project(state[key], ids)
+    }.distinctUntilChanged()
 
-    private fun project(snapshot: AppServerQueueSnapshot?): ConversationSendQueue {
+    private fun project(snapshot: AppServerQueueSnapshot?, ids: Set<String>? = pending.value): ConversationSendQueue {
         if (snapshot == null) return ConversationSendQueue()
         val conversation = QueueConversationId(key.conversationId)
         val rows = snapshot.items.mapNotNull { item ->
             val name = item.clientMessageId?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+            if (ids != null && name !in ids) return@mapNotNull null
             QueuedChatSend(QueuedSendId(name), conversation, "")
         }
         return ConversationSendQueue(rows, paused = snapshot.paused || snapshot.items.any { it.paused })
     }
 
-    private fun current(id: QueuedSendId) = snapshots.value[key]?.items?.singleOrNull { it.clientMessageId == id.value }
+    private fun current(id: QueuedSendId) = snapshots.value[key]?.items?.singleOrNull {
+        it.clientMessageId == id.value && pending.value?.contains(id.value) != false
+    }
 
     override fun cancel(id: QueuedSendId) {
         current(id)?.let { remove(it.id, id) }
@@ -57,6 +65,7 @@ internal class HostQueueRows(
 
 internal fun AppServerTimelineTransport.hostRows(
     target: TimelineScope,
+    session: CanonicalTimelineSession,
     scope: CoroutineScope,
     failure: suspend (String) -> Unit,
     removed: suspend (QueuedSendId) -> Unit,
@@ -68,6 +77,7 @@ internal fun AppServerTimelineTransport.hostRows(
     val commands = QueueCommands(scope, failure)
     return HostQueueRows(
         key, engine.queueSnapshots,
+        pending = session.waitingIdentities(),
         remove = { item, identity -> commands.submit("Could not remove the waiting message.") {
             val result = client.removeQueueItem(AppServerCommand.RemoveQueueItem(it, runtime, item))
             if (result.success) removed(identity)
@@ -98,4 +108,14 @@ internal class QueueCommands(private val scope: CoroutineScope, private val fail
         Telemetry.error("MemoryChat", "queue.command.failed", cause)
         false
     }
+}
+
+/** A durable echo or streamed user echo supersedes a stale host snapshot. */
+private fun CanonicalTimelineSession.waitingIdentities(): StateFlow<Set<String>> {
+    fun current(): Set<String> {
+        val ids = pending.value.mapTo(mutableSetOf()) { it.otid }
+        live.value?.block?.events?.forEach { ids.remove(it.otid) }
+        return ids
+    }
+    return DerivedStateFlow(combine(pending, live) { _, _ -> current() }, ::current)
 }
