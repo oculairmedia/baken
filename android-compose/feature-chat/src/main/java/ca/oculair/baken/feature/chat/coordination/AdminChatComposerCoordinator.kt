@@ -161,6 +161,7 @@ internal class AdminChatComposerCoordinator(
     private fun sendMessage(text: String, app: AppContextSend) {
         if (!canSendNow()) return
         val draft = composerController.payloadForSend(text) ?: return
+        if (Telemetry.isTimelineOpenTraceEnabled()) Telemetry.measure("InteractiveSend", "submitted") {}
         val payload = draft.copy(text = app.wire(draft.text))
         // letta-mobile-1n5py / by4vm.110.6: every backend's channel route queues a send made during a turn.
         if (isStreaming()) {

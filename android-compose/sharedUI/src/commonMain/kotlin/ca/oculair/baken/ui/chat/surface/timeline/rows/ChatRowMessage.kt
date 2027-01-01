@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface.timeline.rows
 
+import ca.oculair.baken.ui.chat.render.rememberFixtureDrawTrace
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -333,7 +334,8 @@ internal fun AgentText(params: AgentTextParams) {
     val hoverSource = remember { MutableInteractionSource() }
     val hovered by hoverSource.collectIsHoveredAsState()
     val pointer = !touchStyle()
-    Box(modifier = Modifier.agentTextRoot(hoverSource, params.isStreaming)) {
+    val perfTrace = rememberFixtureDrawTrace(displayText, "Perf reply baken-perf-", "reply", "replyDrawn")
+    Box(modifier = Modifier.agentTextRoot(hoverSource, params.isStreaming).then(perfTrace)) {
         Column(modifier = Modifier.fillMaxWidth().padding(vertical = ChatRowSpacing.bubblePaddingVertical)) {
             SelectionContainer {
                 // A reply's wide table may break out of the reading column into the timeline's spare width.

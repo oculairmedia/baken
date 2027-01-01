@@ -86,7 +86,12 @@ internal suspend fun AppServerClient.sendInputAwaitingAcceptance(
     when {
         ack == null -> InputAcceptance.Unacknowledged(DELIVERY_GATE_CLOSED_REASON)
         command.payload !is AppServerInputPayload.CreateMessage -> ack.toInputAcceptance()
-        ack.requestId == requestId && ack.runtime == command.runtime -> ack.toInputAcceptance(ack.placementRefusal)
+        ack.requestId == requestId && ack.runtime == command.runtime -> {
+            if (ack.accepted && Telemetry.isTimelineOpenTraceEnabled()) {
+                Telemetry.measure("InteractiveSend", "acknowledged") {}
+            }
+            ack.toInputAcceptance(ack.placementRefusal)
+        }
         placementRetry -> InputAcceptance.Unconfirmed
         else -> ack.toInputAcceptance()
     }
