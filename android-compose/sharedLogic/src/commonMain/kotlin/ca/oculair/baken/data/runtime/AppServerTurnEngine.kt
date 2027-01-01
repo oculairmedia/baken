@@ -1126,8 +1126,8 @@ class AppServerTurnEngine(
         val callId = approval.toolCallId ?: return
         val key = wiring.lease.slot.key
         // Never park a finished call again (replay), nor replace a control request's real id with this one.
-        if (callId in ledger.returned || approvals.approvalIdFor(callId) != null) return
-        if (!gatesStreamedApproval(approval, approvalMode(wiring.command))) return
+        val known = callId in ledger.returned || approvals.approvalIdFor(callId) != null
+        if (known || !gatesStreamedApproval(approval, approvalMode(wiring.command))) return
         approvals.park(key, PendingApprovalDetails(approval.requestId, callId, approval.toolName ?: "tool"))
         approvals.record(key, ApprovalRegistry.Gate(callId, approval.requestId))
     }
@@ -1434,6 +1434,8 @@ class AppServerTurnEngine(
             emitDraft,
             coroutineScope = this,
         )
+        val reading = CoroutineScope(coroutineContext + collection)
+        relayModes?.run { reading.learnFor(command, scope, client, requestIdFactory, draftProcessor::releaseApprovals) }
         val ledger = draftProcessor
         var turnEndReason: String? = null
         // lgns8.17(c): external-tool invocations run HERE, not on the collect loop.
@@ -1465,14 +1467,11 @@ class AppServerTurnEngine(
             collectorReady.complete(Unit)
             val projectionErrors = FrameProjectionErrorBudget()
             withContext(collection) {
-                val modeJob = relayModes?.run { learnFor(command, scope, client, requestIdFactory, draftProcessor::releaseApprovals) }
                 // letta-mobile-qygvv.16 / by4vm.9: a torn-down stream ends the turn; an interrupted
                 // session gets SESSION_RECONNECT_GRACE_MS to come back first.
                 SessionLossCutOff(draftProcessor, command, lease, inboundSource.sessionLink)
-                    .endOnDetach(inboundEvents).collect { received ->
-                    processAndAcknowledge(received, frameContext, projectionErrors)
-                }
-                modeJob?.cancel()
+                    .endOnDetach(inboundEvents)
+                    .collect { received -> processAndAcknowledge(received, frameContext, projectionErrors) }
             }
             completion.complete(TurnOutcome.StreamEnded)
             completion.settledOutcome().also { turnEndReason = it.danglingToolCallReason() }

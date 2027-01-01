@@ -38,12 +38,17 @@ class AppServerTurnEnginePermissionModeTest {
     private val frames = TurnEngineTestFrames(runtime)
 
     @Test
-    fun newChatApproveAll() = runTest { checkNewChat(AppServerPermissionMode.Unrestricted, 0) }
+    fun newChatApproveAll() = runTest {
+        assertEquals(0, requestsShownInANewChat(AppServerPermissionMode.Unrestricted), "approve-all asks nothing")
+    }
 
     @Test
-    fun newChatStandard() = runTest { checkNewChat(AppServerPermissionMode.Standard, 3) }
+    fun newChatStandard() = runTest {
+        assertEquals(3, requestsShownInANewChat(AppServerPermissionMode.Standard), "one request per waiting call")
+    }
 
-    private fun TestScope.checkNewChat(mode: AppServerPermissionMode, expected: Int) {
+    /** Three Bash calls in a chat whose mode only the host knows. */
+    private fun TestScope.requestsShownInANewChat(mode: AppServerPermissionMode): Int {
         val modes = PermissionModeRegistry(MutableStateFlow(AppServerPermissionMode.Unrestricted))
         val client = object : TurnEngineTestStreamClient() {
             override suspend fun adminRpc(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.AdminRpc):
@@ -60,7 +65,7 @@ class AppServerTurnEnginePermissionModeTest {
             client.emit(frame.copy(delta = Json.parseToJsonElement(frame.delta.toString().replace("tool-call-1", "call-$index"))))
             runCurrent()
         }
-        assertEquals(expected, engine.pendingApprovalDetails.value.size)
+        return engine.pendingApprovalDetails.value.size
     }
 
     @Test
