@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="markdown_copy_code">Copy code</string>
+    <string name="reply_image_missing">Image not available on this device</string>
+    <string name="reply_image_failed">Could not load the image</string>
+    <string name="reply_image_open">Open</string>
+    <string name="reply_image_retry">Retry</string>
+    <string name="reply_image_label">Image</string>
 </resources>

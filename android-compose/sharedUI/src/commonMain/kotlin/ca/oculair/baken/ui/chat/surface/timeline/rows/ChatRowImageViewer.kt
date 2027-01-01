@@ -4,6 +4,9 @@ import ca.oculair.baken.ui.chat.render.ConversationState
 import ca.oculair.baken.ui.chat.session.ChatSessionPort
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.Image
+import androidx.compose.runtime.CompositionLocalProvider
+import ca.oculair.baken.ui.markdown.ReplyViewer
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -84,6 +87,16 @@ internal val LocalOriginalImage = staticCompositionLocalOf<suspend (OriginalImag
 internal fun rememberOriginalLoader(port: ChatSessionPort, conversation: ConversationState): suspend (OriginalImage) -> UiMediaAttachment? {
     val open = (conversation as? ConversationState.Ready)?.conversationId
     return remember(port, open) { { ref -> open?.let { port.originalImage(it, ref) } } }
+}
+
+private val LocalDecodedPage = staticCompositionLocalOf<Pair<Painter, String>?> { null }
+
+/** Reuse the attachment pager and gestures; a decoded reply has no exportable attachment. */
+internal val ChatReplyViewer = ReplyViewer { painter, label, dismiss ->
+    val page = remember { listOf(UiMediaAttachment(base64 = "", mediaType = "image/*")) }
+    CompositionLocalProvider(LocalDecodedPage provides (painter to label), LocalChatImageActions provides null) {
+        ChatImageViewerContent(page, 0, dismiss)
+    }
 }
 
 internal val ChatImageViewerScaleKey = SemanticsPropertyKey<Float>("ChatImageViewerScale")
@@ -213,7 +226,8 @@ private fun handleViewerKey(
 /** One image, zoomable: [inset] keeps the pointer host's margin; the phone runs edge to edge. */
 @Composable
 private fun ViewerPage(attachment: UiMediaAttachment, page: Int, inset: Boolean, onDismiss: () -> Unit) {
-    val bitmap = rememberAttachmentBitmap(attachment)
+    val decoded = LocalDecodedPage.current
+    val bitmap = if (decoded == null) rememberAttachmentBitmap(attachment) else null
     val transform = remember(page) { mutableStateOf(ImageTransformState()) }
     val containerSize = remember(page) { mutableStateOf(Size.Zero) }
     Box(
@@ -229,27 +243,19 @@ private fun ViewerPage(attachment: UiMediaAttachment, page: Int, inset: Boolean,
             .then(if (inset) Modifier else Modifier.zoomableImageGestures(page, transform, { containerSize.value }, onDismiss)),
         contentAlignment = Alignment.Center,
     ) {
-        if (attachment.url != null) {
-            ChatRemoteImage(attachment, Modifier.fillMaxSize().graphicsLayer {
-                val state = transform.value
-                scaleX = state.scale
-                scaleY = state.scale
-                translationX = state.offset.x
-                translationY = state.offset.y
-            })
+        val imageModifier = Modifier.fillMaxSize().graphicsLayer {
+            val state = transform.value
+            scaleX = state.scale
+            scaleY = state.scale
+            translationX = state.offset.x
+            translationY = state.offset.y
+        }
+        if (decoded != null) {
+            Image(decoded.first, decoded.second, imageModifier, contentScale = ContentScale.Fit)
+        } else if (attachment.url != null) {
+            ChatRemoteImage(attachment, imageModifier)
         } else if (bitmap != null) {
-            Image(
-                bitmap = bitmap,
-                contentDescription = stringResource(Res.string.rows_image_fullscreen),
-                modifier = Modifier.fillMaxSize().graphicsLayer {
-                    val state = transform.value
-                    scaleX = state.scale
-                    scaleY = state.scale
-                    translationX = state.offset.x
-                    translationY = state.offset.y
-                },
-                contentScale = ContentScale.Fit,
-            )
+            Image(bitmap, stringResource(Res.string.rows_image_fullscreen), imageModifier, contentScale = ContentScale.Fit)
         } else {
             Text(
                 text = stringResource(Res.string.rows_image_decode_failed),
