@@ -52,9 +52,7 @@ internal class CatalogListener(
     override var fellBack = false
     override val echoCancelled get() = this::source.isInitialized && source.echoCancelled && !fellBack
     override fun attach(source: AudioFrameSource) { this.source = source }
-    override fun supports(language: String?) = language == null || engine.languages.any {
-        language.equals(it, true) || language.startsWith("$it-", true)
-    }
+    override fun supports(language: String?) = engine.speaks(language)
     override fun availability(language: String?) =
         if (supports(language)) LocalSpeechAvailability.ON_DEVICE else LocalSpeechAvailability.UNAVAILABLE
 

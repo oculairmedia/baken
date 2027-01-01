@@ -50,9 +50,7 @@ internal class PluginRecognizer(
 ) : LocalSpeechRecognizer, LanguageSupport {
     private val claims = engine.capabilities
 
-    override fun supports(language: String?) = language == null || engine.languages.any {
-        language.equals(it, true) || language.startsWith("$it-", true)
-    }
+    override fun supports(language: String?) = engine.speaks(language)
 
     override fun availability(language: String?) =
         if (supports(language)) LocalSpeechAvailability.ON_DEVICE else LocalSpeechAvailability.UNAVAILABLE
@@ -61,11 +59,12 @@ internal class PluginRecognizer(
         val decoder = batch?.invoke()
         return PluginSession(decoder) { closed ->
             Recognition(closed, claims, frames, clock, ::newGate) {
-                decoder?.let { BatchTurn(it, policy.trailingSilence) }
-                    ?: create(request, if (claims.contextWords) context() else emptyList())
+                decoder?.let { BatchTurn(it, policy.trailingSilence) } ?: create(request, contextWords())
             }
         }
     }
+
+    private fun contextWords(): List<String> = if (claims.contextWords) context() else emptyList()
 
     private fun newGate(): SpeechGate {
         val needsDetector = claims.externalVad || !claims.endOfTurn
