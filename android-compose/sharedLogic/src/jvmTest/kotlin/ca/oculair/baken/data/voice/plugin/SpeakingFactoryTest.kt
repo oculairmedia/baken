@@ -10,6 +10,10 @@ import ca.oculair.baken.data.voice.pipeline.HostSimulator
 import ca.oculair.baken.data.voice.pipeline.factory.HostTriageEngineFactory
 import ca.oculair.baken.data.voice.pipeline.factory.HostTurnAccess
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.yield
+import ca.oculair.baken.data.voice.local.LocalVoiceEar
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CompletableDeferred
@@ -86,6 +90,30 @@ class SpeakingFactoryTest {
             } finally {
                 set.engines.mouth.stop()
                 set.release()
+            }
+        }
+    }
+
+    @Test fun uncancelledMicPausesUntilPlaybackEnds() = runBlocking {
+        withTimeout(6000) {
+            val recognizer = FakeLocalRecognizer(echoCancelled = false)
+            val ear = LocalVoiceEar(recognizer)
+            val listener = launch { ear.listen().collect {} }
+            val port = Fake()
+            val speech = NeuSpeech(this, port) { 1L }
+            try {
+                while (recognizer.recognitions.isEmpty() || !recognizer.current.collecting) yield()
+                speech.stream(VoiceText("test")).collect {
+                    ear.setOutputActive(true)
+                    while (recognizer.current.collecting) yield()
+                    assertEquals(1, recognizer.recognitions.size)
+                }
+                ear.setOutputActive(false)
+                while (recognizer.recognitions.size < 2) yield()
+            } finally {
+                listener.cancelAndJoin()
+                ear.close()
+                speech.close()
             }
         }
     }
