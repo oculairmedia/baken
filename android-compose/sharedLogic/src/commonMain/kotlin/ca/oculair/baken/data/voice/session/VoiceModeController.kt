@@ -401,10 +401,6 @@ class VoiceModeController(
         callSupport.startLoop(session, kind, kind.deviceIntent())
     }
 
-    private suspend fun watchSpeaker() {
-        store.speakerFailed.collect { if (it) mutableHandover.value = LocalHandoverReason.SPEAKER_UNAVAILABLE }
-    }
-
     private fun launchLoop(
         session: BoundVoiceChatSession,
         setup: VoiceSetup,
@@ -457,7 +453,7 @@ class VoiceModeController(
         val words = scope.launch {
             loop.state.map { it.partialTranscript }.distinctUntilChanged().collect { mutablePartialTranscript.value = it }
         }
-        val speechNotice = scope.launch { watchSpeaker() }
+        val speechNotice = scope.launch { store.watchSpeaker(mutableHandover) }
         val handedOver = scope.launch { set.handover.collect { reason -> if (reason != null) mutableHandover.value = reason } }
         val controlled = scope.launch { controls.follow(loop.state) }
         val called = scope.launch {
@@ -861,3 +857,7 @@ private class SessionRouting(
 
 private fun Throwable?.preparationCode(): VoiceErrorCode =
     (this as? ca.oculair.baken.data.voice.CodedSpeechFailure)?.code ?: VoiceErrorCode.PREPARATION_FAILED
+
+private suspend fun VoiceSetupStore.watchSpeaker(notice: MutableStateFlow<LocalHandoverReason?>) {
+    speakerFailed.collect { if (it) notice.value = LocalHandoverReason.SPEAKER_UNAVAILABLE }
+}
