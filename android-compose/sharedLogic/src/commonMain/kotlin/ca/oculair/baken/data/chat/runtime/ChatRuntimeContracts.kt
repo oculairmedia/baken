@@ -72,6 +72,7 @@ private fun ChatConversationSummary.hasPriorMessageHistory(): Boolean {
 }
 
 private fun conversationTitleFromText(text: String, maxLength: Int): String? {
+    if (ca.oculair.baken.data.messaging.inboundHint(null, null, text) != null) return null
     val clean = text
         .lineSequence()
         .firstOrNull { it.isNotBlank() }

@@ -31,8 +31,7 @@ fun messageActionAvailability(
     sendAgainAvailable: Boolean,
     branching: BranchActionSupport = BranchActionSupport.None,
 ): MessageActionAvailability {
-    val eligibleRole = message.role == "user" || message.role == "assistant"
-    if (!eligibleRole || message.isReasoning) {
+    if (!message.supportsActions()) {
         return MessageActionAvailability(
             canCopy = false,
             canSelectText = false,
@@ -60,10 +59,14 @@ private fun BranchActionSupport.applyTo(message: UiMessage, base: MessageActionA
 
 /** The current coordinator drops attachments, so a resend of a prompt with images would be lossy. */
 private fun isResendable(message: UiMessage): Boolean =
-    message.role == "user" && message.content.isNotBlank() && message.attachments.isEmpty()
+    message.agentMessageProvenance == null && message.role == "user" &&
+        message.content.isNotBlank() && message.attachments.isEmpty()
 
 /**
  * An edit puts the prompt's images back in the composer with its text, so it
  * needs their bytes; an image the timeline only keeps a pointer to would be lost.
  */
 private fun imagesKept(message: UiMessage): Boolean = message.attachments.all { it.base64.isNotEmpty() }
+
+private fun UiMessage.supportsActions(): Boolean =
+    (role == "user" || role == "assistant") && !isReasoning

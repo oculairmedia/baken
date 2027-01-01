@@ -72,6 +72,7 @@
     <string name="rows_run_state_expanded">Agent work expanded</string>
     <string name="rows_role_you">You</string>
     <string name="rows_role_error">Error</string>
+    <string name="rows_includes_agent">Includes an agent message</string>
     <string name="rows_role_inter_agent">Inter-agent</string>
     <string name="rows_role_tool_output">Tool output</string>
     <string name="rows_role_tool_activity">Tool activity</string>
