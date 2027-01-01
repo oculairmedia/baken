@@ -138,16 +138,31 @@ class VadVoiceEarHalfDuplexTest {
     }
 
     @Test
-    fun speakerWindowStartsAtCandidate() = runTest {
+    fun speakerWindowUsesOnlyGuardedHistory() = runTest {
         val checks = mutableListOf<ShortArray>()
         val gate = BargeInGate { checks.add(it.copyOf()) }
         val rig = HalfDuplexRig(this, halfDuplex = false, speaker = gate)
         rig.ear.setOutputActive(true)
-        rig.hear(frames(MODERATE_VALUE, 50) + frames(SPEECH_VALUE, 28))
+        rig.hear(frames(MODERATE_VALUE, 50) + frames(SPEECH_VALUE, 26))
         assertTrue(checks.isEmpty())
-        rig.hear(frames(SPEECH_VALUE, 5))
+        rig.hear(frames(SPEECH_VALUE, 1))
         assertEquals(16_000, checks.single().size)
-        assertTrue(checks.single().all { it.toInt() == SPEECH_VALUE })
+        // 53 speech hops plus 10 history hops, trimmed to the last second.
+        assertEquals(2_432, checks.single().takeWhile { it.toInt() == MODERATE_VALUE }.size)
+        assertTrue(checks.single().takeLast(13_568).all { it.toInt() == SPEECH_VALUE })
+        rig.close()
+    }
+
+    @Test
+    fun speakerWindowBoundsHistoryWhenOutputStartsMidCandidate() = runTest {
+        val checks = mutableListOf<ShortArray>()
+        val rig = HalfDuplexRig(this, halfDuplex = false, speaker = BargeInGate { checks.add(it.copyOf()) })
+        rig.hear(frames(PRE_ROLL_VALUE, 50) + frames(SPEECH_VALUE, 2))
+        rig.ear.setOutputActive(true)
+        rig.hear(frames(SPEECH_VALUE, 24))
+        assertTrue(checks.isEmpty())
+        rig.hear(frames(SPEECH_VALUE, 1))
+        assertEquals(2_432, checks.single().takeWhile { it.toInt() == PRE_ROLL_VALUE }.size)
         rig.close()
     }
 

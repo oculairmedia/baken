@@ -80,11 +80,11 @@ internal data class VadEarConfig(
     /**
      * Who may interrupt the output: asked once per proposed barge-in (speech confirmed while the
      * output or its tail is active, full duplex only) with the first [bargeInWindow] of that speech,
-     * excluding pre-roll. A refused barge-in is dropped untranscribed and the output goes on. Null
+     * including up to 160 ms of history. A refused barge-in is dropped untranscribed and the output goes on. Null
      * (no enrolled voice) lets every confirmed barge-in through at once, as before.
      */
     val bargeInGate: BargeInGate? = null,
-    /** How much of a proposed barge-in, excluding pre-roll, [bargeInGate] judges. */
+    /** How much of a proposed barge-in, including bounded history, [bargeInGate] judges. */
     val bargeInWindow: Duration = DEFAULT_BARGE_IN_WINDOW,
 ) {
     init {
@@ -98,7 +98,7 @@ internal data class VadEarConfig(
         /** Twelve 32 ms frames: covers room reverb and the output device's own latency. */
         val DEFAULT_OUTPUT_TAIL: Duration = 384.milliseconds
 
-        /** One second from the start of the candidate that proposed the barge-in. */
+        /** One second including at most 160 ms before the candidate. */
         val DEFAULT_BARGE_IN_WINDOW: Duration = 1.seconds
     }
 

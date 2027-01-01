@@ -89,8 +89,8 @@ internal class CaptureRecorder(preRoll: Long, private val limit: Long) {
         if (guarded) historyStart = maxOf(historyStart, ringWritten - guardedLimit)
     }
 
-    /** Samples since the candidate began, excluding history used only for transcription. */
-    val recorded: Long get() = turnLength - prefix
+    /** Speaker checks may use only [history] samples before the candidate, even across a guard transition. */
+    fun speakerSamples(history: Long): Long = turnLength - prefix + minOf(prefix, history)
 
     /** A copy of the last [max] samples of the turn so far (all of it when shorter); the caller wipes it. */
     fun tail(max: Long): ShortArray {

@@ -314,21 +314,21 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
         if (!confirmed && !tracker.recording) return
         record(hop)
         if (bargeIn.phase == BargeInPhase.VERIFYING) {
-            if (recorder.recorded >= bargeIn.window) verify()
+            if (recorder.speakerSamples(guardedHistory) >= bargeIn.window) verify()
         } else if (confirmed) {
             announce()
         }
     }
 
     /**
-     * Asks the gate about the proposed barge-in, on up to [BargeInCheck.window] samples since
-     * the candidate began, never the transcription pre-roll. Admitted,
+     * Asks the gate about the proposed barge-in, on up to [BargeInCheck.window] samples, including
+     * at most [guardedHistory] samples before the candidate. Admitted,
      * the loop hears the speech start (and interrupts the output). Refused, the turn is dropped as
      * [TurnDiscardReason.OTHER_SPEAKER] and its audio wiped; the output goes on, and the next speech
      * heard over it is proposed and checked afresh. Returns whether admitted.
      */
     private suspend fun verify(): Boolean {
-        val heard = recorder.tail(minOf(bargeIn.window, recorder.recorded))
+        val heard = recorder.tail(minOf(bargeIn.window, recorder.speakerSamples(guardedHistory)))
         val admitted = try {
             bargeIn.admits(heard)
         } finally {
