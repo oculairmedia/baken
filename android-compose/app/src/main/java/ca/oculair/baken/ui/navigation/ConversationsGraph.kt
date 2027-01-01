@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.navigation
 
-import ca.oculair.baken.data.search.host.hostSearch
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
@@ -37,7 +36,7 @@ import ca.oculair.baken.ui.shell.pages.rememberShellPageDeps
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceOverlayActions
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceOverlayData
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceOverlays
-import ca.oculair.baken.ui.shell.workspace.fleetSearchSources
+import ca.oculair.baken.ui.shell.workspace.search.sessionFleet
 import ca.oculair.baken.ui.shell.workspace.openSearchHit
 
 /** The page beside the workspace's navigation: the shared page for its destination, over the session graph. */
@@ -61,7 +60,10 @@ internal fun androidChatPage(shell: WorkspaceShell): ShellPageContent<ShellDesti
     return ShellPageContent { _, modifier -> AndroidChatPage(shell, agent, modifier) }
 }
 
-/** The opening route takes priority over the restored selection. */
+/**
+ * The chat the shell's verbs chose ([AndroidShellChatPort.opening]), else the workspace's selection
+ * (a reload, a link): its route picks the chat's view model, so a new chat keeps its page once it exists.
+ */
 @Composable
 private fun AndroidChatPage(shell: WorkspaceShell, agent: AgentId, modifier: Modifier) {
     val port = shell.port
@@ -137,14 +139,12 @@ internal fun AndroidBackgroundTasks(shell: WorkspaceShell) {
 @Composable
 internal fun AndroidShellOverlays(shell: WorkspaceShell, agents: List<ca.oculair.baken.data.model.Agent>) {
     val workspace = shell.workspace
-    val graph by shell.drawerModel.sources.sessions.currentGraph.collectAsStateWithLifecycle()
     val fleet by shell.drawerModel.fleet.collectAsStateWithLifecycle()
     val canvases by shell.drawerModel.canvases.collectAsStateWithLifecycle()
     ShellWorkspaceOverlays(
         visibility = workspace.overlays,
         data = ShellWorkspaceOverlayData(
-            searchSources = fleetSearchSources(agents, fleet, workspace.focusedAgentId)
-                .copy(messageSearch = remember(graph, fleet) { graph.channelTransport.hostSearch(fleet) })
+            searchSources = sessionFleet(agents, fleet, workspace, shell.drawerModel.sources.sessions)
                 .copy(canvases = canvases, settings = rememberUnifiedSearchOptions(shell.config, shell.exits.settings.onProviders)),
             railAgents = agents.map { it.id.value to it.name },
             rosterAgents = agents,

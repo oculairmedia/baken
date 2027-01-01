@@ -175,10 +175,10 @@ private object NoHomePage : HomePageActions {
     override fun setAgentPinned(agentId: String, pinned: Boolean) = Unit
 }
 
-private const val MORE_MESSAGES = "more-messages"
+internal const val MORE_MESSAGES = "more-messages"
 
 @Composable
-private fun List<LettaSearchSection>.withMore(more: (() -> Unit)?): List<LettaSearchSection> {
+internal fun List<LettaSearchSection>.withMore(more: (() -> Unit)?): List<LettaSearchSection> {
     if (more == null) return this
     val label = org.jetbrains.compose.resources.stringResource(ca.oculair.baken.sharedui.resources.Res.string.search_more_messages)
     return this + LettaSearchSection("", listOf(ca.oculair.baken.ui.search.LettaSearchRow(MORE_MESSAGES, label)))

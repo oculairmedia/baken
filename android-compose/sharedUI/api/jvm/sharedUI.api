@@ -6429,6 +6429,12 @@ public final class ca/oculair/baken/ui/shell/workspace/ShellWorkspaceSearch {
 	public final fun getSources ()Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;
 }
 
+public final class ca/oculair/baken/ui/shell/workspace/search/ConnectionSearchKt {
+	public static final fun connected (Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;Lca/oculair/baken/data/transport/api/IChannelTransport;Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;
+	public static final fun connectedCatalog (Lca/oculair/baken/data/transport/api/IChannelTransport;Ljava/util/List;Ljava/util/Map;)Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;
+	public static final fun sessionFleet (Ljava/util/List;Ljava/util/List;Lca/oculair/baken/data/shell/ShellWorkspaceState;Lca/oculair/baken/data/session/SessionRepositoryGraphProvider;Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;
+}
+
 public final class ca/oculair/baken/ui/text/DesktopSpellcheckKt {
 	public static final fun DesktopPromptSpellcheck (Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
 	public static final fun WarmDesktopSpellcheck (Landroidx/compose/runtime/Composer;I)V

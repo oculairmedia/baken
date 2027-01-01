@@ -1,6 +1,5 @@
 package ca.oculair.baken.desktop
 
-import ca.oculair.baken.data.search.host.hostSearch
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceOverlayActions
 import ca.oculair.baken.data.shell.ShellRoute
 import androidx.compose.runtime.Composable
@@ -38,6 +37,7 @@ import ca.oculair.baken.desktop.chat.ConversationArchiveFilter
 import ca.oculair.baken.ui.shell.header.UnifiedSearchDestination
 import ca.oculair.baken.ui.shell.header.UnifiedSearchHit
 import ca.oculair.baken.ui.shell.header.UnifiedSearchSources
+import ca.oculair.baken.ui.shell.workspace.search.connected
 import ca.oculair.baken.ui.shell.header.rememberConversationMessageIndex
 import ca.oculair.baken.ui.settings.rememberUnifiedSearchOptions
 import ca.oculair.baken.data.shell.ShellDestination
@@ -49,7 +49,14 @@ import ca.oculair.baken.data.commands.AgentSlashCommand
 import kotlinx.coroutines.launch
 import ca.oculair.baken.ui.shell.pages.providersEntry
 
-/** Rail agents by conversation recency, then roster-only agents alphabetically. */
+/**
+ * Distinct agents (by id, since many agents share a display name) that have
+ * conversations — the rail orbs — ordered most-recent-first so each stack's
+ * "first" member (the click/open fallback) is the one with the most recent
+ * conversation. Roster-only agents (no recent or any conversations, e.g.
+ * bulk-imported fleets hidden by DEFAULT_CONVERSATION_LIMIT) follow
+ * alphabetically.
+ */
 internal fun buildRailAgents(
     conversations: List<DesktopConversationSummary>,
     rosterAgents: List<Agent>,
@@ -272,26 +279,20 @@ internal fun buildPaletteDestinations(workPlayMode: WorkPlayMode): List<UnifiedS
         // Picker rows are keyed by id: a page reached through two lens entries is listed once.
         .distinctBy { it.id }
 
-private val PaletteAdminDestinations = listOf(
-    DesktopDestination.Runs, DesktopDestination.Templates, DesktopDestination.Projects, DesktopDestination.Plugins,
-)
+private val PaletteAdminDestinations = listOf(DesktopDestination.Runs, DesktopDestination.Templates,
+    DesktopDestination.Projects, DesktopDestination.Plugins)
 
 /**
  * The window's one unified search, shared by the header, the command palette and the quick-query bar:
  * what the shell holds (its Settings options included), plus message text from a host-side index.
  */
 @Composable
-internal fun rememberDesktopSearchSources(
-    context: DesktopShellContext, conversations: List<DesktopConversationSummary>, focus: DesktopAgentFocus,
-): UnifiedSearchSources {
-    val chat = context.core.chatController
+internal fun rememberDesktopSearchSources(context: DesktopShellContext, conversations: List<DesktopConversationSummary>,
+    focus: DesktopAgentFocus): UnifiedSearchSources {
     val canvasLibrary by context.core.canvasShell.library.state.collectAsState()
     val canvases = canvasLibrary.documents
-    val recent = rememberConversationMessageIndex(conversations, chat.conversationManagement.messageReader)
-    val transport = context.core.iroh.transport
-    val messages = remember(transport, recent) { transport.hostSearch(recent) }
-    val workPlayMode = context.navigator.workPlayMode
-    val destinations = remember(workPlayMode) { buildPaletteDestinations(workPlayMode) }
+    val messages = rememberConversationMessageIndex(conversations, context.core.chatController.conversationManagement.messageReader)
+    val destinations = remember(context.navigator.workPlayMode) { buildPaletteDestinations(context.navigator.workPlayMode) }
     val settings = rememberUnifiedSearchOptions(
         context.core.bootstrap.activeConfig,
         providersEntry(context.core.bootstrap.dataBindings.modelControl) { context.navigator.navigate(ShellDestination.Providers) },
@@ -301,7 +302,7 @@ internal fun rememberDesktopSearchSources(
             conversations, focus.rosterAgents, canvases, focus.avatarStyleByAgentId, focus.selectedAgentId, destinations,
             settings = settings, messageSearch = messages,
         )
-    }.let { ca.oculair.baken.ui.shell.workspace.bindWindowSearch(it, context.router) }
+    }.connected(context.core.iroh.transport).let { ca.oculair.baken.ui.shell.workspace.bindWindowSearch(it, context.router) }
 }
 
 /**

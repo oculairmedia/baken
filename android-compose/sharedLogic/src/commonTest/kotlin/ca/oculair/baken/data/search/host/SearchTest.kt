@@ -18,7 +18,7 @@ class SearchTest {
     @Test
     fun phoneAndWebFallback() = runTest {
         val recent = RecentResult(listOf(MessageSearchHit("c", "a", "m", "sample")))
-        val search = selectSearch(source { error("offline") }, source { recent })
+        val search = source { error("offline") }.withFallback(source { recent })
         assertEquals(recent, search.search(MessageSearchQuery("sample")))
     }
 
@@ -32,5 +32,28 @@ class SearchTest {
         assertEquals(listOf(0), offsets)
         assertEquals("20", first.more().hits.first().messageId)
         assertEquals(listOf(0, 20), offsets)
+    }
+
+    @Test
+    fun capabilityArrivesAndLeaves() = runTest {
+        val transport = object : ca.oculair.baken.data.transport.api.NoOpChannelTransport() {
+            override var hostCapabilities = emptySet<String>()
+            var calls = 0
+            override suspend fun adminRpc(method: String, path: String, body: String?): Nothing {
+                calls++
+                error("offline")
+            }
+        }
+        val recent = RecentResult(attemptedReads = 1)
+        val search = transport.hostSearch(source { recent })
+        val query = MessageSearchQuery("sample")
+        assertEquals(recent, search.search(query))
+        assertEquals(0, transport.calls)
+        transport.hostCapabilities = setOf("chat.search")
+        assertEquals(recent, search.search(query))
+        assertEquals(1, transport.calls)
+        transport.hostCapabilities = emptySet()
+        assertEquals(recent, search.search(query))
+        assertEquals(1, transport.calls)
     }
 }

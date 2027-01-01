@@ -1,9 +1,10 @@
 package ca.oculair.baken.ui.navigation
-import ca.oculair.baken.data.search.host.hostSearch
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import ca.oculair.baken.data.repository.homeRoster
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -13,6 +14,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ca.oculair.baken.data.agents.RecentAgents
 import ca.oculair.baken.data.desktopshell.ShellLayoutEvent
+import ca.oculair.baken.data.chat.runtime.ConversationSummary
 import ca.oculair.baken.data.lanes.ConversationLaneProjection
 import ca.oculair.baken.data.model.Agent
 import ca.oculair.baken.data.model.AgentId
@@ -47,7 +49,7 @@ import ca.oculair.baken.ui.shell.shortcuts.ShortcutStepping
 import ca.oculair.baken.ui.shell.shortcuts.WorkspaceShortcuts
 import ca.oculair.baken.ui.shell.shortcuts.handleShortcut
 import ca.oculair.baken.ui.settings.rememberUnifiedSearchOptions
-import ca.oculair.baken.ui.shell.workspace.fleetSearchSources
+import ca.oculair.baken.ui.shell.workspace.search.sessionFleet
 import ca.oculair.baken.ui.shell.workspace.fleetTabFor
 import ca.oculair.baken.ui.shell.workspace.LettaShellWorkspace
 import ca.oculair.baken.ui.shell.workspace.LettaShellWorkspaceHost
@@ -79,7 +81,7 @@ internal class WorkspaceShell(
     val layout: ShellLayoutController,
     val drawer: ShellWorkspaceDrawer,
     val exits: AndroidShellExits,
-    val chatPanel: androidx.compose.runtime.MutableState<WorkspaceChatPanel?>,
+    val chatPanel: MutableState<WorkspaceChatPanel?>,
     val controllers: ShellLibraryControllers,
 ) {
     var roster: Result<Unit>? = null
@@ -128,7 +130,7 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     ShellHomeBackendFleetEffect(shell.controllers.home, fleet, agents)
     val context = LocalContext.current
     LaunchedEffect(drawerModel) { drawerModel.failures.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
-    androidx.activity.compose.BackHandler(enabled = shell.drawer.open || workspace.page != ShellDestination.Home) {
+    BackHandler(enabled = shell.drawer.open || workspace.page != ShellDestination.Home) {
         if (shell.drawer.open) shell.drawer.open = false else shell.navigator.backFromProvidersOrHome()
     }
     val pairing: PairingViewModel = hiltViewModel()
@@ -145,19 +147,17 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     }
 }
 @Composable
-private fun androidState(shell: WorkspaceShell, agents: List<Agent>, fleet: List<Conversation>): LettaShellWorkspaceState {
-    val graph = shell.drawerModel.sources.sessions.currentGraph.value
+private fun androidState(shell: WorkspaceShell, agents: List<Agent>, fleet: List<Conversation>) = with(shell) {
     val header = rememberShellWorkspaceHeader(
         ShellWorkspaceHeaderBinding(
             navigator = shell.navigator,
             layout = shell.layout,
-            search = ShellWorkspaceSearch(shell.controllers.home, fleetSearchSources(agents, fleet, shell.workspace.focusedAgentId)
-                .copy(messageSearch = remember(graph, fleet) { graph.channelTransport.hostSearch(fleet) })
+            search = ShellWorkspaceSearch(controllers.home, sessionFleet(agents, fleet, workspace, drawerModel.sources.sessions)
                 .copy(settings = rememberUnifiedSearchOptions(shell.config, shell.exits.settings.onProviders))),
             tabFor = fleetTabFor(fleet),
         ),
     )
-    return LettaShellWorkspaceState(
+    LettaShellWorkspaceState(
         header = header,
         navigation = rememberAndroidNavigation(shell, agents),
         layout = ShellWorkspaceLayout(
@@ -222,7 +222,7 @@ private fun androidNavigationActions(shell: WorkspaceShell): ShellWorkspaceNavig
             onDeleteConversation = { id -> model.deleteConversation(ConversationId(id), agent()) },
             deleteBehavior = model.deleteBehavior,
             onRenameConversation = { id, title ->
-                model.renameConversation(ConversationId(id), agent(), ca.oculair.baken.data.chat.runtime.ConversationSummary(title))
+                model.renameConversation(ConversationId(id), agent(), ConversationSummary(title))
             },
             onPinConversation = { id, pinned -> model.setConversationPinned(ConversationId(id), pinned) },
             onOpenCanvas = { canvasId -> shell.exits.openCanvasById(canvasId.value) },

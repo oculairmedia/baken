@@ -23,16 +23,26 @@ import kotlinx.coroutines.launch
 
 internal val LocalSearchWindow = compositionLocalOf<SearchWindow?> { null }
 
-// Navigator extensions run outside composition. Register only mounted recipients on the UI thread.
+/** The sharedLogic navigator cannot own Compose state; only mounted windows register UI-thread recipients. */
 private val recipients = mutableMapOf<ShellWorkspaceState, SearchWindow>()
 
+internal fun registerWindow(state: ShellWorkspaceState, window: SearchWindow): () -> Unit {
+    recipients[state] = window
+    return {
+        if (recipients[state] === window) {
+            recipients.remove(state)
+            window.failed()
+        }
+    }
+}
+
+/** Scope search navigation to the window owning this navigator. */
 @Composable
 fun bindWindowSearch(sources: UnifiedSearchSources, navigator: ShellWorkspaceNavigator): UnifiedSearchSources {
     val state = navigator.state
     val window = remember(state) { SearchWindow() }
     DisposableEffect(state) {
-        recipients[state] = window
-        onDispose { if (recipients[state] === window) recipients.remove(state) }
+        onDispose(registerWindow(state, window))
     }
     val request = window.request
     LaunchedEffect(request, state.focusRevision, state.sourceGeneration, state.conversationAvailability) {

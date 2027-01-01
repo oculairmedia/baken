@@ -75,8 +75,10 @@ fun QuickQueryPanel(sources: UnifiedSearchSources, ambientContext: String?, acti
     var message by remember { mutableStateOf(MessageSearchSelection()) }
     val results = rememberPaletteResults(sources, query, QuickQueryRecent, message)
     val open: (LettaSearchRow) -> Unit = { row ->
-        ca.oculair.baken.ui.shell.header.UnifiedShellSearch.hitOf(row)?.let(actions.onOpen)
-        actions.onClose()
+        if (!results.loadMore(row)) {
+            ca.oculair.baken.ui.shell.header.UnifiedShellSearch.hitOf(row)?.let(actions.onOpen)
+            actions.onClose()
+        }
     }
     val chips = messageSearchChipRows(sources.messageCapabilities, message) { message = it }
     val kept = ambientContext.takeIf { includeContext }

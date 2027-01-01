@@ -1,6 +1,5 @@
 package ca.oculair.baken.data.search.host
 
-import ca.oculair.baken.data.model.Conversation
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.repository.iroh.IrohAdminRpcChatGateway
 import ca.oculair.baken.data.search.ConversationMessageIndex
@@ -24,22 +23,24 @@ import kotlinx.serialization.json.put
 private const val METHOD = "chat.search"
 
 /** Only hosts with a scoped server index advertise this route. */
-fun IChannelTransport.hostSearch(fleet: List<Conversation>): MessageSearchSource {
+fun IChannelTransport.hostSearch(fleet: () -> List<IndexedConversation>): MessageSearchSource {
     val gateway by lazy { IrohAdminRpcChatGateway(this) }
     val reader = ConversationMessageReader { id, limit ->
         gateway.listConversationMessages(ConversationId(id), limit, after = null, order = "desc")
     }
-    return hostSearch(ConversationMessageIndex(reader, conversations = {
-        fleet.map { IndexedConversation(it.id.value, it.agentId.value, it.lastMessageAt ?: it.updatedAt.orEmpty()) }
-            .sortedByDescending { it.revision }
-    }))
+    return hostSearch(ConversationMessageIndex(reader, conversations = fleet))
 }
 
-fun IChannelTransport?.hostSearch(recent: MessageSearchSource): MessageSearchSource =
-    selectSearch(this?.takeIf { METHOD in it.hostCapabilities }?.let(::HostSearch), recent)
-
-internal fun selectSearch(host: MessageSearchSource?, recent: MessageSearchSource): MessageSearchSource =
-    host?.withFallback(recent) ?: recent
+/** Connection capabilities may be announced or withdrawn after this source was mounted. */
+fun IChannelTransport?.hostSearch(recent: MessageSearchSource): MessageSearchSource {
+    val transport = this ?: return recent
+    val host = HostSearch(transport).withFallback(recent)
+    return object : MessageSearchSource {
+        private val active get() = if (METHOD in transport.hostCapabilities) host else recent
+        override val capabilities get() = active.capabilities
+        override suspend fun search(query: MessageSearchQuery): RecentResult = active.search(query)
+    }
+}
 
 private class HostSearch(val transport: IChannelTransport) : MessageSearchSource {
     override val capabilities = MessageSearchCapabilities.LOCAL.copy(roles = MessageSearchRole.DEFAULT)

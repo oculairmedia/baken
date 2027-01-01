@@ -60,7 +60,7 @@ internal class PendingPick {
 @Composable
 internal fun rememberUnifiedSearch(query: UnifiedSearchQuery, sources: UnifiedSearchSources): UnifiedSearchResults {
     val incomplete = rememberConversationPreparation(query, sources) != null
-    val source = sources.messageSearch
+    val source = rememberBoundMessages(sources.messageSearch, sources.conversations)
     val asked = messageQueryFor(query, sources)
     val pages = remember(query, source, asked) { SearchPages() }
     val answer = pages.answer
@@ -180,7 +180,7 @@ fun rememberConversationMessageIndex(
     return remember(reader) { ConversationMessageIndex(reader, conversations = { indexedNewestFirst(latest) }) }
 }
 
-private fun indexedNewestFirst(conversations: List<ChatConversationSummary>): List<IndexedConversation> =
+internal fun indexedNewestFirst(conversations: List<ChatConversationSummary>): List<IndexedConversation> =
     conversations
         .sortedByDescending { conversationRecency(it.updatedAtLabel) }
         .map { IndexedConversation(id = it.id, agentId = it.agentId, revision = it.updatedAtLabel) }
@@ -238,3 +238,13 @@ private fun ReadPage(pages: SearchPages, source: MessageSearchSource?, asked: Me
         pages.publish(generation, readMessages(source, asked, answer))
     }
 }
+
+/** Non-composable hosts pass a connection descriptor; bind its reader only when the search surface mounts. */
+internal interface CatalogMessages : MessageSearchSource {
+    @Composable
+    fun bind(conversations: List<ChatConversationSummary>): MessageSearchSource
+}
+
+@Composable
+private fun rememberBoundMessages(source: MessageSearchSource?, conversations: List<ChatConversationSummary>): MessageSearchSource? =
+    if (source is CatalogMessages) source.bind(conversations) else source
