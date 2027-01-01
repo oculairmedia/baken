@@ -36,6 +36,12 @@ final class NeuNative {
     }
 
     public static void main(String[] args) {
+        if (args.length == 0) {
+            System.loadLibrary("neutts");
+            System.loadLibrary("neutts_bridge");
+            if (new NeuNative().open("missing".getBytes(StandardCharsets.UTF_8), false) != 0) throw new AssertionError();
+            return;
+        }
         System.loadLibrary("neutts_test");
         NeuNative port = new NeuNative();
         port.blockSockets();

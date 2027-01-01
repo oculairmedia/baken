@@ -131,7 +131,7 @@ val bakenCoreJniLibsSource: File = providers.gradleProperty("bakenCoreJniLibs").
 val bakenCoreStagedJniLibs = layout.buildDirectory.dir("bakenCoreJniLibs")
 val allowMissingBakenCore = providers.gradleProperty("allowMissingBakenCore").orNull.toBoolean()
 val stageBakenCoreJniLibs = tasks.register<Sync>("stageBakenCoreJniLibs") {
-    from(bakenCoreJniLibsSource) { include("*/libbaken_core.so", "arm64-v8a/libmiskal.so") }
+    from(bakenCoreJniLibsSource) { include("*/libbaken_core.so", "arm64-v8a/libmiskal.so", "arm64-v8a/libneutts*.so") }
     into(bakenCoreStagedJniLibs)
 }
 val verifyBakenCoreJniLibs = tasks.register("verifyBakenCoreJniLibs") {
@@ -141,6 +141,9 @@ val verifyBakenCoreJniLibs = tasks.register("verifyBakenCoreJniLibs") {
     val allowMissing = allowMissingBakenCore
     doLast {
         if (allowMissing) return@doLast
+        for (name in listOf("libneutts.so", "libneutts_bridge.so")) {
+            check(required.get().asFile.resolveSibling(name).isFile) { "Missing arm64-v8a/$name" }
+        }
         check(required.get().asFile.resolveSibling("libmiskal.so").isFile) {
             "Missing arm64-v8a/libmiskal.so: run bash scripts/miskal/build.sh android $source"
         }

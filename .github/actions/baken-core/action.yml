@@ -133,6 +133,7 @@ runs:
         OUT: ${{ steps.build.outputs.jni-libs }}
       run: |
         set -eu
+        bash scripts/neutts/stage.sh android "$OUT/arm64-v8a"
         dest="$RUNNER_TEMP/miskal"
         if [[ ! -s $dest/arm64-v8a/libmiskal.so ]]; then
           rustup toolchain install nightly-2026-04-22 --profile minimal --target aarch64-linux-android
@@ -159,6 +160,8 @@ runs:
         CORE: ${{ steps.build.outputs.library }}
       run: |
         set -euo pipefail
+        if [[ $RUNNER_OS == Windows ]]; then export PATH="$(dirname "$(command -v cl.exe)"):$PATH"; fi
+        bash scripts/neutts/stage.sh desktop "$(dirname "$CORE")"
         dest="$RUNNER_TEMP/speech-lib"
         lib=libmiskal.so
         if [[ $RUNNER_OS == Windows ]]; then lib=miskal.dll; fi
