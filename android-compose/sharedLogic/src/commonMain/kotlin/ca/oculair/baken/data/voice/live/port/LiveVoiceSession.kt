@@ -123,6 +123,9 @@ sealed interface LiveVoiceEvent {
     }
 }
 
+/** The host opened an authorized call without an initial chat snapshot. */
+internal data object LiveVoiceContextUnavailable : LiveVoiceEvent
+
 /** A host-relayed live call. Events are ordered; closing releases the transport. */
 interface LiveVoiceSession {
     /** Ordered host events; audio is not emitted before [LiveVoiceEvent.Ready]. */

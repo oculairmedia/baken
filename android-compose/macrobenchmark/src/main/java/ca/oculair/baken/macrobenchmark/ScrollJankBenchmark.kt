@@ -83,10 +83,17 @@ internal fun benchmarkArgument(name: String): String =
         "Missing instrumentation argument: $name"
     }
 
-internal fun MacrobenchmarkScope.launchSeededConversation(): UiObject2 {
-    device.executeShellCommand("pm grant ca.oculair.baken.benchmark android.permission.RECORD_AUDIO")
+internal fun MacrobenchmarkScope.launchSeededConversation(
+    targetPackage: String = "ca.oculair.baken.benchmark",
+    marker: String = benchmarkArgument("conversationMarker"),
+): UiObject2 {
+    require(targetPackage == "ca.oculair.baken.benchmark" || targetPackage == "ca.oculair.baken.dev")
+    device.executeShellCommand("pm grant $targetPackage android.permission.RECORD_AUDIO")
     startActivityAndWait {
-        it.putExtra("ca.oculair.baken.extra.AUTOMATION_CONFIG_PAYLOAD_BASE64", benchmarkArgument("configPayload"))
+        it.setClassName(targetPackage, MAIN_ACTIVITY)
+        InstrumentationArguments.optional("configPayload")?.let { payload ->
+            it.putExtra("ca.oculair.baken.extra.AUTOMATION_CONFIG_PAYLOAD_BASE64", payload)
+        }
         it.putExtra("notification_agent_id", benchmarkArgument("agentId"))
         it.putExtra("notification_conversation_id", benchmarkArgument("conversationId"))
     }
@@ -101,7 +108,6 @@ internal fun MacrobenchmarkScope.launchSeededConversation(): UiObject2 {
     check(device.wait(Until.hasObject(By.text("Type a message…")), CONVERSATION_WAIT_MS)) {
         "Chat timeline composer was not found"
     }
-    val marker = benchmarkArgument("conversationMarker")
     check(device.wait(Until.hasObject(By.textContains(marker)), CONVERSATION_WAIT_MS)) {
         "Expected seeded timeline marker was not found"
     }

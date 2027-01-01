@@ -62,6 +62,20 @@ private fun delta(samples: Int): String =
 @OptIn(ExperimentalCoroutinesApi::class)
 class HostLiveVoiceSessionTest {
     @Test
+    fun missingChatContextDoesNotPreventTheCallFromListening() = runTest {
+        val call = WireCall(this)
+        runCurrent()
+        call.transport.receive("""{"type":"session.created","chat_context_unavailable":true}""")
+        runCurrent()
+        assertTrue(call.driver.contextUnavailable.value)
+        assertEquals(LiveVoicePhase.LISTENING, call.driver.state.value.phase)
+        assertEquals(1, call.sent("session.update").size)
+        call.driver.end()
+        runCurrent()
+        assertEquals(LiveVoiceOutcome.Ended(byHost = false), call.run.await())
+    }
+
+    @Test
     fun anInterruptedItemIsReportedAtItsRenderedSamplesNeverZero() = runTest {
         val call = WireCall(this)
         runCurrent()

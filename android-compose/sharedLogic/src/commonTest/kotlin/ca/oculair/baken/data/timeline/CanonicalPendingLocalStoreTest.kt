@@ -1,8 +1,10 @@
 package ca.oculair.baken.data.timeline
 
+import ca.oculair.baken.data.timeline.api.CommittedPendingReservation
 import ca.oculair.baken.data.timeline.api.OUTBOX_ADMISSION_MAX_BYTES
 import ca.oculair.baken.data.timeline.api.OutboxState
 import ca.oculair.baken.data.timeline.api.PendingSendReservation
+import ca.oculair.baken.data.timeline.api.PendingSendPublication
 import ca.oculair.baken.data.timeline.api.writeOutbox
 import ca.oculair.baken.data.timeline.api.readOutbox
 import ca.oculair.baken.data.timeline.api.encodeOutbox
@@ -20,6 +22,47 @@ import kotlin.test.assertTrue
 import kotlinx.datetime.Instant
 
 class CanonicalPendingLocalStoreTest {
+    @Test fun committedEchoReusesReservedImagesAndDefersToANewerRevision() = runTest {
+        val ledger = InMemoryTimelineStore()
+        val pending = CanonicalPendingLocalStore(ledger)
+        val scope = TimelineScope("backend", "conversation")
+        val record = CanonicalPendingLocalStore.Record(
+            "image", "caption", listOf(MessageContentPart.Image("aGVsbG8=", "image/png")), secondsAgo(1),
+        )
+        var snapshot: CommittedPendingReservation? = null
+        assertTrue(pending.accept(scope, record, { snapshot = it }) {
+            assertTrue(ledger.evidence.isNotEmpty(), "Reservation must be durable before dispatch")
+            true
+        })
+        val committed = assertNotNull(snapshot)
+        val published = pending.loadCommitted(scope, committed).single()
+        assertEquals(record, published)
+        assertTrue(record.attachments.single() === published.attachments.single(), "No outbox decode on the same revision")
+        assertEquals(listOf(record), CanonicalPendingLocalStore(ledger).load(scope), "Restart can still recover the send")
+        ledger.transaction(scope) {
+            if (CanonicalPendingLocalStore.confirmEcho(this, record.otid)) nextRevision()
+        }
+        assertTrue(pending.loadCommitted(scope, committed).isEmpty(), "The confirmed echo cannot be resurrected")
+    }
+
+    @Test fun aSettledRetryCannotDispatchBetweenTheQueueCheckAndReservation() = runTest {
+        val ledger = InMemoryTimelineStore()
+        val pending = CanonicalPendingLocalStore(ledger)
+        val scope = TimelineScope("backend", "conversation")
+        val record = CanonicalPendingLocalStore.Record("send", "prompt", emptyList(), secondsAgo(1))
+        pending.save(scope, record)
+        pending.mark(scope, record.otid, CanonicalPendingLocalStore.Delivery.Failed)
+        val retry = assertNotNull(pending.retry(scope, record.otid))
+        ledger.transaction(scope) {
+            if (CanonicalPendingLocalStore.confirmEcho(this, record.otid)) nextRevision()
+        }
+        val publication = PendingSendPublication { error("Do not dispatch a settled retry") }
+        assertFalse(pending.accept(scope, retry, publication))
+        assertTrue(publication.noReservation)
+        assertFalse(publication.publishIfReserved())
+        assertTrue(pending.load(scope).isEmpty())
+    }
+
     @Test fun optimisticProjectionPreservesDeliveryAndAttachments() {
         val record = CanonicalPendingLocalStore.Record("otid", "hello",
             listOf(MessageContentPart.Image("aGVsbG8=", "image/png")), "2026-09-08T00:00:00Z")
@@ -292,7 +335,10 @@ class CanonicalPendingLocalStoreTest {
             return result
         }
 
-        private class Transaction(private val values: MutableMap<String, ByteArray>, private val tools: TestToolIndexState) : TimelineStoreTransaction {
+        private class Transaction(
+            private val values: MutableMap<String, ByteArray>,
+            private val tools: TestToolIndexState,
+        ) : TimelineStoreTransaction {
             override suspend fun toolCall(callId: String) = tools.entries[callId]
             override suspend fun unresolvedTools(afterCallId: String?, maxRows: Int) = tools.unresolved(afterCallId, maxRows)
             override suspend fun toolSweepGeneration() = tools.generation
@@ -302,9 +348,11 @@ class CanonicalPendingLocalStoreTest {
             override suspend fun putEvidence(key: String, value: ByteArray) { values[key] = value }
             override suspend fun deleteEvidence(key: String) { values.remove(key) }
             override suspend fun checkpoint(): TimelineDurableCheckpoint = error("No history read expected")
-            override suspend fun metadata(position: TimelineReadPosition, maxRows: Int): TimelineMetadataPage = error("No history read expected")
+            override suspend fun metadata(position: TimelineReadPosition, maxRows: Int): TimelineMetadataPage =
+                error("No history read expected")
             override suspend fun locate(identity: TimelineMessageId): TimelinePageKey? = error("No history read expected")
-            override suspend fun body(pointer: TimelineBodyPointer, offset: Long, maxBytes: Int): ByteArray = error("No history read expected")
+            override suspend fun body(pointer: TimelineBodyPointer, offset: Long, maxBytes: Int): ByteArray =
+                error("No history read expected")
             override suspend fun put(record: TimelineStoredRecord): Unit = error("No settled write expected")
             override suspend fun cursor(continuation: TimelineContinuation?, hasMore: Boolean): Unit = error("No cursor write expected")
             private var allocated = false
@@ -313,7 +361,8 @@ class CanonicalPendingLocalStoreTest {
                 allocated = true
                 return 1L
             }
-            override suspend fun delete(identity: TimelineMessageId, reason: TimelineDurableDeleteReason): Unit = error("No history deletion expected")
+            override suspend fun delete(identity: TimelineMessageId, reason: TimelineDurableDeleteReason): Unit =
+                error("No history deletion expected")
         }
     }
 }

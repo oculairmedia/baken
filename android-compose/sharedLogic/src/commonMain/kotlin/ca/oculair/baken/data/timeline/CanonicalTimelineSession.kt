@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.timeline
 
+import ca.oculair.baken.data.timeline.api.CommittedPendingReservation
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.model.LettaMessage
 import ca.oculair.baken.data.model.AgentId
@@ -163,6 +164,13 @@ class CanonicalTimelineCoordinator(
         check(owners[owner.selection.scope] === owner) { "Stale canonical owner" }
         owner.session.appendPending(record)
     }
+
+    internal suspend fun publishReservedPending(owner: Owner, reservation: CommittedPendingReservation) =
+        mutex.withLock {
+            val scope = owner.selection.scope
+            check(owners[scope] === owner && scope.storageKey == reservation.scopeKey) { "Stale canonical owner" }
+            owner.session.publishReservedPending(reservation)
+        }
 
     /** Apply an outcome only to the expected retry generation when one is supplied. */
     suspend fun markPending(
@@ -387,6 +395,11 @@ class CanonicalTimelineSession(
         pendingStore.save(scope, record)
         mutablePending.value = pendingStore.load(scope)
     }
+
+    internal suspend fun publishReservedPending(reservation: CommittedPendingReservation) =
+        pendingMutex.withLock {
+            mutablePending.value = pendingStore.loadCommitted(scope, reservation)
+        }
 
     internal suspend fun markPending(
         otid: String, delivery: CanonicalPendingLocalStore.Delivery, expectedAttempt: Long? = null,

@@ -31,15 +31,25 @@ internal class TrackedRuntimeTurnControl(
 ) : RuntimeTurnControl {
     override suspend fun quiesce(agent: AgentId, timeout: Duration): Boolean {
         val registry = ledger as? TurnLedgerRegistry
-        fun idle() = ledger.inFlight(agent).isEmpty() && registry?.serverBusy(agent) != true && registry?.siblingsIdle(agent) != false
-        if (idle()) return true
-        return withTimeoutOrNull(timeout) {
-            while (!idle()) delay(pollInterval)
-            true
-        } ?: false
+        return registry?.moveProbe?.invoke(agent).use { probe ->
+            fun idle() = probe?.busy() != true && ledger.inFlight(agent).isEmpty() &&
+                registry?.serverBusy(agent) != true && registry?.siblingsIdle(agent) != false
+            if (idle()) return true
+            withTimeoutOrNull(timeout) {
+                while (!idle()) delay(pollInterval)
+                true
+            } ?: false
+        }
     }
 
     override suspend fun checkpoint(agent: AgentId) {
+        // A previously idle child may have started autonomous work since quiesce.
+        (ledger as? TurnLedgerRegistry)?.moveProbe?.invoke(agent)?.use { probe ->
+            check(withTimeoutOrNull(2_000) {
+                while (probe.busy()) delay(pollInterval)
+                true
+            } == true) { "App Server activity busy or unknown" }
+        }
         val inFlight = ledger.inFlight(agent)
         check(inFlight.isEmpty()) { "$TURN_IN_FLIGHT: ${inFlight.map { it.value }.sorted().joinToString(", ")}" }
         val registry = ledger as? TurnLedgerRegistry

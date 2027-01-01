@@ -9,6 +9,8 @@ internal class ScopeSync(private var discoveredOnStream: Boolean = false) {
     private val retry = JoinedBackoff()
     private var request: String? = null
     private var deadline = 0L
+    private var sawProcesses = false
+    private var sawSubagents = false
     private var sawLoop = false
     private var uncertain = true
     private var sequence = Long.MIN_VALUE
@@ -38,6 +40,8 @@ internal class ScopeSync(private var discoveredOnStream: Boolean = false) {
 
     fun begin(now: Long): String = UUID.randomUUID().toString().also {
         request = it
+        sawProcesses = false
+        sawSubagents = false
         sawLoop = false
         deadline = now + TimeUnit.SECONDS.toNanos(10)
     }
@@ -55,11 +59,18 @@ internal class ScopeSync(private var discoveredOnStream: Boolean = false) {
             (status.status in setOf("WAITING_ON_INPUT", "IDLE") && status.activeRunIds.isNotEmpty())
     }
 
-    fun answer(frame: AppServerInboundFrame.SyncResponse): Boolean {
+    fun processes(frame: AppServerInboundFrame.UpdateDeviceStatus) {
+        val status = frame.deviceStatus
+        sawProcesses = (status["background_processes"] ?: status["backgroundProcesses"]) is kotlinx.serialization.json.JsonArray
+    }
+
+    fun subagents() { sawSubagents = true }
+
+    fun answer(frame: AppServerInboundFrame.SyncResponse, requireWorkers: Boolean = false): Boolean {
         val now = System.nanoTime()
         expire(now)
         if (frame.requestId != request) return false
-        synced = frame.success && sawLoop
+        synced = frame.success && sawLoop && (!requireWorkers || (sawProcesses && sawSubagents))
         if (synced) request = null else fail(now)
         return synced
     }

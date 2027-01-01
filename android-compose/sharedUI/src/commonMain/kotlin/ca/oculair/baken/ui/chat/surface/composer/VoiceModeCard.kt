@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
@@ -28,7 +29,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -37,6 +40,7 @@ import ca.oculair.baken.data.voice.session.choice.VoicePipeline
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.voice_card_agent
 import ca.oculair.baken.sharedui.resources.voice_card_label
+import ca.oculair.baken.sharedui.resources.voice_card_missing_chat_context
 import ca.oculair.baken.sharedui.resources.voice_card_status_failed
 import ca.oculair.baken.sharedui.resources.voice_card_status_hearing
 import ca.oculair.baken.sharedui.resources.voice_card_status_listening
@@ -61,6 +65,7 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.TouchComposerDimens
 import ca.oculair.baken.ui.theme.customColors
+import kotlinx.coroutines.flow.StateFlow
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -149,12 +154,25 @@ internal fun VoiceModeCard(
                         if (!inline && !handle.cardCollapsed) VoicePipelineSwitch(handle, Modifier.align(Alignment.CenterHorizontally))
                     }
                 }
+                VoiceContextNotice(handle.controller.liveContextUnavailable)
                 if (!handle.cardCollapsed) {
                     VoiceCardBody(handle, state, conversation.reply, remember(now, turnStart) { VoiceCardTiming(now, turnStart) })
                 }
             }
         }
     }
+}
+
+@Composable
+internal fun VoiceContextNotice(missing: StateFlow<Boolean>) {
+    val unavailable by missing.collectAsState()
+    if (!unavailable) return
+    Text(
+        text = stringResource(Res.string.voice_card_missing_chat_context),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+    )
 }
 
 private val PipelineSwitchWidth = 208.dp

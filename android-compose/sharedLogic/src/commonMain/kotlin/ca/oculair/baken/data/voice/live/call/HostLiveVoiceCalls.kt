@@ -40,6 +40,7 @@ import ca.oculair.baken.data.voice.live.LiveVoiceMark
 import ca.oculair.baken.data.voice.live.LiveVoiceTiming
 import ca.oculair.baken.data.voice.live.port.LiveVoiceCommand
 import ca.oculair.baken.data.voice.live.port.LiveVoiceEvent
+import ca.oculair.baken.data.voice.live.port.LiveVoiceContextUnavailable
 import ca.oculair.baken.data.voice.live.port.LiveVoiceItemId
 import ca.oculair.baken.data.voice.live.port.LiveVoiceRole
 import ca.oculair.baken.data.voice.live.port.LiveVoiceSession
@@ -50,6 +51,7 @@ import kotlin.time.TimeSource
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.channelFlow
 import ca.oculair.baken.data.voice.speaker.BargeInGate
 import ca.oculair.baken.data.voice.speaker.LiveSpeakerCheck
@@ -138,7 +140,7 @@ internal class HostLiveVoiceSession(
     private var stream: LiveVoiceStream? = null
     private var proposal: EndProposalId? = null
 
-    override val events = flow {
+    override val events = flow<LiveVoiceEvent> {
         val clock = TimeSource.Monotonic.markNow()
         val turn = request.turnId?.value
         fun mark(mark: LiveVoiceMark, code: String? = null) =
@@ -167,11 +169,16 @@ internal class HostLiveVoiceSession(
                     turn = turn, code = row.phase?.wire,
                 ))
             }
-            if (wire.type == LiveEventType.SESSION_CREATED) {
-                connection.send(json.encodeToString(LiveEvent(LiveEventType.SESSION_UPDATE)))
-            }
-            wire.toDriverEvent()?.let { emit(it) }
+            publishWireEvent(connection, wire)
         }
+    }
+
+    private suspend fun FlowCollector<LiveVoiceEvent>.publishWireEvent(connection: LiveVoiceStream, wire: LiveEvent) {
+        if (wire.type == LiveEventType.SESSION_CREATED) {
+            connection.send(json.encodeToString(LiveEvent(LiveEventType.SESSION_UPDATE)))
+            if (wire.chatContextUnavailable == true) emit(LiveVoiceContextUnavailable)
+        }
+        wire.toDriverEvent()?.let { emit(it) }
     }
 
     private suspend fun start(): LiveStartResult {

@@ -86,7 +86,7 @@ class LiveCallTimingTelemetryTest {
     fun stop() = scope.cancel()
 
     /** The App Server as the handoff preparation sees it: an agent with a name, a conversation, and no rows. */
-    private class Server : AppServerClient {
+    private class Server(private val snapshotAvailable: Boolean) : AppServerClient {
         override val events = MutableSharedFlow<AppServerReceivedFrame>(replay = 1)
 
         override suspend fun agentRetrieve(command: AppServerCommand.AgentRetrieve) =
@@ -100,7 +100,9 @@ class LiveCallTimingTelemetryTest {
             )
 
         override suspend fun conversationMessagesList(command: AppServerCommand.ConversationMessagesList) =
-            AppServerInboundFrame.ConversationMessagesListResponse(command.requestId, true, JsonArray(emptyList()))
+            AppServerInboundFrame.ConversationMessagesListResponse(
+                command.requestId, snapshotAvailable, JsonArray(emptyList()).takeIf { snapshotAvailable },
+            )
 
         override suspend fun runtimeStart(command: AppServerCommand.RuntimeStart): AppServerInboundFrame.RuntimeStartResponse =
             error("unused")
@@ -164,8 +166,8 @@ class LiveCallTimingTelemetryTest {
     /** Everything a started call needs: the registered routes, the fake plugin and the RPC context a device speaks with. */
     private class Host(val routes: VoiceLiveRoutes, val router: AdminRpcRouter, val plugin: Plugin, val context: AdminRpcRequestContext)
 
-    private fun host(): Host {
-        val server = Server()
+    private fun host(snapshotAvailable: Boolean = true): Host {
+        val server = Server(snapshotAvailable)
         val plugin = Plugin()
         val devices = ActiveVoiceDevices().also { it.select(PEER, false) }
         val router = AdminRpcRouter()
@@ -189,7 +191,7 @@ class LiveCallTimingTelemetryTest {
     }
 
     /** Starts the call, attaches the device, scripts the plugin, and ends the call as the person's device would. */
-    private suspend fun callOnce(host: Host) {
+    private suspend fun callOnce(host: Host): List<String> {
         val params = buildJsonObject {
             putJsonObject("target") {
                 put("agent_id", AGENT)
@@ -212,6 +214,16 @@ class LiveCallTimingTelemetryTest {
         device.hangUp()
         withTimeout(WAIT_MS) { attached.await() }
         delay(SETTLE_MS)
+        return device.shown.map { it.decodeToString() }
+    }
+
+    @Test
+    fun readyFrameWarnsAboutUnavailableChatButAnEmptySnapshotIsValid() = runBlocking {
+        val unavailable = callOnce(host(snapshotAvailable = false))
+        assertTrue(unavailable.any { "session.created" in it && "\"chat_context_unavailable\":true" in it })
+        val empty = callOnce(host())
+        assertTrue(empty.any { "session.created" in it })
+        assertTrue(empty.none { "\"chat_context_unavailable\":true" in it })
     }
 
     @Test

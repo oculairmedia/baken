@@ -16599,6 +16599,7 @@ public final class ca/oculair/baken/data/compaction/CompactionController {
 	public fun <init> (Lca/oculair/baken/data/compaction/CompactionRepository;Lca/oculair/baken/data/context/ContextTokenReadings;)V
 	public synthetic fun <init> (Lca/oculair/baken/data/compaction/CompactionRepository;Lca/oculair/baken/data/context/ContextTokenReadings;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun compact (Lca/oculair/baken/data/compaction/CompactionRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getChecking ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getCompacting ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getSupported ()Lkotlinx/coroutines/flow/StateFlow;
 }
@@ -72656,6 +72657,7 @@ public final class ca/oculair/baken/data/voice/session/VoiceModeController {
 	public final fun getBargeInByVoice ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getControls ()Lca/oculair/baken/data/voice/output/VoiceSessionControls;
 	public final fun getHandover ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getLiveContextUnavailable ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getLiveWords ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getMicrophoneLevel ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getPartialTranscript ()Lkotlinx/coroutines/flow/StateFlow;
@@ -77324,6 +77326,10 @@ public final class ca/oculair/baken/util/TimelineOpenTrace$Stage : java/lang/Enu
 	public final fun getEventName ()Ljava/lang/String;
 	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/util/TimelineOpenTrace$Stage;
 	public static fun values ()[Lca/oculair/baken/util/TimelineOpenTrace$Stage;
+}
+
+public final class ca/oculair/baken/util/TimelineOpenTraceKt {
+	public static final fun firstUsable (Lca/oculair/baken/util/Telemetry;Ljava/lang/String;)V
 }
 
 public final class ca/oculair/baken/util/flight/DesktopFlightRecordingKt {

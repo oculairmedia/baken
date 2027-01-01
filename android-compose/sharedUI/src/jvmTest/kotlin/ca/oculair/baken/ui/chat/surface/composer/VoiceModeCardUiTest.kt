@@ -15,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.test.ComposeUiTest
@@ -112,6 +113,18 @@ internal class FakeVoiceCardFeed(var clock: Long = 0L, controls: Boolean = true)
  * line on a wide card, on two on a narrow one.
  */
 class VoiceModeCardUiTest {
+    @Test
+    fun missingChatContextIsAnnouncedWhileTheCallCanContinue() = runComposeUiTest {
+        val missing = MutableStateFlow(false)
+        val warning = hasText("This call started without the chat context. You can still talk.")
+        setContent { MaterialTheme { VoiceContextNotice(missing) } }
+        onNode(warning).assertDoesNotExist()
+        runOnIdle { missing.value = true }
+        onNode(warning).assert(SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite))
+        runOnIdle { missing.value = false }
+        onNode(warning).assertDoesNotExist()
+    }
+
     private val state = MutableStateFlow<VoiceModeState>(VoiceModeState.Listening)
     private val words = MutableStateFlow<VoiceText?>(null)
     private val liveWords = MutableStateFlow<LiveCallWords?>(null)
