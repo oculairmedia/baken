@@ -7,7 +7,7 @@ import ca.oculair.baken.data.chat.send.QueuedSendId
 import ca.oculair.baken.data.runtime.AppServerQueueSnapshot
 import ca.oculair.baken.data.runtime.TurnRuntimeKey
 import ca.oculair.baken.ui.chat.session.ChatSendQueueSource
-import ca.oculair.baken.data.timeline.snapshot.TimelineScope
+import ca.oculair.baken.data.timeline.CanonicalTimelineCoordinator
 import ca.oculair.baken.data.transport.appserver.AppServerTimelineTransport
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
@@ -64,12 +64,12 @@ internal class HostQueueRows(
 }
 
 internal fun AppServerTimelineTransport.hostRows(
-    target: TimelineScope,
-    session: CanonicalTimelineSession,
+    owner: CanonicalTimelineCoordinator.Owner,
     scope: CoroutineScope,
     failure: suspend (String) -> Unit,
     removed: suspend (QueuedSendId) -> Unit,
 ): ChatSendQueueSource? {
+    val target = owner.selection.scope
     val client = hostClient ?: return null
     val engine = queueEngine ?: return null
     val key = TurnRuntimeKey(target.agentId ?: return null, target.conversationId)
@@ -77,7 +77,7 @@ internal fun AppServerTimelineTransport.hostRows(
     val commands = QueueCommands(scope, failure)
     return HostQueueRows(
         key, engine.queueSnapshots,
-        pending = session.waitingIdentities(),
+        pending = owner.session.waitingIdentities(),
         remove = { item, identity -> commands.submit("Could not remove the waiting message.") {
             val result = client.removeQueueItem(AppServerCommand.RemoveQueueItem(it, runtime, item))
             if (result.success) removed(identity)

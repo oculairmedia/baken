@@ -40,9 +40,10 @@ internal class HandedOverPrompts<R : Any>(
         val forgotten = dismissed.value
         previous.filter { otidOf(it) !in current && otidOf(it) !in forgotten }.forEach { held[otidOf(it)] = it }
         previous = pending
+        forgotten.forEach(held::remove)
         held.values.removeAll { record ->
             val otid = otidOf(record)
-            otid in forgotten || otid in current || otid in residentOtids || (sentAtMillisOf(record) ?: 0L) < residentNewest
+            otid in current || otid in residentOtids || (sentAtMillisOf(record) ?: 0L) < residentNewest
         }
         if (forgotten.isNotEmpty()) dismissed.update { it.intersect(current) }
         return if (held.isEmpty()) pending else pending + held.values
