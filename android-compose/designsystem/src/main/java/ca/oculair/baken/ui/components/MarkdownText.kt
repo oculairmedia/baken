@@ -32,9 +32,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.compose.elements.MarkdownCodeFence
-import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeBlock
 import com.mikepenz.markdown.compose.extendedspans.ExtendedSpans
 import com.mikepenz.markdown.compose.extendedspans.RoundedCornerSpanPainter
 import com.mikepenz.markdown.compose.Markdown as CoreMarkdown
@@ -495,46 +493,7 @@ private fun MarkdownTextRaw(
         Highlights.Builder().theme(SyntaxThemes.atom(darkMode = isDarkTheme))
     }
 
-    val components = remember(highlightsBuilder) {
-        markdownComponents(
-            paragraph = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
-            heading1 = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
-            heading2 = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
-            heading3 = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
-            heading4 = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
-            heading5 = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
-            heading6 = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
-            setextHeading1 = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
-            setextHeading2 = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
-            codeBlock = {
-                MarkdownHighlightedCodeBlock(
-                    content = it.content,
-                    node = it.node,
-                    highlightsBuilder = highlightsBuilder,
-                )
-            },
-            codeFence = {
-                val (language, codeText) = extractCodeFenceInfo(it.content, it.node)
-                when {
-                    language.equals("mermaid", ignoreCase = true) && codeText.isNotBlank() -> {
-                        MermaidDiagram(source = codeText)
-                    }
-                    (language.equals("latex", ignoreCase = true) ||
-                        language.equals("math", ignoreCase = true) ||
-                        language.equals("tex", ignoreCase = true)) && codeText.isNotBlank() -> {
-                        MathBlock(source = codeText, displayMode = true)
-                    }
-                    else -> {
-                        CodeFenceWithHeader(
-                            content = it.content,
-                            node = it.node,
-                            style = it.typography.code,
-                        )
-                    }
-                }
-            },
-        )
-    }
+    val components = remember(highlightsBuilder) { richComponents(highlightsBuilder) }
 
     // Note (perf/frame-budget-audit): markdownExtendedSpans is itself a
     // @Composable factory, so it can't be hoisted behind a plain remember {}.
@@ -613,7 +572,7 @@ private fun MarkdownTextRaw(
 }
 
 @Composable
-private fun CodeFenceWithHeader(
+internal fun CodeFenceWithHeader(
     content: String,
     node: ASTNode,
     style: TextStyle,
@@ -724,7 +683,7 @@ private fun CodeFenceBody(
     }
 }
 
-private fun extractCodeFenceInfo(content: String, node: ASTNode): Pair<String, String> {
+internal fun extractCodeFenceInfo(content: String, node: ASTNode): Pair<String, String> {
     var language = ""
     val codeLines = mutableListOf<String>()
 
