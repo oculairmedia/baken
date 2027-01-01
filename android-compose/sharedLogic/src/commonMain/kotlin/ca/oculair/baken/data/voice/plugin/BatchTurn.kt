@@ -23,7 +23,8 @@ internal class BatchTurn(private val decoder: BatchDecoder, private val silence:
 
     fun observe(end: Long, pause: Duration?, listening: Boolean) {
         if (offeredAt != null && offeredAt != end) cancel()
-        if (!listening || offeredAt != null || pause == null) return
+        if (!listening || offeredAt != null) return
+        if (pause == null) return
         if (EarlyTurns.DEFAULT_PAUSE < silence && pause >= EarlyTurns.DEFAULT_PAUSE) {
             offeredAt = end
             attempt = decoder.submit(snapshot())

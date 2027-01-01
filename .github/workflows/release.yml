@@ -213,7 +213,7 @@ jobs:
                       sys.exit(f"Missing shipped native library: {core}")
                   aligned.append(core)
                   miskal = "lib/arm64-v8a/libmiskal.so"
-                  if os.path.isfile("scripts/miskal/bridge.c"):
+                  if os.path.isfile(os.path.join(os.environ["GITHUB_WORKSPACE"], "scripts/miskal/bridge.c")):
                       if miskal not in names:
                           sys.exit(f"Missing shipped native library: {miskal}")
                       aligned.append(miskal)

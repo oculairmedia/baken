@@ -74,7 +74,10 @@ internal class PluginRecognizer(
 }
 
 /** Closing one session interrupts its turns without affecting other sessions on the same engine. */
-private class PluginSession(private val decoder: BatchDecoder?, private val newTurn: (StateFlow<Boolean>) -> LocalRecognition) : LocalRecognizerSession {
+private class PluginSession(
+    private val decoder: BatchDecoder?,
+    private val newTurn: (StateFlow<Boolean>) -> LocalRecognition,
+) : LocalRecognizerSession {
     private val closed = MutableStateFlow(false)
 
     override fun close() {
