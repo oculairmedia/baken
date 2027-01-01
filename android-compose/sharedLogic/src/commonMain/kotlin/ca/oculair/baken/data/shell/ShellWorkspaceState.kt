@@ -34,6 +34,18 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
     private var pendingSnapshot: CurrentFocusSnapshot? = null
     private var focusInterceptor: ((CurrentFocus) -> Boolean)? = null
     private var closingConversation: ConversationId? = null
+    private var messageTarget: ((String?) -> Unit)? = null
+
+    /** Bind a transient message target to this workspace until its chat window closes. */
+    fun bindMessageTarget(receiver: (String?) -> Unit): () -> Unit {
+        transition { messageTarget = receiver }
+        return { transition { if (messageTarget === receiver) messageTarget = null } }
+    }
+
+    /** Deliver a search target after exact focus is committed, or clear the previous target. */
+    fun targetMessage(identity: String?) {
+        transition { messageTarget }?.invoke(identity)
+    }
 
     /** Installs a transient focus veto. Disposing an older registration cannot remove a newer one. */
     fun interceptFocus(interceptor: (CurrentFocus) -> Boolean): () -> Unit {

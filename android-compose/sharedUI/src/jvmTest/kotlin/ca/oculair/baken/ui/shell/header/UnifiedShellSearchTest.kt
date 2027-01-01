@@ -98,7 +98,7 @@ class UnifiedShellSearchTest {
         val messages = wide.single { it.title == "Messages" }.rows
         assertEquals(listOf("Ask Emmanuel about it", "emmanuel said hi"), messages.map { it.label })
         assertEquals("Plan the release", messages.first().sublabel)
-        assertEquals(UnifiedSearchHit(UnifiedSearchKind.Messages, "c-1", "m-1"), UnifiedShellSearch.hitOf(messages.first()))
+        assertEquals(UnifiedSearchHit(UnifiedSearchKind.Messages, "c-1", "m-1", "a-1"), UnifiedShellSearch.hitOf(messages.first()))
         assertEquals("m-1", UnifiedShellSearch.hitOf(messages.first())?.messageIdentity)
 
         val scoped = UnifiedShellSearch.sections(UnifiedSearchQuery("emmanuel", filterToAgent = true), sources, hits)

@@ -57534,6 +57534,7 @@ final class ca.oculair.baken.data.shell/ShellWorkspaceState { // ca.oculair.bake
         final fun <set-workPlayMode>(ca.oculair.baken.data.lens/WorkPlayMode) // ca.oculair.baken.data.shell/ShellWorkspaceState.workPlayMode.<set-workPlayMode>|<set-workPlayMode>(ca.oculair.baken.data.lens.WorkPlayMode){}[0]
 
     final fun accepts(ca.oculair.baken.data.shell/CurrentFocusRequest): kotlin/Boolean // ca.oculair.baken.data.shell/ShellWorkspaceState.accepts|accepts(ca.oculair.baken.data.shell.CurrentFocusRequest){}[0]
+    final fun bindMessageTarget(kotlin/Function1<kotlin/String?, kotlin/Unit>): kotlin/Function0<kotlin/Unit> // ca.oculair.baken.data.shell/ShellWorkspaceState.bindMessageTarget|bindMessageTarget(kotlin.Function1<kotlin.String?,kotlin.Unit>){}[0]
     final fun bindSource(kotlin/String, kotlin/Long) // ca.oculair.baken.data.shell/ShellWorkspaceState.bindSource|bindSource(kotlin.String;kotlin.Long){}[0]
     final fun closeConversationTab(ca.oculair.baken.data.model/ConversationId) // ca.oculair.baken.data.shell/ShellWorkspaceState.closeConversationTab|closeConversationTab(ca.oculair.baken.data.model.ConversationId){}[0]
     final fun completeFocus(ca.oculair.baken.data.shell/CurrentFocusRequest, ca.oculair.baken.data.model/ConversationId?, ca.oculair.baken.data.model/AgentId?, ca.oculair.baken.data.shell/ShellConversationRef? = ...): kotlin/Boolean // ca.oculair.baken.data.shell/ShellWorkspaceState.completeFocus|completeFocus(ca.oculair.baken.data.shell.CurrentFocusRequest;ca.oculair.baken.data.model.ConversationId?;ca.oculair.baken.data.model.AgentId?;ca.oculair.baken.data.shell.ShellConversationRef?){}[0]
@@ -57567,6 +57568,7 @@ final class ca.oculair.baken.data.shell/ShellWorkspaceState { // ca.oculair.bake
     final fun snapshot(): ca.oculair.baken.data.shell/CurrentFocusSnapshot // ca.oculair.baken.data.shell/ShellWorkspaceState.snapshot|snapshot(){}[0]
     final fun snapshotJson(): kotlin/String // ca.oculair.baken.data.shell/ShellWorkspaceState.snapshotJson|snapshotJson(){}[0]
     final fun snapshotOrPending(): ca.oculair.baken.data.shell/CurrentFocusSnapshot? // ca.oculair.baken.data.shell/ShellWorkspaceState.snapshotOrPending|snapshotOrPending(){}[0]
+    final fun targetMessage(kotlin/String?) // ca.oculair.baken.data.shell/ShellWorkspaceState.targetMessage|targetMessage(kotlin.String?){}[0]
 }
 
 final class ca.oculair.baken.data.shell/WorkspaceChatEntry { // ca.oculair.baken.data.shell/WorkspaceChatEntry|null[0]

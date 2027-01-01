@@ -49184,6 +49184,7 @@ public final class ca/oculair/baken/data/shell/ShellWorkspaceState {
 	public fun <init> (Lca/oculair/baken/data/shell/ShellDestination;)V
 	public synthetic fun <init> (Lca/oculair/baken/data/shell/ShellDestination;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun accepts (Lca/oculair/baken/data/shell/CurrentFocusRequest;)Z
+	public final fun bindMessageTarget (Lkotlin/jvm/functions/Function1;)Lkotlin/jvm/functions/Function0;
 	public final fun bindSource (Ljava/lang/String;J)V
 	public final fun closeConversationTab-syS014Q (Ljava/lang/String;)V
 	public final fun completeFocus-w08BERo (Lca/oculair/baken/data/shell/CurrentFocusRequest;Ljava/lang/String;Ljava/lang/String;Lca/oculair/baken/data/shell/ShellConversationRef;)Z
@@ -49248,6 +49249,7 @@ public final class ca/oculair/baken/data/shell/ShellWorkspaceState {
 	public final fun snapshot ()Lca/oculair/baken/data/shell/CurrentFocusSnapshot;
 	public final fun snapshotJson ()Ljava/lang/String;
 	public final fun snapshotOrPending ()Lca/oculair/baken/data/shell/CurrentFocusSnapshot;
+	public final fun targetMessage (Ljava/lang/String;)V
 }
 
 public final class ca/oculair/baken/data/shell/ShellWorkspaceTabsKt {

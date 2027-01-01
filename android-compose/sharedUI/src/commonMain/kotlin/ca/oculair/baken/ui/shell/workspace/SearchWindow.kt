@@ -8,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.ui.shell.header.SearchWindow
 import ca.oculair.baken.ui.shell.header.MessageOpen
 import ca.oculair.baken.data.shell.FocusAvailability
@@ -16,23 +15,17 @@ import ca.oculair.baken.data.shell.ShellWorkspaceNavigator
 import ca.oculair.baken.data.shell.ShellWorkspaceState
 import ca.oculair.baken.data.timeline.CanonicalTimelinePresentation
 import ca.oculair.baken.ui.chat.render.ConversationState
-import ca.oculair.baken.ui.shell.header.UnifiedSearchHit
 import ca.oculair.baken.ui.shell.header.UnifiedSearchSources
 
 import kotlinx.coroutines.launch
 
 internal val LocalSearchWindow = compositionLocalOf<SearchWindow?> { null }
 
-/** The sharedLogic navigator cannot own Compose state; only mounted windows register UI-thread recipients. */
-private val recipients = mutableMapOf<ShellWorkspaceState, SearchWindow>()
-
 internal fun registerWindow(state: ShellWorkspaceState, window: SearchWindow): () -> Unit {
-    recipients[state] = window
+    val unbind = state.bindMessageTarget { identity -> window.request = state.messageOpen(identity) }
     return {
-        if (recipients[state] === window) {
-            recipients.remove(state)
-            window.failed()
-        }
+        unbind()
+        window.failed()
     }
 }
 
@@ -51,20 +44,12 @@ fun bindWindowSearch(sources: UnifiedSearchSources, navigator: ShellWorkspaceNav
     return sources.also { it.window = window }
 }
 
-internal fun SearchWindow.open(navigator: ShellWorkspaceNavigator, hit: UnifiedSearchHit) {
-    request = null
-    navigator.openConversation(ConversationId(hit.id))
-    val identity = hit.messageIdentity ?: return
-    val state = navigator.state
-    if (state.currentFocus.conversationId?.value != hit.id) return
-    val token = state.requestToken()
-    request = MessageOpen(hit.id, identity) {
-        state.accepts(token) && state.conversationAvailability != FocusAvailability.Unavailable
+private fun ShellWorkspaceState.messageOpen(identity: String?): MessageOpen? {
+    val chat = currentFocus.conversationId ?: return null
+    val token = requestToken()
+    return MessageOpen(chat.value, identity ?: return null) {
+        accepts(token) && conversationAvailability != FocusAvailability.Unavailable
     }
-}
-
-internal fun ShellWorkspaceNavigator.openMessage(hit: UnifiedSearchHit) {
-    recipients[state]?.open(this, hit) ?: openConversation(ConversationId(hit.id))
 }
 
 @Composable
