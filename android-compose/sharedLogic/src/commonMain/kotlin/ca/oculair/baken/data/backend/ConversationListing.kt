@@ -10,6 +10,9 @@ interface ConversationListing {
     /** Whether an already listed agent has another page. */
     val hasMore: Boolean
 
+    /** Evict committed removals from retained pages; a later host read can return the same IDs. */
+    suspend fun discard(ids: Set<ConversationId>)
+
     /** Refreshes visible recents and requested agent pages, publishing recents before agent reads. */
     suspend fun refresh(roster: List<Agent>, pins: Set<AgentId>, publish: (List<Conversation>) -> Unit): List<Conversation>
 

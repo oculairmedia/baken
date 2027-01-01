@@ -73,6 +73,30 @@ class RecentsFirstAllConversationsTest {
     )
 
     @Test
+    fun thirdPageRemovalSurvivesRefreshButNotARestorePush() = runTest {
+        val host = Host(hostRows())
+        val repository = repository(host, backgroundScope)
+        runCurrent()
+        repository.refresh()
+        repeat(2) { repository.loadNextPage() }
+        val id = ConversationId("conv-75")
+        val old = repository.conversations.value.single { it.id == id }
+        host.rows = host.rows.filterNot { it.id == id }
+        repository.handleOptimisticDelete(id)
+        repository.refresh()
+        assertTrue(repository.conversations.value.none { it.id == id })
+        host.rows = hostRows()
+        host.events.emit(push(id, old.agentId))
+        advanceTimeBy(SETTLE_MS)
+        runCurrent()
+        assertEquals(1, repository.conversations.value.count { it.id == id })
+        repository.handleOptimisticDelete(id)
+        repository.handleOptimisticUpdate(old)
+        repository.refresh()
+        assertTrue(repository.conversations.value.any { it.id == id })
+    }
+
+    @Test
     fun aRefreshReadsOneRecentsPagePlusPinnedAgentsNotEveryAgent() = runTest {
         val host = Host(hostRows())
         val repository = repository(host, backgroundScope)

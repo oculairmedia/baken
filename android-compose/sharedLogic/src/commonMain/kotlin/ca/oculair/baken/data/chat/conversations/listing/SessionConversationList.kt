@@ -37,8 +37,10 @@ class SessionConversationList<S : ChatConversationStore>(
     /** Conversations this window made or opened, kept listed while the recents page does not carry them. */
     private var heldRows: List<Conversation> = emptyList()
 
+    // A synchronous delete can race a suspended read. Hide it until the next serialized eviction.
+    private val pendingRemoval = mutableSetOf<ConversationId>()
+
     /** Agents already read through on focus; a later focus of one reads nothing. */
-    private val forgotten = mutableSetOf<ConversationId>()
     private val readThrough = mutableSetOf<AgentId>()
 
     private fun listingFor(source: S): RecentConversationListing = current?.takeIf { it.first === source }?.second
@@ -48,7 +50,7 @@ class SessionConversationList<S : ChatConversationStore>(
             listedRoster = emptyList()
             pinnedRows = emptyList()
             heldRows = emptyList()
-            forgotten.clear()
+            pendingRemoval.clear()
             readThrough.clear()
         }
 
@@ -57,8 +59,8 @@ class SessionConversationList<S : ChatConversationStore>(
      * [reconnect] re-reads only the bounded recents page and never an agent, unless this source never opened.
      */
     suspend fun open(source: S, reconnect: Boolean = false): ListedConversations {
-        if (reconnect && opened && current?.first === source) return listed(listingFor(source).reconnect())
-        val listing = listingFor(source)
+        if (reconnect && opened && current?.first === source) return listed(prepared(source).reconnect())
+        val listing = prepared(source)
         val agents = roster()
         val rows = listing.refresh(agents, emptySet()) {}
         val pinnedIds = pinned().mapTo(mutableSetOf(), ::ConversationId)
@@ -76,14 +78,14 @@ class SessionConversationList<S : ChatConversationStore>(
 
     /** Conversations another client changed: each is re-read alone, and only an already listed owner is re-listed. */
     suspend fun changed(source: S, dirty: Map<ConversationId, AgentId?>): ListedConversations =
-        listed(listingFor(source).changed(dirty, listedRoster))
+        listed(prepared(source).changed(dirty, listedRoster))
 
     /**
      * The one agent the person focused, read through once per source (at most [READ_THROUGH_PAGES] pages, as the
      * desktop list has no "load more"); every other agent stays unread.
      */
     suspend fun focus(source: S, agent: AgentId): ListedConversations {
-        val listing = listingFor(source)
+        val listing = prepared(source)
         if (agent in readThrough) return listed(listing.conversations)
         var rows = listing.focus(agent)
         var pages = 1
@@ -101,23 +103,33 @@ class SessionConversationList<S : ChatConversationStore>(
 
     /** A conversation deleted for good leaves the held and pinned rows, so no later read lists it again. */
     fun forget(id: ConversationId) {
-        forgotten += id
+        pendingRemoval += id
         heldRows = heldRows.filterNot { it.id == id }
         pinnedRows = pinnedRows.filterNot { it.id == id }
     }
 
     /** Continue the visible index without advancing any agent-specific cursor. */
     suspend fun nextRecent(source: S): ListedConversations? {
-        val listing = listingFor(source)
+        val listing = prepared(source)
         if (!opened) return null
         if (listing.legacyMode || !listing.hasMore) return null
         return listed(listing.loadMore())
     }
 
+    private suspend fun prepared(source: S): RecentConversationListing {
+        val listing = listingFor(source)
+        if (pendingRemoval.isNotEmpty()) {
+            val ids = pendingRemoval.toSet()
+            listing.discard(ids)
+            if (current?.first === source) pendingRemoval.removeAll(ids)
+        }
+        return listing
+    }
+
     private fun listed(rows: List<Conversation>): ListedConversations {
         val ids = rows.mapTo(mutableSetOf()) { it.id }
         val extra = (heldRows + pinnedRows).distinctBy { it.id }.filterNot { it.id in ids }
-        return ListedConversations((rows + extra).filterNot { it.id in forgotten }.newestFirst(), listedRoster)
+        return ListedConversations((rows + extra).filterNot { it.id in pendingRemoval }.newestFirst(), listedRoster)
     }
 }
 

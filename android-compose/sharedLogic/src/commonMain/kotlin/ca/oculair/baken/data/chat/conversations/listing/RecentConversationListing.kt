@@ -134,6 +134,12 @@ internal class RecentConversationListing(
         conversations
     }
 
+    override suspend fun discard(ids: Set<ConversationId>) = mutex.withLock {
+        recents = recents.filterNot { it.id in ids }
+        fleet.discard(ids)
+        legacy.discard(ids)
+    }
+
     override suspend fun refresh(roster: List<Agent>, pins: Set<AgentId>, publish: (List<Conversation>) -> Unit) = mutex.withLock {
         knownHiddenAgents = knownHiddenAgents + hiddenAgentsIn(roster)
         // Probed on every refresh, never only until the first refusal: a host that once answered Unsupported
@@ -240,24 +246,12 @@ internal class RecentConversationListing(
     suspend fun search(roster: List<Agent>, agent: AgentId?): List<Conversation> = mutex.withLock {
         searchFailures = emptyMap()
         if (!legacyMode) {
-            readSearchAgents(roster.visibleInLists().map { it.id }.filter { agent == null || it == agent })
+            val agents = roster.visibleInLists().map { it.id }.filter { agent == null || it == agent }
+            searchFailures = fleet.readSearchAgents(agents)
+            if (searchFailures.size == agents.size) searchFailures.values.firstOrNull()?.let { throw it }
             recents = recents.filterNot { it.agentId in fleet.loadedAgents }
         }
         conversations
-    }
-
-    private suspend fun readSearchAgents(agents: List<AgentId>) {
-        val failures = mutableMapOf<AgentId, Throwable>()
-        for (id in agents) {
-            runCatchingCancellable { fleet.readAllAgentPages(id) }.onFailure { failure ->
-                failures[id] = failure
-                Telemetry.event(
-                    "Conversations", "list.agent_read_failed", "agentId" attr id.value, "reason" attr failure.message,
-                )
-            }
-        }
-        searchFailures = failures
-        if (failures.size == agents.size) failures.values.firstOrNull()?.let { throw it }
     }
 
     override suspend fun changed(dirty: Map<ConversationId, AgentId?>, roster: List<Agent>): List<Conversation> = mutex.withLock {
@@ -310,6 +304,19 @@ internal class RecentConversationListing(
             .visibleConversationsInLists(knownVisibleAgents)
 
     }
+}
+
+private suspend fun AgentConversationFleet.readSearchAgents(agents: List<AgentId>): Map<AgentId, Throwable> {
+    val failures = mutableMapOf<AgentId, Throwable>()
+    for (id in agents) {
+        runCatchingCancellable { readAllAgentPages(id) }.onFailure { failure ->
+            failures[id] = failure
+            Telemetry.event(
+                "Conversations", "list.agent_read_failed", "agentId" attr id.value, "reason" attr failure.message,
+            )
+        }
+    }
+    return failures
 }
 
 private suspend fun AgentConversationFleet.readAllAgentPages(id: AgentId) {
