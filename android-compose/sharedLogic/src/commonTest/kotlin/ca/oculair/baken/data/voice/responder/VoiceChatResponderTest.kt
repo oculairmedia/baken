@@ -123,7 +123,7 @@ class VoiceChatResponderTest {
         )
         val state = VoiceChatState(rows = rows, startedRuns = mapOf(sent to setOf(run)))
         val events = ChatReplyTracker(VoiceChatState(), sent).deltas(state)
-        assertEquals(listOf("first", "second"), events.map { it.messageId })
+        assertEquals(listOf("first", "second"), events.map { it.copy().messageId?.value })
     }
 
     private fun ask(words: VoiceText = Say.ASK): VoiceReply = responder.respond(VoiceUtterance(words))

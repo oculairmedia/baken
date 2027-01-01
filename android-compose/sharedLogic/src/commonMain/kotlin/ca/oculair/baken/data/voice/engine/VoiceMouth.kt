@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.engine
 
+import ca.oculair.baken.data.voice.responder.VoiceRowKey
 import ca.oculair.baken.data.voice.AudioLevel
 import ca.oculair.baken.data.voice.VoiceError
 import ca.oculair.baken.data.voice.VoiceTurnRef
@@ -29,9 +30,9 @@ data class SpeechSegment(
      * a mouth that plays host-streamed speech takes the audio of that turn. Null for speech of no turn.
      */
     val turn: VoiceTurnRef? = null,
-) {
-    internal var messageId: String? = null
-}
+    /** Timeline row supplying this speech. */
+    val messageId: VoiceRowKey? = null,
+)
 
 /**
  * Speaking: speaks segments in the order given.
