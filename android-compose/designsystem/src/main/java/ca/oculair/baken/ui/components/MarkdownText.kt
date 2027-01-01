@@ -498,6 +498,14 @@ private fun MarkdownTextRaw(
     val components = remember(highlightsBuilder) {
         markdownComponents(
             paragraph = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
+            heading1 = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
+            heading2 = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
+            heading3 = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
+            heading4 = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
+            heading5 = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
+            heading6 = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
+            setextHeading1 = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
+            setextHeading2 = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
             codeBlock = {
                 MarkdownHighlightedCodeBlock(
                     content = it.content,
