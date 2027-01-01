@@ -232,6 +232,7 @@ class LiveVoiceDriver(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (expectedFailure: Exception) {
+            localFailure("construction", expectedFailure)
             // No codec on this device (unsupported, too old an API level, an unsupported rate): the call cannot start.
             withContext(NonCancellable) { withTimeoutOrNull(config.closeTimeout) { session.close() } }
             publish(LiveVoicePhase.ENDED)
@@ -249,6 +250,11 @@ class LiveVoiceDriver(
     private fun publish(phase: LiveVoicePhase) = mutableState.update { it.copy(phase = phase) }
 
     /** A session failure keeps a typed voice code when it carries one; anything else means the link is gone. */
+    private fun localFailure(stage: String, failure: Exception) {
+        val kind = failure::class.simpleName ?: "anonymous"
+        runCatching { trace(LiveVoiceTiming(LiveVoiceMark.LOCAL_FAILURE, null, 0L, code = "$stage:$kind")) }
+    }
+
     private fun transportCode(failure: Exception): VoiceErrorCode =
         (failure as? VoiceAudioException)?.code ?: VoiceErrorCode.UNREACHABLE
 
@@ -266,7 +272,10 @@ class LiveVoiceDriver(
                 muted = { microphoneMuted.value },
                 onLevel = { level -> mutableState.update { it.copy(inputLevel = if (microphoneMuted.value) 0f else level) } },
                 send = { commands.trySend(LiveVoiceCommand.AppendAudio(it)) },
-                onFailed = { code -> inbox.trySend(Input.Failed(code)) },
+                onFailed = { code, failure ->
+                    failure?.let { localFailure("capture.${code.name}", it) }
+                    inbox.trySend(Input.Failed(code))
+                },
             ),
         )
         private var decoder: OpusDecoder? = null

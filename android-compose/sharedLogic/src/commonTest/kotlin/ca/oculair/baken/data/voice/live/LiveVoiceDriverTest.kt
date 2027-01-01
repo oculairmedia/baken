@@ -35,11 +35,13 @@ private class DriverHarness(
     val host = FakeLiveVoiceSession(busy, deferCancelAck)
     val capture = FakeCapture()
     val player = FakeTrackingPlayer()
+    val marks = mutableListOf<LiveVoiceTiming>()
     val driver = LiveVoiceDriver(
         host, capture, player, codec,
         LiveVoiceConfig(reportEverySamples = reportEverySamples),
         muted,
         StandardTestDispatcher(test.testScheduler),
+        trace = { marks.add(it) },
     )
     val call = test.async { driver.run() }
 
@@ -252,6 +254,8 @@ class LiveVoiceDriverTest {
         val h = DriverHarness(this, codec = FakeOpusCodec().apply { newEncoderFailure = IllegalStateException("API 29") })
         h.settle()
         assertEquals(LiveVoiceOutcome.Failed(VoiceErrorCode.UNAVAILABLE), h.call.await())
+        val failure = h.marks.single { it.mark == LiveVoiceMark.LOCAL_FAILURE }
+        assertEquals("construction:IllegalStateException", failure.code)
         assertTrue(h.host.closed)
         assertEquals(LiveVoicePhase.ENDED, h.driver.state.value.phase)
     }

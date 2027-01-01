@@ -20,6 +20,9 @@ enum class LiveVoiceMark(
     /** Setup or the seeded answer failed; [LiveVoiceTiming.code] says why. */
     FAILED("live.failed"),
 
+    /** Local setup or capture exception, never the message. */
+    LOCAL_FAILURE("live.local_failure"),
+
     /** A helper (lookup or action) row changed phase; [LiveVoiceTiming.code] is the phase, [LiveVoiceTiming.item] its row. */
     HELPER("live.helper"),
 
@@ -56,7 +59,7 @@ data class LiveVoiceTiming(
     val dropped: Long = 0,
     /** The seed turn, on the call's setup marks. */
     val turn: String? = null,
-    /** The terminal error code, on [LiveVoiceMark.FAILED]. */
+    /** Terminal error code, or stage:exception class for a local failure. */
     val code: String? = null,
 )
 
