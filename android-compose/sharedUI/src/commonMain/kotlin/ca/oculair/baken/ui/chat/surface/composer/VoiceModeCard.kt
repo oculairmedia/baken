@@ -53,7 +53,6 @@ import ca.oculair.baken.sharedui.resources.voice_settings_pipeline_host
 import ca.oculair.baken.ui.chat.voice.VoiceCardConversation
 import ca.oculair.baken.ui.chat.voice.VoiceCardFeed
 import ca.oculair.baken.ui.chat.voice.VoiceCardSpeaker
-import ca.oculair.baken.ui.chat.voice.VoiceCardTiming
 import ca.oculair.baken.ui.chat.voice.VoiceCardTurn
 import ca.oculair.baken.ui.chat.voice.VoiceModeHandle
 import ca.oculair.baken.ui.chat.voice.VoiceModeTags
@@ -156,7 +155,7 @@ internal fun VoiceModeCard(
                 }
                 VoiceContextNotice(handle.controller.liveContextUnavailable)
                 if (!handle.cardCollapsed) {
-                    VoiceCardBody(handle, state, conversation.reply, remember(now, turnStart) { VoiceCardTiming(now, turnStart) })
+                    VoiceCardBody(handle, state)
                 }
             }
         }

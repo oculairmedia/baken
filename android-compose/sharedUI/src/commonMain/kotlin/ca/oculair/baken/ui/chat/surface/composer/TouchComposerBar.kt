@@ -276,8 +276,7 @@ internal fun TouchBarContent(
     val voice = LocalVoiceMode.current?.takeIf { mobileBar() && !model.surface.sendOnly }
     val state = voice?.state?.collectAsState()?.value
     if (voice != null && state?.active == true) {
-        val reply = remember(model.uiState.messages) { latestReplyText(model.uiState) }
-        return TouchVoiceStrip(voice, state, reply, content)
+        return TouchVoiceStrip(voice, state, content)
     }
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = padding.first, bottom = padding.second),

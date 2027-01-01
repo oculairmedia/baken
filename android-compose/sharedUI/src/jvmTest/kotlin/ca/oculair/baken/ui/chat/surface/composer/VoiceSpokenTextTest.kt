@@ -71,15 +71,6 @@ class VoiceSpokenTextTest {
         assertEquals(Triple(0, 11, Color.White), Triple(all.start, all.end, all.item.color))
     }
 
-    @Test
-    fun theReplysTextSuppliesWhatIsStillToBeSaid() {
-        // Pieces arrive only as they start playing: the chat's reply shows the rest, dimmed.
-        val reply = "I can help refactor code, draft pull requests, or summarize documents."
-        assertEquals(reply, replyToShow("I can help refactor code,", reply))
-        assertEquals("I can help", replyToShow("I can help", null))
-        assertEquals("Longer spoken text than the reply", replyToShow("Longer spoken text than the reply", "Short"))
-    }
-
     /**
      * A formatted reply lights by the same words that are spoken: the card shows it as the speech path
      * speaks it (no markdown, link target or code block), so the spoken pieces' character count ends
@@ -93,7 +84,7 @@ class VoiceSpokenTextTest {
         val chunker = SentenceChunker()
         val pieces = chunker.push(VoiceText(reply)) + chunker.flush()
         val spoken = listOf(piece(0, pieces[0].value, startedAtMs = 0, durationMs = 1_000, finishedAtMs = 1_000))
-        val shown = replyToShow(spokenReply(spoken), reply)
+        val shown = speakableReply(reply)
         val lit = spokenCharacters(spoken, nowMs = 1_000, interpolate = true)
 
         assertEquals("Use bold words and see the guide first. Then run it again.", shown)

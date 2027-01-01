@@ -46,7 +46,6 @@ import ca.oculair.baken.sharedui.resources.voice_card_speed_value
 import ca.oculair.baken.sharedui.resources.voice_settings_pipeline_cascade
 import ca.oculair.baken.sharedui.resources.voice_settings_pipeline_host
 import ca.oculair.baken.sharedui.resources.voice_settings_title
-import ca.oculair.baken.ui.chat.voice.VoiceCardTiming
 import ca.oculair.baken.ui.chat.voice.VoiceModeHandle
 import ca.oculair.baken.ui.chat.voice.VoiceModeTags
 import ca.oculair.baken.ui.components.LettaPopupMenu
@@ -65,7 +64,6 @@ internal val LocalVoiceTypingFocus = staticCompositionLocalOf<FocusRequester?> {
 internal fun TouchVoiceStrip(
     handle: VoiceModeHandle,
     state: VoiceModeState,
-    reply: String?,
     field: @Composable RowScope.() -> Unit,
 ) {
     val focus = LocalFocusManager.current
@@ -82,10 +80,8 @@ internal fun TouchVoiceStrip(
     ) {
         // What was heard and what the agent is saying, as the voice card shows them (failures render below).
         if (state !is VoiceModeState.TurnFailed) {
-            val now = rememberStripClock(handle)
-            val turnStart = remember(voiceSpeaker(state)) { handle.cardFeed.now() }
             Box(Modifier.fillMaxWidth().padding(horizontal = LettaDimens.Space.xs)) {
-                VoiceCardBody(handle, state, reply, remember(now, turnStart) { VoiceCardTiming(now, turnStart) })
+                VoiceCardBody(handle, state)
             }
         }
         Row(modifier = Modifier.fillMaxWidth().testTag(VoiceStripTags.CONTROLS), verticalAlignment = Alignment.CenterVertically) {
@@ -225,16 +221,6 @@ private fun CallOptions(handle: VoiceModeHandle) {
             items = items,
         )
     }
-}
-
-/** A frame clock for the transcript's reply progress, as the voice card keeps one. */
-@Composable
-private fun rememberStripClock(handle: VoiceModeHandle): androidx.compose.runtime.State<Long> {
-    val now = remember(handle) { androidx.compose.runtime.mutableLongStateOf(handle.cardFeed.now()) }
-    LaunchedEffect(handle) {
-        while (true) androidx.compose.animation.core.withInfiniteAnimationFrameNanos { now.longValue = handle.cardFeed.now() }
-    }
-    return now
 }
 
 /** Test tags inside the touch call strip. */
