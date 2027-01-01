@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import ca.oculair.baken.ui.chat.voice.playbackPiece
+import ca.oculair.baken.data.voice.session.VoiceModeState
 import ca.oculair.baken.ui.chat.voice.spokenReply
 import ca.oculair.baken.ui.chat.voice.speakableReply
 import ca.oculair.baken.ui.chat.voice.spokenAnnotated
@@ -111,5 +113,13 @@ class VoiceSpokenTextTest {
         }
         assertEquals(6, blockEdges("Dr. Go Go", "Dr. Go Go", "Dr. Go Go")[6])
         assertEquals(2, blockEdges("Go Go", "Go", "Go")[0])
+    }
+
+    @Test
+    fun noChangeOfInkBetweenPieces() {
+        val pieces = listOf(first)
+        assertEquals(first, playbackPiece(VoiceModeState.Speaking, pieces))
+        assertEquals(null, playbackPiece(VoiceModeState.WaitingForReply, pieces))
+        assertEquals(null, playbackPiece(VoiceModeState.Hearing, pieces))
     }
 }
