@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Linux; nightly-2026-04-22, NDK 28.2.13676358. Pass android or host and an output directory.
+# Linux; nightly-2026-04-22 and the NDK in ANDROID_NDK_HOME (27 or newer). Pass android or host and an output directory.
 set -euo pipefail
 here=$(dirname "$(realpath "$0")")
 mkdir -p "$2"

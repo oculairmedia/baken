@@ -125,7 +125,7 @@ runs:
       uses: actions/cache@v4
       with:
         path: ${{ runner.temp }}/miskal/arm64-v8a/libmiskal.so
-        key: miskal-28-nightly-20260422-${{ hashFiles('scripts/miskal/**') }}
+        key: miskal-nightly-20260422-${{ hashFiles('scripts/miskal/**') }}
     - name: Stage Miskal for Android
       if: inputs.abi == 'arm64-v8a'
       shell: bash
@@ -137,8 +137,8 @@ runs:
         if [[ ! -s $dest/arm64-v8a/libmiskal.so ]]; then
           rustup toolchain install nightly-2026-04-22 --profile minimal --target aarch64-linux-android
           export RUSTUP_TOOLCHAIN=nightly-2026-04-22
-          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
-          if [[ ! -d $ANDROID_NDK_HOME ]]; then sdkmanager 'ndk;28.2.13676358'; fi
+          # The image's own NDK, as for baken_core above; sdkmanager is not on every runner's PATH.
+          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
           bash scripts/miskal/build.sh android "$dest"
         fi
         cp "$dest/arm64-v8a/libmiskal.so" "$OUT/arm64-v8a/"
