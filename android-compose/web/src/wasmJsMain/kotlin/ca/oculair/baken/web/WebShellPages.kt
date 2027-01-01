@@ -1,6 +1,6 @@
 package ca.oculair.baken.web
 
-import ca.oculair.baken.data.repository.iroh.hostSearch
+import ca.oculair.baken.data.search.host.hostSearch
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.ui.chat.session.TimelineSubagentViewSessions
 import ca.oculair.baken.ui.chat.subagents.rememberSubagentDualView

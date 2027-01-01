@@ -1,6 +1,6 @@
 package ca.oculair.baken.desktop
 
-import ca.oculair.baken.data.repository.iroh.hostSearch
+import ca.oculair.baken.data.search.host.hostSearch
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceOverlayActions
 import ca.oculair.baken.data.shell.ShellRoute
 import androidx.compose.runtime.Composable

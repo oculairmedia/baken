@@ -1,6 +1,6 @@
 package ca.oculair.baken.ui.navigation
 
-import ca.oculair.baken.data.repository.iroh.hostSearch
+import ca.oculair.baken.data.search.host.hostSearch
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext

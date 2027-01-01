@@ -1645,3 +1645,7 @@ Only a verified model matching the pending selection can advance the setup journ
 # Package ca.oculair.baken.data.transport.iroh.framing
 
 IrohClientFraming tracks inbound and outbound compression permissions separately for each connection. An offer enables readers immediately, even before the control lane consumes the authentication response. Writers wait for a matching capability in a successful reply.
+
+# Package ca.oculair.baken.data.search.host
+
+Capability-gated server message search over an authenticated channel.

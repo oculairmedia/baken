@@ -1,4 +1,4 @@
-package ca.oculair.baken.data.repository.iroh
+package ca.oculair.baken.data.search.host
 
 import ca.oculair.baken.data.search.MessageSearchCapabilities
 import ca.oculair.baken.data.search.MessageSearchHit

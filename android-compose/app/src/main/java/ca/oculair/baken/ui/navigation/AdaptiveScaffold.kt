@@ -1,6 +1,6 @@
 package ca.oculair.baken.ui.navigation
 import android.widget.Toast
-import ca.oculair.baken.data.repository.iroh.hostSearch
+import ca.oculair.baken.data.search.host.hostSearch
 import androidx.activity.compose.BackHandler
 import ca.oculair.baken.data.repository.homeRoster
 import androidx.compose.runtime.Composable
@@ -141,21 +141,20 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     }
     ProvideShellPairing(bindings) {
         LettaShellWorkspace(
-            state = androidState(shell, agents, fleet),
+            state = androidState(shell, agents, fleet, graph.channelTransport.hostSearch()),
             host = androidHost(shell, agents, graph.conversationLanes),
             mailboxRpc = sources.dreamingRpc,
         )
     }
 }
 @Composable
-private fun androidState(shell: WorkspaceShell, agents: List<Agent>, fleet: List<Conversation>): LettaShellWorkspaceState {
+private fun androidState(shell: WorkspaceShell, agents: List<Agent>, fleet: List<Conversation>,
+    search: ca.oculair.baken.data.search.MessageSearchSource?): LettaShellWorkspaceState {
     val header = rememberShellWorkspaceHeader(
         ShellWorkspaceHeaderBinding(
-            navigator = shell.navigator,
-            layout = shell.layout,
+            navigator = shell.navigator, layout = shell.layout,
             search = ShellWorkspaceSearch(shell.controllers.home, fleetSearchSources(agents, fleet, shell.workspace.focusedAgentId)
-                .copy(messageSearch = remember(graph) { graph.channelTransport.hostSearch() })
-                .copy(settings = rememberUnifiedSearchOptions(shell.config, shell.exits.settings.onProviders))),
+                .copy(messageSearch = search, settings = rememberUnifiedSearchOptions(shell.config, shell.exits.settings.onProviders))),
             tabFor = fleetTabFor(fleet),
         ),
     )
@@ -174,8 +173,7 @@ private fun androidState(shell: WorkspaceShell, agents: List<Agent>, fleet: List
 private fun androidHost(shell: WorkspaceShell, agents: List<Agent>, lanes: ConversationLaneProjection?) = LettaShellWorkspaceHost(
     actions = androidNavigationActions(shell),
     slots = androidSlots(shell, agents),
-    chrome = ShellWindowChrome.Inline,
-    drawer = shell.drawer,
+    chrome = ShellWindowChrome.Inline, drawer = shell.drawer,
     conversationLanes = lanes,
     objectPins = shell.controllers.home.objectPins,
     events = ShellWorkspaceEvents(
