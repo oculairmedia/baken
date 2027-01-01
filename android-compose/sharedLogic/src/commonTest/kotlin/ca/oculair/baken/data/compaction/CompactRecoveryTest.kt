@@ -58,6 +58,39 @@ class CompactRecoveryTest {
         assertEquals(0, runs)
     }
 
+    @Test fun cachedRefusal() = runTest {
+        var first = true
+        val repo = AdminRpcCompactionRepository(AdminRpcInvoker { _, params ->
+            if (first) {
+                first = false
+                runCatching { ledger.answer(params) { error("compaction_failed: denied") } }
+                error(LOST)
+            }
+            serve(params)
+        })
+        assertEquals(CompactionOutcome.Failed("denied"), repo.compact(request))
+        assertEquals(0, runs)
+    }
+
+    @Test fun exceptionHidden() = runTest {
+        val repo = AdminRpcCompactionRepository(AdminRpcInvoker { _, _ -> error("java.io.IOException: socket") })
+        assertEquals(CompactionOutcome.Failed(""), repo.compact(request))
+    }
+
+    @Test fun differentModeRefused() = runTest {
+        val first = Json.parseToJsonElement("""{"agent_id":"a","mode":"all"}""") as JsonObject
+        val other = Json.parseToJsonElement("""{"agent_id":"a","mode":"sliding_window"}""") as JsonObject
+        val release = CompletableDeferred<Unit>()
+        val job = async { ledger.answer(first) { release.await(); done } }
+        kotlinx.coroutines.yield()
+        val retry = async { runCatching { serve(other) } }
+        kotlinx.coroutines.yield()
+        release.complete(Unit)
+        job.await()
+        assertIs<IllegalArgumentException>(retry.await().exceptionOrNull())
+        assertEquals(0, runs)
+    }
+
     @Test fun refused() = runTest {
         val repo = AdminRpcCompactionRepository(AdminRpcInvoker { _, _ -> error("compaction_failed: denied") })
         assertEquals(CompactionOutcome.Failed("denied"), repo.compact(request))
