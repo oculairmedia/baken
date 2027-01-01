@@ -279,7 +279,7 @@ internal class BorderBeamNode(spec: LettaBeamSpec, active: Boolean, private val 
 
     override fun ContentDrawScope.draw() {
         drawContent()
-        ca.oculair.baken.ui.theme.countDraw?.invoke("beam")
+        ca.oculair.baken.ui.theme.tokens.countDraw?.invoke("beam")
         val alpha = fade.value
         if (alpha <= VISIBLE_ALPHA || size.minDimension <= 0f) return
         frame.phase = if (reducedMotion) LettaBeamMotion.STILL_PHASE else phase

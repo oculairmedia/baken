@@ -254,7 +254,7 @@ private fun MascotClock(entry: MascotEntry, registry: MascotIdentityRegistry) {
     LaunchedEffect(entry) {
         while (true) {
             withFrameNanos {
-                ca.oculair.baken.ui.theme.countDraw?.invoke("clock")
+                ca.oculair.baken.ui.theme.tokens.countDraw?.invoke("clock")
                 entry.setKeystrokes(registry.composerKeystrokes)
                 entry.tickTo(it)
             }
