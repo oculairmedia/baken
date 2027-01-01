@@ -1,11 +1,21 @@
 """Desktop packaging regression tests: contracts."""
 import re
+import tomllib
 import unittest
 
 from desktop_packaging_fixtures import LinuxPackageFixtures, REPO
 
 
 class DesktopPackagingContractTests(LinuxPackageFixtures, unittest.TestCase):
+    def test_window_runtime_includes_windows_popup_activation_fix(self):
+        # A Compose UI test has no Win32 popup. Nucleus #1052 fixes the native
+        # activation that dismissed the menu before Paste received mouse-up.
+        catalog = tomllib.loads((REPO / 'android-compose/gradle/libs.versions.toml').read_text(encoding='utf-8'))
+        version_ref = catalog['libraries']['nucleus-window-runtime']['version']['ref']
+        version = catalog['versions'][version_ref]
+        self.assertGreaterEqual(tuple(map(int, version.split('-')[0].split('.'))), (3, 0, 4))
+
+
     def test_release_declares_native_hotkey_build_prerequisites(self):
         native = (REPO / '.github/workflows/desktop-graalvm.yml').read_text()
         setup = native.split('name: Install native-image, Rive and X11 smoke dependencies', 1)[1].split('\n      - name:', 1)[0]
