@@ -185,16 +185,20 @@ internal class PartialSchedule(private val settings: LivePartials, private val r
     fun start(position: Long) { if (settings.enabled) next = position + interval }
     fun stop() { next = null; issuedEnd = 0 }
 
+    private fun settles(quiet: Long, lastVoice: Long): Boolean {
+        val after = settle ?: return false
+        return quiet >= after && issuedEnd < lastVoice
+    }
+
     /** Null skips this tick. True requests a covering decode during a settling pause. */
     fun due(position: Long, lastVoice: Long, busy: Boolean): Boolean? {
         val tick = next ?: return null
         val quiet = position - lastVoice
         if (quiet >= cutoff) return null
-        val settling = settle?.let { quiet >= it && issuedEnd < lastVoice } ?: false
+        val settling = settles(quiet, lastVoice)
         if (position < tick && !settling) return null
         next = position + interval
-        if (busy) return null
-        issuedEnd = position
-        return settling
+        if (!busy) issuedEnd = position
+        return settling.takeUnless { busy }
     }
 }

@@ -59,7 +59,7 @@ internal class PluginRecognizer(
         val decoder = batch?.invoke()
         return PluginSession(decoder) { closed ->
             Recognition(closed, claims, frames, clock, ::newGate) {
-                decoder?.let { BatchTurn(it, policy.trailingSilence) } ?: create(request, contextWords())
+                decoder?.let { BatchTurn(it, policy.trailingSilence, it.liveWords, clock) } ?: create(request, contextWords())
             }
         }
     }
@@ -154,7 +154,8 @@ private class Recognition(
                 if (gate.started) result = turn.finalText()
                 result == null
             }.collect {
-                if (gate.started && claims.partials) turn.partial()?.let { partial(it) }
+                val previews = claims.partials || turn is BatchTurn
+                if (gate.started && previews) turn.partial()?.let { partial(it) }
             }
         return result
     }

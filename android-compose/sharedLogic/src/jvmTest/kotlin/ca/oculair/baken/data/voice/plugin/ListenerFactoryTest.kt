@@ -15,6 +15,8 @@ import ca.oculair.baken.data.voice.pipeline.factory.HostTriageEngineFactory
 import ca.oculair.baken.data.voice.pipeline.factory.HostTurnAccess
 import ca.oculair.baken.data.voice.local.LocalHandoverReason
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
+import ca.oculair.baken.data.voice.engine.VoiceEarEvent
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -81,6 +83,7 @@ class ListenerFactoryTest {
     private class Mic : AudioFrameSource, SharedEarMicrophone {
         override val format = AudioFrameFormat()
         override val echoCancelled = true
+        var paced = false
         var opens = 0
         var shared = false
         val done = CompletableDeferred<Unit>()
@@ -92,6 +95,7 @@ class ListenerFactoryTest {
             opens++
             repeat(90) { frame ->
                 val pcm = ShortArray(512) { if (frame in 20..48) (8000 * sin(it * 0.12)).toInt().toShort() else 0 }
+                if (paced) kotlinx.coroutines.delay(4)
                 emit(AudioFrame(pcm, SamplePosition(frame * 512L)))
             }
             done.complete(Unit)
@@ -221,6 +225,19 @@ class ListenerFactoryTest {
             val ear = f.listener()
             repeat(2) { ear.prepare(LocalRecognitionRequest(), { false }) {}.close() }
             assertEquals(1, f.notices)
+        }
+    }
+
+    @Test fun liveWordsThroughFactory() = runBlocking {
+        Fixture().use { fixture ->
+            fixture.mic.paced = true
+            val set = fixture.build(this, false, false)
+            try {
+                val event = withTimeout(5000) {
+                    set.engines.ear.listen().first { it is VoiceEarEvent.PartialTranscript }
+                }
+                assertEquals("yes", (event as VoiceEarEvent.PartialTranscript).text.value)
+            } finally { set.release() }
         }
     }
 

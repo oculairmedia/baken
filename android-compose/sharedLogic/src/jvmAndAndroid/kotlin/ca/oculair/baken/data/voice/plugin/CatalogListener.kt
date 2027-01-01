@@ -71,7 +71,10 @@ internal class CatalogListener(
         }
         val frames = { source.frames().map { Frame(it.samples, output()) } }
         val policy = setup.setup.value.tuning.turnPolicy(source.echoCancelled)
-        val borrowed = object : BatchDecoder by running { override fun close() = Unit }
+        val borrowed = object : BatchDecoder by running {
+            override val liveWords = setup.setup.value.tuning.livePartials ?: true
+            override fun close() = Unit
+        }
         return PluginRecognizer(engine, frames, policy, echoCancelled = source.echoCancelled, batch = { borrowed }) {
             _, _ -> error("Batch decoder required")
         }.open(request)
