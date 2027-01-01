@@ -40,3 +40,22 @@ False confirmations, ESC-50 (https://github.com/karolpiczak/ESC-50, CC BY-NC 3.0
 ```
 base {'mismatch': 0, 'lost': 97, 'splits': 164, 'engine': 4, 'vacuumcleaner': 4, 'doorwoodcreaks': 30, 'washingmachine': 1, 'e': 24, 'footsteps': 23, 'keyboardtyping': 27, 'i': 146, 'mouseclick': 8, 'pink': 0, 'pouringwater': 23, 'sweep': 0, 'doorwoodknock': 24, 'tone': 0, 'new': 0, 'brown': 5, 'white': 0, 'clicks': 0, 'hum': 0, 'silence': 0}
 ```
+
+## Single-factor tuning
+
+cal: reduce startup mean to one hop (not speech-aware); gap: 320 ms; min: -58 dBFS with floor -72 (lowering minimum alone cannot pass the 12 dB enter margin over -60); pause: 1600 ms endpoint; roll: 1600 ms history; zcr: remove penalty. Combinations medium/win/quiet use roll plus minimum/floor -52/-64, -54/-66 or -58/-72 in the room only. Playback including tail retains original thresholds. Same columns as baseline.
+
+```
+base tune all all 22.92 32.76 36 66 540
+cal tune all all 22.92 31.29 36 66 540
+gap tune all all 22.92 30.31 24 66 540
+medium tune all all 22.92 28.08 12 66 540
+min tune all all 22.92 29.63 6 63 540
+pause tune all all 22.92 30.09 36 5 540
+quiet tune all all 22.92 27.14 6 63 540
+roll tune all all 22.92 30.0 36 66 540
+win tune all all 22.92 27.37 6 65 540
+zcr tune all all 22.92 32.23 36 66 540
+```
+
+Choose quiet. Longer onset gap admits synthetic clicks, removing the crossing penalty admits sudden noise, and lengthening pauses violates the 900 ms default. Short calibration increases creak detections (30 to 42). The minimum change alone without playback protection raises echo confirmations from 24 to 81. Longer history costs 46,080 extra bytes at 16 kHz mono; it does not delay confirmation.
