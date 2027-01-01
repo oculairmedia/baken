@@ -29,6 +29,7 @@ import kotlin.time.TimeSource
  */
 @Stable
 internal class PagedFollow(following: Boolean) {
+    var speaking by mutableStateOf(false)
     var following: Boolean by mutableStateOf(following)
 
     private var ownScrolls by mutableIntStateOf(0)
@@ -165,7 +166,7 @@ private fun SnapToNewestWhileFollowing(listState: LazyListState, follow: PagedFo
     LaunchedEffect(listState, follow) {
         val clock = TimeSource.Monotonic.markNow()
         var lastSnapAtMs: Long? = null
-        fun holding() = follow.following && !drainEnded()
+        fun holding() = follow.following && !follow.speaking && !drainEnded()
         fun restingOffTheEdge() = holding() && !listState.isScrollInProgress && !listState.isAtNewestEdge()
         snapshotFlow { restingOffTheEdge() }.collect { offEdge ->
             if (!offEdge) return@collect

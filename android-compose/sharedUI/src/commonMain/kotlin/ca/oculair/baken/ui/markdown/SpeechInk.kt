@@ -30,7 +30,7 @@ internal fun Modifier.speechInk(text: String, prefix: String, layout: () -> Text
         val start = ink.cleanPrefix(prefix).count { !it.isWhitespace() }
         blockEdges(ink.clean, ink.spoken, text, start)
     }
-    return graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    return followSpeech(ink, edges, layout).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         val shape = layout()
         val edge = edges[ink.edge.value.coerceIn(edges.indices)]
         drawContent()
