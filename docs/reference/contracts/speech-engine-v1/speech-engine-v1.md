@@ -27,7 +27,8 @@ Platform integration
    supplies a stream per file from the trusted catalog. Progress counts cumulative bytes.
    Retry clears staging. Same-filesystem directory rename publishes all verified weights;
    call restore(catalog) at startup to rebuild the observable publication index.
-   Reads use that index. Each session verifies hashes on IO before native open.
+   Reads use that index. Hash on download and first open per process on IO;
+   later opens recheck size and modification time and rehash changed files.
    Serialize upgrades and removal with engine use. Versions are immutable.
 3. Wrap the device VoiceAudio with PluginAudio.prepare once per session. Probe at factory open; missing weights
    or failed opens use original routing with one notice per role until reselected.

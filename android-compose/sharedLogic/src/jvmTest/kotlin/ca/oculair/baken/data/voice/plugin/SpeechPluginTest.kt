@@ -110,7 +110,13 @@ class SpeechPluginTest {
             repeat(2) {
                 assertEquals("original", registry.resolve(Role.LISTENING, { "original" }) { error("open") })
             }
+            assertEquals(1, hashes)
+            val file = files.directory(engine).resolve(engine.files.single().name)
+            assertTrue(file.setLastModified(file.lastModified() + 5000))
+            assertTrue(files.verify(engine))
             assertEquals(2, hashes)
+            file.writeText("shorter or longer")
+            assertFalse(files.verify(engine))
             assertEquals(1, notices.size)
         } finally {
             root.deleteRecursively()

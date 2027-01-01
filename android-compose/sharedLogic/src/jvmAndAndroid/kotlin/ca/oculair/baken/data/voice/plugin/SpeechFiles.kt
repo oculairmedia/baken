@@ -24,6 +24,18 @@ internal class SpeechFiles(
     private val index = MutableStateFlow(emptySet<SpeechManifest>())
     override val published = index.asStateFlow()
     private val writes = Mutex()
+    private val verified = mutableMapOf<File, Pair<Weight, Long>>()
+
+    /** Under writes, reuse a digest only for unchanged, private, immutable weights. */
+    private fun matches(file: File, weight: Weight): Boolean {
+        if (!file.isFile || file.length() != weight.size) return false
+        val stamp = weight to file.lastModified()
+        if (verified[file] == stamp) return true
+        verified.remove(file)
+        if (hash(file) != weight.sha256 || file.lastModified() != stamp.second) return false
+        verified[file] = stamp
+        return true
+    }
 
     fun directory(engine: SpeechManifest) = root.resolve(engine.id).resolve(engine.version)
 
@@ -39,7 +51,7 @@ internal class SpeechFiles(
         writes.withLock {
             val valid = engine.files.all {
                 val file = directory(engine).resolve(it.name)
-                file.isFile && file.length() == it.size && hash(file) == it.sha256
+                matches(file, it)
             }
             if (!valid) index.value -= engine
             valid
@@ -47,6 +59,7 @@ internal class SpeechFiles(
     }
 
     suspend fun remove(engine: SpeechManifest) = writes.withLock {
+        verified.clear()
         index.value -= engine
         check(directory(engine).deleteRecursively())
     }
@@ -97,6 +110,7 @@ internal class SpeechFiles(
     }
 
     private fun publish(engine: SpeechManifest, stage: File) {
+        verified.clear()
         val target = directory(engine)
         val versions = target.parentFile!!
         versions.mkdirs()
