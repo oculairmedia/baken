@@ -27,6 +27,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class LiveContextTest {
     private val rows = Json.parseToJsonElement(
         """[{"id":"a","role":"assistant","content":[{"type":"text","text":"1. Linux\n2. Windows"}]},

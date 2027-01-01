@@ -149,11 +149,12 @@ internal class LiveContextPreparation(
         if (!request.hasWireIds() || !isAuthorized()) return null
         val started = clock.markNow()
         val within = { limitMs: Long -> isAuthorized() && started.elapsedNow().inWholeMilliseconds < limitMs }
+        val window = ReadWindow({ within(READ_MS) }) {
+            PREPARE_MS - started.elapsedNow().inWholeMilliseconds - FINALIZE_MS
+        }
         return try {
             withTimeoutOrNull(PREPARE_MS) {
-                readHandoff(sources, seedFollows, { within(READ_MS) }, { within(RELEASE_MS) }) {
-                    PREPARE_MS - started.elapsedNow().inWholeMilliseconds - FINALIZE_MS
-                }
+                readHandoff(sources, seedFollows, window) { within(RELEASE_MS) }
             }
         } catch (cancel: CancellationException) {
             throw cancel
@@ -168,17 +169,17 @@ internal class LiveContextPreparation(
     private suspend fun readHandoff(
         sources: LiveSources,
         seedFollows: Boolean,
-        mayRead: () -> Boolean,
+        window: ReadWindow,
         mayRelease: () -> Boolean,
-        remainingOptionalMs: () -> Long,
     ): LiveContext? =
         coroutineScope {
+            val mayRead = window.mayRead
             val meta = async { runCatchingMeta(sources.meta, mayRead) }
             val snapshot = if (request.chat) readSnapshot(sources.rows, mayRead) else EMPTY
             val identity = meta.await()
             if (!mayRead()) return@coroutineScope null
             // A chat that cannot be read costs the excerpt and never the identity.
-            val (chat, handoff) = handoffOf(snapshot, identity, sources, mayRead, remainingOptionalMs)
+            val (chat, handoff) = handoffOf(snapshot, identity, sources, window)
             if (!mayRead() || hasNothingToSay(handoff, identity)) return@coroutineScope null
             val content = LiveContent(identity, handoff, seedFollows)
             LiveContext(
@@ -198,20 +199,17 @@ internal class LiveContextPreparation(
         snapshot: JsonArray?,
         identity: LiveMeta,
         sources: LiveSources,
-        mayRead: () -> Boolean,
-        remainingOptionalMs: () -> Long,
+        window: ReadWindow,
     ): Pair<JsonArray?, LiveHandoff> {
         val nothing = snapshot to LiveHandoff(null, null)
         val transcript = snapshot?.let { parseTranscript(it, sources.voiceWords) } ?: return nothing
-        val pinned = if (transcript.spans.isEmpty()) null else withTimeoutOrNull(remainingOptionalMs()) {
-            sources.selection.select(transcript.spans, mayRead)
-        }
+        val pinned = selectTurns(transcript, sources.selection, window)
         val composed = compose(transcript, identity, pinned ?: TurnSet.NONE)
         if (!request.chat) return snapshot to composed
-        if (!mayRead()) return nothing
-        val refresh = minOf(remainingOptionalMs(), REFRESH_MS)
+        if (!window.mayRead()) return nothing
+        val refresh = minOf(window.optionalMs(), REFRESH_MS)
         // A skipped/timed-out refresh is different from a completed read that returned no authorized rows.
-        val latest = withTimeoutOrNull(refresh) { SnapshotRefresh(readSnapshot(sources.rows, mayRead)) }
+        val latest = withTimeoutOrNull(refresh) { SnapshotRefresh(readSnapshot(sources.rows, window.mayRead)) }
             ?: return snapshot to composed
         return when (val rows = latest.rows) {
             null -> nothing
@@ -220,6 +218,12 @@ internal class LiveContextPreparation(
         }
     }
 
+    private suspend fun selectTurns(transcript: LiveTranscript, selection: LiveEvidenceSelection, window: ReadWindow): TurnSet? {
+        if (transcript.spans.isEmpty()) return null
+        return withTimeoutOrNull(window.optionalMs()) { selection.select(transcript.spans, window.mayRead) }
+    }
+
+    private class ReadWindow(val mayRead: () -> Boolean, val optionalMs: () -> Long)
     private class SnapshotRefresh(val rows: JsonArray?)
 
     private fun compose(transcript: LiveTranscript, identity: LiveMeta, pinned: TurnSet): LiveHandoff {

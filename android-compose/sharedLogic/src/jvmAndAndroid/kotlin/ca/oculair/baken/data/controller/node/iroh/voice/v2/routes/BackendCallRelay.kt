@@ -106,10 +106,7 @@ internal class BackendCallRelay(
         val shown: (String) -> Boolean = if (followUpReplies.covers(event)) { _ -> true } else admit
         var kept = false
         for (live in toClient.translate(event)) {
-            val visible = if (live.type == LiveEventType.SESSION_CREATED && missingChatContext()) {
-                live.copy(chatContextUnavailable = true)
-            } else live
-            val raw = LiveVoiceBridge.encode(visible)
+            val raw = LiveVoiceBridge.encode(withReadyContextStatus(live))
             // A hidden opening is not part of the call the person had, so it is not journaled either.
             if (!shown(raw)) continue
             toDevice(raw)
@@ -120,6 +117,11 @@ internal class BackendCallRelay(
                 journal?.observe(event)
             }
         }
+    }
+
+    private fun withReadyContextStatus(live: LiveEvent): LiveEvent {
+        if (live.type != LiveEventType.SESSION_CREATED) return live
+        return if (missingChatContext()) live.copy(chatContextUnavailable = true) else live
     }
 
     /**
