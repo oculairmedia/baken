@@ -2,7 +2,12 @@
 
 package ca.oculair.baken.ui.settings
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.onNodeWithTag
@@ -34,6 +39,12 @@ class VoiceSettingsSectionUiTest {
             answer
         }
 
+    /** The section scrolls in its page, as in the app: how many rows come before a button depends on the platform. */
+    @Composable
+    private fun Page(content: @Composable () -> Unit) {
+        MaterialTheme { Column(Modifier.verticalScroll(rememberScrollState())) { content() } }
+    }
+
     private fun row(key: String) = SettingsSectionTags.ROW_PREFIX + key
 
     private fun action(key: String) = SettingsSectionTags.ACTION_PREFIX + key
@@ -42,10 +53,10 @@ class VoiceSettingsSectionUiTest {
     fun savingAPlainUrlWithConsentMakesVoiceModeReady() = runComposeUiTest {
         val access = access()
         var ready: Boolean? = null
-        setContent { MaterialTheme { VoiceSettingsSection(access, onSaved = { ready = it }) } }
-        onNodeWithTag(row(VoiceSettingsKeys.URL)).performTextInput("http://127.0.0.1:8880")
-        onNodeWithTag(row(VoiceSettingsKeys.CONSENT)).performClick()
-        onNodeWithTag(action(VoiceSettingsKeys.SAVE)).performClick()
+        setContent { Page { VoiceSettingsSection(access, onSaved = { ready = it }) } }
+        onNodeWithTag(row(VoiceSettingsKeys.URL)).performScrollTo().performTextInput("http://127.0.0.1:8880")
+        onNodeWithTag(row(VoiceSettingsKeys.CONSENT)).performScrollTo().performClick()
+        onNodeWithTag(action(VoiceSettingsKeys.SAVE)).performScrollTo().performClick()
         onNodeWithText("Saved.").assertExists()
         assertEquals(true, ready)
         assertEquals(SpeechEndpointUrl("http://127.0.0.1:8880"), access.store.setup.value.endpoint.baseUrl)
@@ -65,8 +76,8 @@ class VoiceSettingsSectionUiTest {
 
     @Test
     fun anAddressWithAQueryShowsItsProblemAndCannotBeSaved() = runComposeUiTest {
-        setContent { MaterialTheme { VoiceSettingsSection(access()) } }
-        onNodeWithTag(row(VoiceSettingsKeys.URL)).performTextInput("https://speech.example.net/?x=1")
+        setContent { Page { VoiceSettingsSection(access()) } }
+        onNodeWithTag(row(VoiceSettingsKeys.URL)).performScrollTo().performTextInput("https://speech.example.net/?x=1")
         onNodeWithText("Use a plain http or https address, without a query or a login.").assertExists()
         onNodeWithTag(action(VoiceSettingsKeys.SAVE)).assertIsNotEnabled()
         onNodeWithTag(action(VoiceSettingsKeys.TEST)).assertIsNotEnabled()
@@ -75,9 +86,9 @@ class VoiceSettingsSectionUiTest {
     @Test
     fun theTestOnlyChecksReachabilityAndSaysWhatHappened() = runComposeUiTest {
         val access = access(answer = VoiceErrorCode.UNREACHABLE)
-        setContent { MaterialTheme { VoiceSettingsSection(access) } }
-        onNodeWithTag(row(VoiceSettingsKeys.URL)).performTextInput("https://speech.example.net")
-        onNodeWithTag(action(VoiceSettingsKeys.TEST)).performClick()
+        setContent { Page { VoiceSettingsSection(access) } }
+        onNodeWithTag(row(VoiceSettingsKeys.URL)).performScrollTo().performTextInput("https://speech.example.net")
+        onNodeWithTag(action(VoiceSettingsKeys.TEST)).performScrollTo().performClick()
         waitUntil(timeoutMillis = 5_000) { checked.isNotEmpty() }
         onNodeWithText("Couldn't reach the speech server.").assertExists()
         assertTrue(access.store.setup.value.endpoint.baseUrl == null, "a test stores nothing")
@@ -85,18 +96,18 @@ class VoiceSettingsSectionUiTest {
 
     @Test
     fun theKeyFieldIsLeftOutWhereNoSecureStoreKeepsKeys() = runComposeUiTest {
-        setContent { MaterialTheme { VoiceSettingsSection(access(keepsKeys = false)) } }
+        setContent { Page { VoiceSettingsSection(access(keepsKeys = false)) } }
         onNodeWithTag(row(VoiceSettingsKeys.URL)).assertExists()
         onNodeWithTag(row(VoiceSettingsKeys.KEY)).assertDoesNotExist()
     }
 
     @Test
     fun aTypedKeyGoesOnlyToTheSecureStore() = runComposeUiTest {
-        setContent { MaterialTheme { VoiceSettingsSection(access()) } }
-        onNodeWithTag(row(VoiceSettingsKeys.URL)).performTextInput("https://speech.example.net")
-        onNodeWithTag(row(VoiceSettingsKeys.KEY)).performTextInput("sk-voice")
-        onNodeWithTag(row(VoiceSettingsKeys.CONSENT)).performClick()
-        onNodeWithTag(action(VoiceSettingsKeys.SAVE)).performClick()
+        setContent { Page { VoiceSettingsSection(access()) } }
+        onNodeWithTag(row(VoiceSettingsKeys.URL)).performScrollTo().performTextInput("https://speech.example.net")
+        onNodeWithTag(row(VoiceSettingsKeys.KEY)).performScrollTo().performTextInput("sk-voice")
+        onNodeWithTag(row(VoiceSettingsKeys.CONSENT)).performScrollTo().performClick()
+        onNodeWithTag(action(VoiceSettingsKeys.SAVE)).performScrollTo().performClick()
         waitForIdle()
         assertEquals("sk-voice", secrets.getString(VoiceSetupStore.KEY_API_KEY))
         assertNull(settings.getString(VoiceSetupStore.KEY_API_KEY))
