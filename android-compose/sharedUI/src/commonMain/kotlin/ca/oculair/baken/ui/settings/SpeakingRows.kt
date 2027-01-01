@@ -25,6 +25,7 @@ internal fun SettingsScope.SpeakingRows(store: VoiceSetupStore, panel: EnginePan
     ActionRow("speaking-default", listOf(ActionButton("reset-speaker", default, { select(null) }, enabled = choice != null)))
     entries.forEach {
         EngineRow(it, panel, it.id == choice, select)
+        SpeakerCredits()
         if (!it.installed) DownloadAccess(store)
         if (it.id == choice && it.installed) Presets(store, it.presets)
     }
@@ -65,4 +66,19 @@ private fun SettingsScope.DownloadAccess(store: VoiceSetupStore) {
     }
     val label = if (saved) "Remove shared token" else "Save token"
     ActionRow("token-access", listOf(ActionButton("save-token", label, save, enabled = store.keepsApiKey && (saved || value.isNotBlank()))))
+}
+
+@Composable
+private fun SettingsScope.SpeakerCredits() {
+    val browser = LocalUriHandler.current
+    val source = "https://github.com/neuphonic/neutts/blob/dfd1c3c88297c190f69ca6b7f7b3431373a211fa"
+    val info = "Neuphonic Limited 2025–2026. Commercial use below USD 1 million annual revenue. " +
+        "Arthur: VCTK 0.92, University of Edinburgh, Yamagishi et al. (2019), p232_010_mic1. " +
+        "Nora: Google FLEURS, Conneau et al. (2022), en_us 16941394748691877131. " +
+        "Both CC BY 4.0, cleaned with NVIDIA RE-USE and encoded. Nora transcript: FLoRes, CC BY-SA 4.0."
+    NoteRow(SettingsRow.Note("voice-credits", SettingsStatus(info)))
+    ActionRow("voice-license", listOf(
+        ActionButton("license", "NeuTTS Open License 1.1", { browser.openUri("$source/LICENSE") }),
+        ActionButton("credits", "Voice sources", { browser.openUri("$source/neutts/voices/VOICES.md") }),
+    ))
 }
