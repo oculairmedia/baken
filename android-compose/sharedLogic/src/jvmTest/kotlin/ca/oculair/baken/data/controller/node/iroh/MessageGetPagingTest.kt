@@ -95,7 +95,8 @@ class MessageGetPagingTest {
         assertTrue(listed.contains("first") && listed.contains("target") && listed.contains("too_large"))
         val result = router.dispatch(requestId = "get", method = "message.get", params = params)
         assertTrue(result.contains(data))
-        assertEquals(listOf(null, null, "first"), client.beforeCursors)
+        // The list asks for the picture itself (it makes the preview), then the get walks the pages to its message.
+        assertEquals(listOf(null, "first", null, "first"), client.beforeCursors)
     }
 
     @Test
