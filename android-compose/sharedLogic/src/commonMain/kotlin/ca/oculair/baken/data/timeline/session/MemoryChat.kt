@@ -85,7 +85,9 @@ private class MemoryChat(
         }
         presentation.value = CanonicalTimelinePresentation.open(coordinator, owner, scope).also {
             it.retryInPlace = chat::retryInPlace
-            it.hostQueue = (transport as? AppServerTimelineTransport)?.hostRows(target, scope)
+            it.hostQueue = (transport as? AppServerTimelineTransport)?.hostRows(target, scope) { id ->
+                owner.session.removeCancelled(ca.oculair.baken.data.model.MessageId(id.value))
+            }
         }
         chat
     }

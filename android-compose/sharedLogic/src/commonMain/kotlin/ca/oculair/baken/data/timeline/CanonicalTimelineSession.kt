@@ -400,6 +400,12 @@ class CanonicalTimelineSession(
         retry
     }
 
+    internal suspend fun removeCancelled(identity: MessageId) = pendingMutex.withLock {
+        pendingStore.removeCancelled(scope, identity.value)
+        recoveryCandidates -= identity
+        mutablePending.value = pendingStore.load(scope)
+    }
+
     internal suspend fun discardFailed(identity: MessageId): Boolean = pendingMutex.withLock {
         val discarded = pendingStore.discardFailed(scope, identity.value)
         if (discarded) {

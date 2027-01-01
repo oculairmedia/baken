@@ -16,7 +16,7 @@ class HostQueueRowsTest {
         val item = AppServerQueueItem("host", "client")
         val snapshots = MutableStateFlow(mapOf(key to AppServerQueueSnapshot(listOf(item, AppServerQueueItem("anonymous")))))
         val calls = mutableListOf<String>()
-        val rows = HostQueueRows(key, snapshots, remove = { calls.add(it) }, resumeHost = { calls.add("resume") })
+        val rows = HostQueueRows(key, snapshots, remove = { item, _ -> calls.add(item) }, resumeHost = { calls.add("resume") })
         assertEquals(listOf("client"), rows.queue.first().items.map { it.id.value })
         assertEquals(false, rows.queue.first().paused)
         rows.sendNow(QueuedSendId("client"))

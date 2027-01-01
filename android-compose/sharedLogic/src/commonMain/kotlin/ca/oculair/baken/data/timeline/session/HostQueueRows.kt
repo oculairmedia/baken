@@ -24,7 +24,7 @@ import kotlinx.coroutines.flow.map
 internal class HostQueueRows(
     private val key: TurnRuntimeKey,
     private val snapshots: StateFlow<Map<TurnRuntimeKey, AppServerQueueSnapshot>>,
-    private val remove: (String) -> Unit,
+    private val remove: (String, QueuedSendId) -> Unit,
     private val resumeHost: () -> Unit,
 ) : ChatSendQueueSource {
     override val canQueueWhileStreaming = MutableStateFlow(true)
@@ -43,7 +43,7 @@ internal class HostQueueRows(
     private fun current(id: QueuedSendId) = snapshots.value[key]?.items?.singleOrNull { it.clientMessageId == id.value }
 
     override fun cancel(id: QueuedSendId) {
-        current(id)?.let { remove(it.id) }
+        current(id)?.let { remove(it.id, id) }
     }
 
     override fun sendNow(id: QueuedSendId) {
@@ -55,15 +55,21 @@ internal class HostQueueRows(
     }
 }
 
-internal fun AppServerTimelineTransport.hostRows(target: TimelineScope, scope: CoroutineScope): ChatSendQueueSource? {
+internal fun AppServerTimelineTransport.hostRows(
+    target: TimelineScope,
+    scope: CoroutineScope,
+    removed: suspend (QueuedSendId) -> Unit,
+): ChatSendQueueSource? {
     val client = hostClient ?: return null
     val engine = queueEngine ?: return null
     val key = TurnRuntimeKey(target.agentId ?: return null, target.conversationId)
     val runtime = AppServerRuntimeScope(key.agentId, key.conversationId)
     return HostQueueRows(
         key, engine.queueSnapshots,
-        remove = { item -> scope.requestQueueChange {
-            client.removeQueueItem(AppServerCommand.RemoveQueueItem(it, runtime, item)).success
+        remove = { item, identity -> scope.requestQueueChange {
+            val result = client.removeQueueItem(AppServerCommand.RemoveQueueItem(it, runtime, item))
+            if (result.success) removed(identity)
+            result.success
         } },
         resumeHost = { scope.requestQueueChange { client.resumeQueue(AppServerCommand.ResumeQueue(runtime, it)).success } },
     )

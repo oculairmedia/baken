@@ -33,6 +33,18 @@ class CanonicalPendingLocalStoreTest {
         assertEquals("user", failed.role)
     }
 
+    @Test fun confirmedQueueRemovalSurvivesReopen() = runTest {
+        val ledger = Store()
+        val pending = CanonicalPendingLocalStore(ledger)
+        val scope = TimelineScope("backend", "conversation")
+        val record = CanonicalPendingLocalStore.Record("removed", "same", emptyList(), "2026-09-08T00:00:00Z")
+        pending.save(scope, record)
+        pending.save(scope, record.copy(otid = "kept"))
+        pending.mark(scope, record.otid, CanonicalPendingLocalStore.Delivery.Sent)
+        pending.removeCancelled(scope, record.otid)
+        assertEquals(listOf("kept"), CanonicalPendingLocalStore(ledger).load(scope).map { it.otid })
+    }
+
     @Test fun scopeIsolationRestartAndTransactionalConfirmation() = runTest {
         val ledger = Store()
         val pending = CanonicalPendingLocalStore(ledger)
