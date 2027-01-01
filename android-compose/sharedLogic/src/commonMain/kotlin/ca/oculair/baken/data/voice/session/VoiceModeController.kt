@@ -198,6 +198,10 @@ class VoiceModeController(
 
     private val mutableLiveWords = MutableStateFlow<LiveCallWords?>(null)
     val liveWords: StateFlow<LiveCallWords?> = mutableLiveWords.asStateFlow()
+    private val mutableLiveContextUnavailable = MutableStateFlow(false)
+
+    /** This call started without its initial chat context and can still hear and answer. */
+    val liveContextUnavailable: StateFlow<Boolean> = mutableLiveContextUnavailable.asStateFlow()
 
     private val mutablePartialTranscript = MutableStateFlow<VoiceText?>(null)
 
@@ -479,6 +483,7 @@ class VoiceModeController(
         mutableMicrophoneLevel.value = 0f
         mutablePlaybackLevel.value = 0f
         mutableLiveWords.value = null
+        mutableLiveContextUnavailable.value = false
         mutablePartialTranscript.value = null
         mutableHandover.value = null
         controls.endSession()
@@ -607,6 +612,7 @@ class VoiceModeController(
             mutableMicrophoneLevel.value = 0f
             mutablePlaybackLevel.value = 0f
             mutableLiveWords.value = null
+            mutableLiveContextUnavailable.value = false
             mutablePartialTranscript.value = null
             deviceSession.begin(ownership)
             callSession = session
@@ -632,6 +638,7 @@ class VoiceModeController(
             mutableMicrophoneLevel.value = 0f
             mutablePlaybackLevel.value = 0f
             mutableLiveWords.value = null
+            mutableLiveContextUnavailable.value = false
             mutablePartialTranscript.value = null
             if (outcome is LiveVoiceOutcome.Failed) {
                 telemetry.stopped("liveFailed")
@@ -671,6 +678,9 @@ class VoiceModeController(
             }
             handle.watchers += scope.launch { publishLevel(states.map { it.inputLevel }, mutableMicrophoneLevel) }
             handle.watchers += scope.launch { publishLevel(states.map { it.outputLevel }, mutablePlaybackLevel) }
+            handle.watchers += scope.launch {
+                driver.contextUnavailable.collect { mutableLiveContextUnavailable.value = it }
+            }
             // The person's words of each finished turn, as the host heard them: the card shows them like the loop's,
             // while the reply is awaited and spoken; once the call is back to listening they are an old turn's, not shown.
             handle.watchers += scope.launch {

@@ -27,6 +27,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class LiveContextTest {
     private val rows = Json.parseToJsonElement(
         """[{"id":"a","role":"assistant","content":[{"type":"text","text":"1. Linux\n2. Windows"}]},
@@ -340,6 +341,42 @@ class LiveContextTest {
         val slowSources = LiveSources({ rows }, selection = slow.evidenceSelection(request.agent))
         val prepared = LiveContextPreparation(request, { true }).prepare(slowSources)
         assertEquals(baseline.frame(), prepared?.frame())
+    }
+
+    @Test fun slowRefreshKeepsTheAuthorizedSnapshotWithinThePreparationDeadline() = runTest {
+        val preparation = LiveContextPreparation(request, { true }, clock = testScheduler.timeSource)
+        var reads = 0
+        val result = assertNotNull(preparation.prepare(LiveSources(rows = {
+            if (++reads == 1) delay(500) else delay(5_000)
+            rows
+        }), seedFollows = true))
+        assertEquals(2, reads)
+        assertTrue(testScheduler.currentTime < 900)
+        val frame = Json.parseToJsonElement(result.frame()).jsonObject
+        assertTrue(frame.getValue("evidence").jsonPrimitive.content.contains("No preference yet"))
+        assertEquals("true", frame.getValue("seed_follows").jsonPrimitive.content)
+        assertTrue(result.canRelease())
+    }
+
+    @Test fun missingInitialSnapshotIsBoundedAndRemainsDistinctFromAnEmptyChat() = runTest {
+        val preparation = LiveContextPreparation(request, { true }, clock = testScheduler.timeSource)
+        assertNull(preparation.prepare { delay(5_000); rows })
+        assertEquals(900L, testScheduler.currentTime)
+    }
+
+    @Test fun optionalJudgmentLeavesRoomForTheInitialSnapshotButCannotBypassRevocation() = runTest {
+        var allowed = true
+        val preparation = LiveContextPreparation(request, { allowed }, clock = testScheduler.timeSource)
+        val sources = LiveSources(
+            rows = { delay(650); rows },
+            selection = { _, _ -> delay(5_000); null },
+        )
+        val result = assertNotNull(preparation.prepare(sources))
+        assertTrue(testScheduler.currentTime < 900)
+        assertTrue(result.canRelease())
+        allowed = false
+        assertFalse(result.canRelease())
+        assertFalse(result.stillAuthorized())
     }
 
     @Test fun revocationAfterRowsPreventsJevAndRevocationDuringJevPreventsRelease() = runTest {

@@ -72636,6 +72636,7 @@ public final class ca/oculair/baken/data/voice/session/VoiceModeController {
 	public final fun getBargeInByVoice ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getControls ()Lca/oculair/baken/data/voice/output/VoiceSessionControls;
 	public final fun getHandover ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getLiveContextUnavailable ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getLiveWords ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getMicrophoneLevel ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getPartialTranscript ()Lkotlinx/coroutines/flow/StateFlow;

@@ -16,6 +16,7 @@ import ca.oculair.baken.data.voice.live.capture.LiveMicrophone
 import ca.oculair.baken.data.voice.live.output.LiveOutput
 import ca.oculair.baken.data.voice.live.port.LiveVoiceCommand
 import ca.oculair.baken.data.voice.live.port.LiveVoiceEvent
+import ca.oculair.baken.data.voice.live.port.LiveVoiceContextUnavailable
 import ca.oculair.baken.data.voice.live.port.LiveVoiceItemId
 import ca.oculair.baken.data.voice.live.port.LiveVoiceRole
 import ca.oculair.baken.data.voice.live.port.LiveVoiceSession
@@ -191,6 +192,8 @@ class LiveVoiceDriver(
 
     /** What the call is doing now. */
     val state: StateFlow<LiveVoiceState> = mutableState.asStateFlow()
+    private val mutableContextUnavailable = MutableStateFlow(false)
+    internal val contextUnavailable: StateFlow<Boolean> = mutableContextUnavailable.asStateFlow()
 
     /** Barge-in by the person (the voice button): stops playback now and cancels the response in progress. Safe from any thread. */
     fun interrupt() {
@@ -428,6 +431,7 @@ class LiveVoiceDriver(
                 outcome = result
             }
             when (event) {
+                LiveVoiceContextUnavailable -> mutableContextUnavailable.value = true
                 LiveVoiceEvent.AutoEndProposed -> mutableState.update { it.copy(autoEndProposed = true) }
                 LiveVoiceEvent.Busy -> hostFinished(LiveVoiceOutcome.Busy)
                 is LiveVoiceEvent.Error -> hostFinished(LiveVoiceOutcome.Failed(event.code))

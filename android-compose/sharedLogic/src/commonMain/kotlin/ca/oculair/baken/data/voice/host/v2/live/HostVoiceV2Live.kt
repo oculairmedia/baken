@@ -495,6 +495,8 @@ internal data class LiveEvent(
     @SerialName("grace_ms") val graceMs: Long? = null,
     /** `error`: the failure. */
     @SerialName("error") val error: LiveError? = null,
+    /** `session.created`: the call is ready, but an authorized chat snapshot was unavailable. */
+    @SerialName("chat_context_unavailable") val chatContextUnavailable: Boolean? = null,
 ) {
     override fun toString(): String =
         "LiveEvent(type=$type, item=$itemId, deltaChars=${delta?.length ?: 0}, audioChars=${audio?.length ?: 0})"
