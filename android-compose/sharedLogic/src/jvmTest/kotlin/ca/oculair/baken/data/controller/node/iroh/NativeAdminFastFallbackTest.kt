@@ -3,6 +3,7 @@ package ca.oculair.baken.data.controller.node.iroh
 import ca.oculair.baken.data.transport.appserver.AppServerClient
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
+import ca.oculair.baken.data.transport.appserver.connection.AppServerNotConnectedException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
@@ -118,6 +119,20 @@ class NativeAdminFastFallbackTest {
             NativeAdmin.require<String>(client, op) { error("page failed") }
         }
         assertEquals("retry", NativeAdmin.require(client, op) { "retry" })
+    }
+
+    /** The desktop asks for the agents while its own App Server still starts. */
+    @Test
+    fun aRequestBeforeTheServerIsReadyDoesNotBlockTheNextOne() = runTest {
+        val op = NativeAdminOp.byMethod("agent.list")!!
+        repeat(2) {
+            val early = kotlin.test.assertFailsWith<IllegalArgumentException> {
+                NativeAdmin.require<String>(client, op) { throw AppServerNotConnectedException("still connecting") }
+            }
+            assertFalse(early.message.orEmpty().contains("temporarily unavailable"), "the breaker stayed closed")
+        }
+        assertNull(NativeAdmin.attempt<String>(client, "agent.list") { throw AppServerNotConnectedException("still connecting") })
+        assertEquals("agents", NativeAdmin.require(client, op) { "agents" })
     }
 
     private class EqualClient : AppServerClient by FakeClient() {

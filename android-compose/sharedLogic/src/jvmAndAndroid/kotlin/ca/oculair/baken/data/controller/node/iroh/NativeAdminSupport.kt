@@ -3,6 +3,7 @@ package ca.oculair.baken.data.controller.node.iroh
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.transport.appserver.AppServerClient
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
+import ca.oculair.baken.data.transport.appserver.connection.AppServerNotConnectedException
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -64,6 +65,12 @@ internal object NativeAdmin {
 
     private suspend fun disconnected(client: AppServerClient): Boolean =
         withTimeoutOrNull(100.milliseconds) { client.isConnected.firstOrNull() } == false
+
+    /**
+     * False when no connection took the request, as while the App Server still starts. That says nothing about
+     * the command, and a breaker set by it would refuse the command for a minute after the server is ready.
+     */
+    private fun wasAsked(failure: Exception): Boolean = failure !is AppServerNotConnectedException
 
     private suspend fun tripBreaker(client: AppServerClient, op: String) {
         // A failed page says nothing about other conversations. Only a known disconnect
@@ -150,7 +157,7 @@ internal object NativeAdmin {
         } catch (e: IllegalArgumentException) {
             throw e
         } catch (e: Exception) {
-            tripBreaker(client, method)
+            if (wasAsked(e)) tripBreaker(client, method)
             markSelected(method, "error", e.message ?: e::class.simpleName ?: "error")
             adminError("app_server_error: $method native command failed")
         }
@@ -217,7 +224,7 @@ internal object NativeAdmin {
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            tripBreaker(client, op)
+            if (wasAsked(e)) tripBreaker(client, op)
             markLegacyNull(op, e.message ?: e::class.simpleName ?: "error")
             null
         }
