@@ -40,6 +40,7 @@ elif [[ $1 == android ]]; then
         -o "$out/libsherpa-onnx-c-api.so" build/lib/libsherpa-onnx-c-api.so
     "${ANDROID_NDK_HOME:?}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang" \
         -I. -shared -fPIC -Os -s "$src/bridge.c" -L"$out" -lsherpa-onnx-c-api -Wl,-z,max-page-size=16384 -o "$out/libparakeet.so"
+    bash "$src/verify-android.sh" "$out"
 else
     cp build/_deps/onnxruntime-src/lib/libonnxruntime.so "$out/"
     strip -o "$out/libsherpa-onnx-c-api.so" build/lib/libsherpa-onnx-c-api.so
