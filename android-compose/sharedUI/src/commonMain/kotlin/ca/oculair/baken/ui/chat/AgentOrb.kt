@@ -167,7 +167,8 @@ internal fun AgentActivityOrb(
     Box(modifier = modifier.probeDraw("orb").size(size), contentAlignment = Alignment.Center) {
         if (activity != AgentActivity.Idle) {
             val color = activity.ringColor()
-            val transition = if (ca.oculair.baken.ui.theme.LocalDecorationActive.current) rememberInfiniteTransition(label = "agentActivity") else null
+            val inUse = ca.oculair.baken.ui.theme.LocalDecorationActive.current
+            val transition = if (inUse) rememberInfiniteTransition(label = "agentActivity") else null
             val ringProgress = (0 until ActivityRingCount).map { ring ->
                 transition?.animateFloat(
                     initialValue = 0f,
