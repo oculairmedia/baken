@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.chat.surface.timeline.rows
 
+import ca.oculair.baken.ui.chat.render.ConversationState
+import ca.oculair.baken.ui.chat.session.ChatSessionPort
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -76,6 +78,13 @@ import ca.oculair.baken.ui.components.foundation.lettaClickable
 
 /** The viewed page's zoom, for tests (the legacy viewer's ChatImageViewerScale). */
 internal val LocalOriginalImage = staticCompositionLocalOf<suspend (OriginalImage) -> UiMediaAttachment?> { { null } }
+
+/** Loads originals of the open [conversation] through [port]; null while none is open. */
+@Composable
+internal fun rememberOriginalLoader(port: ChatSessionPort, conversation: ConversationState): suspend (OriginalImage) -> UiMediaAttachment? {
+    val open = (conversation as? ConversationState.Ready)?.conversationId
+    return remember(port, open) { { ref -> open?.let { port.originalImage(it, ref) } } }
+}
 
 internal val ChatImageViewerScaleKey = SemanticsPropertyKey<Float>("ChatImageViewerScale")
 private var SemanticsPropertyReceiver.chatImageViewerScale by ChatImageViewerScaleKey

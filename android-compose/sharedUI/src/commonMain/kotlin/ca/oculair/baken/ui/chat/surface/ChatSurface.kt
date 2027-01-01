@@ -68,8 +68,7 @@ import ca.oculair.baken.ui.chat.session.ChatComposerUiState
 import ca.oculair.baken.ui.chat.session.ChatDockGeometry
 import ca.oculair.baken.ui.chat.session.ChatSessionPort
 import ca.oculair.baken.ui.chat.surface.timeline.rows.LocalOriginalImage
-import ca.oculair.baken.data.media.OriginalImage
-import ca.oculair.baken.data.media.UiMediaAttachment
+import ca.oculair.baken.ui.chat.surface.timeline.rows.rememberOriginalLoader
 import ca.oculair.baken.ui.chat.session.ChatSurfaceCapabilities
 import ca.oculair.baken.ui.chat.session.ChatSurfaceHost
 import ca.oculair.baken.ui.chat.session.ChatSurfaceIntent
@@ -173,10 +172,6 @@ fun ChatSurface(
     val conversation by remember(uiState) { derivedStateOf { uiState.value.conversationState } }
     val conversationId = (conversation as? ConversationState.Ready)?.conversationId
     AcknowledgeLaneTranscript(uiState)
-    val loadOriginal = remember(viewedPort, conversationId) {
-        suspend fun fetch(ref: OriginalImage): UiMediaAttachment? = conversationId?.let { viewedPort.originalImage(it, ref) }
-        ::fetch
-    }
     ReleaseImagesOnConversationChange(conversationId)
     val listState = rememberProbedTimelineListState(conversation, pagedTimeline)
     // Settled markdown parses live as long as the scroll position does: the full page, the docked
@@ -216,7 +211,7 @@ fun ChatSurface(
             LocalComposerFocusHandoff provides focusHandoff,
             LocalAmbientGlowShaders provides glowShaders,
             LocalThinkingGlowStyle provides appearance.displayOptions.thinkingGlow,
-            LocalOriginalImage provides loadOriginal,
+            LocalOriginalImage provides rememberOriginalLoader(viewedPort, conversation),
             LocalChatImageActions provides stablePlatform.imageActions,
             LocalVoiceMode provides voiceMode,
             LocalAmbientVoice provides rememberAmbientVoice(voiceMode),

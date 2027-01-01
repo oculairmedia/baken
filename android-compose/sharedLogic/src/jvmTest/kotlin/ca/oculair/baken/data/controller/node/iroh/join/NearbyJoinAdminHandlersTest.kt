@@ -22,6 +22,7 @@ import ca.oculair.baken.data.pairing.journey.FirstOpenStep
 import ca.oculair.baken.data.pairing.journey.approve.JoinAccessChoice
 import ca.oculair.baken.data.pairing.journey.approve.JoinRequestCard
 import ca.oculair.baken.data.pairing.journey.approve.JoinRequestWatcher
+import ca.oculair.baken.data.pairing.journey.approve.watchPushes
 import ca.oculair.baken.data.pairing.nearby.NearbyHost
 import ca.oculair.baken.data.pairing.nearby.NearbyHostDiscoveryEvent
 import ca.oculair.baken.data.pairing.nearby.NearbyHostDiscoveryPort
