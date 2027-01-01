@@ -44,11 +44,18 @@ internal fun SettingsScope.SpeechEngineRows(access: VoiceSetupAccess, server: Bo
     val reset = ActionButton("engine-default", default, { select(null) }, enabled = choice != null)
     ActionRow("engine-default-row", listOf(reset))
     panel.entries.forEach { EngineRow(it, panel, it.id == choice, select) }
-    val missing = panel.missing(choice)
-    if (panel.failed || missing) {
-        val message = stringResource(if (panel.failed) Res.string.voice_engine_failed else Res.string.voice_engine_fallback)
-        NoteRow(SettingsRow.Note("engine-error", SettingsStatus(message)))
+    EngineProblem(failed = panel.failed, missing = panel.missing(choice))
+}
+
+/** What went wrong with the last change, else that the chosen engine is not there. */
+@Composable
+private fun SettingsScope.EngineProblem(failed: Boolean, missing: Boolean) {
+    val message = when {
+        failed -> Res.string.voice_engine_failed
+        missing -> Res.string.voice_engine_fallback
+        else -> return
     }
+    NoteRow(SettingsRow.Note("engine-error", SettingsStatus(stringResource(message))))
 }
 
 @Composable

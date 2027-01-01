@@ -5,7 +5,7 @@ here=$(dirname "$(realpath "$0")")
 mkdir -p "$2"
 cd "$2"
 rev=8bd09632c250f84f52153f9a3393c2b67b28cbce
-curl -fsSL "https://codeload.github.com/freyavoiceai/miskal/tar.gz/$rev" -o source.tar.gz
+curl --proto '=https' --proto-redir '=https' -fsSL "https://codeload.github.com/freyavoiceai/miskal/tar.gz/$rev" -o source.tar.gz
 printf '%s  source.tar.gz\n' 8e4fca91a77c6d2f34f28b1a9dbea92be970f1919d137751c0ddbd57a9f85bce | sha256sum -c -
 tar xf source.tar.gz
 cd "miskal-$rev"
@@ -30,7 +30,7 @@ if [[ $1 == android ]]; then
 else
     cargo-slot build --release --locked --lib
     url=https://huggingface.co/freyavoice/miskal-en/resolve/498b3147c4750e775a09d7de59778cbc600a9b82
-    for file in miskal-en.fry spm-en-1024-v1.model; do curl -fsSLO "$url/$file"; done
+    for file in miskal-en.fry spm-en-1024-v1.model; do curl --proto '=https' --proto-redir '=https' -fsSLO "$url/$file"; done
     sha256sum -c "$here/weights.sha256"
     cc -Iinclude "$here/smoke.c" -Ltarget/release -llct_engine -o smoke
     LD_LIBRARY_PATH=target/release ./smoke "${PCM:?Set PCM to the research pcm directory}"/{0,1,2}

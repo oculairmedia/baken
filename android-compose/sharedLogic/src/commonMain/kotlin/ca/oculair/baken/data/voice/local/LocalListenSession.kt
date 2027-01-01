@@ -7,6 +7,8 @@ import ca.oculair.baken.data.voice.engine.VoiceEarEvent
 import ca.oculair.baken.data.voice.vad.TurnDiscardReason
 import ca.oculair.baken.data.voice.vad.ear.EarTurnReport
 import ca.oculair.baken.data.voice.vad.ear.TranscriptPolicy
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.ProducerScope
@@ -97,7 +99,7 @@ internal class LocalListenSession(private val parts: LocalListenParts, private v
     private suspend fun openSession(): LocalRecognizerSession {
         val prepared = parts.recognizer as? PreparedRecognizer ?: return parts.recognizer.open(request)
         val session = prepared.prepare(request, { memory.output.value }) { elapsed ->
-            (config.observer as? LocalResultObserver)?.loaded(elapsed)
+            (config.observer as? LocalResultObserver)?.loaded(elapsed.milliseconds)
         }
         if (prepared.fellBack) {
             config = config.copy(pauseDuringOutput = true)
@@ -319,7 +321,7 @@ internal interface PreparedRecognizer : LocalSpeechRecognizer {
 }
 
 internal fun interface LocalResultObserver {
-    fun loaded(milliseconds: Long) = Unit
+    fun loaded(elapsed: Duration) = Unit
     fun result(event: LocalRecognitionEvent.Final)
 }
 
