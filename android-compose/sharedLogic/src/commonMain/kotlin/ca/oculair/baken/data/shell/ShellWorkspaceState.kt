@@ -211,6 +211,7 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
                 owners = resolvedOwners,
                 settled = saved.takeIf { sourceKey != null },
             )
+            navigationHistory.settled(location())
             true
         }
     }

@@ -5,7 +5,7 @@ import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.shell.ShellChatPort
 import ca.oculair.baken.data.shell.ShellWorkspaceState
 import ca.oculair.baken.data.timeline.TimelineTransportHttpException
-import kotlinx.coroutines.CancellationException
+import ca.oculair.baken.util.runCatchingCancellable
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.seconds
 
@@ -18,19 +18,15 @@ internal suspend fun resolveExactChat(
 ): ChatLookup {
     val token = workspace.requestToken()
     val id = workspace.selectedConversationId ?: return ChatLookup.Failed
-    val row = try {
-        withTimeoutOrNull(15.seconds) { read(id) } ?: return ChatLookup.Failed
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (failure: Exception) {
-        return failure.lookupFailure()
-    }
-    if (row.id != id || !workspace.completeFocus(token, id, row.agentId)) return ChatLookup.Failed
+    val row = runCatchingCancellable {
+        withTimeoutOrNull(15.seconds) { read(id) }
+    }.getOrElse { return it.lookupFailure() }
+    if (row?.id != id || !workspace.completeFocus(token, id, row.agentId)) return ChatLookup.Failed
     port.selectConversation(id)
     return ChatLookup.Opened
 }
 
-private fun Exception.lookupFailure(): ChatLookup {
+private fun Throwable.lookupFailure(): ChatLookup {
     val missing = (this as? TimelineTransportHttpException)?.code == 404 || message.orEmpty().contains("not found", ignoreCase = true)
     return if (missing) ChatLookup.Missing else ChatLookup.Failed
 }

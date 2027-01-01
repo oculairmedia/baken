@@ -74972,12 +74972,15 @@ public abstract interface class ca/oculair/baken/ui/chat/render/ConversationStat
 }
 
 public final class ca/oculair/baken/ui/chat/render/ConversationState$Error : ca/oculair/baken/ui/chat/render/ConversationState {
-	public fun <init> (Ljava/lang/String;)V
+	public fun <init> (Ljava/lang/String;Z)V
+	public synthetic fun <init> (Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
-	public final fun copy (Ljava/lang/String;)Lca/oculair/baken/ui/chat/render/ConversationState$Error;
-	public static synthetic fun copy$default (Lca/oculair/baken/ui/chat/render/ConversationState$Error;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/ui/chat/render/ConversationState$Error;
+	public final fun component2 ()Z
+	public final fun copy (Ljava/lang/String;Z)Lca/oculair/baken/ui/chat/render/ConversationState$Error;
+	public static synthetic fun copy$default (Lca/oculair/baken/ui/chat/render/ConversationState$Error;Ljava/lang/String;ZILjava/lang/Object;)Lca/oculair/baken/ui/chat/render/ConversationState$Error;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getMessage ()Ljava/lang/String;
+	public final fun getNotFound ()Z
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }

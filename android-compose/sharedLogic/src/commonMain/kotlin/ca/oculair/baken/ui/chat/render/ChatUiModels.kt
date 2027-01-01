@@ -99,7 +99,11 @@ sealed interface ConversationState {
     data object NoConversation : ConversationState
 
     @androidx.compose.runtime.Immutable
-    data class Error(val message: String) : ConversationState
+    data class Error(
+        val message: String,
+        /** True only for a definite missing conversation, never for connectivity or configuration failures. */
+        val notFound: Boolean = false,
+    ) : ConversationState
 }
 
 /**
