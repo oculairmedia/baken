@@ -141,7 +141,7 @@ runs:
       if: inputs.cache == 'true' && (inputs.abi == 'arm64-v8a' || inputs.abi == '')
       with:
         path: ${{ runner.temp }}/speech-engines
-        key: speech-${{ runner.os }}-${{ runner.arch }}-${{ inputs.abi }}-${{ steps.speaking-toolchain.outputs.id }}-${{ hashFiles('scripts/speech/**', 'scripts/*/speech.properties') }}
+        key: speech-${{ runner.os }}-${{ runner.arch }}-${{ steps.target.outputs.cache-key }}-${{ steps.speaking-toolchain.outputs.id }}-${{ hashFiles('scripts/speech/**', 'scripts/*/speech.properties') }}
     - name: Stage and verify speech engines
       if: inputs.abi == 'arm64-v8a' || inputs.abi == ''
       shell: bash

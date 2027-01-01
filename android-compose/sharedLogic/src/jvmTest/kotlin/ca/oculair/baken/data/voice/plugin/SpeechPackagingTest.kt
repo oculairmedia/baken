@@ -15,6 +15,13 @@ class SpeechPackagingTest {
     private val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { it.resolve("scripts/speech").isDirectory }
     private val metadata = "android-compose/desktop/src/main/graalvm/reachability-metadata.json"
 
+    @Test fun speechCacheIncludesRunnerImage() {
+        val action = root.resolve(".github/actions/baken-core/action.yml").readLines()
+        val key = action.single { it.trim().startsWith("key: speech-") }
+        assertTrue("steps.target.outputs.cache-key" in key)
+        assertTrue(action.any { "cache-key=ffi-" in it && "ImageOS" in it })
+    }
+
     @Test fun packagedEngines() {
         val folders = root.resolve("scripts").listFiles().orEmpty().filter { it.resolve("speech-engine.sh").isFile }
         val actual = folders.flatMap { folder ->
