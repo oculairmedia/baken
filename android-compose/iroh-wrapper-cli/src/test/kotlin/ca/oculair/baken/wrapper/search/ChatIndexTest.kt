@@ -36,4 +36,22 @@ class ChatIndexTest {
             check(searchRow("""{"id":"x","role":"user","content":"$value"}""") == null)
         }
     }
+
+    @Test
+    fun keepsContext(@TempDir root: File) {
+        val dir = root.resolve("chats/c").apply { mkdirs() }
+        dir.resolve("conversation.json").writeText("""{"agent_id":"a","id":"c"}""")
+        val token = "Qx3z".repeat(12)
+        val keep = "/tmp/folder/a1/path/to/another/long/filename 01234567-abcd-abcd-abcd-012345678901 " +
+            "${"ab12".repeat(10)} ${"ab12".repeat(16)}"
+        val file = dir.resolve("messages.jsonl")
+        file.writeText("""{"id":"x","role":"user","content":"sample $keep $token"}""" + "\n")
+        val data = root.resolve("data")
+        val store = SqlChatStore(data)
+        store.refresh(dir.parentFile)
+        val query = JsonObject(mapOf("query" to JsonPrimitive("sample")))
+        val hits = store.search(query, null, null).toString()
+        check(keep in hits && token !in hits)
+        check(data.listFiles()!!.none { token in it.readText(Charsets.ISO_8859_1) })
+    }
 }
