@@ -61,7 +61,7 @@ internal class OpeningHistory(
             TimelineScope("web-app-server", binding.target.conversationId, binding.target.agentId),
             scope + lifetime,
             presentation,
-            receipt = { key, stamp -> queueReceipt(key, stamp) },
+            receipts = TabSentReceipts,
         )
 
         fun withPaging(flow: StateFlow<ChatSurfaceCapabilities>, scope: CoroutineScope) =

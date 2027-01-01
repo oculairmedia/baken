@@ -35,24 +35,30 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 
+/** Which messages this client sent, kept across a reload. */
+fun interface SentReceipts {
+    /** The time [key] was sent at, or null for another client's message. A [stamp] records it first. */
+    fun receipt(key: String, stamp: String?): String?
+}
+
 /**
- * Opens a presentation on the connection's ledger. Cancelling [scope] releases this view, not the ledger. [receipt] keeps which
- * messages this client sent, across a reload: with a stamp it writes one, without it only reads.
+ * Opens a presentation on the connection's ledger. Cancelling [scope] releases this view, not the ledger. [receipts]
+ * tells this client's own waiting messages from those of others.
  */
 fun memoryChat(
     coordinator: CanonicalTimelineCoordinator,
     target: TimelineScope,
     scope: CoroutineScope,
     presentation: MutableStateFlow<CanonicalTimelinePresentation?>,
-    receipt: (key: String, stamp: String?) -> String? = { _, _ -> null },
-): TimelineChatSession = MemoryChat(coordinator, target, scope, presentation, receipt)
+    receipts: SentReceipts = SentReceipts { _, _ -> null },
+): TimelineChatSession = MemoryChat(coordinator, target, scope, presentation, receipts)
 
 private class MemoryChat(
     coordinator: CanonicalTimelineCoordinator,
     target: TimelineScope,
     scope: CoroutineScope,
     presentation: MutableStateFlow<CanonicalTimelinePresentation?>,
-    receipt: (key: String, stamp: String?) -> String?,
+    receipts: SentReceipts,
 ) : TimelineChatSession {
     override val acceptsFollowUps = true
     override val replyStreaming = MutableStateFlow(false)
@@ -74,7 +80,7 @@ private class MemoryChat(
         val transport = owner.session.transport
         val conversation = ConversationId(target.conversationId)
         val sender = CanonicalTimelineSend { key, send ->
-            receipt(target.storageKey + key, timelineNow().toString())
+            receipts.receipt(target.storageKey + key, timelineNow().toString())
             kotlinx.coroutines.withContext(coordinator.inputLifetime) {
                 receiver.deliver(transport, target, key, send)
                 writer.markExternalTransportLocalSent(target.agentId, target.conversationId, key)
@@ -94,7 +100,7 @@ private class MemoryChat(
             if (transport is AppServerTimelineTransport) scope.launch {
                 transport.replayed.collect { snapshots ->
                     view.replayedQueue.value = snapshots[target.conversationId].orEmpty().mapNotNull { item ->
-                        item.replayedPrompt(receipt(target.storageKey + item.clientMessageId, null))
+                        item.replayedPrompt(receipts.receipt(target.storageKey + item.clientMessageId, null))
                     }
                 }
             }
