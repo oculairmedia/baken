@@ -69,4 +69,6 @@ The 1.28.0 Android AAR requires SDK 24 and all eight libraries have 16 KiB LOAD 
 
 The Linux x64 source build added 32,317,665 bytes (10,646,089 using the action's `gzip -9c` measurement): ORT 27,026,609, sherpa C API 5,276,752 and JNI 14,304. With the catalog files the native load alone took 6.15 s on a Threadripper 1920X. This timer excludes verification: the Java SHA-256 pass took another 1.97 s versus 0.19 ms for cached metadata. Do not attribute the native load gap versus Android to hashing.
 
+On the same host a separate ORT 1.22 JVM CPU test read the three catalog graphs in 2.30 s without parsing. Session creation (including its own reads) with four intra-op threads took 3.41/3.26/3.15/3.21 s with optimization disabled/basic/extended/all, respectively. With one thread the same sweep took 3.58/3.58/3.12/3.77 s. These are single runs during a build, not additive or directly comparable with a phone. Keep the defaults: file access alone is substantial, and disabling optimization did not improve startup. No optimized graph cache is justified by this measurement.
+
 [NVIDIA weights](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) are CC BY 4.0, exported to ONNX and quantized to int8 by sherpa-onnx. See the license list. Models remain opt-in and are never shipped in the application.
