@@ -376,6 +376,12 @@ private fun PagedRow(item: ChatRenderItem, neighbours: Pair<ChatRenderItem?, Cha
     }
 }
 
+/** A client that sends at once refuses while it cannot tell whether the host already has the prompt. */
+@Composable
+private fun retryRejectedText(presentation: CanonicalTimelinePresentation): String = stringResource(
+    if (presentation.retriesInPlace) Res.string.pending_retry_unconfirmed else Res.string.pending_retry_rejected,
+)
+
 /** The same failed-prompt controls for the full timeline and docked overlay. */
 @Composable
 internal fun PendingPromptActions(item: ChatRenderItem, presentation: CanonicalTimelinePresentation) {
@@ -387,10 +393,7 @@ internal fun PendingPromptActions(item: ChatRenderItem, presentation: CanonicalT
     presentation.hostQueue?.let { HostQueueActions(it.queue, identity, it::sendNow, it::cancel) }
     var rejected by remember(identity) { mutableStateOf<String?>(null) }
     var busy by remember(identity) { mutableStateOf(false) }
-    val retryRejected = stringResource(
-        // A client that sends at once refuses while it cannot tell whether the host already has the prompt.
-        if (presentation.retriesInPlace) Res.string.pending_retry_unconfirmed else Res.string.pending_retry_rejected,
-    )
+    val retryRejected = retryRejectedText(presentation)
     val dismissRejected = stringResource(Res.string.pending_dismiss_rejected)
     if (!message.isSendFailed) return
     fun perform(message: String, action: suspend () -> Boolean) {
