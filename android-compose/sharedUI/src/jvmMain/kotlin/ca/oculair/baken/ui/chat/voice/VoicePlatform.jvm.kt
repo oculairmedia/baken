@@ -8,6 +8,8 @@ import ca.oculair.baken.data.voice.audio.desktop.DesktopVoiceAudio
 import ca.oculair.baken.data.voice.endpoint.SpeechHttpEngines
 import ca.oculair.baken.data.voice.session.MicrophoneAccess
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
+import ca.oculair.baken.data.voice.plugin.desktopPlugins
+import androidx.compose.runtime.remember
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +22,15 @@ internal actual fun newSpeechHttpEngine(target: String?): HttpClientEngine = Spe
 
 /** The default Java Sound microphone and speaker. */
 @Composable
-internal actual fun rememberVoiceAudio(): VoiceAudio? = DesktopVoiceAudio
+internal actual fun rememberVoiceAudio(): VoiceAudio? {
+    val store = LocalVoiceSetup.current?.store ?: return DesktopVoiceAudio
+    return remember(store) {
+        val catalog = desktopPlugins(store)
+        object : VoiceAudio by DesktopVoiceAudio {
+            override fun localRecognizer() = catalog.listener(DesktopVoiceAudio.localRecognizer())
+        }
+    }
+}
 
 /** The desktop has no recording permission to ask for (the OS prompts a packaged app itself). */
 @Composable

@@ -39,7 +39,7 @@ internal class ModelPool(val files: SpeechFiles) {
 }
 
 internal class CatalogListener(
-    private val original: LocalSpeechRecognizer,
+    override val original: LocalSpeechRecognizer,
     private val setup: VoiceSetupStore,
     private val registry: SpeechRegistry,
     private val pool: ModelPool,
@@ -55,6 +55,8 @@ internal class CatalogListener(
     override fun supports(language: String?) = engine.speaks(language)
     override fun availability(language: String?) =
         if (supports(language)) LocalSpeechAvailability.ON_DEVICE else LocalSpeechAvailability.UNAVAILABLE
+
+    override suspend fun start(loaded: (Long) -> Unit) = decoder != null || acquire(loaded) != null
 
     override suspend fun prepare(
         request: LocalRecognitionRequest,

@@ -3,6 +3,8 @@ package ca.oculair.baken.data.voice.session
 import ca.oculair.baken.data.voice.session.listening.ServerFirstEar
 import ca.oculair.baken.data.voice.session.listening.localReason
 import ca.oculair.baken.data.voice.session.listening.ServerFirstRecognizer
+import ca.oculair.baken.data.voice.session.listening.serverDefault
+import ca.oculair.baken.data.voice.local.PreparedRecognizer
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
 import ca.oculair.baken.data.voice.audio.AudioEncoding
 import ca.oculair.baken.data.voice.audio.AudioFrameFormat
@@ -268,7 +270,7 @@ class EndpointVoiceEngineFactory(
 
     private fun deviceEngines(request: VoiceEngineRequest): VoiceEngineSet {
         val local = audio.localRecognizer() ?: UnavailableRecognizer
-        (local as? ca.oculair.baken.data.voice.local.PreparedRecognizer)?.attach(microphone(request))
+        (local as? PreparedRecognizer)?.attach(microphone(request))
         val ear = LocalVoiceEar(local, config = LocalEarConfig(pauseDuringOutput = true))
         val controls = request.controls
         val speaker = controls.speaker(audio.speaker(request.scope))
@@ -329,6 +331,8 @@ class EndpointVoiceEngineFactory(
     private fun hearing(request: VoiceEngineRequest, speech: Speech): Hearing {
         val local = audio.localRecognizer()
         val availability = local?.availability(null) ?: LocalSpeechAvailability.UNAVAILABLE
+        val preferred = local.preferredBeforeServer(request.setup.listening)
+        if (preferred != null) return serverHearing(request, speech, preferred.original, preferred)
         val automatic = request.setup.listening == VoiceListening.AUTOMATIC && local is ServerFirstRecognizer
         val route = if (automatic) ListeningRoute.SERVER else ListeningChoice.resolve(request.setup.listening, availability)
         val fallback = local?.takeIf { automatic && availability.available }
@@ -358,16 +362,25 @@ class EndpointVoiceEngineFactory(
         return hearing(request, speech).also { it.releaseSpeech = speech.close }
     }
 
-    private fun serverHearing(request: VoiceEngineRequest, speech: Speech, fallback: LocalSpeechRecognizer?): Hearing {
+    private fun serverHearing(
+        request: VoiceEngineRequest,
+        speech: Speech,
+        fallback: LocalSpeechRecognizer?,
+        selected: PreparedRecognizer? = null,
+    ): Hearing {
         val microphone = microphone(request)
         val echoCancelled = microphone.echoCancelled
         val bargeInByVoice = request.setup.bargeInByVoice(echoCancelled)
         val ear = serverEar(request, speech, microphone, halfDuplex = !bargeInByVoice)
         if (fallback == null) return Hearing(ear, echoCancelled, bargeInByVoice, null)
         val config = LocalEarConfig(pauseDuringOutput = true, observer = LocalEarTelemetry(request.telemetry))
-        (fallback as? ca.oculair.baken.data.voice.local.PreparedRecognizer)?.attach(microphone)
+        (fallback as? PreparedRecognizer)?.attach(microphone)
         val local = LocalVoiceEar(fallback, config = config)
-        val switched = ServerFirstEar(ear, local, request.telemetry, request.route.localReason())
+        val preferred = selected?.let {
+            it.attach(microphone)
+            ServerFirstEar.Preferred(it, config, request::audioGranted)
+        }
+        val switched = ServerFirstEar(ear, local, request.telemetry, request.route.localReason(), preferred)
         return Hearing(switched, false, bargeInByVoice, switched.handover)
     }
 
@@ -382,7 +395,7 @@ class EndpointVoiceEngineFactory(
         local: LocalSpeechRecognizer,
         route: ListeningRoute,
     ): Hearing {
-        (local as? ca.oculair.baken.data.voice.local.PreparedRecognizer)?.attach(microphone(request))
+        (local as? PreparedRecognizer)?.attach(microphone(request))
         val echoCancelled = local.echoCancelled
         val fallback = if (route == ListeningRoute.LOCAL_WITH_FALLBACK) {
             VoiceEarFallback { serverEar(request, speech, microphone(request), halfDuplex = !echoCancelled) }
@@ -459,4 +472,18 @@ class EndpointVoiceEngineFactory(
         const val HOST_IN_FLIGHT = 1
         const val DIRECT_IN_FLIGHT = 2
     }
+}
+
+private fun VoiceEngineRequest.audioGranted(): Boolean {
+    val payload = VoiceEndpointPayload.AUDIO_FOR_TRANSCRIPTION
+    val grants = grants.current()
+    return when (val target = route) {
+        VoiceRoute.Direct -> setup.endpoint.baseUrl?.let { grants.allows(it, payload) } == true
+        is VoiceRoute.Host -> target.origin?.let { VoiceEndpointGrant(it, payload) in grants.grants } == true
+    }
+}
+
+private fun LocalSpeechRecognizer?.preferredBeforeServer(setting: VoiceListening): PreparedRecognizer? {
+    if (setting != VoiceListening.AUTOMATIC) return null
+    return (this as? PreparedRecognizer)?.takeIf { it.serverDefault }
 }

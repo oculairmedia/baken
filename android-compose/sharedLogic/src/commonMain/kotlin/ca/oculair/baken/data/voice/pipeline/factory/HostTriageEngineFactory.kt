@@ -19,7 +19,7 @@ import ca.oculair.baken.data.voice.pipeline.VoiceHostMouth
 import ca.oculair.baken.data.voice.session.choice.SharedEarMicrophone
 import ca.oculair.baken.data.voice.host.client.VoiceRoute
 import ca.oculair.baken.data.voice.local.LocalSpeechRecognizer
-import ca.oculair.baken.data.voice.session.listening.ServerFirstRecognizer
+import ca.oculair.baken.data.voice.session.listening.serverDefault
 import ca.oculair.baken.data.voice.session.VoiceListening
 import ca.oculair.baken.data.voice.session.EndpointVoiceEngineFactory
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
@@ -103,7 +103,7 @@ class HostTriageEngineFactory(
     }
 
     private fun hearing(request: VoiceEngineRequest, local: LocalSpeechRecognizer): EndpointVoiceEngineFactory.Hearing {
-        if (local is ServerFirstRecognizer && request.setup.listening != VoiceListening.LOCAL) return cascade.triageHearing(request)
+        if (local.serverDefault && request.setup.listening != VoiceListening.LOCAL) return cascade.triageHearing(request)
         (local as? ca.oculair.baken.data.voice.local.PreparedRecognizer)?.attach(cascade.microphone(request))
         val observer = LocalEarTelemetry(request.telemetry)
         val ear = LocalVoiceEar(local, null, LocalEarConfig(pauseDuringOutput = !local.echoCancelled, observer = observer))
@@ -112,7 +112,7 @@ class HostTriageEngineFactory(
     }
 
     private fun localTriage(setup: VoiceSetup): Boolean =
-        setup.pipeline == VoicePipeline.HOST_TRIAGE && host.link() != null && audio.localRecognizer() !is ServerFirstRecognizer
+        setup.pipeline == VoicePipeline.HOST_TRIAGE && host.link() != null && !audio.localRecognizer().serverDefault
 
     override fun listensOnServer(setup: VoiceSetup): Boolean = !localTriage(setup) && cascade.listensOnServer(setup)
 

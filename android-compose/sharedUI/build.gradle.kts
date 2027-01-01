@@ -148,7 +148,9 @@ kotlin {
             dependsOn(commonMain.get())
         }
 
+        val jvmAndAndroid by creating { dependsOn(commonMain.get()) }
         jvmMain {
+            dependsOn(jvmAndAndroid)
             dependsOn(skikoMain)
             dependencies {
                 implementation(libs.nucleus.webview)
@@ -185,6 +187,7 @@ kotlin {
         }
 
         androidMain {
+            dependsOn(jvmAndAndroid)
             dependsOn(mediaDataUriMain)
             dependencies {
                 implementation("androidx.webkit:webkit:1.14.0")

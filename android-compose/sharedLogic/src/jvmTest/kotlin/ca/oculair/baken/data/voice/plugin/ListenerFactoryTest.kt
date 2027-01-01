@@ -139,12 +139,17 @@ class ListenerFactoryTest {
             manifest.files.forEach { dir.resolve(it.name).writeText("x") }
             setup.listeningEngineId = manifest.id
         }
-        fun listener() = CatalogListener(platform, setup, registry, pool) { port }
+        var missing = false
+        val plugins = SpeechPlugins(setup, pool, registry) {
+            if (missing) throw UnsatisfiedLinkError()
+            port
+        }
+        fun listener() = plugins.listener(platform) as CatalogListener
         override fun close() { resume.countDown(); root.deleteRecursively() }
     }
 
     private fun Fixture.build(scope: CoroutineScope, host: Boolean, mute: Boolean): VoiceEngineSet {
-        val local = selectedListener(platform, setup) { listener() }
+        val local = plugins.listener(platform)
         val audio = Audio(mic, local)
         val cascade = EndpointVoiceEngineFactory(audio, { MockEngine { error("network") } }, wake = { mic })
         val factory = HostTriageEngineFactory(cascade, audio, HostTurnAccess { HostSimulator() })
@@ -184,6 +189,39 @@ class ListenerFactoryTest {
         started.await()
         withTimeout(2000) { transfer.cancelAndJoin() }
         assertEquals(0L, closed.count)
+    }
+
+    @Test fun windowsSelection() = runBlocking {
+        Fixture().use { f ->
+            val windows = ca.oculair.baken.data.voice.audio.desktop.desktopRecognition("Windows", f.platform)
+            val ear = f.plugins.listener(windows) as CatalogListener
+            ear.attach(f.mic)
+            ear.prepare(LocalRecognitionRequest(), { false }) {}.use { it.recognize().events.collect {} }
+            ear.release()
+            assertTrue(f.decoded.isCompleted && f.platform.recognitions.isEmpty())
+            f.setup.listeningEngineId = null
+            assertTrue(f.plugins.listener(windows) === windows)
+        }
+    }
+
+    @Test fun desktopRows() {
+        Fixture().use { f ->
+            fun rows(os: String, arch: String) = buildList<String> {
+                desktopPlugins(f.setup, os, arch).catalog { id, _, _, _, _ -> add(id) }
+            }
+            assertEquals(listOf("miskal-en"), rows("Windows 11", "amd64"))
+            assertTrue(rows("Linux", "arm64").isEmpty())
+            assertTrue(rows("Mac OS X", "x86_64").isEmpty())
+        }
+    }
+
+    @Test fun missingLibrary() = runBlocking {
+        Fixture().use { f ->
+            f.missing = true
+            val ear = f.listener()
+            repeat(2) { ear.prepare(LocalRecognitionRequest(), { false }) {}.close() }
+            assertEquals(1, f.notices)
+        }
     }
 
     @Test fun chosenCascade() = scenario { decoded.await(); assertTrue(platform.recognitions.isEmpty()) }
