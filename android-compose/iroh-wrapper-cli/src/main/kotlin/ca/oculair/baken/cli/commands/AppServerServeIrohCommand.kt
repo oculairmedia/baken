@@ -491,7 +491,10 @@ class AppServerServeIrohCommand : CliktCommand(
                 pluginRoutes = pluginHost?.let { ca.oculair.baken.data.controller.node.iroh.PluginAdminHandlers(it, pluginCanvas.assets) },
                 canvasMountRoutes = canvasMountRoutes,
                 voiceMemoryDir = voiceMemoryDir(backendDir),
-                hostRoutes = listOfNotNull(notebookGrantRoutes(notebookStore)),
+                hostRoutes = listOfNotNull(
+                    notebookGrantRoutes(notebookStore),
+                    backendDir?.let { ca.oculair.baken.wrapper.search.chatRoutes(scope, it) },
+                ),
             ),
         )
 
