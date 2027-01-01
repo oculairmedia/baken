@@ -121,6 +121,8 @@ class DesktopAppServerChatGatewayBuilder(
                 isIroh = true,
                 local = lettaConfig.mode == LettaConfig.Mode.LOCAL,
                 permissionModes = null,
+                start = { start, runtime -> start.copy(mode = permissionModes?.confirmedMode(runtime)) },
+                stack = { it.forIroh(permissionModes) },
                 open = { scope, listener ->
                     val source = irohGenerations(serverUrl, lettaConfig.accessToken, scope)
                     DesktopDirectAppServerSession.openWith(
@@ -173,6 +175,8 @@ class DesktopAppServerChatGatewayBuilder(
         val isIroh: Boolean,
         val local: Boolean,
         val permissionModes: PermissionModeRegistry?,
+        val start: (AppServerCommand.RuntimeStart, AppServerRuntimeScope) -> AppServerCommand.RuntimeStart = { start, _ -> start },
+        val stack: (AppServerTurnStackSpec) -> AppServerTurnStackSpec = { it },
         val open: suspend (scope: CoroutineScope, listener: ReconnectingClientListener) -> DesktopDirectAppServerSession,
     )
 
@@ -195,10 +199,7 @@ class DesktopAppServerChatGatewayBuilder(
                     router = router,
                     onSessionLost = { engine?.invalidateRuntime(notifyHost = false) },
                     reattach = { client, runtimes ->
-                        client.reattachRuntimes(runtimes) {
-                            val start = desktopReattachCommand(it, toolRegistry, spec.permissionModes)
-                            if (spec.isIroh) start.copy(mode = permissionModes?.confirmedMode(it)) else start
-                        }
+                        client.reattachRuntimes(runtimes) { spec.start(desktopReattachCommand(it, toolRegistry, spec.permissionModes), it) }
                     },
                 ),
             )
@@ -210,8 +211,7 @@ class DesktopAppServerChatGatewayBuilder(
             val turnEngine = router.attachTurnStack(
                 opened.client,
                 controllerScope,
-                desktopTurnStackSpec(toolRegistry, spec.permissionModes).copy(agentDefaults = agentDefaults)
-                    .let { if (spec.isIroh) it.forIroh(permissionModes) else it },
+                spec.stack(desktopTurnStackSpec(toolRegistry, spec.permissionModes).copy(agentDefaults = agentDefaults)),
             ).also { engine = it }
             if (spec.local) leases += DesktopLocalAppServerClientRegistry.turns.install(turnEngine)
             return DesktopAppServerChatGateway(
