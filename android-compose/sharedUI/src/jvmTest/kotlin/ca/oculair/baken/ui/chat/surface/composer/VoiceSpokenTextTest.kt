@@ -112,7 +112,10 @@ class VoiceSpokenTextTest {
             assertEquals(2, blockEdges(speakableReply(source), "Go now", "Go now")[2], source)
         }
         assertEquals(6, blockEdges("Dr. Go Go", "Dr. Go Go", "Dr. Go Go")[6])
-        assertEquals(2, blockEdges("Go Go", "Go", "Go")[0])
+        assertEquals(0, blockEdges("Go Go", "Go", "Go")[0])
+        assertEquals(2, blockEdges("Go Go", "Go", "Go", 0)[2])
+        assertEquals(0, blockEdges("Go Go", "Go", "Go", 2)[2])
+        assertEquals(1, blockEdges("Go Go", "Go Go", "Go", 2)[4])
     }
 
     @Test

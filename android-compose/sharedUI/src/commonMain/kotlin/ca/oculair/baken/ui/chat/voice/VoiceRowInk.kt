@@ -25,6 +25,6 @@ internal fun rememberSpeechInk(id: String?, text: String, animate: Boolean): Spe
     }
     val clean = remember(text) { speakableReply(text) }
     return remember(clean, pieces, animate) {
-        SpeechInk(clean, spokenReply(pieces), derivedStateOf { spokenCharacters(pieces, now.longValue, animate) })
+        SpeechInk(clean, spokenReply(pieces), derivedStateOf { spokenCharacters(pieces, now.longValue, animate) }, ::speakableReply)
     }
 }
