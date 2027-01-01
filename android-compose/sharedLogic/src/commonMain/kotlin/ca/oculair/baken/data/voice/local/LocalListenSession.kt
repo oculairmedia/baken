@@ -69,6 +69,10 @@ private sealed interface NextStep {
     class Stop(val giveUp: LocalGiveUp) : NextStep
 }
 
+internal interface LanguageSupport {
+    fun supports(language: String?): Boolean
+}
+
 /**
  * One collection of [LocalVoiceEar.listen] on the local recogniser: recognitions one after another,
  * paused while the app speaks, until cancelled or the recogniser cannot go on ([run] returns why).
@@ -91,6 +95,9 @@ internal class LocalListenSession(private val parts: LocalListenParts, private v
 
     suspend fun run(): LocalGiveUp {
         if (memory.closed) return LocalGiveUp(VoiceErrorCode.UNAVAILABLE, null)
+        if ((parts.recognizer as? LanguageSupport)?.supports(config.language) == false) {
+            return LocalGiveUp(VoiceErrorCode.UNSUPPORTED_LOCALE, LocalHandoverReason.LANGUAGE)
+        }
         if (!parts.recognizer.availability(config.language).available) {
             return LocalGiveUp(VoiceErrorCode.UNAVAILABLE, LocalHandoverReason.UNAVAILABLE)
         }

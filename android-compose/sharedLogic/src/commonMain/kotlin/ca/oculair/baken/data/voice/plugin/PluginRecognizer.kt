@@ -10,6 +10,11 @@ import ca.oculair.baken.data.voice.local.LocalRecognizerSession
 import ca.oculair.baken.data.voice.local.LocalSpeechAvailability
 import ca.oculair.baken.data.voice.local.LocalSpeechRecognizer
 import ca.oculair.baken.data.voice.vad.EnergySpeechDetector
+import ca.oculair.baken.data.voice.vad.SpeechDetector
+import ca.oculair.baken.data.voice.vad.EndOfTurnPolicy
+import ca.oculair.baken.data.voice.local.LanguageSupport
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -26,23 +31,39 @@ internal interface NativeTurn : AutoCloseable {
 internal class Frame(val samples: ShortArray, val outputActive: Boolean = false)
 
 internal class PluginRecognizer(
-    private val claims: Claims,
+    private val engine: SpeechManifest,
     private val frames: () -> Flow<Frame>,
-    private val create: (LocalRecognitionRequest) -> NativeTurn,
-) : LocalSpeechRecognizer {
-    override fun availability(language: String?) = LocalSpeechAvailability.ON_DEVICE
+    private val policy: EndOfTurnPolicy = EndOfTurnPolicy(),
+    private val context: () -> List<String> = { emptyList() },
+    private val detector: () -> SpeechDetector = { EnergySpeechDetector(AudioFrameFormat()) },
+    override val echoCancelled: Boolean = false,
+    private val create: (LocalRecognitionRequest, List<String>) -> NativeTurn,
+) : LocalSpeechRecognizer, LanguageSupport {
+    private val claims = engine.capabilities
+
+    override fun supports(language: String?) = language == null || engine.languages.any {
+        language.equals(it, true) || language.startsWith("$it-", true)
+    }
+
+    override fun availability(language: String?) =
+        if (supports(language)) LocalSpeechAvailability.ON_DEVICE else LocalSpeechAvailability.UNAVAILABLE
 
     override fun open(request: LocalRecognitionRequest) = object : LocalRecognizerSession {
         private val closed = MutableStateFlow(false)
         override fun close() { closed.value = true }
-        override fun recognize(): LocalRecognition = Recognition(closed, claims, frames) { create(request) }
+        override fun recognize(): LocalRecognition = Recognition(closed, claims, frames, ::newGate) {
+            create(request, if (claims.contextWords) context() else emptyList())
+        }
     }
+
+    private fun newGate() = SpeechGate(policy, if (claims.externalVad) detector() else null, echoCancelled)
 }
 
 private class Recognition(
     private val closed: MutableStateFlow<Boolean>,
     private val claims: Claims,
     private val frames: () -> Flow<Frame>,
+    private val newGate: () -> SpeechGate,
     private val create: () -> NativeTurn,
 ) : LocalRecognition {
     private val stopping = MutableStateFlow(false)
@@ -50,40 +71,32 @@ private class Recognition(
 
     override val events = flow<Event> {
         if (closed.value) return@flow
-        create().use { turn ->
+        val text = create().use { turn ->
             emit(Event.Ready)
-            val gate = SpeechGate(claims.externalVad)
-            var result: VoiceText? = null
-            frames().takeWhile { !closed.value && !stopping.value && gate.accept(it, turn) }
-                .takeWhile {
-                    result = turn.finalText()
-                    result == null
-                }.collect {
-                    if (claims.partials) turn.partial()?.let { emit(Event.Partial(it)) }
-                }
-            if (closed.value) return@flow
-            emit(Event.EndOfSpeech)
-            val text = result ?: turn.run { finish(); finalText() }
-            if (!closed.value) emit(text?.let { Event.Final(it) } ?: Event.Failed(LocalRecognitionError.NO_MATCH))
+            newGate().use { gate ->
+                decode(turn, gate) { emit(Event.Partial(it)) }
+            }
         }
+        if (closed.value) return@flow
+        emit(Event.EndOfSpeech)
+        emit(text?.let { Event.Final(it) } ?: Event.Failed(LocalRecognitionError.NO_MATCH))
+    }.catch { error ->
+        if (error is CancellationException || error !is Exception) throw error
+        if (!closed.value) emit(Event.Failed(LocalRecognitionError.SERVICE))
     }
-}
 
-private class SpeechGate(external: Boolean) {
-    private val detector = if (external) EnergySpeechDetector(AudioFrameFormat()) else null
-    private var silence = 0
-    private var started = false
+    private fun accepting() = !closed.value && !stopping.value
 
-    fun accept(frame: Frame, turn: NativeTurn): Boolean {
-        if (frame.outputActive) return true
-        if (detector == null) {
-            turn.push(frame.samples)
-            return true
-        }
-        val voiced = detector.probability(frame.samples).value >= 0.5f
-        started = started || voiced
-        if (started) turn.push(frame.samples)
-        silence = if (voiced) 0 else silence + frame.samples.size
-        return !started || silence < 9600
+    private suspend fun decode(turn: NativeTurn, gate: SpeechGate, partial: suspend (VoiceText) -> Unit): VoiceText? {
+        var result: VoiceText? = null
+        frames().takeWhile { accepting() && gate.accept(it, turn) }
+            .takeWhile {
+                if (gate.started) result = turn.finalText()
+                result == null
+            }.collect {
+                if (gate.started && claims.partials) turn.partial()?.let { partial(it) }
+            }
+        if (closed.value || !gate.started) return null
+        return result ?: turn.run { finish(); finalText() }
     }
 }
