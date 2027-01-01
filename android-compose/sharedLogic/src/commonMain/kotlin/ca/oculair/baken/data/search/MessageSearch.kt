@@ -171,5 +171,9 @@ data class RecentResult(
     val failedReads: Int = 0,
     val attemptedReads: Int = 0,
 ) {
+    /** The host has not yet visited all transcripts. */
+    internal var indexing: Boolean = false
+    val building: Boolean get() = indexing
+
     val unavailable: Boolean get() = failedReads > 0 && failedReads == attemptedReads
 }

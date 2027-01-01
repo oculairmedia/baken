@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.navigation
 import android.widget.Toast
+import ca.oculair.baken.data.search.hostSearch
 import androidx.activity.compose.BackHandler
 import ca.oculair.baken.data.repository.homeRoster
 import androidx.compose.runtime.Composable
@@ -153,6 +154,7 @@ private fun androidState(shell: WorkspaceShell, agents: List<Agent>, fleet: List
             navigator = shell.navigator,
             layout = shell.layout,
             search = ShellWorkspaceSearch(shell.controllers.home, fleetSearchSources(agents, fleet, shell.workspace.focusedAgentId)
+                .copy(messageSearch = remember(graph) { graph.channelTransport.hostSearch() })
                 .copy(settings = rememberUnifiedSearchOptions(shell.config, shell.exits.settings.onProviders))),
             tabFor = fleetTabFor(fleet),
         ),

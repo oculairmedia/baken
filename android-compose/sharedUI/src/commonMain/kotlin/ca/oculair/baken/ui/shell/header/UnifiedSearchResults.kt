@@ -26,6 +26,7 @@ import ca.oculair.baken.sharedui.resources.search_partial
 import ca.oculair.baken.sharedui.resources.search_offline
 import ca.oculair.baken.sharedui.resources.search_unavailable
 import ca.oculair.baken.sharedui.resources.search_incomplete
+import ca.oculair.baken.sharedui.resources.search_building
 import ca.oculair.baken.data.model.AgentId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -123,6 +124,7 @@ private fun searchStatus(incomplete: Boolean, requested: Boolean, source: Messag
         !requested -> null
         source == null -> stringResource(Res.string.search_offline)
         answer == null -> stringResource(Res.string.search_pending)
+        answer.building -> stringResource(Res.string.search_building)
         answer.unavailable -> stringResource(Res.string.search_unavailable)
         answer.failedReads > 0 -> stringResource(Res.string.search_partial)
         else -> null

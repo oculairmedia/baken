@@ -1,5 +1,6 @@
 package ca.oculair.baken.web
 
+import ca.oculair.baken.data.search.hostSearch
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.ui.chat.session.TimelineSubagentViewSessions
 import ca.oculair.baken.ui.chat.subagents.rememberSubagentDualView
@@ -114,6 +115,7 @@ internal fun webSearch(shell: WebShell, page: WebPageInputs) =
     ShellWorkspaceSearch(home = page.session.controllers.home, sources = webSearchSources(shell, page))
 
 private fun webSearchSources(shell: WebShell, page: WebPageInputs) = UnifiedSearchSources(
+    messageSearch = page.session.graph.channelTransport.hostSearch(),
     conversations = page.chat.list.state.conversations.toChatConversationSummaries(shell.backend.roster.toMap()),
     agents = shell.backend.agents.value,
     agentId = shell.workspace.focusedAgentId?.value,

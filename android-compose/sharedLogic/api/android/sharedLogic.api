@@ -46101,6 +46101,10 @@ public final class ca/oculair/baken/data/search/IndexedConversation {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/data/search/HostSearchKt {
+	public static final fun hostSearch (Lca/oculair/baken/data/transport/api/IChannelTransport;)Lca/oculair/baken/data/search/MessageSearchSource;
+}
+
 public final class ca/oculair/baken/data/search/MessageIndexLimits {
 	public static final field Companion Lca/oculair/baken/data/search/MessageIndexLimits$Companion;
 	public static final field DEFAULT_CHARACTERS I
@@ -46262,6 +46266,7 @@ public final class ca/oculair/baken/data/search/RecentResult {
 	public static synthetic fun copy$default (Lca/oculair/baken/data/search/RecentResult;Ljava/util/List;IIILjava/lang/Object;)Lca/oculair/baken/data/search/RecentResult;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAttemptedReads ()I
+	public final fun getBuilding ()Z
 	public final fun getFailedReads ()I
 	public final fun getHits ()Ljava/util/List;
 	public final fun getUnavailable ()Z

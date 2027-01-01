@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.navigation
 
+import ca.oculair.baken.data.search.hostSearch
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
@@ -138,6 +139,7 @@ internal fun AndroidBackgroundTasks(shell: WorkspaceShell) {
 /** The workspace's overlays: the New conversation directory, the command palette and the shortcut help. */
 @Composable
 internal fun AndroidShellOverlays(shell: WorkspaceShell, agents: List<ca.oculair.baken.data.model.Agent>) {
+    val graph by shell.drawerModel.sources.sessions.currentGraph.collectAsStateWithLifecycle()
     val workspace = shell.workspace
     val fleet by shell.drawerModel.fleet.collectAsStateWithLifecycle()
     val canvases by shell.drawerModel.canvases.collectAsStateWithLifecycle()
@@ -145,6 +147,7 @@ internal fun AndroidShellOverlays(shell: WorkspaceShell, agents: List<ca.oculair
         visibility = workspace.overlays,
         data = ShellWorkspaceOverlayData(
             searchSources = fleetSearchSources(agents, fleet, workspace.focusedAgentId)
+                .copy(messageSearch = remember(graph) { graph.channelTransport.hostSearch() })
                 .copy(canvases = canvases, settings = rememberUnifiedSearchOptions(shell.config, shell.exits.settings.onProviders)),
             railAgents = agents.map { it.id.value to it.name },
             rosterAgents = agents,
