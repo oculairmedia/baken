@@ -4,12 +4,8 @@ import ca.oculair.baken.data.voice.AudioLevel
 import ca.oculair.baken.data.voice.VoicePhase
 import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.VoiceUtterance
-import ca.oculair.baken.data.voice.audio.AudioFrame
-import ca.oculair.baken.data.voice.audio.AudioFrameFormat
-import ca.oculair.baken.data.voice.audio.AudioFrameSource
 import ca.oculair.baken.data.voice.audio.AudioPlayer
 import ca.oculair.baken.data.voice.audio.PcmChunk
-import ca.oculair.baken.data.voice.audio.SamplePosition
 import ca.oculair.baken.data.voice.endpoint.SpeechSpeed
 import ca.oculair.baken.data.voice.engine.SpeechSegment
 import ca.oculair.baken.data.voice.engine.SpeechSegmentId
@@ -33,14 +29,13 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
-import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -205,13 +200,13 @@ class VoiceSessionControlsTest {
         controls.setMicrophoneMuted(true)
         assertTrue(controls.microphoneMuted.value)
         val ear = controls.engines(ScriptedEar(heard), ScriptedMouth()).first
-        assertEquals(listOf<VoiceEarEvent>(VoiceEarEvent.InputLevel(AudioLevel.Silent)), ear.listen().toList())
+        assertEquals(listOf<VoiceEarEvent>(VoiceEarEvent.InputLevel(AudioLevel.Silent)), ear.listen().take(1).toList())
         controls.setMicrophoneMuted(false)
-        assertEquals(heard, ear.listen().toList(), "unmuted, everything goes through")
+        assertEquals(heard, ear.listen().take(heard.size).toList(), "unmuted, everything goes through")
     }
 
     @Test
-    fun aTurnStartedBeforeTheMuteStillEnds() = runTest {
+    fun aTurnStartedBeforeTheMuteEndsWithoutWords() = runTest {
         val muted = MutableStateFlow(false)
         val inner = ScriptedEar(
             flow {
@@ -221,8 +216,8 @@ class VoiceSessionControlsTest {
                 emit(VoiceEarEvent.EndOfTurn(VoiceUtterance(VoiceText("said before"))))
             },
         )
-        val events = MutedEar(inner, muted) {}.listen().toList()
-        assertEquals(3, events.size, "the loop is never left waiting for a turn that cannot end")
+        val events = ListeningGate(inner, muted) {}.listen().take(3).toList()
+        assertTrue((events.last() as VoiceEarEvent.EndOfTurn).utterance.isEmpty)
     }
 
     @Test
@@ -254,24 +249,19 @@ class VoiceSessionControlsTest {
             VoiceEarEvent.EndOfTurn(VoiceUtterance(VoiceText("next question"))),
             VoiceEarEvent.PartialTranscript(VoiceText("and")),
         )
-        MutedEar(ScriptedEar(heard), MutableStateFlow(false)) { starts++ }.listen().toList()
+        ListeningGate(ScriptedEar(heard), MutableStateFlow(false)) { starts++ }.listen().take(heard.size).toList()
         assertEquals(2, starts, "one start per turn, not per partial")
     }
 
     @Test
-    fun aMutedMicrophoneProducesSilentFramesAtTheSamePositions() = runTest {
-        val source = object : AudioFrameSource {
-            override val format = AudioFrameFormat()
-            override val echoCancelled = true
-
-            override fun frames(): Flow<AudioFrame> = flowOf(AudioFrame(ShortArray(4) { 900 }, SamplePosition(512)))
-        }
-        controls.setMicrophoneMuted(true)
-        val muted = controls.microphone(source)
-        assertTrue(muted.echoCancelled)
-        val frame = muted.frames().toList().single()
-        assertContentEquals(ShortArray(4), frame.samples)
-        assertEquals(SamplePosition(512), frame.start)
+    fun mutedSpeechRetiresWithoutGenerationAndResumesWithNextSentence() = runTest {
+        val (inner, mouth) = mouthOf()
+        controls.setSpeakerMuted(true)
+        mouth.speak(segment(1, "skip"))
+        assertTrue(inner.spoken.isEmpty())
+        controls.setSpeakerMuted(false)
+        mouth.speak(segment(2, "next"))
+        assertEquals(listOf(segment(2, "next")), inner.spoken)
     }
 
     @Test
@@ -285,12 +275,12 @@ class VoiceSessionControlsTest {
     }
 
     @Test
-    fun endingTheSessionClearsMutesTurnAndProgress() = runTest {
+    fun endingTheSessionKeepsMutesAndClearsTurnAndProgress() = runTest {
         controls.setMicrophoneMuted(true)
         controls.setSpeakerMuted(true)
         controls.endSession()
-        assertEquals(false, controls.microphoneMuted.value)
-        assertEquals(false, controls.speakerMuted.value)
+        assertEquals(true, controls.microphoneMuted.value)
+        assertEquals(true, controls.speakerMuted.value)
         assertNull(controls.turn.value)
         assertEquals(emptyList(), controls.spokenProgress.value)
     }

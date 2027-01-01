@@ -58,6 +58,7 @@ internal class FollowUpAdmission(
     private val maxCharacters: Int = DEFAULT_MAX_CHARACTERS,
 ) {
     private val conversation = start.conversation
+    private val historical = start.startedRuns.keys
     private val decided = start.rows.mapTo(mutableSetOf()) { it.key }
 
     /** The plain text of every assistant row seen at the start or offered: a row re-keyed on confirmation is not offered again. */
@@ -73,7 +74,19 @@ internal class FollowUpAdmission(
         decided += unattributed.answerSpan(state)
         val prompted = notePrompted(state, unattributed.runs)
         val last = state.rows.lastIndex
-        return state.rows.mapIndexedNotNull { index, row -> decide(row, prompted, complete = settled || index < last) }
+        val typed = state.startedRuns.values.flatten().toSet() - prompted
+        return state.rows.mapIndexedNotNull { index, row ->
+            if (row.runId in typed && candidate(row)) typedReply(row, state)
+            else decide(row, prompted, complete = settled || index < last)
+        }
+    }
+
+    private fun typedReply(row: VoiceChatRow, state: VoiceChatState): VoiceText? {
+        if (row.runId in state.activeRuns || row.key in decided) return null
+        val text = plain(row.text)
+        if (text.isBlank()) return null
+        decided += row.key
+        return VoiceText(text)
     }
 
     /**
@@ -81,7 +94,7 @@ internal class FollowUpAdmission(
      * ([unattributed]); the plain text of their assistant rows is remembered.
      */
     private fun notePrompted(state: VoiceChatState, unattributed: Set<VoiceRunId>): Set<VoiceRunId> {
-        val prompted = state.startedRuns.values.flatten().toSet() + unattributed
+        val prompted = state.startedRuns.filterKeys { it in historical }.values.flatten().toSet() + unattributed
         state.rows
             .filter { it.kind == VoiceRowKind.ASSISTANT_TEXT && it.runId in prompted }
             .forEach { promptedText[it.key] = plain(it.text) }

@@ -41,6 +41,7 @@ import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.voice_card_agent
 import ca.oculair.baken.sharedui.resources.voice_card_label
 import ca.oculair.baken.sharedui.resources.voice_card_missing_chat_context
+import ca.oculair.baken.sharedui.resources.voice_card_status_muted
 import ca.oculair.baken.sharedui.resources.voice_card_status_failed
 import ca.oculair.baken.sharedui.resources.voice_card_status_hearing
 import ca.oculair.baken.sharedui.resources.voice_card_status_listening
@@ -107,6 +108,7 @@ internal fun VoiceModeCard(
     // The live state whenever voice mode runs; [leaving] only once it has stopped, while the card folds away.
     val state = live.takeIf { it.active } ?: leaving ?: return
     val reducedMotion = LocalReducedMotion.current
+    val muted = handle.cardFeed.microphoneMute?.on?.collectAsState()?.value == true
     val speaker = voiceSpeaker(state)
     val now = rememberCardClock(handle.cardFeed)
     val turnStart = remember(speaker) { handle.cardFeed.now() }
@@ -141,7 +143,7 @@ internal fun VoiceModeCard(
                     speaker = speaker,
                     name = speakerName(speaker, conversation.name),
                     tint = speakerTint(speaker),
-                    status = stringResource(statusOf(state)),
+                    status = stringResource(if (muted) Res.string.voice_card_status_muted else statusOf(state)),
                     thinking = state == VoiceModeState.WaitingForReply,
                     speaking = state == VoiceModeState.Speaking,
                     elapsedMs = elapsedMs,

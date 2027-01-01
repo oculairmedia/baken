@@ -210,7 +210,7 @@ object VoiceEndpointRules {
  * no [secrets] ([keepsApiKey] false) a key is never stored anywhere. Nothing here logs.
  */
 class VoiceSetupStore(
-    private val settings: SecureSettingsStore,
+    internal val settings: SecureSettingsStore,
     private val secrets: SecureSettingsStore?,
 ) {
     private val state = MutableStateFlow(readVoiceSetup(settings, storedKey != null))

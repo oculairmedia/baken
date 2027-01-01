@@ -9,6 +9,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -17,7 +20,7 @@ import kotlinx.coroutines.withContext
 /** Where a [LiveMicrophone]'s output goes. The callbacks run on the capture path and must not block. */
 internal class CaptureSink(
     /** Whether the microphone is muted now: silence is sent in place of the audio, so the host's clock keeps running. */
-    val muted: () -> Boolean,
+    val muted: StateFlow<Boolean>,
     /** Each block's loudness, 0..1 (0 while muted). */
     val onLevel: (Float) -> Unit,
     /** Each non-empty run of encoded bytes, in order. */
@@ -57,11 +60,11 @@ internal class LiveMicrophone(
 
     /** Captures in [scope] until [stop], [finish], a capture failure or the capture's end. */
     fun start(scope: CoroutineScope) {
-        val turn = blocker
         job = scope.launch {
             try {
-                capture.capture(format.pcm).collect { chunk -> turn.append(chunk.bytes, ::encodeCaptured) }
-                sink.onFailed(VoiceErrorCode.ENGINE_FAILED)
+                sink.muted.collectLatest { muted ->
+                    if (muted) streamSilence() else streamCapture()
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (expectedFailure: Exception) {
@@ -71,6 +74,21 @@ internal class LiveMicrophone(
     }
 
     /** Stops capturing; what is held short of a block stays held for [finish], or is dropped by [restart]. */
+    private suspend fun streamCapture() {
+        capture.capture(format.pcm).collect { chunk -> blocker.append(chunk.bytes, ::encodeCaptured) }
+        sink.onFailed(VoiceErrorCode.ENGINE_FAILED)
+    }
+
+    private suspend fun streamSilence() {
+        blocker = PcmBlocker(format.blockSamples)
+        sink.onLevel(0f)
+        val silence = ShortArray(format.blockSamples)
+        while (sink.muted.value) {
+            delay(1_000L * format.blockSamples / format.pcm.sampleRateHz)
+            encode(silence)
+        }
+    }
+
     suspend fun stop() {
         job?.cancelAndJoin()
     }
@@ -118,11 +136,11 @@ internal class LiveMicrophone(
 
     private suspend fun encodeCaptured(block: ShortArray) {
         val samples = silencedIfMuted(block)
-        sink.onLevel(if (sink.muted()) 0f else PcmLevels.level(samples).value)
+        sink.onLevel(if (sink.muted.value) 0f else PcmLevels.level(samples).value)
         encode(samples)
     }
 
-    private fun silencedIfMuted(block: ShortArray): ShortArray = if (sink.muted()) ShortArray(block.size) else block
+    private fun silencedIfMuted(block: ShortArray): ShortArray = if (sink.muted.value) ShortArray(block.size) else block
 
     private suspend fun encode(samples: ShortArray) {
         // Encoding and handing on are one step: cancelling the turn waits for it instead of losing its pages.

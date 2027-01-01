@@ -147,7 +147,8 @@ class VoiceModeController(
     val controls: VoiceSessionControls = VoiceSessionControls(
         timeSource,
         DerivedStateFlow(store.setup.map { it.tuning.speechSpeed }) { store.setup.value.tuning.speechSpeed },
-        store::setSpeechSpeed,
+        settings = store.settings,
+        saveSpeed = store::setSpeechSpeed,
     )
     // overflow: one consumer applying presses in order; dropping one could lose a stop.
     private val commands = Channel<Command>(Channel.UNLIMITED)
@@ -223,7 +224,9 @@ class VoiceModeController(
     init {
         engines.wakeActivations?.let { standby ->
             runtime.scope.launch(runtime.dispatcher) {
-                store.setup.map { it.wakeWord }.distinctUntilChanged().collect { standby.listening(it) }
+                kotlinx.coroutines.flow.combine(store.setup, controls.microphoneMuted) { setup, muted ->
+                    setup.wakeWord && !muted
+                }.distinctUntilChanged().collect { standby.listening(it) }
             }
             runtime.scope.launch(runtime.dispatcher) {
                 standby.activations.collect { event ->
@@ -383,6 +386,7 @@ class VoiceModeController(
         val running = live
         val wake = kind == VoiceActivationKind.WAKE_WORD
         // A wake hit while a session runs is handed to it; one before setup, grant and routing are ready is dropped.
+        if (wake && controls.microphoneMuted.value) return
         if (wake) running?.wake()
         val wakeBlocked = wake && !routing.admitsWake(idle = running == null, microphone::granted)
         if (wakeBlocked || running?.healthy == true) return

@@ -371,7 +371,7 @@ class VoiceModeCardUiTest {
         waitForIdle()
         assertTrue(feed.micMuted.value, "the microphone mute is set")
         onNodeWithTag(VoiceModeTags.CARD_MIC).assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
-        onNodeWithTag(VoiceModeTags.CARD_SPEAKER_MUTE).assertContentDescriptionEquals("Mute speaker").performClick()
+        onNodeWithTag(VoiceModeTags.CARD_SPEAKER_MUTE).assertContentDescriptionEquals("Read aloud").performClick()
         waitForIdle()
         assertTrue(feed.speakerMuted.value, "the speaker mute is set")
 

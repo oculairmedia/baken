@@ -434,7 +434,7 @@ class EndpointVoiceEngineFactory(
         val shared = standby?.takeIf { it.format == format }
         standby?.earShares(shared != null)
         val source = shared?.earSource() ?: audio.microphone(format)
-        return RecoveringFrameSource(request.controls.microphone(source), deviceChanges = audio.deviceChanges())
+        return RecoveringFrameSource(source, deviceChanges = audio.deviceChanges())
     }
 
     private fun serverEar(

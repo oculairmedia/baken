@@ -76,7 +76,7 @@ internal class ChatReplyTracker(start: VoiceChatState, private val sent: ClientM
         return Unattributed(messages = setOf(sent), runs = runs)
     }
 
-    private fun ownRuns(state: VoiceChatState): Set<VoiceRunId> = state.startedRuns[sent].orEmpty()
+    internal fun ownRuns(state: VoiceChatState): Set<VoiceRunId> = state.startedRuns[sent].orEmpty()
 
     private fun ownRows(state: VoiceChatState, runs: Set<VoiceRunId>): List<VoiceChatRow> =
         if (runs.isEmpty()) emptyList() else state.rows.filter { row -> row.runId?.let { it in runs } == true }

@@ -266,7 +266,8 @@ private fun InterruptButton(handle: VoiceModeHandle) {
 @Composable
 private fun MuteToggle(switch: VoiceCardSwitch, look: VoiceCardMuteLook) {
     val muted by switch.on.collectAsState()
-    val state = stringResource(if (muted) Res.string.voice_card_toggle_on else Res.string.voice_card_toggle_off)
+    val on = if (look.tag == VoiceModeTags.CARD_SPEAKER_MUTE) !muted else muted
+    val state = stringResource(if (on) Res.string.voice_card_toggle_on else Res.string.voice_card_toggle_off)
     RoundButton(
         glyph = if (muted) look.mutedGlyph else look.glyph,
         tint = if (muted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
@@ -274,7 +275,7 @@ private fun MuteToggle(switch: VoiceCardSwitch, look: VoiceCardMuteLook) {
         modifier = Modifier.testTag(look.tag).semantics(mergeDescendants = true) {
             role = Role.Switch
             contentDescription = look.label
-            toggleableState = ToggleableState(muted)
+            toggleableState = ToggleableState(on)
             stateDescription = state
         },
     )

@@ -1,9 +1,6 @@
 package ca.oculair.baken.data.voice.output
 
 import ca.oculair.baken.data.voice.AudioLevel
-import ca.oculair.baken.data.voice.audio.AudioFrame
-import ca.oculair.baken.data.voice.audio.AudioFrameFormat
-import ca.oculair.baken.data.voice.audio.AudioFrameSource
 import ca.oculair.baken.data.voice.audio.AudioPlayer
 import ca.oculair.baken.data.voice.audio.PcmChunk
 import ca.oculair.baken.data.voice.audio.PlaybackProgress
@@ -13,8 +10,17 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.channels.Channel
+import ca.oculair.baken.data.voice.VoiceText
+import ca.oculair.baken.data.voice.VoiceUtterance
+import ca.oculair.baken.data.voice.engine.SpeechSegment
+import ca.oculair.baken.data.voice.engine.SpeechSegmentId
+import ca.oculair.baken.data.voice.engine.VoiceMouth
+import ca.oculair.baken.data.voice.engine.VoiceMouthEvent
 import kotlinx.coroutines.launch
 
 /**
@@ -22,7 +28,7 @@ import kotlinx.coroutines.launch
  * own pace ([AudioPlayer.setMuted]), so segments still start and finish when they would have and
  * spoken progress keeps moving.
  */
-internal class MutedSpeaker(private val player: AudioPlayer, private val muted: StateFlow<Boolean>) : AudioPlayer {
+internal class LivePlayback(private val player: AudioPlayer, private val muted: StateFlow<Boolean>) : AudioPlayer {
     override suspend fun play(chunks: Flow<PcmChunk>, onLevel: (AudioLevel) -> Unit) = coroutineScope {
         val follower = launch(start = CoroutineStart.UNDISPATCHED) { muted.collect { player.setMuted(it) } }
         try {
@@ -48,71 +54,70 @@ internal class MutedSpeaker(private val player: AudioPlayer, private val muted: 
     override fun setMuted(muted: Boolean) = player.setMuted(muted)
 }
 
-/**
- * A microphone whose frames are silence while [muted]: nothing the person says then reaches the
- * ear, is transcribed or leaves the device. Frames keep flowing, so positions and timing hold.
- */
-internal class MutedFrameSource(private val source: AudioFrameSource, private val muted: StateFlow<Boolean>) : AudioFrameSource {
-    override val format: AudioFrameFormat get() = source.format
-
-    override val echoCancelled: Boolean get() = source.echoCancelled
-
-    override fun frames(): Flow<AudioFrame> = source.frames().map { frame ->
-        if (muted.value) AudioFrame(ShortArray(frame.samples.size), frame.start) else frame
-    }
-}
-
-/**
- * An ear that ignores the person while [muted]: a turn that starts while muted is dropped whole
- * (its partial words, any words offered early, its end and its utterance), and the input level reads silent. A turn that
- * started before the mute goes through, so the loop never waits on a turn that cannot end.
- *
- * Every turn that goes through calls [turnStarted] when it starts (its speech start, or its first
- * partial words from an ear that reports no start), whatever the loop makes of it: a loop still
- * finishing a reply may not count speech that its half-duplex ear heard after the audio ended.
- */
-internal class MutedEar(
+/** Cancelling collection releases the recognition pipeline before it can restart. */
+internal class ListeningGate(
     private val ear: VoiceEar,
     private val muted: StateFlow<Boolean>,
     private val turnStarted: () -> Unit,
 ) : VoiceEar by ear {
-    override fun listen(): Flow<VoiceEarEvent> = flow {
-        val filter = TurnFilter()
-        ear.listen().collect { event -> filter.pass(event)?.let { emit(it) } }
-    }
-
-    /** Decides, event by event, what of one listen goes through. */
-    private inner class TurnFilter {
-        private var dropping = false
-        private var inTurn = false
-
-        /** What to emit for [event], or null to drop it. */
-        fun pass(event: VoiceEarEvent): VoiceEarEvent? {
-            if (event == VoiceEarEvent.SpeechStarted) dropping = muted.value
-            if (event is VoiceEarEvent.InputLevel) return if (muted.value) VoiceEarEvent.InputLevel(AudioLevel.Silent) else event
-            val suppressed = dropping && event.belongsToTurn()
-            if (!suppressed) noteStart(event)
-            if (event.endsTurn()) {
-                dropping = false
-                inTurn = false
+    override fun listen(): Flow<VoiceEarEvent> = channelFlow {
+        var started = false
+        muted.collectLatest { off ->
+            if (off) {
+                send(VoiceEarEvent.InputLevel(AudioLevel.Silent))
+                if (started) send(VoiceEarEvent.EndOfTurn(VoiceUtterance(VoiceText(""))))
+                started = false
+            } else {
+                ear.listen().collect { event ->
+                    if (muted.value) return@collect
+                    if (!started && event.starts()) turnStarted()
+                    started = (started || event.starts()) && event !is VoiceEarEvent.EndOfTurn && event !is VoiceEarEvent.Failed
+                    send(event)
+                }
             }
-            return event.takeUnless { suppressed }
-        }
-
-        private fun noteStart(event: VoiceEarEvent) {
-            val starts = event == VoiceEarEvent.SpeechStarted || event is VoiceEarEvent.PartialTranscript
-            if (!starts || inTurn) return
-            inTurn = true
-            turnStarted()
         }
     }
 
-    private fun VoiceEarEvent.endsTurn(): Boolean = this is VoiceEarEvent.EndOfTurn || this is VoiceEarEvent.Failed
+    private fun VoiceEarEvent.starts() = this == VoiceEarEvent.SpeechStarted || this is VoiceEarEvent.PartialTranscript
+}
 
-    private fun VoiceEarEvent.belongsToTurn(): Boolean = when (this) {
-        VoiceEarEvent.SpeechStarted, VoiceEarEvent.SpeechEnded, is VoiceEarEvent.PartialTranscript, is VoiceEarEvent.EndOfTurn,
-        is VoiceEarEvent.TentativeEndOfTurn, VoiceEarEvent.TentativeWithdrawn,
-        -> true
-        else -> false
+/** A skipped sentence still retires its loop ticket, without ever entering synthesis. */
+internal class SpeechGate(private val mouth: VoiceMouth, private val muted: StateFlow<Boolean>) : VoiceMouth {
+    private val pending = MutableStateFlow(emptySet<SpeechSegmentId>())
+    private val skipped = Channel<SpeechSegmentId>(Channel.UNLIMITED)
+
+    override fun speak(segment: SpeechSegment) {
+        if (muted.value) {
+            skipped.trySend(segment.id)
+        } else {
+            pending.update { it + segment.id }
+            mouth.speak(segment)
+        }
+    }
+
+    override fun flush() {
+        if (!muted.value) mouth.flush()
+    }
+
+    override suspend fun stop() {
+        pending.value = emptySet()
+        mouth.stop()
+    }
+
+    override val events: Flow<VoiceMouthEvent> = channelFlow {
+        launch { for (id in skipped) send(VoiceMouthEvent.Finished(id)) }
+        launch {
+            muted.collect { off ->
+                if (off && pending.value.isNotEmpty()) {
+                    val cancelled = pending.value
+                    stop()
+                    cancelled.forEach { send(VoiceMouthEvent.Finished(it)) }
+                }
+            }
+        }
+        mouth.events.collect { event ->
+            if (event is VoiceMouthEvent.Finished) pending.update { it - event.id }
+            send(event)
+        }
     }
 }

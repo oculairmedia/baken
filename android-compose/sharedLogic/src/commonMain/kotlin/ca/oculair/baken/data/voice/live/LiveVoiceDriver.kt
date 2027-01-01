@@ -263,7 +263,7 @@ class LiveVoiceDriver(
             capture, CaptureFormat(format, config.blockSamples),
             CaptureEncoding({ codec.newEncoder(config.sampleRateHz, config.frameMs) }, codecDispatcher),
             CaptureSink(
-                muted = { microphoneMuted.value },
+                muted = microphoneMuted,
                 onLevel = { level -> mutableState.update { it.copy(inputLevel = if (microphoneMuted.value) 0f else level) } },
                 send = { commands.trySend(LiveVoiceCommand.AppendAudio(it)) },
                 onFailed = { code -> inbox.trySend(Input.Failed(code)) },
