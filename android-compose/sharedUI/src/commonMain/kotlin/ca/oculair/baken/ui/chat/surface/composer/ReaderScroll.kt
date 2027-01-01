@@ -25,7 +25,13 @@ internal fun Modifier.reportsReaderScroll(): Modifier {
 
 /** A vertical scroll; with Ctrl or Cmd held it zooms instead. */
 private fun PointerEvent.scrollsMessages(): Boolean {
-    if (type != PointerEventType.Scroll) return false
-    if (keyboardModifiers.isCtrlPressed || keyboardModifiers.isMetaPressed) return false
-    return changes.any { it.scrollDelta.y != 0f }
+    val zoom = keyboardModifiers.isCtrlPressed || keyboardModifiers.isMetaPressed
+    return changes.any { isReaderMovement(type, it.scrollDelta.y, it.panOffset.y, zoom) }
+}
+
+/** Tao sends precision trackpad movement as pan phases, including inertial movement. */
+internal fun isReaderMovement(type: PointerEventType, wheelY: Float, panY: Float, zoom: Boolean = false): Boolean = !zoom && when (type) {
+    PointerEventType.Scroll -> wheelY != 0f
+    PointerEventType.PanMove -> panY != 0f
+    else -> false
 }

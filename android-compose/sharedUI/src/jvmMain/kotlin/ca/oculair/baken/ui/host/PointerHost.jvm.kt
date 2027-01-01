@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.window.LocalSecondaryWindowHost
+import ca.oculair.baken.ui.window.LocalDesktopWindowOwner
+import ca.oculair.baken.ui.window.OwnedDesktopAlert
 import ca.oculair.baken.ui.window.SecondaryWindowSpec
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.components.foundation.LettaIconStyle
@@ -85,7 +87,7 @@ private fun AlertWindow(spec: PaneSpec, content: @Composable ColumnScope.() -> U
     // A window that must be answered has no close of its own (no title-bar X, Alt+F4 does nothing).
     val close = spec.keyDismiss()
     val window = SecondaryWindowSpec(title = spec.title.orEmpty(), size = DpSize(width, Dp.Unspecified), popOut = true)
-    windows.Window(window, onCloseRequest = { close?.invoke() }) { dragArea ->
+    val body: @Composable (Modifier) -> Unit = { dragArea ->
         Surface(
             color = MaterialTheme.colorScheme.surface,
             border = BorderStroke(LettaDimens.Stroke.hairline, MaterialTheme.colorScheme.outlineVariant),
@@ -99,6 +101,12 @@ private fun AlertWindow(spec: PaneSpec, content: @Composable ColumnScope.() -> U
                 }
             }
         }
+    }
+    // Alert is the host's blocking question. Its purpose independently controls dismissal.
+    if (LocalDesktopWindowOwner.current != null) {
+        OwnedDesktopAlert(window, onCloseRequest = { close?.invoke() }, content = body)
+    } else {
+        windows.Window(window, onCloseRequest = { close?.invoke() }, content = body)
     }
 }
 

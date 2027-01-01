@@ -7029,6 +7029,11 @@ public final class ca/oculair/baken/ui/window/desktop/DesktopFileDialogActionsKt
 	public static final fun saveMarkdownTranscript (Lca/oculair/baken/ui/window/DesktopFileDialogs;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
+public final class ca/oculair/baken/ui/window/desktop/DesktopQuitKt {
+	public static final fun DesktopQuitHost (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function3;Landroidx/compose/runtime/Composer;I)V
+	public static final fun rememberDesktopQuit (Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Landroidx/compose/runtime/Composer;I)Lkotlin/jvm/functions/Function0;
+}
+
 public final class ca/oculair/baken/ui/window/desktop/DesktopWindowCapabilitiesKt {
 	public static final fun DesktopWindowCapabilities (Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
 }

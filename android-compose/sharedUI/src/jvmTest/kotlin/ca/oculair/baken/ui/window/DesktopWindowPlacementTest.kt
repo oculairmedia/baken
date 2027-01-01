@@ -10,6 +10,7 @@ import ca.oculair.baken.ui.theme.tokens.desktop.DesktopWindowTokens
 import dev.nucleusframework.window.tao.v2.Screen
 import dev.nucleusframework.window.tao.v2.WindowGeometryProviderScope
 import dev.nucleusframework.window.tao.v2.WindowMetrics
+import dev.nucleusframework.window.tao.v2.WindowScreenProviderScope
 import dev.nucleusframework.window.tao.v2.WindowSizeProvider
 import io.mockk.every
 import io.mockk.mockk
@@ -33,6 +34,20 @@ class DesktopWindowPlacementTest {
     }
 
     private fun placed(size: DpSize): DpOffset = with(CenteredBeforeMeasure(fallback)) { scope.getPosition(size) }
+
+    @Test
+    fun anAuxiliaryWindowUsesTheOwnerScreenOrFallsBackWhenUnplugged() {
+        val primary = mockk<Screen> { every { id } returns "primary" }
+        val owner = mockk<Screen> { every { id } returns "owner" }
+        val monitors = mockk<WindowScreenProviderScope> {
+            every { screens } returns listOf(primary, owner)
+            every { defaultScreen } returns primary
+            every { primaryScreen } returns primary
+        }
+        assertEquals(primary, with(desktopScreen(null)) { monitors.getScreen() })
+        assertEquals(owner, with(desktopScreen("owner")) { monitors.getScreen() })
+        assertEquals(primary, with(desktopScreen("unplugged")) { monitors.getScreen() })
+    }
 
     @Test
     fun `an alert window whose height is still to be measured is centred for the fallback height`() {

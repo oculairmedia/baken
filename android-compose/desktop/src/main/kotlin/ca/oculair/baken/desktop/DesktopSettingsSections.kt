@@ -340,13 +340,19 @@ internal fun desktopAboutSections(
     SettingsSectionModel(
         key = "desktop-readiness",
         title = "Startup readiness",
-        supporting = "Ctrl+Shift+Space opens the quick switcher globally. " +
+        supporting = quickQueryShortcutHint(state.quickQueryShortcutAvailable) + " " +
             "Closing the window keeps ${DisplayNames.PRODUCT} running in the system tray.",
         rows = readiness.mapIndexed { index, feature ->
             SettingsRow.Info("readiness-$index", feature.title, feature.state.label, feature.state.tone)
         },
     ),
 )
+
+internal fun quickQueryShortcutHint(available: Boolean?): String = when (available) {
+    false -> "Ctrl+Shift+Space is unavailable. Open Quick Query from the tray menu."
+    true -> "Ctrl+Shift+Space opens Quick Query."
+    null -> "Open Quick Query from the tray menu."
+}
 
 private fun updatesSection(state: DesktopNucleusState, actions: DestinationNucleusActions) = SettingsSectionModel(
     key = "desktop-updates",
@@ -355,7 +361,9 @@ private fun updatesSection(state: DesktopNucleusState, actions: DestinationNucle
         add(
             SettingsRow.Note(
                 "updates-status",
-                SettingsStatus(state.justUpdatedMessage ?: state.updateMessage ?: "GitHub releases, SHA-512 verification, and safe installer restart."),
+                SettingsStatus(
+                    state.updateMessage ?: state.justUpdatedMessage ?: "GitHub releases, SHA-512 verification, and safe installer restart.",
+                ),
             ),
         )
         if (state.updatePhase == DesktopUpdatePhase.Downloading) {

@@ -18,6 +18,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** Wayland assigns a handle before the portal accepts it. Other backends commit immediately. */
+internal suspend fun quickQueryAvailable(handle: Long?, commit: suspend () -> Boolean): Boolean = handle != null && commit()
+
 internal data class DesktopNucleusState(
     val updatePhase: DesktopUpdatePhase = DesktopUpdatePhase.Idle,
     val updateVersion: String? = null,
@@ -29,6 +32,7 @@ internal data class DesktopNucleusState(
     val notificationMessage: String? = null,
     val system: DesktopSystemSnapshot = DesktopSystemSnapshot(),
     val justUpdatedMessage: String? = null,
+    val quickQueryShortcutAvailable: Boolean? = null,
 )
 
 /**
@@ -83,6 +87,10 @@ internal class DesktopNucleusController(
             }
             refreshSystemInfo()
         }
+    }
+
+    fun reportQuickQueryShortcut(available: Boolean) {
+        mutableState.update { it.copy(quickQueryShortcutAvailable = available) }
     }
 
     fun checkForUpdates() = updater.checkForUpdates()

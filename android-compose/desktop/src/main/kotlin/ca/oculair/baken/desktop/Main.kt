@@ -2,6 +2,7 @@ package ca.oculair.baken.desktop
 
 import ca.oculair.baken.data.clientstore.LoginWindowPreference
 import ca.oculair.baken.ui.window.rememberDesktopWindowState
+import ca.oculair.baken.ui.window.desktop.DesktopQuitHost
 import ca.oculair.baken.ui.components.beam.telemetry.installBeamShaderTelemetry
 import ca.oculair.baken.data.canvas.bubble.CanvasBubbleLayout
 import ca.oculair.baken.desktop.avatar.rive.DesktopMascotHost
@@ -153,11 +154,11 @@ private fun runDesktopApplication(
         var windowTitle by remember { mutableStateOf(DESKTOP_APP_NAME) }
         // The title bar reads the live identity and sidebar controls from its sibling shell.
         val headerChrome = remember { mutableStateOf<ShellWorkspaceHeaderState?>(null) }
-        DesktopWindowContent(coreIdentity) { mascots, graphTunings ->
+        DesktopWindowContent(coreIdentity, nucleusScope::exitApplication) { mascots, graphTunings, systemQuit ->
             DesktopJewelWindow(
-                // Hide on close to keep background agents running. A system quit still exits.
+                // Only a cooperative OS quit asks the shell to save. Ordinary close still hides.
                 onCloseRequest = {
-                    if (nucleusScope.isQuitting) nucleusScope.exitApplication() else activationHandler.hideWindow()
+                    if (nucleusScope.isQuitting) systemQuit() else activationHandler.hideWindow()
                 },
                 title = windowTitle,
                 state = rememberDesktopWindowState(DesktopWindowTokens.mainWidth, DesktopWindowTokens.mainHeight),
@@ -190,7 +191,8 @@ private fun runDesktopApplication(
 @Composable
 private fun DesktopWindowContent(
     coreIdentity: CoreIdentityProcess?,
-    content: @Composable (MascotIdentityRegistry, MemoryGraphTunings) -> Unit,
+    exit: () -> Unit,
+    content: @Composable (MascotIdentityRegistry, MemoryGraphTunings, () -> Unit) -> Unit,
 ) {
     val mascots = remember { MascotIdentityRegistry() }
     // One mascot per agent, moved between the seats the surfaces declare.
@@ -215,7 +217,7 @@ private fun DesktopWindowContent(
             LocalSecondaryWindowHost provides DesktopSecondaryWindows,
         ) {
             // Raise the OS keyboard when a Windows text session starts from touch.
-            DesktopTouchKeyboardHost { content(mascots, graphTunings) }
+            DesktopTouchKeyboardHost { DesktopQuitHost(exit) { content(mascots, graphTunings, it) } }
         }
     }
 }
@@ -298,13 +300,9 @@ private fun DebugWindows(graphTunings: ca.oculair.baken.data.memory.graph.Memory
 }
 
 /**
- * Nucleus' GraalVmInitializer makes AWT headless whenever the native-image builder ran headless,
- * which it always does, so every native image would start headless. Text fields copy and paste
- * through the AWT system clipboard (Compose's desktop Clipboard), which a headless toolkit refuses
- * with a HeadlessException that Compose swallows: paste did nothing. On Windows a native image asks
- * for the real toolkit first (no AWT window opens; the clipboard, Robot and image ingress need it),
- * and the initializer only sets the property when it is absent. Linux text fields use Nucleus' own
- * clipboard instead.
+ * Windows native images need a headful toolkit for Compose clipboard, Robot and image ingress.
+ * This predates Nucleus 3.0.3's initialization fix. Keep the fallback until packaged probes
+ * verify those APIs with the new initializer alone. Tao still owns every window.
  */
 private fun keepWindowsAwtHeadful() {
     if (Platform.Current == Platform.Windows) System.getProperties().putIfAbsent("java.awt.headless", "false")

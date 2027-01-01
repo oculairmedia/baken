@@ -1,6 +1,9 @@
 package ca.oculair.baken.data.update
 
 import dev.nucleusframework.updater.NucleusUpdater
+import dev.nucleusframework.updater.InstallFailure
+import dev.nucleusframework.updater.UpdateEvent
+import dev.nucleusframework.updater.UpdateLevel
 import dev.nucleusframework.updater.provider.GenericProvider
 import dev.nucleusframework.updater.testing.FeedFault
 import dev.nucleusframework.updater.testing.UpdateFeedServer
@@ -22,6 +25,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /** Runs the release check, verified download, and handoff through a loopback updater feed. */
 class NucleusDesktopUpdaterContractTest {
+    @Test
+    fun startupUsesOnlyTheExitCodeAndPrefersAConfirmedUpdate() {
+        val failure = InstallFailure("1.1.0", 12, "private installer output")
+        val event = UpdateEvent("1.0.0", "1.1.0", UpdateLevel.MINOR)
+        assertEquals("Update failed (exit code 12). See nucleus-install.log in the app data folder.", installNotice(null, failure))
+        assertEquals("Updated from 1.0.0 to 1.1.0", installNotice(event, failure))
+        assertEquals(null, installNotice(null, null))
+    }
+
     @Test
     fun downloadsThePrereleaseChannelAndHandsOffOnlyTheVerifiedInstaller(): Unit = runBlocking {
         withFeed("1.0.0-beta.1", "2.0.0-beta.2") { feed, installer, updater, installed ->

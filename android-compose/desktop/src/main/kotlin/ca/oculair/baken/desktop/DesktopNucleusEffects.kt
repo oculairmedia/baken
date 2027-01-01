@@ -14,8 +14,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 import dev.nucleusframework.core.runtime.Platform
@@ -38,9 +41,9 @@ import java.awt.event.KeyEvent
 import kotlinx.coroutines.flow.filter
 import ca.oculair.baken.ui.launcher.DesktopLauncherIntegration
 import ca.oculair.baken.ui.launcher.nucleusDesktopLauncherIntegration
-import ca.oculair.baken.ui.shell.rememberShellQuit
 import ca.oculair.baken.ui.window.DesktopWorkEnergy
 import ca.oculair.baken.ui.window.desktop.rememberPresenceTrackedWindow
+import ca.oculair.baken.ui.window.desktop.rememberDesktopQuit
 import ca.oculair.baken.data.node.core.DesktopPlatformSignals
 import androidx.compose.ui.platform.LocalClipboard
 import ca.oculair.baken.data.smoke.UnattendedLaunch
@@ -198,6 +201,7 @@ private data class AgentFailureBindings(
 
 private data class DesktopTrayActions(
     val onShow: () -> Unit,
+    val onQuickQuery: () -> Unit,
     val onOpenSettings: () -> Unit,
     val onCheckForUpdates: () -> Unit,
     val onQuit: () -> Unit,
@@ -228,7 +232,7 @@ internal fun DesktopNucleusEffects(
     val window = bindings.window
     val activate = remember(window) { { activateDesktopWindow(window) } }
     val attention = rememberDesktopAttention(bindings.attention, window)
-    val launcher = remember(window) {
+    val launcher = remember(window, bindings.controller) {
         nucleusDesktopLauncherIntegration(DESKTOP_APP_NAME, LETTA_WINDOWS_AUMID) { window.unsafe.taoWindow?.nativeHandle ?: 0L }
     }
 
@@ -240,10 +244,11 @@ internal fun DesktopNucleusEffects(
 
     val trayActions = DesktopTrayActions(
         onShow = activate,
+        onQuickQuery = actions.onQuickQuery,
         onOpenSettings = { activate(); actions.onOpenSettings() },
         onCheckForUpdates = bindings.controller::checkForUpdates,
-        onQuit = rememberShellQuit(actions.prepareQuit, exit = bindings.applicationScope::exitApplication) {
-            bindings.controller.notifyFailure("A note could not be saved. Save or copy it, or Quit again to discard it.", activate)
+        onQuit = rememberDesktopQuit(actions.prepareQuit, exit = bindings.applicationScope::exitApplication) { message ->
+            bindings.controller.notifyFailure(message, activate)
             activate()
         },
     )
@@ -253,12 +258,7 @@ internal fun DesktopNucleusEffects(
         actions.onQuickQuery, trayActions.onQuit,
     ))
 
-    DesktopIntegrationLifecycleEffect(
-        window = window,
-        agentName = state.agentName,
-        actions = actions,
-        launcher = launcher,
-    )
+    DesktopIntegrationLifecycleEffect(bindings, state.agentName, actions, launcher)
     AgentWorkEffect(window, state)
     ApprovalAttentionEffect(attention, bindings.controller.notifications, launcher) { conversationId ->
         activate()
@@ -285,19 +285,28 @@ internal fun DesktopNucleusEffects(
 
 @Composable
 private fun DesktopIntegrationLifecycleEffect(
-    window: NucleusWindow,
+    bindings: DesktopNucleusEffectBindings,
     agentName: String,
     actions: DesktopNucleusEffectActions,
     launcher: DesktopLauncherIntegration,
 ) {
+    val window = bindings.window
+    val latestQuery = rememberUpdatedState(actions.onQuickQuery)
+    val scope = rememberCoroutineScope()
     DisposableEffect(window, launcher) {
-        GlobalHotKeyManager.initialize()
-        val hotKey = registerQuickSwitcher(actions.onQuickQuery)
+        val hotKey = quickQueryHandle(GlobalHotKeyManager.initialize()) {
+            registerQuickSwitcher { latestQuery.value() }
+        }
+        val registration = scope.launch {
+            val available = quickQueryAvailable(hotKey) { withContext(Dispatchers.IO) { GlobalHotKeyManager.commitRegistrations() } }
+            bindings.controller.reportQuickQueryShortcut(available)
+        }
         val activate = { activateDesktopWindow(window) }
         launcher.start(onShow = activate, onOpenSettings = actions.onOpenSettings)
         configureMediaControls(agentName = agentName, onActivate = activate)
 
         onDispose {
+            registration.cancel()
             launcher.close()
             disposeDesktopIntegrations(window, hotKey)
         }
@@ -448,8 +457,12 @@ private fun registerQuickSwitcher(onQuickQuery: () -> Unit): Long =
         onQuickQuery()
     }
 
-private fun disposeDesktopIntegrations(window: NucleusWindow, hotKey: Long) {
-    hotKey.takeIf { it >= 0 }?.let(GlobalHotKeyManager::unregister)
+/** A refused binding must never be unregistered. Zero is a valid handle. */
+internal fun quickQueryHandle(initialized: Boolean, register: () -> Long): Long? =
+    if (initialized) register().takeIf { it >= 0 } else null
+
+private fun disposeDesktopIntegrations(window: NucleusWindow, hotKey: Long?) {
+    hotKey?.let(GlobalHotKeyManager::unregister)
     GlobalHotKeyManager.shutdown()
     MediaControlService.detach()
     NucleusTaskbarProgress.stopAttention(window)
@@ -468,6 +481,7 @@ private fun DesktopTray(
         primaryAction = actions.onShow,
     ) {
         Item(label = "Show $DESKTOP_APP_NAME", onClick = actions.onShow)
+        Item(label = "Quick Query", onClick = actions.onQuickQuery)
         Item(label = "Settings", onClick = actions.onOpenSettings)
         Item(label = "Check for updates", onClick = actions.onCheckForUpdates)
         Divider()

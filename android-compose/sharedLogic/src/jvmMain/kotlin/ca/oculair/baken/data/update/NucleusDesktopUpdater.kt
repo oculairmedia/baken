@@ -2,7 +2,9 @@ package ca.oculair.baken.data.update
 
 import ca.oculair.baken.data.model.DisplayNames
 import dev.nucleusframework.nativehttp.NativeHttpClient
+import dev.nucleusframework.updater.InstallFailure
 import dev.nucleusframework.updater.NucleusUpdater
+import dev.nucleusframework.updater.UpdateEvent
 import dev.nucleusframework.updater.UpdateInfo
 import dev.nucleusframework.updater.UpdateResult
 import dev.nucleusframework.updater.provider.GitHubProvider
@@ -83,9 +85,8 @@ internal class NucleusDesktopUpdater(
         install(updater, installer)
     }
 
-    override fun consumeUpdateMessage(): String? = updater.consumeUpdateEvent()?.let { event ->
-        "Updated from ${event.previousVersion} to ${event.newVersion}"
-    }
+    override fun consumeUpdateMessage(): String? =
+        installNotice(updater.consumeUpdateEvent(), updater.consumeInstallFailure())
 
     // Report native installer, feed, and file failures to Settings while preserving cancellation.
     @Suppress("TooGenericExceptionCaught")
@@ -108,6 +109,13 @@ internal class NucleusDesktopUpdater(
             }
         }
     }
+}
+
+/** Nucleus consumes both markers once and filters stale versions. Never surface raw installer output. */
+internal fun installNotice(event: UpdateEvent?, failure: InstallFailure?): String? = when {
+    event != null -> "Updated from ${event.previousVersion} to ${event.newVersion}"
+    failure != null -> "Update failed (exit code ${failure.exitCode}). See nucleus-install.log in the app data folder."
+    else -> null
 }
 
 internal fun publicReleaseUpdater(): NucleusUpdater = NucleusUpdater {
