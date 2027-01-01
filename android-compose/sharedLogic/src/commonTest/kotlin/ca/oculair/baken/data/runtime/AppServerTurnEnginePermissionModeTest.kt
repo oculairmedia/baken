@@ -37,6 +37,55 @@ class AppServerTurnEnginePermissionModeTest {
     private val frames = TurnEngineTestFrames(runtime)
 
     @Test
+    fun irohUnknownDoesNotSendTheDefaultAndParksBash() = runTest {
+        val client = object : TurnEngineTestStreamClient() {
+            override suspend fun runtimeStart(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.RuntimeStart):
+                AppServerInboundFrame.RuntimeStartResponse {
+                assertEquals(null, command.mode)
+                return super.runtimeStart(command)
+            }
+        }
+        val stack = AppServerTurnStackSpec().forIroh(PermissionModeRegistry(MutableStateFlow(AppServerPermissionMode.Unrestricted)))
+        val engine = engine(client, stack.permissionModeProvider)
+        collect(engine)
+        client.emit(frames.approvalRequestMessage("Bash"))
+        runCurrent()
+        assertTrue("tool-call-1" in engine.pendingApprovalDetails.value)
+    }
+
+    @Test
+    fun irohStandardBeforeStartAndOnReplayKeepsOneOpenRequest() = runTest {
+        val modes = PermissionModeRegistry(MutableStateFlow(AppServerPermissionMode.Unrestricted))
+        modes.observed(runtime, AppServerPermissionMode.Standard)
+        val stack = AppServerTurnStackSpec().forIroh(modes)
+        val client = TurnEngineTestStreamClient()
+        val engine = engine(client, stack.permissionModeProvider)
+        collect(engine)
+        repeat(2) {
+            client.emit(frames.approvalRequestMessage("Bash"))
+            runCurrent()
+            assertEquals(setOf("tool-call-1"), engine.pendingApprovalDetails.value.keys)
+        }
+    }
+
+    @Test
+    fun irohApproveAllThenStandardDuringTurn() = runTest {
+        val modes = PermissionModeRegistry(MutableStateFlow(AppServerPermissionMode.Standard))
+        modes.observed(runtime, AppServerPermissionMode.Unrestricted)
+        val stack = AppServerTurnStackSpec().forIroh(modes)
+        val client = TurnEngineTestStreamClient()
+        val engine = engine(client, stack.permissionModeProvider)
+        collect(engine)
+        client.emit(bashRequest("perm-a", "call-a"))
+        runCurrent()
+        assertTrue(engine.pendingApprovalDetails.value.isEmpty())
+        modes.observed(runtime, AppServerPermissionMode.Standard)
+        client.emit(frames.approvalRequestMessage("Bash"))
+        runCurrent()
+        assertTrue("tool-call-1" in engine.pendingApprovalDetails.value)
+    }
+
+    @Test
     fun aModeTightenedMidTurnStopsAutoApprovingTheNextApproval() = runTest {
         val client = TurnEngineTestStreamClient()
         var mode = AppServerPermissionMode.Unrestricted
@@ -233,7 +282,7 @@ class AppServerTurnEnginePermissionModeTest {
 
     private fun TestScope.engine(
         client: TurnEngineTestStreamClient,
-        modeProvider: (TurnCommand) -> AppServerPermissionMode,
+        modeProvider: (TurnCommand) -> AppServerPermissionMode?,
         idleMs: Long = 600_000,
         onInForce: (AppServerRuntimeScope, AppServerPermissionMode) -> AppServerPermissionMode? = { _, _ -> null },
     ) = AppServerTurnEngine(
