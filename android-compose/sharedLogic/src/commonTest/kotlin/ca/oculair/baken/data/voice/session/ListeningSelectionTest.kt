@@ -12,6 +12,9 @@ import ca.oculair.baken.data.voice.audio.AudioPlayer
 import ca.oculair.baken.data.voice.audio.PcmChunk
 import ca.oculair.baken.data.voice.consent.VoiceEndpointGrants
 import ca.oculair.baken.data.voice.local.FakeLocalRecognizer
+import ca.oculair.baken.data.voice.local.LocalRecognitionRequest
+import ca.oculair.baken.data.voice.local.LocalRecognizerSession
+import ca.oculair.baken.data.voice.local.PreparedRecognizer
 import ca.oculair.baken.data.voice.local.LocalRecognitionError
 import ca.oculair.baken.data.voice.local.LocalRecognitionEvent
 import ca.oculair.baken.data.voice.local.LocalSpeechAvailability
@@ -79,6 +82,28 @@ class ListeningSelectionTest {
         assertEquals(ListeningRoute.SERVER, route(VoiceListening.AUTOMATIC, LocalSpeechAvailability.UNAVAILABLE))
         assertEquals(ListeningRoute.LOCAL_ONLY, route(VoiceListening.LOCAL, LocalSpeechAvailability.UNAVAILABLE))
         assertEquals(ListeningRoute.SERVER, route(VoiceListening.SERVER, LocalSpeechAvailability.ON_DEVICE))
+    }
+
+    @Test
+    fun selectedListenerPreparesBeforeFirstTurn() = runTest {
+        val platform = FakeLocalRecognizer()
+        val engine = FakeLocalRecognizer()
+        val listener = object : PreparedRecognizer, LocalSpeechRecognizer by platform {
+            override suspend fun prepare(
+                request: LocalRecognitionRequest,
+                output: () -> Boolean,
+                loaded: (Long) -> Unit,
+            ): LocalRecognizerSession {
+                assertTrue(engine.recognitions.isEmpty())
+                assertFalse(output())
+                loaded(8L)
+                return engine.open(request)
+            }
+        }
+        listenWith(VoiceListening.LOCAL, listener)
+        assertEquals(1, engine.recognitions.size)
+        assertTrue(platform.recognitions.isEmpty())
+        assertEquals(0, microphone.opens)
     }
 
     @Test

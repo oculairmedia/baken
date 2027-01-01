@@ -56,6 +56,7 @@ internal class MiskalDecoder(private val directory: File, private val port: Misk
                 ready.complete(Unit)
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 ready.cancel(cancel)
+                throw cancel
             } catch (failure: Exception) {
                 ready.completeExceptionally(failure)
             } catch (failure: LinkageError) {
