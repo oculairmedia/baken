@@ -31,13 +31,9 @@ internal class SpeechMemory(val total: Long, val available: Long) {
     fun requireRoom() = check(supported && available >= 3_000_000_000L) { "speech.memory" }
 }
 
-internal fun plugins(
-    root: File,
-    supported: Boolean,
-    setup: VoiceSetupStore,
-    memory: () -> SpeechMemory,
-    load: (String) -> Unit,
-): SpeechPlugins {
+internal class SpeechHost(val root: File, val supported: Boolean, val memory: () -> SpeechMemory)
+
+internal fun SpeechHost.plugins(setup: VoiceSetupStore, load: (String) -> Unit): SpeechPlugins {
     val pool = roots.shared(root)
     val catalog = buildList {
         if (supported) add(miskal)

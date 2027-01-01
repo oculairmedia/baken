@@ -64,8 +64,11 @@ internal class EnginePanel(private val catalog: EngineCatalog, private val scope
                 action()
             } catch (cancel: CancellationException) {
                 throw cancel
-            } catch (failure: Exception) {
+            } catch (failure: IllegalStateException) {
                 problem = failure.message
+                failed = true
+            } catch (_: Exception) {
+                problem = null
                 failed = true
             } finally {
                 entries = catalog.entries()

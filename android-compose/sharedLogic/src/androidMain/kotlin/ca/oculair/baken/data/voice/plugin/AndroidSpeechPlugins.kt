@@ -15,5 +15,5 @@ fun androidPlugins(context: Context, setup: VoiceSetupStore): SpeechPlugins {
         manager?.getMemoryInfo(info)
         SpeechMemory(info.totalMem, if (info.lowMemory) 0L else info.availMem - info.threshold)
     }
-    return plugins(speechModelCache(context), supported, setup, memory, System::loadLibrary)
+    return SpeechHost(speechModelCache(context), supported, memory).plugins(setup, System::loadLibrary)
 }
