@@ -168,7 +168,7 @@ internal fun UserPromptRow(
                 horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (message.content.isNotBlank()) {
+                if (!interAgent && message.content.isNotBlank()) {
                     CopyIconButton(
                         CopyAction(
                             text = message.content,

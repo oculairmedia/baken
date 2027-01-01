@@ -16,7 +16,7 @@ internal fun confirmedStructuredRow(ev: TimelineEvent.Confirmed): UiMessage? = w
     TimelineMessageType.COMPACTION -> compactionUiMessage(ev)
     TimelineMessageType.USER ->
         VoiceCallJournalEntry.parse(ev.content)?.let { voiceCallUiMessage(ev, it) }
-            ?: extractSubagentNotification(ev.content)?.let { subagentNotificationUiMessage(ev, it) }
+            ?: userNotification(ev)
     TimelineMessageType.ASSISTANT ->
         extractSubagentNotification(ev.content)?.let { subagentNotificationUiMessage(ev, it) }
     else -> null
@@ -59,3 +59,14 @@ private fun compactionUiMessage(ev: TimelineEvent.Confirmed): UiMessage = UiMess
     clientMessageId = ev.otid.takeIf { it.isNotBlank() },
     isCompaction = true,
 )
+
+private fun userNotification(ev: TimelineEvent.Confirmed): UiMessage? {
+    val notification = extractSubagentNotification(ev.content) ?: return null
+    // A notification card replaces the entire row. Keep mixed payloads intact instead.
+    val visible = scrubUserEnvelope(ev.content).trim()
+    if (!visible.startsWith("<task-notification", ignoreCase = true)) return null
+    val closing = "</task-notification>"
+    val end = visible.indexOf(closing, ignoreCase = true)
+    if (end >= 0 && end + closing.length < visible.length) return null
+    return subagentNotificationUiMessage(ev, notification)
+}

@@ -31,8 +31,7 @@ fun messageActionAvailability(
     sendAgainAvailable: Boolean,
     branching: BranchActionSupport = BranchActionSupport.None,
 ): MessageActionAvailability {
-    val eligibleRole = message.role == "user" || message.role == "assistant"
-    if (!eligibleRole || message.isReasoning) {
+    if (!message.supportsActions()) {
         return MessageActionAvailability(
             canCopy = false,
             canSelectText = false,
@@ -67,3 +66,6 @@ private fun isResendable(message: UiMessage): Boolean =
  * needs their bytes; an image the timeline only keeps a pointer to would be lost.
  */
 private fun imagesKept(message: UiMessage): Boolean = message.attachments.all { it.base64.isNotEmpty() }
+
+private fun UiMessage.supportsActions(): Boolean =
+    (role == "user" || role == "assistant") && !isReasoning && agentMessageProvenance == null

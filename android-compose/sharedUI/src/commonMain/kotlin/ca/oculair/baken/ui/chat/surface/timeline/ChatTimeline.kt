@@ -81,7 +81,7 @@ internal fun ChatTimeline(
     val rowCallbacks = rememberRowCallbacks(actions, host) { images, index -> viewer = ImageViewerRequest(images, index) }
     // letta-mobile-bzvro.9: an error card's Retry reads the newest prompt when pressed.
     val callbacks = remember(rowCallbacks) {
-        rowCallbacks.withLastPrompt { latestState.value.messages.lastOrNull { it.role == "user" } }
+        rowCallbacks.withLastPrompt { latestState.value.messages.lastOrNull { it.role == "user" && it.agentMessageProvenance == null } }
     }
     val (pinch, pinchModifier) = rememberTimelinePinch(
         enabled = capabilities.fontScale,

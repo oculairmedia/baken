@@ -13,7 +13,9 @@ class AgentReminderTest {
     private val sender = "agent-12345678-abcd-4321-8901-123456789abc"
     private val reminder = """<system-reminder>
 This message is from agent $sender, conversation conv-abc.
-To reply, call SendAgentMessage with conversation_id conv-abc. Only if that tool is unavailable, run letta -p --conversation conv-abc --no-wait "your reply". Ordinary assistant output is not forwarded to the sender.
+To reply, call SendAgentMessage with conversation_id conv-abc. """ +
+        """Only if that tool is unavailable, run letta -p --conversation conv-abc --no-wait "your reply". """ +
+        """Ordinary assistant output is not forwarded to the sender.
 </system-reminder>
 
 """
