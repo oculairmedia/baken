@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.onEach
 
 /** One decoder per turn. Reads return null when there is no new result. */
 internal interface NativeTurn : AutoCloseable {
@@ -104,9 +105,8 @@ private class Recognition(
     private suspend fun FlowCollector<Event>.collectTurn() {
         if (closed.value) return
         val result = create().use { turn ->
-            emit(Event.Ready)
             newGate().use { gate ->
-                val ready = decode(turn, gate) { emit(Event.Partial(it)) }
+                val ready = decode(turn, gate) { emit(it) }
                 finishTurn(turn, gate, ready)
             }
         }
@@ -147,15 +147,19 @@ private class Recognition(
         }
     }.buffer(0)
 
-    private suspend fun decode(turn: NativeTurn, gate: SpeechGate, partial: suspend (VoiceText) -> Unit): VoiceText? {
+    private suspend fun decode(turn: NativeTurn, gate: SpeechGate, publish: suspend (Event) -> Unit): VoiceText? {
         var result: VoiceText? = null
-        input().takeWhile { accepting() && gate.accept(it, turn) }
+        var first = true
+        input().onEach {
+            if (first) publish(Event.Ready)
+            first = false
+        }.takeWhile { accepting() && gate.accept(it, turn) }
             .takeWhile {
                 if (gate.started) result = turn.finalText()
                 result == null
             }.collect {
                 val previews = claims.partials || turn is BatchTurn
-                if (gate.started && previews) turn.partial()?.let { partial(it) }
+                if (gate.started && previews) turn.partial()?.let { publish(Event.Partial(it)) }
             }
         return result
     }
