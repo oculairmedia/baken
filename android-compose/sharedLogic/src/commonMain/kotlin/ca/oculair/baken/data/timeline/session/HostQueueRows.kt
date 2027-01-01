@@ -116,7 +116,9 @@ internal class QueueCommands(private val scope: CoroutineScope, private val fail
 }
 
 /** A durable echo or streamed user echo supersedes a stale host snapshot. */
-private fun CanonicalTimelineSession.waitingIdentities(replayed: StateFlow<List<CanonicalPendingLocalStore.Record>>): StateFlow<Set<String>> {
+private fun CanonicalTimelineSession.waitingIdentities(
+    replayed: StateFlow<List<CanonicalPendingLocalStore.Record>>,
+): StateFlow<Set<String>> {
     fun current(): Set<String> {
         val ids = pending.value.mapTo(mutableSetOf()) { it.otid }
         replayed.value.mapTo(ids) { it.otid }
@@ -128,7 +130,8 @@ private fun CanonicalTimelineSession.waitingIdentities(replayed: StateFlow<List<
 
 internal fun AppServerQueueItem.replayedPrompt(receipt: String?): CanonicalPendingLocalStore.Record? {
     val identity = clientMessageId ?: return null
-    if (receipt == null || source != "user" || kind != "message") return null
+    if (receipt == null) return null
+    if (source != "user" || kind != "message") return null
     val stamp = enqueuedAt?.takeIf { parseTimelineInstantOrNull(it) != null } ?: receipt
     val prompt = UserMessage(id = identity, contentRaw = content, date = stamp)
     return CanonicalPendingLocalStore.Record(
