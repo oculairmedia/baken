@@ -41,6 +41,7 @@ import ca.oculair.baken.sharedui.resources.rows_collapse_prompt
 import ca.oculair.baken.sharedui.resources.rows_copy_message
 import ca.oculair.baken.sharedui.resources.rows_expand_prompt
 import ca.oculair.baken.sharedui.resources.rows_message_actions
+import ca.oculair.baken.sharedui.resources.rows_includes_agent
 import ca.oculair.baken.sharedui.resources.rows_role_inter_agent
 import ca.oculair.baken.sharedui.resources.rows_role_not_sent
 import ca.oculair.baken.sharedui.resources.rows_role_you
@@ -169,7 +170,7 @@ internal fun UserPromptRow(
                 horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs, Alignment.End),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (!interAgent && message.content.isNotBlank()) {
+                if (message.content.isNotBlank()) {
                     CopyIconButton(
                         CopyAction(
                             text = message.content,
@@ -258,22 +259,17 @@ private fun RowScope.PromptBody(
 ) {
     Column(modifier = Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(ChatRowSpacing.messagePart)) {
         // Another agent's message: who sent it to whom heads the bubble, in the bubble's own ink.
-        if (message.agentMessageProvenance != null) {
-            Box(Modifier.testTag(ChatRowTestTags.PROMPT_PROVENANCE)) {
-                ProvenanceLabel(message, callbacks, contentColor = style.content)
-            }
-        }
-        // A failed send always says so, even mid-group.
-        if (style.showsRole || message.isSendFailed) {
-            val role = stringResource(style.role)
-            Text(
-                text = if (message.isSendFailed) stringResource(Res.string.rows_role_not_sent, role) else role,
-                style = ChatRowType.roleLabel,
-                color = if (message.isSendFailed) MaterialTheme.colorScheme.error else style.label,
-            )
+        val combined = message.mayCombineInputs()
+        if (!combined) {
+            PromptSender(message, callbacks, style)
+            PromptRole(message, style)
         }
         if (message.attachments.isNotEmpty()) PromptImages(message, callbacks)
         if (message.content.isNotBlank()) PromptText(message.content, state)
+        if (combined) {
+            Text(stringResource(Res.string.rows_includes_agent), style = ChatRowType.roleLabel, color = style.label)
+            PromptSender(message, callbacks, style)
+        }
     }
 }
 
@@ -333,3 +329,29 @@ private val PromptDisclosureLabels = LineDisclosureLabels(
     DefaultDisclosureLabels.expandedState,
     DefaultDisclosureLabels.collapsedState,
 )
+
+// mergeQueuedTurnInput inserts a newline text part. Once flattened, it is indistinguishable
+// from a paragraph break. Credit participation below the text, not authorship of the whole row.
+internal fun UiMessage.mayCombineInputs(): Boolean =
+    agentMessageProvenance?.transport == "letta-code" && ('\n' in content || "<task-notification>" in content)
+
+@Composable
+private fun PromptSender(message: UiMessage, callbacks: ChatRowCallbacks, style: PromptBubbleStyle) {
+    if (message.agentMessageProvenance == null) return
+    Box(Modifier.testTag(ChatRowTestTags.PROMPT_PROVENANCE)) {
+        ProvenanceLabel(message, callbacks, contentColor = style.content)
+    }
+}
+
+@Composable
+private fun PromptRole(message: UiMessage, style: PromptBubbleStyle) {
+    // A failed send always says so, even mid-group.
+    if (style.showsRole || message.isSendFailed) {
+        val role = stringResource(style.role)
+        Text(
+            text = if (message.isSendFailed) stringResource(Res.string.rows_role_not_sent, role) else role,
+            style = ChatRowType.roleLabel,
+            color = if (message.isSendFailed) MaterialTheme.colorScheme.error else style.label,
+        )
+    }
+}
