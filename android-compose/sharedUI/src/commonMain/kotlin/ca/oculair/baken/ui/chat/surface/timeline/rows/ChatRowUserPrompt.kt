@@ -186,6 +186,7 @@ internal fun UserPromptRow(
                             // By the otid, as the list keys the row: the server's ack swaps the
                             // optimistic id mid-flight, and the row must keep its claim.
                             .then(rememberSendFlightTarget(message.sendFlightKey(), message.content))
+                            .then(rememberFixtureDrawTrace(message.content, "baken-perf-", message.sendFlightKey(), "echoDrawn"))
                             .testTag(ChatRowTestTags.USER_PROMPT)
                             .clip(style.shape)
                             .promptBubbleClicks(state, openMenu)

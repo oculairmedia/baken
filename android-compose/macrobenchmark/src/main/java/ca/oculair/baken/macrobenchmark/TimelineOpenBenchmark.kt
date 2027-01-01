@@ -17,6 +17,7 @@ import androidx.test.uiautomator.Until
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.json.JSONArray
 
 /**
  * Where the time goes when a conversation's timeline opens, stage by stage.
@@ -27,7 +28,7 @@ import org.junit.runner.RunWith
  * open's `open.requested`, so each iteration yields one sample per stage and the JSON output carries
  * the per-iteration values the p50 / p90 are computed from.
  *
- * Two variants, each [DEFAULT_ITERATIONS] iterations:
+ * Two variants, each 30 iterations by default:
  *  - cold: the process is killed before every iteration, the app is relaunched, and the conversation
  *    is opened from the conversation list;
  *  - warm: the process and its in-memory state stay alive, and the conversation is re-opened from the
@@ -88,7 +89,7 @@ import org.junit.runner.RunWith
  * run_switch "$AFTER_APK" chat-switch-after.txt
  * ```
  *
- * Compare `timelineOpen_first_frame_with_rowsMs` (10 samples expected). It measures
+ * Compare `timelineOpen_first_frame_with_rowsMs` (30 samples by default). It measures
  * app open-request to drawn rows, not physical touch delivery or per-glyph paint;
  * the benchmark separately requires readable target text before ending each sample.
  * Use frame-stepped screen recordings for literal tap-to-readable timing.
@@ -103,6 +104,9 @@ class TimelineOpenBenchmark {
     @get:Rule
     val benchmarkRule = MacrobenchmarkRule()
 
+    @get:Rule
+    val trace: org.junit.rules.TestRule = InteractiveTraceRule()
+
     @Test
     fun openFromListCold() = openFromList(cold = true)
 
@@ -114,11 +118,10 @@ class TimelineOpenBenchmark {
         benchmarkRule.measureRepeated(
             packageName = targetPackage(),
             metrics = listOf(StartupTimingMetric(), StageMetric()),
-            iterations = DEFAULT_ITERATIONS,
+            iterations = interactiveIterations(),
             startupMode = StartupMode.COLD,
             compilationMode = CompilationMode.Ignore(),
             setupBlock = {
-                enableOpenTrace()
                 pressHome()
             },
         ) {
@@ -126,6 +129,7 @@ class TimelineOpenBenchmark {
                 it.putExtra("notification_agent_id", benchmarkArgument("agentId"))
                 it.putExtra("notification_conversation_id", benchmarkArgument("conversationId"))
             }
+            awaitConfiguredMarker()
             awaitOpenSettled()
         }
     }
@@ -139,26 +143,66 @@ class TimelineOpenBenchmark {
         benchmarkRule.measureRepeated(
             packageName = targetPackage(),
             metrics = listOf(StageMetric()),
-            iterations = DEFAULT_ITERATIONS,
+            iterations = interactiveIterations(),
             compilationMode = CompilationMode.Ignore(),
             setupBlock = {
-                enableOpenTrace()
-                startMainActivity {
-                    it.putExtra("notification_agent_id", benchmarkArgument("sourceAgentId"))
-                    it.putExtra("notification_conversation_id", benchmarkArgument("sourceConversationId"))
-                }
-                awaitMessage(sourceMarker)
-                checkNotNull(device.wait(Until.findObject(By.desc(LIST_OPENER_DESC)), LIST_WAIT_MS)).click()
-                check(device.wait(Until.hasObject(By.text(title)), LIST_WAIT_MS)) {
-                    "Target conversation must be visible in the drawer without going Home"
-                }
+                showSourceDrawer(sourceMarker, title)
+                clickTarget(title)
+                awaitMessage(targetMarker)
+                showSourceDrawer(sourceMarker, title)
             },
         ) {
             armTraceSections()
-            checkNotNull(device.findObject(By.text(title))).click()
+            clickTarget(title)
             awaitMessage(targetMarker)
             awaitOpenSettled()
         }
+    }
+
+    /** Reconnect is excluded. Each measured open uses a different target never opened during setup. */
+    @Test
+    fun openPreconnectedFreshTarget() {
+        val iterations = interactiveIterations()
+        val targets = JSONArray(benchmarkArgument("freshTargets"))
+        require(targets.length() == iterations) { "Supply one fresh target per measured iteration" }
+        val fixtures = List(iterations) { index ->
+            targets.getJSONObject(index).let { it.getString("title") to it.getString("marker") }
+        }
+        require(fixtures.map { it.first }.distinct().size == iterations) { "Target titles must be distinct" }
+        require(fixtures.map { it.second }.distinct().size == iterations) { "Target markers must be distinct" }
+        val sourceMarker = benchmarkArgument("sourceMessage")
+        var current = 0
+        benchmarkRule.measureRepeated(
+            packageName = targetPackage(),
+            metrics = listOf(StageMetric()),
+            iterations = iterations,
+            compilationMode = CompilationMode.Ignore(),
+            setupBlock = { showSourceDrawer(sourceMarker, fixtures[current].first) },
+        ) {
+            val (title, marker) = fixtures[current]
+            armTraceSections()
+            clickTarget(title)
+            awaitMessage(marker)
+            awaitOpenSettled()
+            current++
+        }
+    }
+
+    private fun MacrobenchmarkScope.showSourceDrawer(sourceMarker: String, targetTitle: String) {
+        startMainActivity {
+            it.putExtra("notification_agent_id", benchmarkArgument("sourceAgentId"))
+            it.putExtra("notification_conversation_id", benchmarkArgument("sourceConversationId"))
+        }
+        awaitMessage(sourceMarker)
+        checkNotNull(device.wait(Until.findObject(By.desc(LIST_OPENER_DESC)), LIST_WAIT_MS)).click()
+        check(device.wait(Until.hasObject(By.text(targetTitle)), LIST_WAIT_MS)) {
+            "Target conversation must be visible in the drawer without going Home"
+        }
+    }
+
+    private fun MacrobenchmarkScope.clickTarget(title: String) {
+        val rows = device.findObjects(By.text(title))
+        checkNotNull(rows.singleOrNull()) { "Expected a unique target conversation" }.click()
     }
 
     private fun MacrobenchmarkScope.awaitMessage(message: String) {
@@ -172,12 +216,11 @@ class TimelineOpenBenchmark {
         benchmarkRule.measureRepeated(
             packageName = targetPackage(),
             metrics = listOf(StageMetric()),
-            iterations = DEFAULT_ITERATIONS,
+            iterations = interactiveIterations(),
             // Process control is done in the setup block so cold and warm differ in exactly one thing.
             startupMode = null,
             compilationMode = CompilationMode.Ignore(),
             setupBlock = {
-                enableOpenTrace()
                 if (cold) killProcess()
                 startMainActivity()
                 showConversationList(title)
@@ -188,8 +231,13 @@ class TimelineOpenBenchmark {
             val index = (InstrumentationArguments.optional("conversationIndex") ?: "0").toInt()
             check(index in rows.indices) { "Conversation row $index named $title was not found" }
             rows[index].click()
+            awaitConfiguredMarker()
             awaitOpenSettled()
         }
+    }
+
+    private fun MacrobenchmarkScope.awaitConfiguredMarker() {
+        InstrumentationArguments.optional("conversationMarker")?.let { awaitMessage(it) }
     }
 
     /**
@@ -207,11 +255,6 @@ class TimelineOpenBenchmark {
      * not part of what is reported.
      */
     private fun armTraceSections() = Thread.sleep(TRACE_ARM_MS)
-
-    /** Makes the logcat/trace gate for the stage events true before the process under test starts. */
-    private fun MacrobenchmarkScope.enableOpenTrace() {
-        device.executeShellCommand("setprop log.tag.LettaTimelineOpenTrace VERBOSE")
-    }
 
     /**
      * Brings [title]'s list row on screen. The app restores the last open conversation, so after a
@@ -258,8 +301,12 @@ class TimelineOpenBenchmark {
         ): List<Metric.Measurement> {
             val names = STAGES.map { "$SECTION_PREFIX$it" }.toTypedArray()
             val slices = traceSession.querySlices(*names, packageName = captureInfo.targetPackageName)
-            val start = slices.filter { it.name == "${SECTION_PREFIX}open.requested" }.maxOfOrNull { it.ts }
-                ?: return emptyList()
+            val start = checkNotNull(slices.filter { it.name == "${SECTION_PREFIX}open.requested" }.maxOfOrNull { it.ts }) {
+                "The app did not record an open request in this capture"
+            }
+            check(slices.any { it.name == "${SECTION_PREFIX}first.frame.with.rows" && it.ts >= start }) {
+                "The app did not draw a frame with timeline rows for this capture"
+            }
             return STAGES.mapNotNull { stage ->
                 val first = slices.filter { it.name == "$SECTION_PREFIX$stage" && it.ts >= start }.minOfOrNull { it.ts }
                 first?.let { Metric.Measurement("timelineOpen_${stage.replace('.', '_')}Ms", (it - start) / NANOS_PER_MILLI) }
@@ -270,7 +317,6 @@ class TimelineOpenBenchmark {
     private companion object {
         const val DEV_PACKAGE = "ca.oculair.baken.dev"
         const val MAIN_ACTIVITY = "ca.oculair.baken.MainActivity"
-        const val DEFAULT_ITERATIONS = 10
         const val SECTION_PREFIX = "TimelineOpen/"
         const val NANOS_PER_MILLI = 1_000_000.0
         const val COMPOSER_HINT = "Type a message…"

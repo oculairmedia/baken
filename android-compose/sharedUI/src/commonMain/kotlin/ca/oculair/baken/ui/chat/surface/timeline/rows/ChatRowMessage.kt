@@ -333,7 +333,8 @@ internal fun AgentText(params: AgentTextParams) {
     val hoverSource = remember { MutableInteractionSource() }
     val hovered by hoverSource.collectIsHoveredAsState()
     val pointer = !touchStyle()
-    Box(modifier = Modifier.agentTextRoot(hoverSource, params.isStreaming)) {
+    val perfTrace = rememberFixtureDrawTrace(displayText, "Perf reply baken-perf-", Unit, "replyDrawn")
+    Box(modifier = Modifier.agentTextRoot(hoverSource, params.isStreaming).then(perfTrace)) {
         Column(modifier = Modifier.fillMaxWidth().padding(vertical = ChatRowSpacing.bubblePaddingVertical)) {
             SelectionContainer {
                 // A reply's wide table may break out of the reading column into the timeline's spare width.

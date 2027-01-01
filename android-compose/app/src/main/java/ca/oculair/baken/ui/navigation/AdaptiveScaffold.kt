@@ -120,6 +120,7 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     )
     shell.roster = if (bound) androidx.compose.runtime.key(graph) { graph.homeRoster().collectAsStateWithLifecycle().value } else null
     ReportShellFirstUsable(workspace.destination, rememberAndroidConnection(shell), shell.sourceReady) {
+        if (Telemetry.isTimelineOpenTraceEnabled()) Telemetry.measure("FirstUsable", it.name) {}
         Telemetry.event("FirstUsable", "drawn", "reason" attr it.name)
     }
     if (!shell.sourceReady) return AndroidShellPage(shell, androidx.compose.ui.Modifier)

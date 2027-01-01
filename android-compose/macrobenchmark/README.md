@@ -90,6 +90,66 @@ application id consumes this profile-generation launch extra.
 
 ## Current benchmarks
 
+### Interactive latency fixtures (letta-mobile-4cb8)
+
+Use a dedicated benchmark account, a paired Iroh App Server that supports correlated
+`input_accepted`, and an already configured `.benchmark` install. Keep its provider,
+OS, app SHA, device, refresh rate, connection route, temperature and compilation
+mode in the run notes. Enable reduced motion so an animated prompt flight cannot
+hide the timeline bubble in the measured frame. Use an English locale for the
+default selectors. Take 30 samples per scenario (set `iterations=1` for fixture
+bring-up). CI's default startup gate still runs independently of these fixtures.
+
+1. Set up a profile against a disposable agent with two same-agent conversations.
+   Seed each with at least 500 messages, including folded successful tool calls,
+   repeated image outputs and distinct short plain-text markers within the newest
+   ten rows. Use `../perf/baken-perf-image.png` (512 × 512 pixels) for the attachment
+   samples and import it through the device's photo picker. Reset the fixture to the same seeded
+   history before comparing builds. The image picker must show its accessibility
+   description and the configured host must support provider image inputs.
+2. On the benchmark host, use the loopback fixture in `../perf/interactive-fixture.cjs`
+   (Node 20+). Select its `baken-interactive-fixture` vision model in an LM Studio
+   backend at `http://127.0.0.1:4713`, following the embedded runtime test setup.
+   Use the test agent only. The fixture emits a marker, 60 paced chunks at 25 ms
+   intervals, and a terminal marker. The approval variant asks once for a fixed
+   `printf` command. Require approval for it on the fixture agent and use an
+   approval button that authorizes a single call. The fixture rejects an image
+   prompt with no image and does not log prompts or credentials.
+3. Filter instrumentation to one test below using
+   `-Pandroid.testInstrumentationRunnerArguments.class=<fully-qualified-class>#<method>`.
+   Supply fixture values with `-Pandroid.testInstrumentationRunnerArguments.<name>=<value>`.
+   Pass secrets via the existing automation config during device provisioning
+   only. Avoid reimporting the config for every measured startup or switch.
+
+| Scenario | Test | Inputs |
+| --- | --- | --- |
+| Configured cold and warm startup | `InteractiveLatencyBenchmark#configuredColdStartup`, `#configuredWarmStartup` | `shellMarker` from the configured landing screen. Capture TTID and TTFD. A timeout fails the sample. |
+| Fresh target, already connected | `TimelineOpenBenchmark#openPreconnectedFreshTarget` | `targetPackage=ca.oculair.baken.benchmark`, `sourceAgentId`, `sourceConversationId`, `sourceMessage`, and `freshTargets` as a JSON array of 30 distinct `{"title":"…","marker":"…"}` pairs. Prepare these targets with the same seeded shape and never open them on the test install before measuring. Shape and verify the actual link at 80 ms RTT and check the cache/network trace stages before treating a result as uncached. |
+| Cached A→B switch | `TimelineOpenBenchmark#switchFromChat` | Same target package and source arguments, plus `conversationTitle` and `targetMessage`. The setup visits both chats. Compare request-to-first-draw and require the target text to be readable. |
+| Text, image, and tool approval | `InteractiveLatencyBenchmark#textSendAndStream`, `#imageSendAndStream`, `#sendWithApproval` | `agentId`, `conversationId`, `conversationTitle`, `conversationIndex`, `conversationMarker`. Images also need `attachmentMenuLabel` (description), `attachImageLabel` (text), `fixtureImageDescription` and `removeAttachmentLabel` (description). The approval test needs `approveLabel` (text). |
+
+The send traces use composer submit as zero. The echo metric is the first drawn
+fixture prompt bubble (caption for images). Remote acceptance is the correlated
+positive App Server response observed on the device. The reply marker is the
+first drawn fixture reply. The run also verifies that the unique terminal text
+was rendered and the composer became idle. Before measuring, verify the benchmark
+target's `input_accepted` refers to the remote host, particularly when testing
+with alternate transports or a core co-located on the device.
+
+Keep the Benchmark JSON and Perfetto trace per sample. Run
+`python3 ../perf/interactive-report.py <benchmarkData.json>` for sample counts,
+p50, p95, and deadline misses across the measured send/stream window, including
+any approval. Android API 31 or newer is required for `frameOverrunMs`. Inspect
+the trace between `InteractiveSend/replyDrawn.*` and the terminal for stream-only
+framing. The chat-open draw marker measures the first frame containing rows, and
+the UI assertion separately verifies the fixture text is readable.
+
+Proposed p95 goals on comparable floor hardware are cold/warm TTID ≤1,000/250 ms,
+cached switch next frame (100 ms alarm), preconnected cold open ≤500 ms at 80 ms
+RTT, text/image echo ≤50/100 ms, acceptance ≤250 ms, and fewer than 1% of stream
+frames over deadline. Record fixture bring-up and emulator numbers separately from
+physical device baselines. These scenarios do not enforce budgets.
+
 ### `StartupBenchmark`
 
 `StartupTimingMetric` for cold / warm / hot launches across
