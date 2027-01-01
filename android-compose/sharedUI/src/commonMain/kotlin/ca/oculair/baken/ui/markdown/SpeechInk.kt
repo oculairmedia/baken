@@ -33,7 +33,9 @@ internal fun Modifier.speechInk(text: String, prefix: String, layout: () -> Text
         val shape = layout()
         val edge = edges[ink.edge.value.coerceIn(edges.indices)]
         drawContent()
-        if (shape != null && edge < text.length && shape.layoutInput.text.text == text) {
+        val hasSuffix = edge < text.length
+        val matchesLayout = shape?.layoutInput?.text?.text == text
+        if (shape != null && hasSuffix && matchesLayout) {
             clipPath(shape.getPathForRange(edge, text.length)) {
                 drawRect(Color.Black, alpha = 0.55f, blendMode = BlendMode.DstOut)
             }
