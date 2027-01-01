@@ -65,4 +65,16 @@ class ReplyImageTest {
         assertEquals(expected, replyParts("See $tag here.", streaming = false))
         assertEquals(listOf<ReplyPart>(ReplyPart.Body("`$tag`")), replyParts("`$tag`", streaming = false))
     }
+
+    @Test
+    fun streamingPreservesCodeProseAndLongLines() {
+        for (literal in listOf(
+            "```rust\nvec![\nmore", "```rust\n![alt](abc", "`![alt](abc` after", "![ in prose after",
+            "![x](unfinished\nmore", "![x](unfinished more", "![x](" + "a".repeat(2049), "![" + "a".repeat(257) + "](abc",
+        )) {
+            assertEquals(listOf<ReplyPart>(ReplyPart.Body(literal)), replyParts(literal, streaming = true))
+        }
+        val data = "![x](data:image/png;base64," + "A".repeat(8192)
+        assertEquals(emptyList(), replyParts(data, streaming = true))
+    }
 }

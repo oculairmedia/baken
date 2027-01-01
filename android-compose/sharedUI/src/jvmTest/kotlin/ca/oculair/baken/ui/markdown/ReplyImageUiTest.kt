@@ -4,6 +4,9 @@ package ca.oculair.baken.ui.markdown
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.ColorPainter
@@ -62,5 +65,27 @@ class ReplyImageUiTest {
         onNodeWithContentDescription("neutral").assertExists()
         assertEquals(2, requests)
         assertEquals(160.dp, slot.getUnclippedBoundsInRoot().height)
+    }
+
+    @Test
+    fun growingReplyRetainsBodyAndSingleRequest() = runComposeUiTest {
+        val source = mutableStateOf("earlier")
+        var entries = 0
+        var requests = 0
+        val renderer = SharedRichMarkdownRenderer { body, _, _, _ ->
+            remember { if (body.startsWith("earlier")) entries++ else 0 }
+        }
+        val loader = ReplyImageLoader { requests++; ColorPainter(Color.Blue) }
+        setContent {
+            CompositionLocalProvider(LocalReplyLoader provides loader, LocalSharedRichMarkdownRenderer provides renderer) {
+                SharedMarkdownText(text = source.value, isStreaming = true)
+            }
+        }
+        for (chunk in listOf("\n\n![", "alt](https://example.org/image", ")", "\n\nmore", " and more")) {
+            runOnIdle { source.value += chunk }
+            waitForIdle()
+        }
+        assertEquals(1, entries)
+        assertEquals(1, requests)
     }
 }

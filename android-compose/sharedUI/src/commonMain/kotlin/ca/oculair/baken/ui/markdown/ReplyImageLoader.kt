@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,12 +45,14 @@ internal fun interface ReplyImageLoader {
 
 internal expect fun replyImageLoader(context: PlatformContext): ReplyImageLoader?
 
+internal val LocalReplyLoader = staticCompositionLocalOf<ReplyImageLoader?> { null }
+
 /** Only the unfinished text receives the host streaming cursor. */
 @Composable
 internal fun ReplyParts(text: String, modifier: Modifier, streaming: Boolean, render: @Composable (String, Boolean) -> Unit) {
     val parts = remember(text, streaming) { replyParts(text, streaming) }
     val context = LocalPlatformContext.current
-    val loader = remember(context) { replyImageLoader(context) }
+    val loader = LocalReplyLoader.current ?: remember(context) { replyImageLoader(context) }
     Column(modifier) {
         parts.forEachIndexed { index, part ->
             when (part) {

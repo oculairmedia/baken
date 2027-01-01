@@ -31,6 +31,7 @@ internal sealed interface ReplyPart {
 /** Use the chat grammar so literal examples in fences and code spans stay intact. */
 internal fun replyParts(source: String, streaming: Boolean): List<ReplyPart> {
     val text = if (streaming) stablePrefix(source) else source
+    if ("![" !in text) return if (text.isEmpty()) emptyList() else listOf(ReplyPart.Body(text))
     val root = MarkdownParser(ChatMarkdownFlavourDescriptor()).buildMarkdownTreeFromString(text)
     return buildList {
         var offset = 0
@@ -73,10 +74,24 @@ private fun ReplyPart.Picture.inlineText(text: String, node: ASTNode, block: AST
     return link?.let { "[$alt]($it)" } ?: alt
 }
 
+private const val MAX_ALT = 256
+private const val MAX_ADDRESS = 2048
+
+/** Only suspend a destination once the alt and opening parenthesis establish image intent. */
 private fun stablePrefix(text: String): String {
     val start = text.lastIndexOf("![")
-    if (start < 0) return text
-    val tail = text.substring(start)
-    val complete = ']' in tail && (!tail.contains("](") || ')' in tail.substringAfter("]("))
-    return if (replyAddress("", complete) == ReplyAddress.Incomplete) text.take(start) else text
+    if (start < 0 || start < text.lastIndexOf('\n')) return text
+    val opener = text.indexOf("](", start)
+    if (opener < 0 || opener - start > MAX_ALT + 2) return text
+    val address = text.substring(opener + 2)
+    if (!unfinishedDestination(address)) return text
+    // Ask the same grammar whether completing the candidate would produce an image, not code.
+    val probe = text.take(opener + 2) + "x)"
+    val tree = MarkdownParser(ChatMarkdownFlavourDescriptor()).buildMarkdownTreeFromString(probe)
+    return if (tree.images().any { it.startOffset == start }) text.take(start) else text
+}
+
+private fun unfinishedDestination(address: String): Boolean {
+    if (address.length > MAX_ADDRESS && !address.startsWith("data:", ignoreCase = true)) return false
+    return address.none { it.isWhitespace() || it == ')' || it == '`' }
 }
