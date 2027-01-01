@@ -5,6 +5,11 @@ package ca.oculair.baken.ui.markdown
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.text.TextLayoutResult
+import kotlin.test.assertSame
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -15,6 +20,27 @@ import kotlin.test.assertEquals
  * [SharedMarkdownRecompositionTest]).
  */
 class SharedMarkdownRendererSeamTest {
+    @Test
+    fun speechPreservesLayoutAndSemantics() = runComposeUiTest {
+        val ink = mutableStateOf<SpeechInk?>(null)
+        val body = "Hello world"
+        setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalSpeechInk provides ink.value) { SharedMarkdownText(text = body) }
+            }
+        }
+        fun layout(): TextLayoutResult {
+            val layouts = mutableListOf<TextLayoutResult>()
+            onNodeWithText(body).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
+            return layouts.single()
+        }
+        val before = layout()
+        ink.value = SpeechInk(body, body, mutableStateOf(5))
+        assertSame(before, layout())
+        ink.value = null
+        assertSame(before, layout())
+    }
+
     @Test
     fun aProvidedRendererPaintsEveryBodyWithItsStreamingFlag() = runComposeUiTest {
         val painted = mutableListOf<Pair<String, Boolean>>()
