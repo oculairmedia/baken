@@ -30,6 +30,11 @@ if [[ $1 == android ]]; then
 else
     # Override upstream x86-64-v3; kernels.rs dispatches accelerated kernels at runtime.
     export RUSTFLAGS='-C target-cpu=x86-64'
+    if [[ ${RUNNER_OS:-} == Windows ]]; then
+        # Git Bash finds coreutils' /usr/bin/link before MSVC's link.exe. MSVC first, as for baken_core.
+        PATH="$(dirname "$(command -v cl.exe)"):$PATH"
+        export PATH
+    fi
     if [[ -n ${CI:-} ]]; then cargo build --release --locked --lib; else cargo-slot build --release --locked --lib; fi
     if [[ $1 == desktop ]]; then
         bash "$here/link.sh"
