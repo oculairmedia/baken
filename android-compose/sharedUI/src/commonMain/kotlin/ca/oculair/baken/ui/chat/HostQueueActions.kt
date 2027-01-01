@@ -1,6 +1,7 @@
 package ca.oculair.baken.ui.chat
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -28,7 +29,7 @@ internal fun HostQueueActions(
     val snapshot by queue.collectAsState(ConversationSendQueue())
     if (snapshot.positionOf(identity) == null) return
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(stringResource(Res.string.rows_host_waiting))
+        Text(stringResource(Res.string.rows_host_waiting), style = MaterialTheme.typography.bodySmall)
         if (snapshot.paused) {
             TextButton(onClick = { onSendNow(identity) }) { Text(stringResource(Res.string.rows_host_resume)) }
         }
