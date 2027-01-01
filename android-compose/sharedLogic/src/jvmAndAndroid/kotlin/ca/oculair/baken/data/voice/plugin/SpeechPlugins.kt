@@ -28,9 +28,15 @@ private class ModelRoots {
 
 private val roots = ModelRoots()
 
-internal fun plugins(root: File, supported: Boolean, setup: VoiceSetupStore, load: () -> Unit): SpeechPlugins {
+internal fun plugins(
+    root: File,
+    supported: Boolean,
+    setup: VoiceSetupStore,
+    cpu: () -> Boolean = ::supportsSpeechCpu,
+    load: () -> Unit,
+): SpeechPlugins {
     val pool = roots.shared(root)
-    val registry = SpeechRegistry(listOf(miskal, mini).filter { supported && (it != mini || supportsSpeechCpu()) }, setup, pool.files) {}
+    val registry = SpeechRegistry(listOf(miskal, mini).filter { supported && (it != mini || cpu()) }, setup, pool.files) {}
     return SpeechPlugins(setup, pool, registry) { load(); MiskalJni }
 }
 

@@ -109,6 +109,18 @@ class EndpointSpeakerTest {
         }
     }
 
+    @Test fun unsupportedCpuKeepsListener() {
+        Installed().use { fixture ->
+            fixture.setup.speakingEngineId = mini.id
+            val plugins = plugins(fixture.root, true, fixture.setup, cpu = { false }) { error("native load") }
+            val listeners = buildList { plugins.catalog { id, _, _, _, _ -> add(id) } }
+            assertEquals(listOf("miskal-en"), listeners)
+            plugins.speakers { _, _, _, _, _, _ -> error("unsupported speaker") }
+            val original = PluginSpeech { error("unused") }
+            runBlocking { assertEquals(original, plugins.openSpeaker(this) { original }) }
+        }
+    }
+
     @Test fun directSelected() = exercise(false, true)
     @Test fun hostSelected() = exercise(true, true)
     @Test fun directDefault() = exercise(false, false)

@@ -15,5 +15,5 @@ fun desktopPlugins(setup: VoiceSetupStore): SpeechPlugins =
 
 internal fun desktopPlugins(setup: VoiceSetupStore, os: String, arch: String): SpeechPlugins {
     val supported = (os.startsWith("Windows") || os == "Linux") && arch in setOf("amd64", "x86_64")
-    return plugins(File(System.getProperty("user.home"), ".baken/speech"), supported, setup, ::loadDesktopSpeech)
+    return plugins(File(System.getProperty("user.home"), ".baken/speech"), supported, setup, load = ::loadDesktopSpeech)
 }
