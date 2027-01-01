@@ -184,7 +184,7 @@ internal fun ChatBarRows(
     // A click through the desktop voice card still focuses the editor. Do not grow an
     // empty editor underneath the active call; typing a draft still opens it normally.
     val voice = ca.oculair.baken.ui.chat.voice.LocalVoiceMode.current
-    val expanded = focused || model.holdsDraft || menus.open
+    val expanded = menus.keepsOpen(focused || model.holdsDraft)
     val progress = chatBarProgress(expanded)
     // Stays through the way back, so it can shrink out; the boolean changes only at the two ends.
     val showsMode by remember(progress) { derivedStateOf { progress.value > 0f } }

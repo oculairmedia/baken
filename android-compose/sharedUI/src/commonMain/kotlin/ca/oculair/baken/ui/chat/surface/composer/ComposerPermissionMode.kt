@@ -124,12 +124,11 @@ internal fun ComposerPermissionModeLine(
     state: ChatPermissionModeUiState,
     menus: BarMenus,
     onSelect: (AppServerPermissionMode) -> Unit,
-    modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
     val entry = permissionModeEntry(state)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Box(modifier) {
+    Box {
         Row(
             modifier = Modifier
                 .then(if (compact) Modifier.size(TouchComposerDimens.attachButton) else Modifier)

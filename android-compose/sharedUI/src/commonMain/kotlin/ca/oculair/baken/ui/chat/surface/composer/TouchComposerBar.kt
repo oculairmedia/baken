@@ -96,7 +96,7 @@ internal fun ChatBar(model: ComposerModel, onAttachImage: () -> Unit, modifier: 
             TouchAttachments(model)
             BarStatuses(model) {
                 Box(Modifier.fillMaxWidth()) {
-                    TouchBarSurface(model, surface, modePicker.open) {
+                    TouchBarSurface(model, surface, modePicker) {
                         val plus = @Composable { TouchPlus(model, items, modePicker, onOpenSheet = { sheetOpen = true }) }
                         ChatBarRows(model, surface, modePicker, plus) { TouchTrailingSlot(model, voice && !narrow) }
                     }
@@ -148,7 +148,7 @@ internal enum class ModeAnchor { Plus, Shield }
 @Stable
 internal class BarMenus {
     var anchor by mutableStateOf<ModeAnchor?>(null)
-    val open get() = anchor != null
+    fun keepsOpen(engaged: Boolean) = engaged || anchor != null
     fun dismiss() { anchor = null }
 }
 
