@@ -75,8 +75,8 @@ class CanonicalPendingLocalStore(
     )
 
     /** A newer echo, retry or removal wins. Reuse only the snapshot of the current durable revision. */
-    internal suspend fun loadCommitted(reservation: CommittedReservation): List<Record> =
-        store.read(reservation.scope) {
+    internal suspend fun loadCommitted(reservation: CommittedReservation): List<Record> {
+        return store.read(reservation.scope) {
             val entries = if (checkpoint().revision == reservation.revision) {
                 reservation.entries
             } else {
@@ -84,6 +84,7 @@ class CanonicalPendingLocalStore(
             }
             entries.map { it.toRecord() }
         }
+    }
 
     /** Persistence failure propagates to the caller before a transport send may be accepted. */
     suspend fun save(scope: TimelineScope, record: Record) {
@@ -147,8 +148,8 @@ class CanonicalPendingLocalStore(
      */
     private class Reservation(val before: OutboxEntry?, val written: OutboxEntry, val committed: CommittedReservation?)
 
-    private suspend fun reserve(scope: TimelineScope, record: Record, keepSnapshot: Boolean): Reservation? =
-        store.transaction(scope) {
+    private suspend fun reserve(scope: TimelineScope, record: Record, keepSnapshot: Boolean): Reservation? {
+        return store.transaction(scope) {
             val now = timelineCurrentTimeMillis()
             val previous = readOutbox(now)
             val candidate = record.toOutboxEntry(now).stampedHere()
@@ -169,6 +170,7 @@ class CanonicalPendingLocalStore(
             val snapshot = if (keepSnapshot) CommittedReservation(scope, revision, entries) else null
             Reservation(existing, dispatched, snapshot)
         }
+    }
 
     /** Restore a refusal or record uncertain delivery only while the exact reservation remains. */
     private suspend fun release(
@@ -179,7 +181,7 @@ class CanonicalPendingLocalStore(
         if (reservation == null) return
         val before = reservation.before
         val written = reservation.written
-        store.transaction(scope) {
+        store.transaction<Unit>(scope) {
             val now = timelineCurrentTimeMillis()
             val previous = readOutbox(now)
             if (previous.none { it == written }) return@transaction
@@ -244,7 +246,7 @@ class CanonicalPendingLocalStore(
      * cannot undo a failure.
      */
     suspend fun mark(scope: TimelineScope, otid: String, delivery: Delivery, expectedAttempt: Long? = null) {
-        store.transaction(scope) {
+        store.transaction<Unit>(scope) {
             val now = timelineCurrentTimeMillis()
             val previous = readOutbox(now)
             val entry = previous.firstOrNull { it.otid == otid } ?: return@transaction
