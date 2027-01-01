@@ -1084,14 +1084,21 @@ val bakenCoreExplicit: String? = providers.gradleProperty("bakenCoreLibrary")
 val bakenCoreSource: File? = bakenCoreExplicit?.let(::File)
     ?: rootDir.resolve("../core/target/ffi-release/$bakenCoreFileName").takeIf { it.isFile }
 val stagedBakenCore = desktopAppResourcesDir.map { it.file("$desktopRuntimePlatform/$bakenCoreFileName") }
+val speechName = if (isWindowsHost) "miskal.dll" else "libmiskal.so"
+val stagedSpeech = desktopAppResourcesDir.map { it.file("$desktopRuntimePlatform/$speechName") }
 val stageDesktopBakenCore = tasks.register("stageDesktopBakenCore") {
     val source = bakenCoreSource
     val target = stagedBakenCore.get().asFile
+    val speech = source?.resolveSibling(speechName)?.takeIf { it.isFile }
+    val speechTarget = stagedSpeech.get().asFile
+    speech?.let { inputs.file(it) }
+    outputs.file(speechTarget)
     enabled = isDesktopRuntimeHost
     inputs.property("source", source?.absolutePath.orEmpty())
     source?.takeIf { it.isFile }?.let { inputs.file(it) }
     outputs.file(target)
     doLast {
+        speechTarget.delete()
         if (source == null) {
             target.delete()
             return@doLast
@@ -1099,6 +1106,7 @@ val stageDesktopBakenCore = tasks.register("stageDesktopBakenCore") {
         require(source.isFile) { "baken_core not found at $source (-PbakenCoreLibrary / BAKEN_CORE_LIBRARY)" }
         target.parentFile.mkdirs()
         source.copyTo(target, overwrite = true)
+        speech?.copyTo(speechTarget, overwrite = true)
         logger.lifecycle("stageDesktopBakenCore: staged $source")
     }
 }
@@ -1125,9 +1133,12 @@ tasks.configureEach {
         }
     }
     val stagedCore = stagedBakenCore
+    val speechLibrary = stagedSpeech
     val allowMissingCore = providers.gradleProperty("allowMissingBakenCore").orNull.toBoolean()
     doFirst {
-        if (!isDesktopRuntimeHost || allowMissingCore) return@doFirst
+        if (!isDesktopRuntimeHost) return@doFirst
+        check(speechLibrary.get().asFile.isFile) { "Missing packaged speech library: $speechName" }
+        if (allowMissingCore) return@doFirst
         check(stagedCore.get().asFile.isFile) {
             "No $bakenCoreFileName staged: this installer would ship without the Rust core. Build it with " +
                 "`cargo build -p core-ffi --lib --profile ffi-release` in core/ and pass -PbakenCoreLibrary=<library> " +

@@ -47,6 +47,10 @@ internal class DesktopNativeProbes(private val clipboard: Clipboard) : NativePro
             probeOpaqueAttachment(png.toByteArray())
         })
         put("baken-core-identity", ::coreIdentity)
+        put("speech-library", suspend {
+            ca.oculair.baken.data.voice.plugin.loadDesktopSpeech()
+            "loaded"
+        })
         put("live-call-opus", suspend { opusRoundTrip() })
         if (Platform.Current == Platform.Windows) put("awt-clipboard-flavors", suspend { awtClipboardFlavors() })
     }
