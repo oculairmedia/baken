@@ -159,13 +159,15 @@ internal fun rememberPagedRows(
     live: List<ChatRenderItem>,
     settled: PagedTimelineItems<CanonicalTimelinePresentation.Row>,
     leading: Int,
-    queued: Set<String> = emptySet(),
-    approvals: ChatUiState? = null,
+    params: PagedTimelineParams? = null,
 ): PagedRows {
+    val queued = if (params == null) emptySet() else rememberUndrawnQueue(params, live)
+    val visible = remember(live, queued) { live.filterNot(queued::containsQueuedPrompt) }
+    val approvals = params?.state
     val presented = settled.presentedSnapshot
     val snapshot = presented.second
-    return remember(live, presented.first, leading, queued, approvals?.parkedApprovals) {
-        pagedRowsOf(PagedRowSources(live, snapshot, presented.first), leading, queued, approvals)
+    return remember(visible, presented.first, leading, queued, approvals?.parkedApprovals) {
+        pagedRowsOf(PagedRowSources(visible, snapshot, presented.first), leading, queued, approvals)
     }
 }
 
