@@ -1,5 +1,8 @@
 """Drive the real composer on a private sway output. Never submit a message."""
+import base64
+import json
 import os
+from datetime import datetime, timezone
 import subprocess as sp
 import sys
 import time
@@ -8,17 +11,44 @@ from pathlib import Path
 from virtual_pointer import Pointer
 
 
+def seed_chat(home):
+    """Write desktop LOCAL settings and the local backend's base64url-keyed records."""
+    def key(value):
+        return base64.urlsafe_b64encode(value.encode()).decode().rstrip('=')
+
+    root = home / '.baken'
+    root.mkdir()
+    (root / 'desktop-settings.properties').write_text(
+        'letta.config.id=desktop-local\nletta.config.mode=LOCAL\nletta.config.serverUrl=\n')
+    backend = root / 'local-backend'
+    agent = 'agent-local-8227ade5-5082-49d8-b668-ebeb43ecaf39'
+    chat = 'local-conv-89e9064c-a684-4bd6-b19c-554c56d4bc89'
+    now = datetime.now(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00', 'Z')
+    agents = backend / 'agents'
+    agents.mkdir(parents=True)
+    (agents / (key(agent) + '.json')).write_text(json.dumps({
+        'id': agent, 'name': 'Fixture', 'system': '', 'tags': [], 'model': 'openai/gpt-6.2-sol',
+        'model_settings': {'provider_type': 'openai', 'context_window_limit': 200000, 'max_tokens': 128000}}))
+    folder = backend / 'conversations' / key('conversation:' + chat)
+    folder.mkdir(parents=True)
+    (folder / 'conversation.json').write_text(json.dumps({
+        'id': chat, 'agent_id': agent, 'archived': False, 'summary': 'Lighthouse',
+        'created_at': now, 'updated_at': now, 'in_context_message_ids': []}))
+    (folder / 'manifest.json').write_text(json.dumps({
+        'schema_version': 2, 'message_format': 'pi-session-entry-jsonl', 'provider_stack': 'pi-ai', 'created_at': now}))
+
+
 def read_screen(out, name):
     shot = sp.check_output(['grim', '-'])
     (out / (name + '.png')).write_bytes(shot)
     return read_text(shot)
 
 
-def read_text(shot):
+def read_text(shot, *options):
     """Full-contrast grey first: tesseract loses a bright menu over the darkened page otherwise."""
     grey = sp.check_output(['convert', 'png:-', '-colorspace', 'Gray', '-auto-level', 'png:-'], input=shot)
     env = dict(os.environ, OMP_THREAD_LIMIT='1')
-    return sp.check_output(['tesseract', 'stdin', 'stdout', '--psm', '11'], input=grey, env=env, timeout=60).decode().lower()
+    return sp.check_output(['tesseract', 'stdin', 'stdout', '--psm', '11', *options], input=grey, env=env, timeout=60).decode().lower()
 
 
 def menu_visible(text):
@@ -42,18 +72,24 @@ def run(out):
         pointer.click(x, y)
         time.sleep(1.2)
 
-    time.sleep(5)
-    click(701, 340)
-    click(750, 360)
-    time.sleep(4)
-    click(30, 966)
-    click(565, 510)
-    click(1100, 510)
-    sp.run(['wtype', 'Fixture'], check=True)
-    click(1380, 175)
-    time.sleep(5)
-    click(860, 560)
-    click(400, 123)
+    # Home also has a Message field. Open the actual recent chat by title.
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
+        time.sleep(1)
+        shot = sp.check_output(['grim', '-'])
+        (out / 'home.png').write_bytes(shot)
+        rows = read_text(shot, 'tsv').splitlines()
+        words = {line.split('\t')[-1]: line for line in rows}
+        match = words.get('lighthouse') or words.get('retry')
+        if match:
+            x, y, w, h = map(int, match.split('\t')[6:10])
+            click(round((x + w / 2) / 1.78), round((y + h / 2) / 1.78))
+            if 'lighthouse' in words:
+                time.sleep(2)
+                break
+    else:
+        print('environment: Lighthouse chat not found; saw:', read_text(shot))
+        return 2
     results = []
     for name, x in [('wide', 557), ('narrow', 131)]:
         if name == 'narrow':
@@ -72,6 +108,9 @@ def run(out):
 
 if __name__ == '__main__':
     try:
+        if sys.argv[1] == '--seed':
+            seed_chat(Path.home())
+            sys.exit(0)
         sys.exit(run(Path(sys.argv[1])))
     except (OSError, sp.SubprocessError) as error:
         print('environment:', error)

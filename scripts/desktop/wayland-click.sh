@@ -21,6 +21,7 @@ done
 [[ -n ${WAYLAND_DISPLAY:-} ]] || { printf "environment: sway did not start\n"; exit 2; }
 export XDG_CONFIG_HOME=$HOME/config-dir XDG_DATA_HOME=$HOME/data XDG_CACHE_HOME=$HOME/cache XDG_STATE_HOME=$HOME/state
 export SWAYSOCK=$(find "$XDG_RUNTIME_DIR" -name 'sway-ipc*' -print -quit)
+python3 "$(dirname "$0")/../selfcheck/click_menu.py" --seed
 "$bin" -Duser.home="$HOME" > "$out/app.log" 2>&1 &
 app=$!
 rc=0

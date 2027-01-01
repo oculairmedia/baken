@@ -88,7 +88,7 @@ class LauncherTest(unittest.TestCase):
                 'sway': '#!' + sys.executable + "\nimport os, socket, time\ns = socket.socket(socket.AF_UNIX)\n"
                         "s.bind(os.environ['XDG_RUNTIME_DIR'] + '/wayland-1')\ntime.sleep(60)\n",
                 'app': '#!/bin/bash\n' + app + '\n',
-                'python3': '#!/bin/bash\nsleep 1\nexit ' + str(clicks) + '\n',
+                'python3': '#!/bin/bash\nif [[ $2 == --seed ]]; then exit 0; fi\nsleep 1\nexit ' + str(clicks) + '\n',
             }
             for name, text in stubs.items():
                 Path(tmp, name).write_text(text)
