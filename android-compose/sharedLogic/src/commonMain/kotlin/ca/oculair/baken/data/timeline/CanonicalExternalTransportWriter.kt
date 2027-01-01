@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.timeline
 
+import ca.oculair.baken.data.timeline.api.CommittedPendingReservation
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.timeline.api.TimelinePendingSendAttempt
 import ca.oculair.baken.data.model.LettaMessage

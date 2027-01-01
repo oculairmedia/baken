@@ -40,6 +40,19 @@ internal class PendingSendReservation : () -> Boolean {
     suspend fun uncertain() = resolve?.invoke(OutboxEvent.Disconnected)
 }
 
+/**
+ * A local send admitted to the outbox: the entry [before] and as [written], at the durable [revision]. [entries] is the
+ * already decoded outbox of that revision; it is empty when nobody asked to publish it.
+ */
+internal class CommittedPendingReservation(
+    /** Storage key of the conversation it was written for; it is published nowhere else. */
+    val scopeKey: String,
+    val revision: Long,
+    val entries: List<OutboxEntry>,
+    val before: OutboxEntry?,
+    val written: OutboxEntry,
+)
+
 /** Hands the canonical writer's committed local row back to the submitting send. */
 internal class PendingSendPublication(private val dispatch: () -> Boolean) : () -> Boolean {
     private var publish: (suspend () -> Unit)? = null

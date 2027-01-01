@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.timeline
 
+import ca.oculair.baken.data.timeline.api.CommittedPendingReservation
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.model.LettaMessage
 import ca.oculair.baken.data.model.AgentId
@@ -157,7 +158,8 @@ class CanonicalTimelineCoordinator(
 
     internal suspend fun publishReservedPending(owner: Owner, reservation: CommittedPendingReservation) =
         mutex.withLock {
-            check(owners[owner.selection.scope] === owner && owner.selection.scope == reservation.scope) { "Stale canonical owner" }
+            val scope = owner.selection.scope
+            check(owners[scope] === owner && scope.storageKey == reservation.scopeKey) { "Stale canonical owner" }
             owner.session.publishReservedPending(reservation)
         }
 
@@ -386,7 +388,7 @@ class CanonicalTimelineSession(
 
     internal suspend fun publishReservedPending(reservation: CommittedPendingReservation) =
         pendingMutex.withLock {
-            mutablePending.value = pendingStore.loadCommitted(reservation)
+            mutablePending.value = pendingStore.loadCommitted(scope, reservation)
         }
 
     internal suspend fun markPending(

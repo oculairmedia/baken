@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.timeline
 
 import ca.oculair.baken.data.timeline.api.OUTBOX_ADMISSION_MAX_BYTES
+import ca.oculair.baken.data.timeline.api.CommittedPendingReservation
 import ca.oculair.baken.data.timeline.api.OUTBOX_MAX_BYTES
 import ca.oculair.baken.data.timeline.api.OutboxEntry
 import ca.oculair.baken.data.timeline.api.OutboxEvent
@@ -14,18 +15,12 @@ import ca.oculair.baken.data.timeline.snapshot.TimelineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 
-/** The already-decoded records at the durable revision that admitted a local send. */
-internal class CommittedPendingReservation(
-    val scope: TimelineScope,
-    val revision: Long,
-    val entries: List<OutboxEntry>,
-)
-
 /** A newer echo, retry or removal wins. Use this view only for the same durable revision. */
 internal suspend fun TimelineBoundedStore.loadReservedPending(
+    scope: TimelineScope,
     reservation: CommittedPendingReservation,
 ): List<CanonicalPendingLocalStore.Record> {
-    return read(reservation.scope) {
+    return read(scope) {
         val entries = if (checkpoint().revision == reservation.revision) {
             reservation.entries
         } else {
@@ -48,14 +43,18 @@ internal suspend fun TimelineBoundedStore.acceptPendingRecord(
     try {
         if (!bindReservation(scope, reservation, accept)) return false
         accepted = accept()
-        if (accepted) reservation?.committed?.let { onCommitted?.invoke(it) }
+        if (accepted) reservation?.let { onCommitted?.invoke(it) }
     } finally {
         if (!accepted && reservation != null) releaseQuietly(scope, reservation)
     }
     return accepted
 }
 
-private fun TimelineBoundedStore.bindReservation(scope: TimelineScope, reservation: Reservation?, accept: () -> Boolean): Boolean {
+private fun TimelineBoundedStore.bindReservation(
+    scope: TimelineScope,
+    reservation: CommittedPendingReservation?,
+    accept: () -> Boolean,
+): Boolean {
     when (accept) {
         is PendingSendReservation -> {
             val held = reservation ?: return false
@@ -69,13 +68,11 @@ private fun TimelineBoundedStore.bindReservation(scope: TimelineScope, reservati
     return true
 }
 
-private class Reservation(val before: OutboxEntry?, val written: OutboxEntry, val committed: CommittedPendingReservation?)
-
 private suspend fun TimelineBoundedStore.reserve(
     scope: TimelineScope,
     record: CanonicalPendingLocalStore.Record,
     keepSnapshot: Boolean,
-): Reservation? {
+): CommittedPendingReservation? {
     return transaction(scope) {
         val now = timelineCurrentTimeMillis()
         val previous = readOutbox(now)
@@ -86,14 +83,15 @@ private suspend fun TimelineBoundedStore.reserve(
         if (admitted(previous, candidate)) {
             val entries = previous + candidate
             val revision = commitPendingOutbox(entries, OUTBOX_ADMISSION_MAX_BYTES)
-            return@transaction Reservation(null, candidate, committedIf(keepSnapshot, scope, revision, entries))
+            val snapshot = entries.takeIf { keepSnapshot }.orEmpty()
+            return@transaction CommittedPendingReservation(scope.storageKey, revision, snapshot, null, candidate)
         }
         val before = previous.first { it.otid == candidate.otid }
         val written = before.after(listOf(OutboxEvent.DispatchStart), now)?.sinceAttemptStart(before)
             ?.stampedHere() ?: return@transaction null
         val entries = previous.replacing(before.otid, written)
         val revision = commitPendingOutbox(entries)
-        Reservation(before, written, committedIf(keepSnapshot, scope, revision, entries))
+        CommittedPendingReservation(scope.storageKey, revision, entries.takeIf { keepSnapshot }.orEmpty(), before, written)
     }
 }
 
@@ -105,16 +103,13 @@ internal suspend fun TimelineStoreTransaction.commitPendingOutbox(
     return nextRevision()
 }
 
-private fun committedIf(keep: Boolean, scope: TimelineScope, revision: Long, entries: List<OutboxEntry>): CommittedPendingReservation? =
-    if (keep) CommittedPendingReservation(scope, revision, entries) else null
-
 /** Cleanup cannot replace a transport refusal or cancellation. Recovery owns an unresolved record. */
-private suspend fun TimelineBoundedStore.releaseQuietly(scope: TimelineScope, reservation: Reservation) {
+private suspend fun TimelineBoundedStore.releaseQuietly(scope: TimelineScope, reservation: CommittedPendingReservation) {
     withContext(NonCancellable) { runCatching { release(scope, reservation, OutboxEvent.TransportRejected) } }
 }
 
 /** Restore a refusal or record uncertain delivery only while the exact reservation remains. */
-private suspend fun TimelineBoundedStore.release(scope: TimelineScope, reservation: Reservation, outcome: OutboxEvent) {
+private suspend fun TimelineBoundedStore.release(scope: TimelineScope, reservation: CommittedPendingReservation, outcome: OutboxEvent) {
     val before = reservation.before
     val written = reservation.written
     transaction<Unit>(scope) {

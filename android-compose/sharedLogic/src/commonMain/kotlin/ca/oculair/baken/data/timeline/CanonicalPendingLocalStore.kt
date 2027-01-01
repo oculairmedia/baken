@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.timeline
 
+import ca.oculair.baken.data.timeline.api.CommittedPendingReservation
 import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.timeline.api.OutboxAdmission
 import ca.oculair.baken.data.timeline.api.OutboxEntry
@@ -63,8 +64,8 @@ class CanonicalPendingLocalStore(
     suspend fun load(scope: TimelineScope): List<Record> =
         store.read(scope) { readOutbox(timelineCurrentTimeMillis()).map { it.toRecord() } }
 
-    internal suspend fun loadCommitted(reservation: CommittedPendingReservation): List<Record> =
-        store.loadReservedPending(reservation)
+    internal suspend fun loadCommitted(scope: TimelineScope, reservation: CommittedPendingReservation): List<Record> =
+        store.loadReservedPending(scope, reservation)
 
     /** Persistence failure propagates to the caller before a transport send may be accepted. */
     suspend fun save(scope: TimelineScope, record: Record) {
