@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.voice.responder
 
+import ca.oculair.baken.data.voice.engine.VoiceReplyEvent
+
 import ca.oculair.baken.data.voice.VoiceText
 
 /**
@@ -57,6 +59,15 @@ internal class ChatReplyTracker(start: VoiceChatState, private val sent: ClientM
      * (a tool call, reasoning, another message): that row's text is complete, so its last sentence
      * can be spoken now rather than when the run ends.
      */
+    /** Preserve the row boundary even when several messages land in one update. */
+    fun deltas(state: VoiceChatState): List<VoiceReplyEvent.Text> = ownRows(state, ownRuns(state))
+        .filter { it.kind == VoiceRowKind.ASSISTANT_TEXT }
+        .mapNotNull { row ->
+            newText(row)?.let { delta ->
+                VoiceReplyEvent.Text(VoiceText(delta)).apply { messageId = row.key.value.removePrefix("row:") }
+            }
+        }
+
     fun partEnded(state: VoiceChatState): Boolean {
         val rows = ownRows(state, ownRuns(state))
         val ended = rows.dropLast(1).filter { it.key in forwardedText && it.key !in endedParts }

@@ -64,7 +64,7 @@ internal object HeadReplyRules {
     fun on(model: LoopModel, signal: ReplySignal): Step {
         val head = checkNotNull(model.turn.head)
         return when (signal) {
-            is ReplySignal.Segment -> segment(model, head, signal.text)
+            is ReplySignal.Segment -> segment(model, head, signal)
             ReplySignal.TextStarted -> Step(model.withTurn { update(head.key) { copy(textArrived = true) } })
             ReplySignal.Delegated -> close(model, head, delegate = true)
             ReplySignal.Completed -> close(model, head, delegate = false)
@@ -78,13 +78,14 @@ internal object HeadReplyRules {
      * Spoken at once while the loop is answering, the person is quiet and no other answer's speech
      * is still playing; held on the answer otherwise, and spoken when it gets its turn.
      */
-    private fun segment(model: LoopModel, head: PendingReply, text: VoiceText): Step {
-        if (!canSpeak(model, head)) return Step(model.withTurn { update(head.key) { copy(held = held + text) } })
+    private fun segment(model: LoopModel, head: PendingReply, signal: ReplySignal.Segment): Step {
+        val text = signal.text
+        if (!canSpeak(model, head)) return Step(model.withTurn { update(head.key) { copy(held = held + text, heldIds = heldIds + signal.messageId) } })
         val owned = model.copy(
             phase = VoicePhase.SPEAKING,
             speech = model.speech.copy(owner = head.key, ownerTurn = head.utterance?.turn),
         )
-        return Transitions.speak(owned, text)
+        return Transitions.speak(owned, text, signal.messageId)
     }
 
     private fun canSpeak(model: LoopModel, head: PendingReply): Boolean {
@@ -120,7 +121,7 @@ internal object QueuedReplyRules {
     fun on(model: LoopModel, turn: TurnKey, signal: ReplySignal): Step {
         val reply = checkNotNull(model.turn.find(turn))
         return when (signal) {
-            is ReplySignal.Segment -> Step(model.withTurn { update(turn) { copy(held = held + signal.text) } })
+            is ReplySignal.Segment -> Step(model.withTurn { update(turn) { copy(held = held + signal.text, heldIds = heldIds + signal.messageId) } })
             ReplySignal.TextStarted -> Step(model.withTurn { update(turn) { copy(textArrived = true) } })
             ReplySignal.Delegated -> Step(closed(model, turn).copy(late = model.late.copy(delegated = model.late.delegated + turn)))
             ReplySignal.Completed -> Step(closed(model, turn))

@@ -37,6 +37,7 @@ internal data class PendingReply(
     val textArrived: Boolean = false,
     /** Segments that arrived before this answer could be spoken. */
     val held: List<VoiceText> = emptyList(),
+    val heldIds: List<String?> = emptyList(),
     /** What the person said, kept so a failed answer can be asked again. */
     val utterance: VoiceUtterance? = null,
 )
@@ -207,7 +208,7 @@ internal sealed interface ReplySignal {
     data object TextStarted : ReplySignal
 
     /** One speakable segment. */
-    data class Segment(val text: VoiceText) : ReplySignal
+    data class Segment(val text: VoiceText, val messageId: String? = null) : ReplySignal
 
     /** The rest arrives later. */
     data object Delegated : ReplySignal

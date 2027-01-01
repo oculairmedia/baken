@@ -62,7 +62,9 @@ sealed interface VoiceReplyEvent {
     data class Text(
         /** The new text. */
         val delta: VoiceText,
-    ) : VoiceReplyEvent
+    ) : VoiceReplyEvent {
+        internal var messageId: String? = null
+    }
 
     /**
      * One whole segment whose boundaries the answerer decided (a host that voices its own sentences):

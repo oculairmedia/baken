@@ -261,7 +261,7 @@ private class VoiceChatReply(
     ): Boolean {
         if (now == ReplyStage.CANCELLED) return true
         val changed = tracker.conversationChanged(state)
-        if (!changed) tracker.advance(state)?.let { emit(VoiceReplyEvent.Text(it)) }
+        if (!changed) tracker.deltas(state).forEach { emit(it) }
         if (!changed && tracker.partEnded(state)) emit(VoiceReplyEvent.PartEnded)
         return ending(tracker, state)?.let { finish(it) } ?: false
     }
