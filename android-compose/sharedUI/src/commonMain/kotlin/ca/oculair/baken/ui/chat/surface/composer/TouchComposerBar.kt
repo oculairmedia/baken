@@ -86,8 +86,8 @@ internal fun keyboardOpen(): Boolean = WindowInsets.ime.getBottom(LocalDensity.c
 internal fun ChatBar(model: ComposerModel, onAttachImage: () -> Unit, modifier: Modifier = Modifier) {
     val surface = model.surface
     var sheetOpen by remember { mutableStateOf(false) }
-    val modePicker = remember { TouchModePicker() }
-    val base = touchSheetItems(model, onAttachImage) { modePicker.open = true }
+    val modePicker = remember(model.composer.permissionMode?.canChange, surface.permissionMode) { BarMenus() }
+    val base = touchSheetItems(model, onAttachImage) { modePicker.anchor = ModeAnchor.Plus }
     BoxWithConstraints(modifier.fillMaxWidth().then(touchBarSwipe(model))) {
         val voice = !surface.sendOnly && hasVoiceMode()
         val narrow = surface.needsVoiceSheet(maxWidth)
@@ -96,9 +96,9 @@ internal fun ChatBar(model: ComposerModel, onAttachImage: () -> Unit, modifier: 
             TouchAttachments(model)
             BarStatuses(model) {
                 Box(Modifier.fillMaxWidth()) {
-                    TouchBarSurface(model, surface) {
+                    TouchBarSurface(model, surface, modePicker.open) {
                         val plus = @Composable { TouchPlus(model, items, modePicker, onOpenSheet = { sheetOpen = true }) }
-                        ChatBarRows(model, surface, plus) { TouchTrailingSlot(model, voice && !narrow) }
+                        ChatBarRows(model, surface, modePicker, plus) { TouchTrailingSlot(model, voice && !narrow) }
                     }
                     if (surface.resizeHandles) {
                         LocalMinimisedBarLayout.current?.handles?.let { Box(Modifier.matchParentSize(), content = it) }
@@ -142,10 +142,14 @@ internal fun <T> chipSpec(): AnimationSpec<T> {
     return if (LocalReducedMotion.current) snap() else tween(LettaMotionTokens.CHIP_MILLIS)
 }
 
-/** Whether the modes' popover the "+" sheet's mode row opens is showing. */
+internal enum class ModeAnchor { Plus, Shield }
+
+/** Outlives the controls row, which would otherwise leave when a popup takes focus. */
 @Stable
-private class TouchModePicker {
-    var open: Boolean by mutableStateOf(false)
+internal class BarMenus {
+    var anchor by mutableStateOf<ModeAnchor?>(null)
+    val open get() = anchor != null
+    fun dismiss() { anchor = null }
 }
 
 /**
@@ -153,12 +157,14 @@ private class TouchModePicker {
  * item the "+" does that item directly (when it can act); with more it opens the sheet.
  */
 @Composable
-private fun TouchPlus(model: ComposerModel, items: List<TouchSheetItem>, modePicker: TouchModePicker, onOpenSheet: () -> Unit) {
+private fun TouchPlus(model: ComposerModel, items: List<TouchSheetItem>, modePicker: BarMenus, onOpenSheet: () -> Unit) {
     Box {
         val single = items.singleOrNull()
         TouchPlusButton(items, single) { single?.let { if (it.enabled) it.onClick() } ?: onOpenSheet() }
         model.composer.permissionMode?.let { state ->
-            ComposerPermissionModePicker(state, modePicker.open, model.actions::setPermissionMode, onDismiss = { modePicker.open = false })
+            ComposerPermissionModePicker(
+                state, modePicker.anchor == ModeAnchor.Plus, model.actions::setPermissionMode, modePicker::dismiss,
+            )
         }
     }
 }
