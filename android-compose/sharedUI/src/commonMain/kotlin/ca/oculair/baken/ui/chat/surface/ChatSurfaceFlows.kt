@@ -24,6 +24,12 @@ import kotlin.time.Duration.Companion.milliseconds
 @Composable
 internal expect fun <T> StateFlow<T>.collectForChatSurface(): State<T>
 
+/** Whether this state differs from [shown] by streamed text at most: same conversation, same tools, still streaming. */
+private fun ChatUiState.onlyStreamsAfter(shown: ChatUiState): Boolean {
+    val sameTurn = conversationState == shown.conversationState && pendingTools == shown.pendingTools
+    return isStreaming && sameTurn
+}
+
 /** Only the view is paced. Run events, sounds and attention keep their original subscriptions. */
 @Composable
 internal fun StateFlow<ChatUiState>.collectTranscript(): State<ChatUiState> {
@@ -32,7 +38,7 @@ internal fun StateFlow<ChatUiState>.collectTranscript(): State<ChatUiState> {
     return produceState(source.value, source) {
         var flush: Job? = null
         source.collect { next ->
-            if (!next.isStreaming || next.conversationState != value.conversationState || next.pendingTools != value.pendingTools) {
+            if (!next.onlyStreamsAfter(value)) {
                 flush?.cancel()
                 value = next.copy(messageListChange = ChatMessageListChange.Full)
             } else if (flush?.isActive != true) {

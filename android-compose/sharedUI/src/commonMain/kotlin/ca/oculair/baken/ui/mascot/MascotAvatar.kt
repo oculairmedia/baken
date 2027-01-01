@@ -232,14 +232,21 @@ internal fun MascotLive(
     }
 }
 
+private val SETTLE_STEP = 100.milliseconds
+
+/** Three seconds, as long as a mascot moves on after its last beat ([MASCOT_REST_DELAY]), and one step for the change of clock. */
+private const val SETTLE_STEPS = 31
+
 /** Finish short director holds without requesting vsync or advancing the native surface. */
 @Composable
 private fun SettleMascot(entry: MascotEntry, presence: AgentPresence, awake: Boolean) {
     if (!awake) return
     LaunchedEffect(entry, presence) {
-        repeat(30) {
-            kotlinx.coroutines.delay(100.milliseconds)
-            entry.settleStep()
+        // Its own count of tenths of a second. The entry allows for the change of clock: a step back is no
+        // time, and the first frame after the return is one step at most.
+        repeat(SETTLE_STEPS) { step ->
+            kotlinx.coroutines.delay(SETTLE_STEP)
+            entry.tickTo((step + 1) * SETTLE_STEP.inWholeNanoseconds)
         }
     }
 }

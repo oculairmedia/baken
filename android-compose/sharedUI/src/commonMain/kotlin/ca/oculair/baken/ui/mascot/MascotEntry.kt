@@ -177,12 +177,6 @@ abstract class MascotEntry internal constructor(
         }
     }
 
-    internal fun settleStep() {
-        lastTickNanos = 0L
-        director.tick(MAX_TICK_SECONDS)
-        advanceMorph(MAX_TICK_SECONDS)
-    }
-
     private fun advanceMorph(dt: Float) {
         val m = morph ?: return
         m.elapsed += dt
