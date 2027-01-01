@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.mascot
 
+import ca.oculair.baken.ui.theme.probeDraw
 import ca.oculair.baken.ui.mascot.motion.LocalSeatAppearance
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -18,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,6 +47,7 @@ import ca.oculair.baken.data.presence.AgentActivityKind
 import ca.oculair.baken.data.presence.AgentPresence
 import ca.oculair.baken.ui.mascot.sync.GazeWriter
 import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.theme.LocalDecorationActive
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.tokens.LettaSurfaceSizes
 
@@ -182,9 +185,14 @@ internal fun MascotLive(
     // is asked for: a seat that stays composed must not redraw the window every vsync (MascotRest).
     val gestures = rememberMascotGestureEffects(entry, onClick, MotionPreference(reducedMotion))
     val engaged = mascotEngaged(presence) || gestures.petting || LocalMascotLoading.current
-    val moving = identity.rememberMascotMoving(engaged, gestures.touches + wake, pointer = cursor, wake = mascotPresenceWake(presence))
-    // At rest the clock leaves composition and asks for no frames.
-    if (moving) MascotClock(entry, registry)
+    val awake = identity.rememberMascotMoving(engaged, gestures.touches + wake, pointer = cursor, wake = mascotPresenceWake(presence))
+    // Only the window rests it here; the director answers reduced motion itself ([MascotPlatformFacts]).
+    val moving = awake && LocalDecorationActive.current
+    // An awake mascot uses one clock. At rest neither effect stays in composition.
+    when {
+        moving -> MascotClock(entry, registry)
+        awake -> SettleMascot(entry, presence)
+    }
     // Gaze: this tile vs the pointer, the composer / timeline rects, the other mascots and every
     // attention point the registry holds. Null input/timeline skip those plan rows; OWN/USER
     // (and CURSOR when the pointer is present) still run so the eyes are never dead. All of it is
@@ -223,8 +231,26 @@ internal fun MascotLive(
         },
         contentAlignment = Alignment.Center,
     ) {
-        host.Surface(entry, Modifier.matchParentSize(), playing = moving)
+        host.Surface(entry, Modifier.probeDraw("mascot").matchParentSize(), playing = moving)
         if (touch == MascotTouch.ANSWERS) MascotGestureArea(size, gestures)
+    }
+}
+
+private val SETTLE_STEP = 100.milliseconds
+
+/** Three seconds, as long as a mascot moves on after its last beat ([MASCOT_REST_DELAY]), and one step for the change of clock. */
+private const val SETTLE_STEPS = 31
+
+/** Finish short director holds without requesting vsync or advancing the native surface. */
+@Composable
+private fun SettleMascot(entry: MascotEntry, presence: AgentPresence) {
+    LaunchedEffect(entry, presence) {
+        // Its own count of tenths of a second. The entry allows for the change of clock: a step back is no
+        // time, and the first frame after the return is one step at most.
+        repeat(SETTLE_STEPS) { step ->
+            kotlinx.coroutines.delay(SETTLE_STEP)
+            entry.tickTo((step + 1) * SETTLE_STEP.inWholeNanoseconds)
+        }
     }
 }
 
@@ -238,6 +264,7 @@ private fun MascotClock(entry: MascotEntry, registry: MascotIdentityRegistry) {
     LaunchedEffect(entry) {
         while (true) {
             withFrameNanos {
+                ca.oculair.baken.ui.theme.tokens.countDraw?.invoke("clock")
                 entry.setKeystrokes(registry.composerKeystrokes)
                 entry.tickTo(it)
             }

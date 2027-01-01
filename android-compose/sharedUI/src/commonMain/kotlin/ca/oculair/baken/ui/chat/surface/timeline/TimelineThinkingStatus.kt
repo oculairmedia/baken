@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface.timeline
 
+import ca.oculair.baken.ui.theme.probeDraw
 import androidx.compose.animation.core.withInfiniteAnimationFrameMillis
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
@@ -82,7 +83,7 @@ internal fun ThinkingStatusText(
         text = stringResource(Res.string.timeline_thinking_elapsed, formatElapsedClock(elapsed), phase),
         style = MaterialTheme.typography.bodyMedium,
         color = scheme.onSurface,
-        modifier = modifier
+        modifier = modifier.probeDraw("thinking")
             .defaultMinSize(minHeight = ChatRowSpacing.thinkingTextMinHeight)
             .politeLiveRegion()
             .thinkingSweep(scheme, sweep),

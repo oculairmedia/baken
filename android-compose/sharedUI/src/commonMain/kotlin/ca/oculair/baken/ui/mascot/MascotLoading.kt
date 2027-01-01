@@ -28,7 +28,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.Dp
 import ca.oculair.baken.ui.theme.LettaDimens
-import ca.oculair.baken.ui.theme.LocalReducedMotion
+import ca.oculair.baken.ui.theme.decorationMoves
 import ca.oculair.baken.ui.theme.tokens.LettaSurfaceSizes
 
 /**
@@ -55,18 +55,18 @@ internal fun MascotLoading(
         return
     }
     Box(modifier.size(size + MascotLoadingRingInset * 2), contentAlignment = Alignment.Center) {
-        if (!LocalReducedMotion.current) LoadingOrbit(diameter = size + MascotLoadingRingInset * 2)
+        if (decorationMoves()) LoadingOrbit(diameter = size + MascotLoadingRingInset * 2)
         CompositionLocalProvider(LocalMascotLoading provides animateMascot) {
             MascotAvatar(
             agentId = agentId,
             size = size,
             cornerRadius = size / 2,
-            live = animateMascot && !LocalReducedMotion.current,
+            live = animateMascot && decorationMoves(),
             modifier = Modifier.padding(MascotLoadingRingInset),
             fallback = fallback,
             )
         }
-        if (LocalReducedMotion.current) {
+        if (!decorationMoves()) {
             Text(stringResource(Res.string.media_loading), modifier = Modifier.align(Alignment.BottomCenter))
         }
     }

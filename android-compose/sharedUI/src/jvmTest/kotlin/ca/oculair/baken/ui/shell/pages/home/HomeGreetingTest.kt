@@ -44,6 +44,7 @@ import ca.oculair.baken.ui.shell.pages.home.cast.CastMotionWork
 import ca.oculair.baken.ui.shell.pages.home.cast.CastGuards
 import ca.oculair.baken.ui.shell.pages.home.cast.LocalCastGuards
 import ca.oculair.baken.ui.shell.tokens.ShellDimens
+import ca.oculair.baken.ui.theme.LocalDecorationActive
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -81,6 +82,24 @@ class HomeGreetingTest {
                 }
             }
         }
+    }
+
+    @Test
+    fun aHomeOpenedInTheBackgroundShowsItsCastAndThenRests() = runComposeUiTest {
+        setContent {
+            MaterialTheme {
+                CompositionLocalProvider(LocalDecorationActive provides false) {
+                    Box(Modifier.requiredWidth(900.dp)) {
+                        HomeGreeting(GreetingCast(pool, updates, openAgent = null), HomeGreetingOptions(hour = EVENING), hydrating = false)
+                    }
+                }
+            }
+        }
+        awaitSettled()
+        assertTrue(drawnMascots().isNotEmpty())
+        val steps = CastMotionWork.steps
+        mainClock.advanceTimeBy(2_000)
+        assertEquals(steps, CastMotionWork.steps, "a settled cast in the background asks for no frames")
     }
 
     private fun ComposeUiTest.drawnMascots(): List<Pair<HomeAgentRef, DpRect>> = pool.mapNotNull { agent ->

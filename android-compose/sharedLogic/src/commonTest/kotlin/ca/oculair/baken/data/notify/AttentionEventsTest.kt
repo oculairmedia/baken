@@ -28,6 +28,14 @@ import kotlin.test.assertTrue
  * post once per request id while the person is away, and never for a muted agent.
  */
 class AttentionEventsTest {
+    @Test
+    fun aFinishedTurnPostsExactlyOnceWhileTheWindowIsInTheBackground() {
+        val gate = AttentionGate(prefs = { AttentionPrefs() }, focus = { false })
+        val event = AttentionEvent.TurnDone("a1", "c1", "turn")
+        assertIs<AttentionDecision.Post>(gate.decide(event))
+        assertEquals(AttentionDecision.Suppress(AttentionSuppression.Duplicate), gate.decide(event))
+    }
+
     private var clock = 1_000L
     private val registry = ConversationRunRegistry()
     private val publisher = ConversationRunPhasePublisher(registry) { clock }

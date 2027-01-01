@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface
 
+import ca.oculair.baken.ui.theme.probeDraw
 import ca.oculair.baken.ui.chat.surface.composer.reportsReaderScroll
 import androidx.compose.runtime.SideEffect
 import androidx.compose.foundation.interaction.InteractionSource
@@ -158,7 +159,7 @@ fun ChatSurface(
     // WhileSubscribed flows (the composer projection) can stop with it.
     // Held as a State and read only where a value is used: the page itself never reads it, so a
     // streaming token recomposes the timeline and the few readers of run state, not every layer.
-    val uiState = viewedPort.uiState.collectForChatSurface()
+    val uiState = viewedPort.uiState.collectTranscript()
     val composer = viewedPort.composer.collectForChatSurface()
     val capabilities = viewedPort.capabilities.collectForChatSurface()
     val shareFailed = stringResource(Res.string.chat_surface_canvas_share_failed)
@@ -253,7 +254,7 @@ private fun ChatSurfaceLayers(frame: ChatSurfaceFrame, canvas: (@Composable () -
     CompositionLocalProvider(LocalMediaPlaybackCoordinator provides rememberPageMediaPlayback(LocalVoiceMode.current)) {
         // On a phone the last touch is the mascot's cursor for a moment (te3n1.2); the desktop's mouse
         // is captured at its window root instead.
-        SendFlightLayer(rememberSendFlightState(), Modifier.fillMaxSize().mascotTouchPresence()) {
+        SendFlightLayer(rememberSendFlightState(), Modifier.probeDraw("chat").fillMaxSize().mascotTouchPresence()) {
             if (touchStyle()) {
                 // Phones: the canvas over a flush chat bar with a floating chat head, no panel.
                 TouchCanvasWithChat(frame, canvas)
