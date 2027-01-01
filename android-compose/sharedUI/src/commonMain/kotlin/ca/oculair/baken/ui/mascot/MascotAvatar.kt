@@ -186,7 +186,7 @@ internal fun MascotLive(
     val engaged = mascotEngaged(presence) || gestures.petting || LocalMascotLoading.current
     val awake = identity.rememberMascotMoving(engaged, gestures.touches + wake, pointer = cursor, wake = mascotPresenceWake(presence))
     val moving = ca.oculair.baken.ui.theme.decorationMoves(awake)
-    if (awake && !moving) SettleMascot(entry, presence)
+    if (!moving) SettleMascot(entry, presence, awake)
     // At rest the clock leaves composition and asks for no frames.
     if (moving) MascotClock(entry, registry)
     // Gaze: this tile vs the pointer, the composer / timeline rects, the other mascots and every
@@ -234,7 +234,8 @@ internal fun MascotLive(
 
 /** Finish short director holds without requesting vsync or advancing the native surface. */
 @Composable
-private fun SettleMascot(entry: MascotEntry, presence: AgentPresence) {
+private fun SettleMascot(entry: MascotEntry, presence: AgentPresence, awake: Boolean) {
+    if (!awake) return
     LaunchedEffect(entry, presence) {
         repeat(30) {
             kotlinx.coroutines.delay(100.milliseconds)
