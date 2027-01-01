@@ -82,7 +82,7 @@ internal fun LettaMessage.toTimelineEvent(position: Double, agentId: String? = n
 
 private fun LettaMessage.timelineContent(): Pair<TimelineMessageType, String>? =
     when (this) {
-        is UserMessage -> TimelineMessageType.USER to content
+        is UserMessage -> TimelineMessageType.USER to ca.oculair.baken.data.messaging.queuedAgentText(contentRaw, content)
         is AssistantMessage -> TimelineMessageType.ASSISTANT to content
         is ReasoningMessage -> TimelineMessageType.REASONING to reasoning
         is ToolCallMessage -> TimelineMessageType.TOOL_CALL to renderToolCallContent(effectiveToolCalls)

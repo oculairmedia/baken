@@ -2,6 +2,24 @@ package ca.oculair.baken.data.messaging
 
 import ca.oculair.baken.data.model.IdFormats
 
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+
+private const val QUEUED = "<system-reminder>baken:queued-inputs</system-reminder>"
+
+// mergeQueuedTurnInput emits a standalone newline part between inputs. Carry that bit
+// through the string-only timeline, where the ordinary reminder scrub removes it.
+internal fun queuedAgentText(parts: JsonElement?, text: String): String {
+    if (parts !is JsonArray || parts.size < 3) return text
+    val separator = (1 until parts.lastIndex).any { index ->
+        val part = parts[index] as? JsonObject
+        part?.get("type") == JsonPrimitive("text") && part?.get("text") == JsonPrimitive("\n")
+    }
+    return if (separator && inboundHint(null, null, text) != null) text + QUEUED else text
+}
+
 private val header = Regex(
     "<system-reminder>\\nThis message is from agent " +
         "(${IdFormats.AGENT_PREFIX}[a-zA-Z0-9]+(?:-[a-zA-Z0-9]+)*)(?:, conversation (default|(?:local-)?conv-[a-zA-Z0-9-]+))?\\.\\n",
@@ -49,7 +67,7 @@ private fun parseAt(raw: String, offset: Int, id: String?, owner: String?): Agen
         msgId = id.orEmpty(),
         deliveryState = AgentMessageDeliveryState.RECEIVER_CONFIRMED,
         routingConversationId = conversation.ifEmpty { null },
-        transport = "letta-code",
+        transport = if (raw.endsWith(QUEUED)) "letta-code-queue" else "letta-code",
     )
 }
 

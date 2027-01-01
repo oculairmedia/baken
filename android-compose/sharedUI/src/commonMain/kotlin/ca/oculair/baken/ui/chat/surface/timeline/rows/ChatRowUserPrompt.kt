@@ -330,10 +330,7 @@ private val PromptDisclosureLabels = LineDisclosureLabels(
     DefaultDisclosureLabels.collapsedState,
 )
 
-// mergeQueuedTurnInput inserts a newline text part. Once flattened, it is indistinguishable
-// from a paragraph break. Credit participation below the text, not authorship of the whole row.
-internal fun UiMessage.mayCombineInputs(): Boolean =
-    agentMessageProvenance?.transport == "letta-code" && ('\n' in content || "<task-notification>" in content)
+internal fun UiMessage.mayCombineInputs(): Boolean = agentMessageProvenance?.transport == "letta-code-queue"
 
 @Composable
 private fun PromptSender(message: UiMessage, callbacks: ChatRowCallbacks, style: PromptBubbleStyle) {

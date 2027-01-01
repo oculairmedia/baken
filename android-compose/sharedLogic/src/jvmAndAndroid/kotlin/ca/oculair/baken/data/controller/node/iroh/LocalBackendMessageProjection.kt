@@ -220,7 +220,7 @@ internal class LocalBackendMessageProjection(private val support: LocalBackendSt
     /** User / system: collapse text parts into one wire message. */
     private fun projectUserOrSystem(ctx: ProjCtx, role: String, parts: JsonArray): List<JsonObject> {
         val raw = partsToText(parts)
-        val text = if (role == "user") userText(raw) else raw
+        val text = if (role == "user") userText(ca.oculair.baken.data.messaging.queuedAgentText(parts, raw)) else raw
         // letta-mobile: preserve inline `type:"image"` parts (base64 uploads /
         // attachments) instead of dropping them via partsToText, which only
         // concatenates `type:"text"` parts. Without this, an image sent by one

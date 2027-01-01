@@ -1,6 +1,10 @@
 package ca.oculair.baken.data.chat.projection
 
 import ca.oculair.baken.data.messaging.agentMessageDisplayLabel
+import ca.oculair.baken.data.messaging.queuedAgentText
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import ca.oculair.baken.data.timeline.TimelineEvent
 import ca.oculair.baken.data.timeline.TimelineMessageType
 import ca.oculair.baken.data.timeline.parseTimelineInstant
@@ -73,5 +77,30 @@ To reply, call SendAgentMessage with conversation_id conv-abc. """ +
         val second = reminder.replace(sender, "agent-second")
         assertEquals("one\n\n\ntwo", row(reminder + "one\n" + second + "two")?.content)
         assertEquals("one\ntwo", row(reminder + "one\ntwo")?.content)
+    }
+
+    private fun parts(vararg texts: String) = row(
+        queuedAgentText(buildJsonArray {
+            texts.forEach { value -> add(buildJsonObject { put("type", "text"); put("text", value) }) }
+        }, texts.joinToString("\n")),
+    )
+
+    @Test
+    fun singleInputShapes() {
+        val context = "<system-reminder>context</system-reminder>"
+        assertEquals("letta-code", parts(reminder, "one\ntwo")?.agentMessageProvenance?.transport)
+        assertEquals("one\ntwo", parts(reminder, "one", "two")?.content)
+        assertEquals("body", parts(reminder, context + "body")?.content)
+        assertEquals("body", parts(context, context, context, reminder + "body")?.content)
+        assertEquals("body", parts(reminder + "body")?.content)
+        assertNull(parts(reminder, context))
+    }
+
+    @Test
+    fun separateQueueDelimiter() {
+        val message = requireNotNull(parts(reminder, "one", "\n", "two"))
+        assertEquals("letta-code-queue", message.agentMessageProvenance?.transport)
+        assertEquals("one\n\n\ntwo", message.content)
+        assertEquals("letta-code", row(reminder + "one\n\n\ntwo")?.agentMessageProvenance?.transport)
     }
 }
