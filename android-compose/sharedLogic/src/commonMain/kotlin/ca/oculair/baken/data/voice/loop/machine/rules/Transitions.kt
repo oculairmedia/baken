@@ -8,7 +8,6 @@ import ca.oculair.baken.data.voice.VoiceConversationMode
 import ca.oculair.baken.data.voice.VoiceError
 import ca.oculair.baken.data.voice.VoicePhase
 import ca.oculair.baken.data.voice.VoiceText
-import ca.oculair.baken.data.voice.VoiceTurnRef
 import ca.oculair.baken.data.voice.engine.SpeechSegment
 import ca.oculair.baken.data.voice.engine.SpeechSegmentId
 import ca.oculair.baken.data.voice.loop.machine.LateState
@@ -91,13 +90,14 @@ internal object Transitions {
     }
 
     /**
-     * Queues every text in [texts] for [owner] (null: standalone speech), moves to speaking and
+     * Queues every text in [texts] for [reply] (null: standalone speech), moves to speaking and
      * flushes: these texts are complete, so a buffering mouth must not wait for more.
      */
-    fun speakAll(model: LoopModel, texts: List<VoiceText>, owner: TurnKey? = null, ownerTurn: VoiceTurnRef? = null, ids: List<String?> = emptyList()): Step {
-        val speaking = model.copy(phase = VoicePhase.SPEAKING, speech = model.speech.copy(owner = owner, ownerTurn = ownerTurn))
+    fun speakAll(model: LoopModel, texts: List<VoiceText>, reply: PendingReply? = null): Step {
+        val owned = model.speech.copy(owner = reply?.key, ownerTurn = reply?.utterance?.turn)
+        val speaking = model.copy(phase = VoicePhase.SPEAKING, speech = owned)
         return texts.foldIndexed(Step(speaking)) { index, step, text ->
-            val next = speak(step.model, text, ids.getOrNull(index))
+            val next = speak(step.model, text, reply?.heldIds?.getOrNull(index))
             Step(next.model, step.effects + next.effects)
         } + listOf(LoopEffect.FlushMouth)
     }
@@ -131,8 +131,10 @@ internal object Transitions {
     private fun promote(model: LoopModel, head: PendingReply): Step {
         // An answer to words offered early waits, whatever it holds, until the turn confirms them.
         if (head.key == model.turn.tentative) return Step(model.copy(phase = VoicePhase.THINKING))
-        val emptied = model.withTurn { if (head.open) update(head.key) { copy(held = emptyList(), heldIds = emptyList()) } else without(head.key) }
-        return speakAll(emptied, head.held, owner = head.key, ownerTurn = head.utterance?.turn, ids = head.heldIds)
+        val emptied = model.withTurn {
+            if (head.open) update(head.key) { copy(held = emptyList(), heldIds = emptyList()) } else without(head.key)
+        }
+        return speakAll(emptied, head.held, reply = head)
     }
 
     /**

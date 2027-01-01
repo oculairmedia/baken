@@ -80,7 +80,9 @@ internal object HeadReplyRules {
      */
     private fun segment(model: LoopModel, head: PendingReply, signal: ReplySignal.Segment): Step {
         val text = signal.text
-        if (!canSpeak(model, head)) return Step(model.withTurn { update(head.key) { copy(held = held + text, heldIds = heldIds + signal.messageId) } })
+        if (!canSpeak(model, head)) return Step(model.withTurn {
+            update(head.key) { copy(held = held + text, heldIds = heldIds + signal.messageId) }
+        })
         val owned = model.copy(
             phase = VoicePhase.SPEAKING,
             speech = model.speech.copy(owner = head.key, ownerTurn = head.utterance?.turn),
@@ -121,7 +123,9 @@ internal object QueuedReplyRules {
     fun on(model: LoopModel, turn: TurnKey, signal: ReplySignal): Step {
         val reply = checkNotNull(model.turn.find(turn))
         return when (signal) {
-            is ReplySignal.Segment -> Step(model.withTurn { update(turn) { copy(held = held + signal.text, heldIds = heldIds + signal.messageId) } })
+            is ReplySignal.Segment -> Step(model.withTurn {
+                update(turn) { copy(held = held + signal.text, heldIds = heldIds + signal.messageId) }
+            })
             ReplySignal.TextStarted -> Step(model.withTurn { update(turn) { copy(textArrived = true) } })
             ReplySignal.Delegated -> Step(closed(model, turn).copy(late = model.late.copy(delegated = model.late.delegated + turn)))
             ReplySignal.Completed -> Step(closed(model, turn))

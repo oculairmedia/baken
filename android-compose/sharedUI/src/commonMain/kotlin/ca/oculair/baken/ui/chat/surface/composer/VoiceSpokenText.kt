@@ -58,25 +58,3 @@ internal fun spokenAnnotated(text: String, spoken: Int, bright: Color, dim: Colo
 }
 
 private const val SEPARATOR = " "
-
-/** Map the cleaner's offsets back to glyphs once per block, never on a playback frame. */
-internal fun blockEdges(clean: String, spoken: String, rendered: String): IntArray {
-    val expected = clean.filterNot(Char::isWhitespace)
-    val actual = spoken.filterNot(Char::isWhitespace)
-    val block = rendered.filterNot(Char::isWhitespace)
-    val start = expected.indexOf(block)
-    if (block.isEmpty() || start < 0 || expected.lastIndexOf(block) != start || !expected.startsWith(actual)) {
-        // No unambiguous alignment: never point at a guessed word.
-        return IntArray(spoken.length + 1) { rendered.length }
-    }
-    val glyphs = rendered.indices.filterNot { rendered[it].isWhitespace() }
-    var count = 0
-    return IntArray(spoken.length + 1) { offset ->
-        if (offset > 0 && !spoken[offset - 1].isWhitespace()) count++
-        when {
-            count <= start -> 0
-            count >= start + glyphs.size -> rendered.length
-            else -> glyphs[count - start - 1] + 1
-        }
-    }
-}

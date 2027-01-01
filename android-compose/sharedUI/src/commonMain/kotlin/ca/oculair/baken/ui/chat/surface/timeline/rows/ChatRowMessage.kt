@@ -61,7 +61,7 @@ import ca.oculair.baken.ui.markdown.LocalMarkdownBreakoutLane
 import ca.oculair.baken.ui.markdown.LocalTimelineBreakoutLane
 import ca.oculair.baken.ui.markdown.SharedMarkdownText
 import ca.oculair.baken.ui.markdown.LocalSpeechInk
-import ca.oculair.baken.ui.markdown.rememberSpeechInk
+import ca.oculair.baken.ui.chat.surface.composer.rememberSpeechInk
 import ca.oculair.baken.ui.theme.ChatBubbleShapes
 import ca.oculair.baken.ui.theme.ChatRowAlpha
 import ca.oculair.baken.ui.theme.ChatRowMotion
