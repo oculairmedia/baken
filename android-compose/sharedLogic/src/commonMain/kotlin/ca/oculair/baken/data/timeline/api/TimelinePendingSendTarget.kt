@@ -39,3 +39,27 @@ internal class PendingSendReservation : () -> Boolean {
     suspend fun release() = resolve?.invoke(OutboxEvent.TransportRejected)
     suspend fun uncertain() = resolve?.invoke(OutboxEvent.Disconnected)
 }
+
+/** Hands the canonical writer's committed local row back to the submitting send. */
+internal class PendingSendPublication(private val dispatch: () -> Boolean) : () -> Boolean {
+    private var publish: (suspend () -> Unit)? = null
+    var noReservation: Boolean = false
+        private set
+
+    override fun invoke(): Boolean = dispatch()
+
+    fun missingReservation() {
+        noReservation = true
+    }
+
+    fun capture(publication: suspend () -> Unit) {
+        check(publish == null)
+        publish = publication
+    }
+
+    suspend fun publishIfReserved(): Boolean {
+        val publication = publish ?: return false
+        publication()
+        return true
+    }
+}

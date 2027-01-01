@@ -18,6 +18,7 @@ import ca.oculair.baken.data.runtime.TurnFailureNotices
 import ca.oculair.baken.data.repository.api.IConversationRepository
 import ca.oculair.baken.data.timeline.RecentMessagesReconcileOutcome
 import ca.oculair.baken.data.timeline.api.PendingSendReservation
+import ca.oculair.baken.data.timeline.api.PendingSendPublication
 import ca.oculair.baken.data.timeline.api.TimelineExternalTransportWriter
 import ca.oculair.baken.data.transport.BridgeTurnStatus
 import ca.oculair.baken.data.transport.WsChatBridge
@@ -523,7 +524,7 @@ class ChatSendCoordinator(
         val previousSend = state.inFlightSend?.takeUnless { state.reachedTerminal || it.id == pending.id }
         // Null is a refusal before acceptance: the send leaves the queue, and it has no identity to report.
         val identity = submittingIdentity?.takeIf { it.first == pending.id.value }?.second
-        val accepted = reserveAndAcceptSend(pending, state)
+        val (accepted, publication) = reserveAndAcceptSend(pending, state)
             ?: return true.also {
                 identity?.refuse(pending.id.value)
                 queuedSends.refuse(pending.id)
@@ -539,7 +540,7 @@ class ChatSendCoordinator(
 
         // A queued message gets its timeline row only now that it runs, so it lands after the
         // reply it waited behind rather than above it.
-        if (appendAccepted(pending)) {
+        if (appendAccepted(pending, publication)) {
             if (clearComposer) foreground.clearComposer(ConversationId(pending.conversationId.value))
             postSendReconciler.schedule(pending.conversationId.value, pending.id.value)
             foreground.dispatched(ConversationId(pending.conversationId.value))
@@ -547,8 +548,9 @@ class ChatSendCoordinator(
         return true
     }
 
-    private suspend fun appendAccepted(pending: QueuedChatSend): Boolean {
+    private suspend fun appendAccepted(pending: QueuedChatSend, publication: PendingSendPublication): Boolean {
         try {
+            if (publication.publishIfReserved()) return true
             timelineRepository.appendExternalTransportLocal(
                 agentId = agentId,
                 conversationId = pending.conversationId.value,
@@ -571,30 +573,36 @@ class ChatSendCoordinator(
         foreground.sendFailed(ConversationId(pending.conversationId.value), "Message accepted; refresh to see it.")
     }
 
-    private suspend fun reserveAndAcceptSend(pending: QueuedChatSend, state: ConversationTurnState): Boolean? {
-        return acceptPendingSendOrReportFailure(pending, foreground,
+    private suspend fun reserveAndAcceptSend(
+        pending: QueuedChatSend,
+        state: ConversationTurnState,
+    ): Pair<Boolean, PendingSendPublication>? {
+        val publication = PendingSendPublication {
+            state.acceptSend(
+                pending = pending,
+                send = {
+                    wsChatBridge.send(
+                        agentId = agentId,
+                        conversationId = pending.conversationId.value,
+                        text = pending.text,
+                        otid = pending.id.value,
+                        attachments = pending.attachments,
+                        startNewConversation = false,
+                    )
+                },
+                onAccepted = {
+                    queuedSends.dispatched(pending.id)
+                    pending.conversationId.value.takeIf { it.isNotBlank() }?.let { turnRegistry.lastActiveConversationId = it }
+                },
+            )
+        }
+        val accepted = acceptPendingSendOrReportFailure(pending, foreground,
             isQueued = { queuedSends.queueFor(pending.conversationId).items.any { it.id == pending.id } },
         ) {
-            timelineRepository.acceptPendingSend(pending.pendingAttempt(agentId), pending.text, pending.attachments) {
-                state.acceptSend(
-                    pending = pending,
-                    send = {
-                        wsChatBridge.send(
-                            agentId = agentId,
-                            conversationId = pending.conversationId.value,
-                            text = pending.text,
-                            otid = pending.id.value,
-                            attachments = pending.attachments,
-                            startNewConversation = false,
-                        )
-                    },
-                    onAccepted = {
-                        queuedSends.dispatched(pending.id)
-                        pending.conversationId.value.takeIf { it.isNotBlank() }?.let { turnRegistry.lastActiveConversationId = it }
-                    },
-                )
-            }
+            timelineRepository.acceptPendingSend(pending.pendingAttempt(agentId), pending.text, pending.attachments, publication)
         }
+        if (publication.noReservation) return null
+        return accepted?.let { it to publication }
     }
 
     private fun reportQueuedSend(pending: QueuedChatSend, position: Int) {

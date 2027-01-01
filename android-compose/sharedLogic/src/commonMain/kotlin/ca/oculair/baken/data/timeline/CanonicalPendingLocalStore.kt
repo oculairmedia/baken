@@ -11,6 +11,7 @@ import ca.oculair.baken.data.timeline.api.confirmOutboxEcho
 import ca.oculair.baken.data.timeline.api.OutboxTransition
 import ca.oculair.baken.data.timeline.api.OutboxTransitions
 import ca.oculair.baken.data.timeline.api.PendingSendReservation
+import ca.oculair.baken.data.timeline.api.PendingSendPublication
 import ca.oculair.baken.data.timeline.api.readOutbox
 import ca.oculair.baken.data.timeline.api.replacing
 import ca.oculair.baken.data.timeline.api.toOutboxEntry
@@ -67,10 +68,27 @@ class CanonicalPendingLocalStore(
     suspend fun load(scope: TimelineScope): List<Record> =
         store.read(scope) { readOutbox(timelineCurrentTimeMillis()).map { it.toRecord() } }
 
+    internal class CommittedReservation(
+        val scope: TimelineScope,
+        val revision: Long,
+        val entries: List<OutboxEntry>,
+    )
+
+    /** A newer echo, retry or removal wins. Reuse only the snapshot of the current durable revision. */
+    internal suspend fun loadCommitted(reservation: CommittedReservation): List<Record> =
+        store.read(reservation.scope) {
+            val entries = if (checkpoint().revision == reservation.revision) {
+                reservation.entries
+            } else {
+                readOutbox(timelineCurrentTimeMillis())
+            }
+            entries.map { it.toRecord() }
+        }
+
     /** Persistence failure propagates to the caller before a transport send may be accepted. */
     suspend fun save(scope: TimelineScope, record: Record) {
         require(record.otid.isNotBlank())
-        store.transaction(scope) {
+        store.transaction<Unit>(scope) {
             val now = timelineCurrentTimeMillis()
             val previous = readOutbox(now)
             val candidate = record.toOutboxEntry(now).stampedHere()
@@ -84,16 +102,29 @@ class CanonicalPendingLocalStore(
      * reservation when the transport refuses or throws, so a slow transport never holds the store.
      * A process death after the reservation leaves a Dispatching prompt, which recovery resolves.
      */
-    internal suspend fun accept(scope: TimelineScope, record: Record, accept: () -> Boolean): Boolean {
+    internal suspend fun accept(scope: TimelineScope, record: Record, accept: () -> Boolean): Boolean =
+        accept(scope, record, null, accept)
+
+    internal suspend fun accept(
+        scope: TimelineScope,
+        record: Record,
+        onCommitted: ((CommittedReservation) -> Unit)?,
+        accept: () -> Boolean,
+    ): Boolean {
         require(record.otid.isNotBlank())
-        val reservation = reserve(scope, record)
+        val reservation = reserve(scope, record, onCommitted != null)
         var accepted = false
         try {
             if (accept is PendingSendReservation) {
                 val held = reservation ?: return false
                 accept.capture { event -> release(scope, held, event) }
             }
+            if (accept is PendingSendPublication && reservation == null) {
+                accept.missingReservation()
+                return false
+            }
             accepted = accept()
+            if (accepted) reservation?.committed?.let { onCommitted?.invoke(it) }
         } finally {
             // Runs for a refusal and for a throw alike; a throw still propagates unchanged.
             if (!accepted) releaseQuietly(scope, reservation)
@@ -105,7 +136,7 @@ class CanonicalPendingLocalStore(
      * Cleanup runs even if the caller is cancelled, and its own failure never replaces the
      * transport's outcome; a reservation it cannot undo is resolved like any lost send.
      */
-    private suspend fun releaseQuietly(scope: TimelineScope, reservation: Pair<OutboxEntry?, OutboxEntry>?) {
+    private suspend fun releaseQuietly(scope: TimelineScope, reservation: Reservation?) {
         withContext(NonCancellable) { runCatching { release(scope, reservation) } }
     }
 
@@ -114,29 +145,40 @@ class CanonicalPendingLocalStore(
      * before the transport is called. Returns the entry before and after; null when an existing
      * prompt is not queued, which a repeat acceptance leaves unchanged.
      */
-    private suspend fun reserve(scope: TimelineScope, record: Record): Pair<OutboxEntry?, OutboxEntry>? =
+    private class Reservation(val before: OutboxEntry?, val written: OutboxEntry, val committed: CommittedReservation?)
+
+    private suspend fun reserve(scope: TimelineScope, record: Record, keepSnapshot: Boolean): Reservation? =
         store.transaction(scope) {
             val now = timelineCurrentTimeMillis()
             val previous = readOutbox(now)
             val candidate = record.toOutboxEntry(now).stampedHere()
+            if (record.attempt > 0 && previous.none { it.otid == record.otid && it.attempt == record.attempt }) {
+                return@transaction null
+            }
             if (admitted(previous, candidate)) {
-                commit(previous + candidate, OUTBOX_ADMISSION_MAX_BYTES)
-                return@transaction null to candidate
+                val entries = previous + candidate
+                val revision = commit(entries, OUTBOX_ADMISSION_MAX_BYTES)
+                val snapshot = if (keepSnapshot) CommittedReservation(scope, revision, entries) else null
+                return@transaction Reservation(null, candidate, snapshot)
             }
             val existing = previous.first { it.otid == candidate.otid }
             val dispatched = existing.after(listOf(OutboxEvent.DispatchStart), now)?.sinceAttemptStart(existing)
                 ?.stampedHere() ?: return@transaction null
-            commit(previous.replacing(existing.otid, dispatched))
-            existing to dispatched
+            val entries = previous.replacing(existing.otid, dispatched)
+            val revision = commit(entries)
+            val snapshot = if (keepSnapshot) CommittedReservation(scope, revision, entries) else null
+            Reservation(existing, dispatched, snapshot)
         }
 
     /** Restore a refusal or record uncertain delivery only while the exact reservation remains. */
     private suspend fun release(
         scope: TimelineScope,
-        reservation: Pair<OutboxEntry?, OutboxEntry>?,
+        reservation: Reservation?,
         outcome: OutboxEvent = OutboxEvent.TransportRejected,
     ) {
-        val (before, written) = reservation ?: return
+        if (reservation == null) return
+        val before = reservation.before
+        val written = reservation.written
         store.transaction(scope) {
             val now = timelineCurrentTimeMillis()
             val previous = readOutbox(now)
@@ -255,9 +297,9 @@ class CanonicalPendingLocalStore(
         confirmEcho(transaction, otid)
     }
 
-    private suspend fun TimelineStoreTransaction.commit(entries: List<OutboxEntry>, limit: Int = OUTBOX_MAX_BYTES) {
+    private suspend fun TimelineStoreTransaction.commit(entries: List<OutboxEntry>, limit: Int = OUTBOX_MAX_BYTES): Long {
         writeOutbox(entries, limit)
-        nextRevision()
+        return nextRevision()
     }
 
     companion object {
