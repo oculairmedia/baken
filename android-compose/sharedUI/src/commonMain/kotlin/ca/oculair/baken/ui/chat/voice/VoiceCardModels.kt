@@ -1,7 +1,6 @@
 package ca.oculair.baken.ui.chat.voice
 
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.State
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -42,11 +41,3 @@ internal class VoiceCardTurn(
 /** A mute switch's test [tag], its [label] ("Mute microphone"), and its [glyph] and [mutedGlyph]. */
 @Immutable
 internal class VoiceCardMuteLook(val tag: String, val label: String, val glyph: ImageVector, val mutedGlyph: ImageVector)
-
-/**
- * The card's clock: [now] on the feed's clock (read at draw time and in derived state, never directly
- * in composition) and when the current speaker's turn started ([turnStartMs]), which also tells the
- * current reply's spoken pieces from an earlier reply's.
- */
-@Immutable
-internal class VoiceCardTiming(val now: State<Long>, val turnStartMs: Long)

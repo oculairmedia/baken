@@ -18,14 +18,10 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.distinctUntilChanged
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalDensity
@@ -50,7 +46,6 @@ import ca.oculair.baken.sharedui.resources.voice_card_status_speaking
 import ca.oculair.baken.sharedui.resources.voice_status_hearing
 import ca.oculair.baken.sharedui.resources.voice_status_transcribing
 import ca.oculair.baken.sharedui.resources.voice_status_thinking
-import ca.oculair.baken.ui.chat.voice.VoiceCardTiming
 import ca.oculair.baken.ui.chat.voice.VoiceModeHandle
 import ca.oculair.baken.ui.chat.voice.VoiceModeTags
 import ca.oculair.baken.ui.chat.voice.voiceErrorText
@@ -63,14 +58,8 @@ import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 
-/**
- * The card's body for [state], in large type: the person's words live as they are heard (one quiet
- * caption line until there are any); while the reply is awaited, only the status; while it is
- * spoken, the reply with its spoken words lit and the rest dimmed; after a failed utterance, what went
- * wrong and what helps. [reply] is the chat's newest reply text; [now] is the card's clock.
- */
 @Composable
-internal fun VoiceCardBody(handle: VoiceModeHandle, state: VoiceModeState, reply: String?, timing: VoiceCardTiming) {
+internal fun VoiceCardBody(handle: VoiceModeHandle, state: VoiceModeState) {
     LocalRecompositionProbe.current?.invoke(PROBE_BODY)
     val words by handle.partialTranscript.collectAsState()
     val live by handle.liveWords.collectAsState()
@@ -83,7 +72,7 @@ internal fun VoiceCardBody(handle: VoiceModeHandle, state: VoiceModeState, reply
             val current = live
             val text = current?.caption?.value.orEmpty()
             when {
-                current == null -> SpokenReply(handle, reply, timing)
+                current == null -> Unit
                 text.isEmpty() -> Caption(Res.string.voice_card_status_speaking)
                 else -> FollowingText(spokenAnnotated(text, text.length, ink, dim), follow = text.length)
             }
@@ -108,29 +97,6 @@ private fun HeardWords(heard: String, hearing: Boolean, ink: Color, dim: Color) 
         heard.isNotBlank() -> FollowingText(spokenAnnotated(heard, heard.length, ink, dim), follow = heard.length)
         hearing -> Caption(Res.string.voice_status_hearing)
     }
-}
-
-/**
- * The reply as it is spoken: its text (the chat's reply, which holds the words still to come, or the
- * pieces spoken so far) with the spoken words in full ink and the rest dimmed, the view following the
- * spoken edge. Before any piece plays the whole reply is dim; with no spoken progress at all (the
- * controller publishes none) it is in full ink.
- */
-@Composable
-private fun SpokenReply(handle: VoiceModeHandle, reply: String?, timing: VoiceCardTiming) {
-    LocalRecompositionProbe.current?.invoke(PROBE_SPOKEN)
-    val all by handle.cardFeed.spokenSegments.collectAsState()
-    // Only this reply's pieces: any that started before the agent's turn belong to an earlier reply.
-    val segments = remember(all, timing.turnStartMs) { all.filter { it.startedAtMs >= timing.turnStartMs } }
-    val interpolate = !LocalReducedMotion.current
-    val text = remember(segments, reply) { replyToShow(spokenReply(segments), reply) }
-    if (text.isEmpty()) return Caption(Res.string.voice_card_status_speaking)
-    val now = timing.now
-    // The lit edge moves every frame: a derived value read at draw time (and by the scroll), never here.
-    val lit = remember(segments, interpolate, text) {
-        derivedStateOf { if (segments.isEmpty()) text.length else spokenCharacters(segments, now.value, interpolate) }
-    }
-    LitText(text, lit)
 }
 
 /** What went wrong with the last utterance, in the error colour, and Retry or Set up where one helps. */
@@ -191,44 +157,6 @@ private fun FollowingText(text: AnnotatedString, follow: Int) {
     val follows = rememberUpdatedState(follow)
     BodyScroller(follows) { onLayout ->
         Text(text = text, style = bodyStyle(), onTextLayout = onLayout, modifier = Modifier.testTag(VoiceModeTags.CARD_BODY))
-    }
-}
-
-/**
- * The reply with its first [lit] characters in full ink and the rest dimmed, drawn as two layers of
- * the same text (dim beneath, full ink clipped to the spoken characters' boxes) so the lit edge moves
- * at draw time: the text is laid out once per reply, not once per character.
- */
-@Composable
-private fun LitText(text: String, lit: State<Int>) {
-    val style = bodyStyle()
-    val bright = MaterialTheme.colorScheme.onSurface
-    val dim = MaterialTheme.customColors.onSurfaceMutedColor
-    val probe = LocalSpokenEdgeProbe.current
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
-    BodyScroller(lit) { onLayout ->
-        Box {
-            Text(
-                text = text,
-                style = style,
-                color = dim,
-                onTextLayout = { result -> layout = result; onLayout(result) },
-                modifier = Modifier.testTag(VoiceModeTags.CARD_BODY),
-            )
-            Text(
-                text = text,
-                style = style,
-                color = bright,
-                modifier = Modifier
-                    .clearAndSetSemantics {}
-                    .drawWithContent {
-                        val edge = lit.value.coerceIn(0, text.length)
-                        probe?.invoke(edge)
-                        val shape = layout?.takeIf { it.layoutInput.text.text == text } ?: return@drawWithContent
-                        if (edge > 0) clipPath(shape.getPathForRange(0, edge)) { this@drawWithContent.drawContent() }
-                    },
-            )
-        }
     }
 }
 

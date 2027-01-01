@@ -40,20 +40,6 @@ private fun playedShare(segment: SpokenSegment, nowMs: Long, interpolate: Boolea
     return ((nowMs - segment.startedAtMs).toFloat() / duration).coerceIn(0f, 1f)
 }
 
-/**
- * The text to light while the reply is spoken: the chat's [reply] as voice mode speaks it (markdown,
- * links, URLs and code blocks left out, through the speech path's own chunker), so the spoken
- * pieces' character offsets fall on the same words, when it opens with what has been [spoken]
- * (pieces arrive only as they start playing, so the reply supplies the words still to come, shown
- * dimmed); else the spoken pieces themselves.
- */
-internal fun replyToShow(spoken: String, reply: String?): String {
-    val full = reply?.let(::speakableReply)?.takeIf { it.isNotEmpty() } ?: return spoken
-    // Only the reply being spoken: a chat reply that does not open with the spoken words is another one
-    // (the person's newest message not yet in the chat, say), so it is never shown in its place.
-    return if (full.length >= spoken.length && full.startsWith(spoken)) full else spoken
-}
-
 /** [reply] as the speech path speaks it: chunked and cleaned as one whole reply, pieces joined as [spokenReply] joins them. */
 internal fun speakableReply(reply: String): String {
     if (reply.isBlank()) return ""
