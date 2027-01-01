@@ -34,4 +34,9 @@ else
     sha256sum -c "$here/weights.sha256"
     cc -Iinclude "$here/smoke.c" -Ltarget/release -llct_engine -o smoke
     LD_LIBRARY_PATH=target/release ./smoke "${PCM:?Set PCM to the research pcm directory}"/{0,1,2}
+    jdk=${JAVA_HOME:-$(dirname "$(dirname "$(realpath "$(command -v javac)")")")}
+    cc -shared -fPIC -Iinclude -I"$jdk/include" -I"$jdk/include/linux" "$here/bridge.c" \
+        -Ltarget/release -llct_engine -o libmiskal.so
+    javac -d . "$here/MiskalJni.java"
+    LD_LIBRARY_PATH=target/release java -Xcheck:jni -Djava.library.path=. ca.oculair.baken.data.voice.plugin.MiskalJni "$PCM"/{0,1,2}
 fi
