@@ -54,10 +54,17 @@ internal fun restrictOwnerOnly(file: Path) {
     applyOwnerAcl(file)
 }
 
-/** Replaces [path]'s ACL with one entry: full control for its owner. Throws where ACLs are unsupported. */
+/**
+ * Replaces [path]'s ACL with one entry: full control for the account this process runs as. An elevated Windows process
+ * creates files owned by the Administrators group, so the file's owner is not that account. The owner is used where the
+ * account cannot be found or could not write [path] afterwards (a directory counts as that). Throws where ACLs are unsupported.
+ */
 internal fun applyOwnerAcl(path: Path) {
     val view = requireNotNull(Files.getFileAttributeView(path, AclFileAttributeView::class.java)) { unsupportedMessage(path) }
-    view.acl = listOf(fullControlFor(view.owner))
+    val owner = view.owner
+    val user = currentUser(path)
+    view.acl = listOf(fullControlFor(user ?: owner))
+    if (user != null && user != owner && !canWrite(path)) view.acl = listOf(fullControlFor(owner))
 }
 
 private fun plainCreateThenRestrict(file: Path, reason: String): Boolean {
