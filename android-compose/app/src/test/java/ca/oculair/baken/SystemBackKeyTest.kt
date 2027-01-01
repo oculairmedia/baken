@@ -1,17 +1,20 @@
 package ca.oculair.baken
 
 import android.content.Context
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
 import ca.oculair.baken.ui.host.back.SystemBackActivity
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.jupiter.api.Tag
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 /** One Back is one step, whatever the focused view does with the press of the key. */
@@ -32,7 +35,12 @@ class SystemBackKeyTest {
     private fun ComponentActivity.pressBack(kept: Int): Int {
         var backs = 0
         onBackPressedDispatcher.addCallback(this) { backs++ }
-        setContentView(KeepingView(this, kept).apply { isFocusableInTouchMode = true; requestFocus() })
+        val view = KeepingView(this, kept).apply { isFocusableInTouchMode = true }
+        setContentView(view)
+        // A view without a size takes no focus and gets no keys, so the first layout has to run.
+        shadowOf(Looper.getMainLooper()).idle()
+        view.requestFocus()
+        assertTrue("the view holds the focus and has a size", view.isFocused && view.width > 0 && view.height > 0)
         listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP).forEach { dispatchKeyEvent(KeyEvent(it, KeyEvent.KEYCODE_BACK)) }
         return backs
     }
