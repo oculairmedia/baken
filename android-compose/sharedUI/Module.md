@@ -68,6 +68,10 @@ Drawing handoff waits for the session's durable save result. Repeated identical 
 
 JVM clipboard reads for image and file paste. Transfer data comes from the AWT system clipboard while AWT is headful and from the window's Compose clipboard where AWT runs headless (the Linux native image under Tao); what a paste does with the content stays with the composer.
 
+# Package ca.oculair.baken.ui.host.back
+
+The Android activity for which one press of the system Back is one step.
+
 # Package ca.oculair.baken.ui.perf
 
 Desktop performance harness for unattended native runs: frame-interval statistics, the first frame, memory and CPU per phase, written as a perf transcript that CI gates as a ratchet. JVM only; it measures the running app and never changes what it renders.

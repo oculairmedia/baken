@@ -6,7 +6,6 @@ import ca.oculair.meridian.BuildConfig
 import android.Manifest
 import android.os.Bundle
 import android.view.MotionEvent
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -14,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ca.oculair.baken.ui.host.back.SystemBackActivity
 import ca.oculair.baken.ui.mascot.MascotTransportLayer
 import ca.oculair.baken.ui.mascot.ProvideMascotShell
 import ca.oculair.baken.ui.notify.LocalAttentionPrefs
@@ -69,7 +69,7 @@ import ca.oculair.baken.ui.theme.LettaTheme
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 @AndroidEntryPoint
-class MainActivity : ComponentActivity() {
+class MainActivity : SystemBackActivity() {
     @Inject
     lateinit var deps: MainActivityDependencies
 

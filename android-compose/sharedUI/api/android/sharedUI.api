@@ -2354,6 +2354,12 @@ public abstract interface class ca/oculair/baken/ui/host/RowHoldDrag {
 	public abstract fun onStart ()V
 }
 
+public abstract class ca/oculair/baken/ui/host/back/SystemBackActivity : androidx/activity/ComponentActivity {
+	public static final field $stable I
+	public fun <init> ()V
+	public fun dispatchKeyEvent (Landroid/view/KeyEvent;)Z
+}
+
 public final class ca/oculair/baken/ui/host/purpose/PanePurpose : java/lang/Enum {
 	public static final field Form Lca/oculair/baken/ui/host/purpose/PanePurpose;
 	public static final field Info Lca/oculair/baken/ui/host/purpose/PanePurpose;
