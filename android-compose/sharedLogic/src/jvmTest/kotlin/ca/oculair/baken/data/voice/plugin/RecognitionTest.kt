@@ -42,6 +42,21 @@ class RecognitionTest {
         }
 
     @Test
+    fun readyRequiresMicrophoneAudio() = runTest {
+        var delivered = false
+        val plugin = PluginRecognizer(engine, {
+            flow {
+                kotlinx.coroutines.delay(250)
+                delivered = true
+                emit(hops(1, 2).single())
+            }
+        }) { _, _ -> Probe() }
+        val event = plugin.open(request).recognize().events.first()
+        assertEquals(Event.Ready, event)
+        assertTrue(delivered)
+    }
+
+    @Test
     fun sentence() = runTest {
         val probe = Probe()
         val input = hops(5, 1) + hops(25, 2) + hops(44, 0) + hops(25, 3) + hops(60, 0)
