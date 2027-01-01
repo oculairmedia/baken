@@ -22,7 +22,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 
 class SpeechPluginTest {
-    private fun fixture(name: String): SpeechManifest {
+    internal fun fixture(name: String): SpeechManifest {
         val path = "docs/reference/contracts/speech-engine-v1/$name.json"
         val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { it.resolve(path).exists() }
         return SpeechManifest.decode(root.resolve(path).readText())
@@ -45,7 +45,7 @@ class SpeechPluginTest {
         val root = createTempDirectory().toFile()
         val files = SpeechFiles(root)
         val notices = mutableListOf<String>()
-        fun registry() = SpeechRegistry(listOf(engine), VoiceSetupStore(settings, null), files::installed) { notices.add(it) }
+        fun registry() = SpeechRegistry(listOf(engine), VoiceSetupStore(settings, null), files) { notices.add(it) }
         try {
             val registry = registry()
             assertNull(registry.chosen(Role.listening))
@@ -66,9 +66,9 @@ class SpeechPluginTest {
 
     @Test
     fun orderedTurns() = runTest {
-        val session = PluginRecognizer(fixture("ear").capabilities, {
-            flowOf(Frame(shortArrayOf(1), true), Frame(shortArrayOf(2)), Frame(shortArrayOf(3)), Frame(shortArrayOf(4)))
-        }) { FakeTurn() }.open(LocalRecognitionRequest())
+        val session = PluginRecognizer(fixture("ear"), {
+            flowOf(Frame(shortArrayOf(2)), Frame(shortArrayOf(3)), Frame(shortArrayOf(4)))
+        }) { _, _ -> FakeTurn() }.open(LocalRecognitionRequest())
         val events = session.recognize().events.toList()
         assertEquals(listOf(Event.Ready, Event.Partial(VoiceText("2")), Event.EndOfSpeech, Event.Final(VoiceText("done"))), events)
         val pending = session.recognize()
@@ -90,6 +90,48 @@ class SpeechPluginTest {
         }
         assertEquals(listOf<Short>(0, 1), speech.stream(VoiceText("hello")).take(2).toList().map { it.samples.single() })
         assertTrue(closed)
+    }
+
+    @Test
+    fun verifiedOpen() = runTest {
+        val engine = fixture("ear")
+        val root = createTempDirectory().toFile()
+        var hashes = 0
+        val files = SpeechFiles(root) { hashes++; it.readText() == "abc" }
+        val notices = mutableListOf<String>()
+        val registry = SpeechRegistry(listOf(engine), VoiceSetupStore(Memory(), null), files) { notices.add(it) }
+        try {
+            files.install(engine) { "abc".byteInputStream() }
+            registry.choose(Role.listening, engine.id)
+            repeat(100) { assertEquals(engine, registry.chosen(Role.listening)) }
+            assertEquals(0, hashes)
+            repeat(2) {
+                assertEquals("original", registry.resolve(Role.listening, { "original" }) { error("open") })
+            }
+            assertEquals(2, hashes)
+            assertEquals(1, notices.size)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun upgrade() = runTest {
+        val engine = fixture("ear")
+        val next = engine.copy(version = "2")
+        val root = createTempDirectory().toFile()
+        val files = SpeechFiles(root)
+        try {
+            files.install(engine) { "abc".byteInputStream() }
+            assertFails { files.install(next) { throw java.io.IOException() } }
+            assertTrue(files.installed(engine))
+            assertTrue(files.directory(engine).exists())
+            files.install(next) { "abc".byteInputStream() }
+            assertTrue(files.installed(next))
+            assertFalse(files.directory(engine).exists())
+        } finally {
+            root.deleteRecursively()
+        }
     }
 
     private class FakeTurn : NativeTurn {
