@@ -23,7 +23,7 @@ internal class CompactLedger {
     suspend fun answer(params: JsonObject, execute: suspend () -> JsonElement): JsonElement {
         val check = params.text(CHECK)
         val agent = check ?: requireNotNull(params.text("agent_id")) { "agent_id required" }
-        val conversation = params.text("conversation_id").orEmpty().ifBlank { "default" }
+        val conversation = params.text("conversation_id").orEmpty().ifBlank { ConversationCompactRpc.DEFAULT_CONVERSATION }
         val key = CompactionKey(agent, conversation)
         val id = params.text(OPERATION)?.let { key to it }
         val mine = CompletableDeferred<JsonElement>()
