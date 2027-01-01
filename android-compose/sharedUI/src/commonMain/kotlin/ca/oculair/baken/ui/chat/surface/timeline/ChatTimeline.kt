@@ -15,6 +15,8 @@ import ca.oculair.baken.data.chat.tools.steps.ToolStepExpansions
 import ca.oculair.baken.ui.chat.tools.LocalToolStepExpansions
 import ca.oculair.baken.ui.chat.surface.timeline.rows.ToolPreviewPanes
 import androidx.compose.runtime.Immutable
+import ca.oculair.baken.ui.markdown.LocalReplyViewer
+import ca.oculair.baken.ui.chat.surface.timeline.rows.ChatReplyViewer
 import ca.oculair.baken.ui.markdown.LocalSettledMarkdownParses
 import ca.oculair.baken.ui.markdown.SettledMarkdownParses
 import androidx.compose.runtime.getValue
@@ -114,6 +116,7 @@ internal fun ChatTimeline(
             // Answers given here stay answered against stale "pending" frames for a short window.
             val answeredApprovals = remember { AnsweredApprovalMask() }
             CompositionLocalProvider(
+                LocalReplyViewer provides ChatReplyViewer,
                 LocalApprovalStepper provides rememberApprovalStepper(state.messages, actions),
                 LocalAnsweredApprovalMask provides answeredApprovals,
                 LocalToolStepExpansions provides expansions,

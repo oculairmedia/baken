@@ -45,6 +45,13 @@ internal fun interface ReplyImageLoader {
 
 internal expect fun replyImageLoader(context: PlatformContext): ReplyImageLoader?
 
+/** Chat hosts can enlarge an already decoded preview without fetching it again. */
+internal fun interface ReplyViewer {
+    @Composable
+    fun Show(painter: Painter, label: String, dismiss: () -> Unit)
+}
+
+internal val LocalReplyViewer = staticCompositionLocalOf<ReplyViewer?> { null }
 internal val LocalReplyLoader = staticCompositionLocalOf<ReplyImageLoader?> { null }
 
 /** Only the unfinished text receives the host streaming cursor. */
@@ -99,14 +106,16 @@ internal fun ReplyImage(picture: ReplyPart.Picture, loader: ReplyImageLoader?) {
 private fun ImagePreview(painter: Painter, alt: String) {
     var enlarged by remember { mutableStateOf(false) }
     val size = painter.intrinsicSize
-    val bounds = if (size.isSpecified && size.width > 0 && size.height > 0) {
+    val bounds = if (size.isSpecified && !size.isEmpty()) {
         Modifier.heightIn(max = ReplyImageDimens.maximumHeight)
     } else {
         Modifier.fillMaxWidth().height(ReplyImageDimens.unknownHeight)
     }
     Image(painter, alt, bounds.clickable(role = Role.Button) { enlarged = true }, contentScale = ContentScale.Inside)
     if (enlarged) {
-        Dialog(onDismissRequest = { enlarged = false }) {
+        val viewer = LocalReplyViewer.current
+        if (viewer != null) viewer.Show(painter, alt) { enlarged = false }
+        else Dialog(onDismissRequest = { enlarged = false }) {
             Image(painter, alt, Modifier.fillMaxWidth().clickable(role = Role.Button) { enlarged = false })
         }
     }

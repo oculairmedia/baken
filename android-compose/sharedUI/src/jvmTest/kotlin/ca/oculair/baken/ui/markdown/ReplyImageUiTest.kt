@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CompletableDeferred
+import ca.oculair.baken.ui.chat.surface.timeline.rows.ChatReplyViewer
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.test.assertEquals
@@ -86,6 +87,20 @@ class ReplyImageUiTest {
             waitForIdle()
         }
         assertEquals(1, entries)
+        assertEquals(1, requests)
+    }
+
+    @Test
+    fun chatViewerReusesDecodedPreview() = runComposeUiTest {
+        var requests = 0
+        val loader = ReplyImageLoader { requests++; ColorPainter(Color.Blue) }
+        setContent {
+            CompositionLocalProvider(LocalReplyViewer provides ChatReplyViewer) {
+                ReplyImage(ReplyPart.Picture("neutral", "https://example.org/image"), loader)
+            }
+        }
+        onNodeWithContentDescription("neutral").performClick()
+        onNodeWithTag("chat-image-viewer").assertExists()
         assertEquals(1, requests)
     }
 }
