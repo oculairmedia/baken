@@ -32,6 +32,7 @@ class JvmLocalAppServerLauncherTest {
 
     @Test
     fun writesTheTokenOwnerOnlyAndRunsTheCommandWithItsEnvironment() = runBlocking {
+        assumeTrue("POSIX shell and permissions only; the Windows ACL has its own test", !isWindowsHost())
         val tokenFile = File(root, "backend/ws-token")
         val spawned = mutableListOf<Process>()
         val process = JvmLocalAppServerLauncher(onSpawned = { spawned += it }).start(
