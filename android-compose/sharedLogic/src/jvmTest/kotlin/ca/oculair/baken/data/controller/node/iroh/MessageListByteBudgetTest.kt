@@ -92,8 +92,10 @@ class MessageListByteBudgetTest {
                         "maxPageBytes=${walk.pageBytes.max()} totalBytes=${walk.pageBytes.sum()} rows=${walk.ids.size}/${stored.size}",
                 )
                 assertEquals(stored.map { it.rowId() }, walk.ids, "every stored message exactly once, in order")
+                // A peer that takes frames in parts gets larger pages, still under the 2 MiB its page reader accepts.
+                val budget = if (framePart) PREVIEW_PAGE_BYTES else MessageListPageGuard.MAX_PAGE_BYTES
                 walk.pageBytes.forEach { size ->
-                    assertTrue(size <= MessageListPageGuard.MAX_PAGE_BYTES, "page of $size bytes exceeds the byte budget")
+                    assertTrue(size <= budget, "page of $size bytes exceeds the byte budget of $budget")
                 }
             }
         }
