@@ -185,11 +185,12 @@ internal class AppServerQueueHygiene(
         val queued = _snapshots.value[key]?.items.orEmpty()
         val protected = synchronized(lock) { queued.filter { parked[it.clientMessageId] == key } }
         // resume_queue is runtime-wide. Never strand an unrelated paused user behind a managed one.
-        if (protected.isNotEmpty() && queued.none { it.paused && it !in protected }) return
+        val unmanaged = queued.filterNot { it in protected }
+        if (protected.isNotEmpty() && unmanaged.none { it.paused }) return
         val own = synchronized(lock) {
-            queued.filter { item ->
+            unmanaged.filter { item ->
                 val id = item.clientMessageId
-                id != null && item !in protected && inputs[id]?.let { it === sentInputs[id] } == true
+                id != null && inputs[id]?.let { it === sentInputs[id] } == true
             }
         }
         val removed = own.count { item -> removeOwnItem(runtime, key, item) }

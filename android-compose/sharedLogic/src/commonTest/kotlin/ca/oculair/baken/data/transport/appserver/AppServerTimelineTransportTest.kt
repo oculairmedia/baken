@@ -234,6 +234,29 @@ class AppServerTimelineTransportTest {
         coordinator.revoke()
     }
 
+    @Test fun viewerSnapshotRecreatesPausedQueueUntilHostClearsIt() = runTest {
+        val events = MutableSharedFlow<AppServerReceivedFrame>()
+        val transport = transport(events = events)
+        val collector = launch(UnconfinedTestDispatcher(testScheduler)) {
+            transport.turnSignals(ConversationId("conv-1")).collect { }
+        }
+        runCurrent()
+        val sample = streamDelta(ConversationId("conv-1"))
+        val frame = sample.frame as AppServerInboundFrame.StreamDelta
+        val item = Json.parseToJsonElement("""{"id":"q-2","client_message_id":"beta","paused":true}""")
+        val snapshot = AppServerInboundFrame.UpdateQueue(
+            frame.runtime, 2, frame.emittedAt, "snapshot", listOf(item as kotlinx.serialization.json.JsonObject),
+        )
+        val raw = Json.parseToJsonElement("""{"viewer_snapshot":true}""") as kotlinx.serialization.json.JsonObject
+        events.emit(sample.copy(frame = snapshot, raw = raw))
+        runCurrent()
+        assertEquals("beta", transport.replayed.value.getValue("conv-1").single().clientMessageId)
+        events.emit(sample.copy(frame = snapshot.copy(queue = emptyList())))
+        runCurrent()
+        assertEquals(true, transport.replayed.value.isEmpty())
+        collector.cancel()
+    }
+
     private fun window() = TimelineRemotePageRequest(
         TimelineScope("host", "conv-1"), TimelineRequestId("first"), TimelineSelectionGeneration(1),
         TimelineRemoteOrder.NewestFirst, TimelineContinuation.Initial, TimelinePageBudget(250, 2L * 1024 * 1024),

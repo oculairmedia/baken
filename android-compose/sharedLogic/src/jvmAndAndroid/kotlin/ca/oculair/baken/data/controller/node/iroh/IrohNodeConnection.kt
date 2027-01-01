@@ -307,6 +307,10 @@ class IrohNodeConnection internal constructor(
         }
     }
 
+    private suspend fun replayJoined(succeeded: Boolean, joined: Boolean, conversation: ConversationId) {
+        if (succeeded && joined) replayQueue(conversation)
+    }
+
     private suspend fun replayQueue(conversation: ConversationId) {
         if ("queue_controls_v1" !in peerCapabilities.get()) return
         val entry = controller.queueSnapshots.value.entries.singleOrNull { it.key.conversationId == conversation.value } ?: return
@@ -526,7 +530,7 @@ class IrohNodeConnection internal constructor(
         return { succeeded ->
             settleFeed(succeeded)
             settle(succeeded)
-            if (succeeded && joined) replayQueue(conversation)
+            replayJoined(succeeded, joined, conversation)
             if (succeeded && method == ConversationFeedWire.SUBSCRIBE) {
                 // The host attaches the followed conversation's runtime, so turns other clients run
                 // in it reach the feed this connection reads (the App Server routes a runtime only to who started it).
