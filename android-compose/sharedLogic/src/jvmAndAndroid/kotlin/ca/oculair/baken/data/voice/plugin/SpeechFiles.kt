@@ -1,8 +1,6 @@
 package ca.oculair.baken.data.voice.plugin
 
-import ca.oculair.baken.data.pairing.journey.device.copyModelFile
-import ca.oculair.baken.data.pairing.journey.device.sha256
-import ca.oculair.baken.data.pairing.journey.device.verifyModel
+import java.security.MessageDigest
 import java.io.File
 import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
@@ -61,9 +59,9 @@ internal class SpeechFiles(
             var total = 0L
             for (weight in engine.files) {
                 val file = stage.resolve(weight.name)
-                source(weight).use { input -> copyModelFile(input, file) { progress(total + it) } }
+                source(weight).use { input -> copyWeight(input, file, weight.size) { progress(total + it) } }
                 check(file.length() == weight.size)
-                file.verifyModel(weight.sha256)
+                check(file.sha256() == weight.sha256)
                 total += weight.size
             }
             currentCoroutineContext().ensureActive()
@@ -87,5 +85,34 @@ internal class SpeechFiles(
         backup.deleteRecursively()
         index.value = index.value.filterNot { it.id == engine.id }.toSet() + engine
         versions.listFiles()?.filter { it != target }?.forEach { it.deleteRecursively() }
+    }
+}
+
+private fun File.sha256(): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    inputStream().use { stream ->
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        while (true) {
+            val count = stream.read(buffer)
+            if (count < 0) break
+            digest.update(buffer, 0, count)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
+private suspend fun copyWeight(input: InputStream, file: File, limit: Long, progress: (Long) -> Unit) {
+    file.outputStream().use { output ->
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var total = 0L
+        while (true) {
+            currentCoroutineContext().ensureActive()
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            check(total <= limit)
+            output.write(buffer, 0, count)
+            progress(total)
+        }
     }
 }
