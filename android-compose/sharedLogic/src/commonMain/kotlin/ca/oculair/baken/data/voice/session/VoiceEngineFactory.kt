@@ -253,17 +253,20 @@ class EndpointVoiceEngineFactory(
         telemetry.event("speech.route", "route" attr if (throughHost) "host" else "direct")
         val hearing = hearing(request, speech)
         val controls = request.controls
-        controls.warmUpWith { speech.synthesizer.warm() }
+        val selected = audio.selectedSpeech(request.scope, speech.synthesizer)
+        val output = selected ?: speech.synthesizer
+        controls.warmUpWith { output.warm() }
         val inFlight = if (throughHost) HOST_IN_FLIGHT else DIRECT_IN_FLIGHT
-        val options = MouthOptions(maxInFlight = inFlight, speed = controls::speed, meter = controls.meter)
+        val options = MouthOptions(maxInFlight = if (selected == null) inFlight else 1, speed = controls::speed, meter = controls.meter)
         val speaker = controls.speaker(TelemetryPlayer(audio.speaker(request.scope), telemetry))
-        val synthesizer = TelemetrySynthesizer(speech.synthesizer, telemetry)
+        val synthesizer = TelemetrySynthesizer(output, telemetry)
         val mouth = TelemetryMouth(EndpointVoiceMouth(synthesizer, speaker, request.scope, options), telemetry)
         val session = TelemetryVoiceChatSession(request.session, telemetry)
         val responder = TelemetryResponder(VoiceChatResponder(session), telemetry, session)
         val engines = VoiceEngines(ear = hearing.ear, responder = responder, mouth = mouth, handoff = wake() ?: MicrophoneHandoff.None)
         return VoiceEngineSet(engines, hearing.echoCancelled, hearing.bargeInByVoice, hearing.handover) {
             hearing.close()
+            selected?.close()
             speech.close()
         }
     }

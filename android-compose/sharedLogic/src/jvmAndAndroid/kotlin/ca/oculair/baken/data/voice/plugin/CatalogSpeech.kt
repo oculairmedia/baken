@@ -4,6 +4,7 @@ import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.audio.port.DeviceSpeech
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
 import ca.oculair.baken.data.voice.endpoint.SpeechSpeed
+import ca.oculair.baken.data.voice.endpoint.StreamingSpeechSynthesizer
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.catch
@@ -58,5 +59,10 @@ internal fun localSpeaker(directory: File, nora: Boolean): Long {
 /** Decorate the existing audio port, leaving the default path lazy. */
 internal class CatalogAudio(private val base: VoiceAudio, private val catalog: SpeechPlugins) : VoiceAudio by base {
     override val deviceSpeech get() = base.deviceSpeech || catalog.hasSpeaker()
+    override fun selectedSpeech(owner: CoroutineScope, server: StreamingSpeechSynthesizer): DeviceSpeech? =
+        if (!catalog.hasSpeaker()) null else catalog.openSpeaker(owner) { object : DeviceSpeech, StreamingSpeechSynthesizer by server {
+            override fun close() = Unit
+        } }
+
     override fun openSpeech(owner: CoroutineScope) = catalog.openSpeaker(owner) { base.openSpeech(owner) }
 }
