@@ -52357,8 +52357,10 @@ public final class ca/oculair/baken/data/timeline/CanonicalTimelinePresentation 
 	public final fun close (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun dismiss-LWOZ0Wk (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getFeedFrame ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getHostQueue ()Lca/oculair/baken/ui/chat/session/ChatSendQueueSource;
 	public final fun getLive ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getMissingTarget ()Ljava/lang/String;
+	public final fun getRetriesInPlace ()Z
 	public final fun getSettled ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getTarget ()Lkotlinx/coroutines/flow/MutableStateFlow;
 	public final fun getViewport ()Lkotlin/Pair;
@@ -55888,9 +55890,22 @@ public final class ca/oculair/baken/data/timeline/headless/TimelineAssertionRepo
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/data/timeline/memory/InMemoryTimelineStoreKt {
+	public static final fun memoryTimelineCoordinator (Lca/oculair/baken/data/timeline/TimelineTransport;)Lca/oculair/baken/data/timeline/CanonicalTimelineCoordinator;
+}
+
 public final class ca/oculair/baken/data/timeline/presentation/FeedFrame {
 	public final fun getLive ()Ljava/lang/Object;
 	public final fun getSettled ()Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class ca/oculair/baken/data/timeline/session/MemoryChatKt {
+	public static final fun memoryChat (Lca/oculair/baken/data/timeline/CanonicalTimelineCoordinator;Lca/oculair/baken/data/timeline/snapshot/TimelineScope;Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/MutableStateFlow;Lca/oculair/baken/data/timeline/session/SentReceipts;)Lca/oculair/baken/ui/chat/session/TimelineChatSession;
+	public static synthetic fun memoryChat$default (Lca/oculair/baken/data/timeline/CanonicalTimelineCoordinator;Lca/oculair/baken/data/timeline/snapshot/TimelineScope;Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/MutableStateFlow;Lca/oculair/baken/data/timeline/session/SentReceipts;ILjava/lang/Object;)Lca/oculair/baken/ui/chat/session/TimelineChatSession;
+}
+
+public abstract interface class ca/oculair/baken/data/timeline/session/SentReceipts {
+	public abstract fun receipt (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 }
 
 public abstract interface class ca/oculair/baken/data/timeline/snapshot/ConfirmedTimelineReadResult {
@@ -65661,6 +65676,8 @@ public final class ca/oculair/baken/data/transport/appserver/AppServerTimelineCo
 
 public final class ca/oculair/baken/data/transport/appserver/AppServerTimelineTransport : ca/oculair/baken/data/timeline/TimelineTransport {
 	public fun <init> (Lca/oculair/baken/data/transport/appserver/AppServerTimelineConnection;)V
+	public fun <init> (Lca/oculair/baken/data/transport/appserver/AppServerTimelineConnection;Lca/oculair/baken/data/transport/appserver/AppServerClient;)V
+	public fun <init> (Lca/oculair/baken/data/transport/appserver/AppServerTimelineConnection;Lkotlin/jvm/functions/Function2;)V
 	public fun getToolReturn-Lrn067E (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun list-Y-TR5jE (Ljava/lang/String;Lca/oculair/baken/data/transport/appserver/AppServerMessagePage;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun listAgentMessages-37YKUg0 (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -74426,10 +74443,19 @@ public final class ca/oculair/baken/ui/chat/session/TimelineChatRunControls {
 }
 
 public abstract interface class ca/oculair/baken/ui/chat/session/TimelineChatSession {
+	public fun getAcceptsFollowUps ()Z
 	public abstract fun getEvents ()Lkotlinx/coroutines/flow/SharedFlow;
+	public fun getReplyStreaming ()Lkotlinx/coroutines/flow/Flow;
 	public abstract fun getTimeline ()Lkotlinx/coroutines/flow/StateFlow;
 	public abstract fun hydrate (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun send (Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun sendTracked (Lca/oculair/baken/ui/chat/session/TimelineSend;Lkotlinx/coroutines/CompletableDeferred;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ca/oculair/baken/ui/chat/session/TimelineChatSession$DefaultImpls {
+	public static fun getAcceptsFollowUps (Lca/oculair/baken/ui/chat/session/TimelineChatSession;)Z
+	public static fun getReplyStreaming (Lca/oculair/baken/ui/chat/session/TimelineChatSession;)Lkotlinx/coroutines/flow/Flow;
+	public static fun sendTracked (Lca/oculair/baken/ui/chat/session/TimelineChatSession;Lca/oculair/baken/ui/chat/session/TimelineSend;Lkotlinx/coroutines/CompletableDeferred;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/ui/chat/session/TimelineChatSessionMappingKt {
@@ -74586,6 +74612,12 @@ public final class ca/oculair/baken/ui/chat/session/TimelineModelSource {
 	public final fun getRecents ()Lca/oculair/baken/data/model/RecentModelsStore;
 }
 
+public final class ca/oculair/baken/ui/chat/session/TimelineSend {
+	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
+	public final fun getAttachments ()Ljava/util/List;
+	public final fun getText ()Ljava/lang/String;
+}
+
 public final class ca/oculair/baken/ui/chat/session/TimelineSendGate {
 	public fun <init> (ZZ)V
 	public final fun component1 ()Z
@@ -74608,10 +74640,13 @@ public final class ca/oculair/baken/ui/chat/session/TimelineSubagentViewSessions
 public final class ca/oculair/baken/ui/chat/session/TimelineSyncLoopSession : ca/oculair/baken/ui/chat/session/TimelineChatSession {
 	public fun <init> (Lca/oculair/baken/data/timeline/TimelineSyncLoop;I)V
 	public synthetic fun <init> (Lca/oculair/baken/data/timeline/TimelineSyncLoop;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getAcceptsFollowUps ()Z
 	public fun getEvents ()Lkotlinx/coroutines/flow/SharedFlow;
+	public fun getReplyStreaming ()Lkotlinx/coroutines/flow/Flow;
 	public fun getTimeline ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun hydrate (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun send (Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun sendTracked (Lca/oculair/baken/ui/chat/session/TimelineSend;Lkotlinx/coroutines/CompletableDeferred;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/ui/chat/session/VoiceModeTelemetryKt {

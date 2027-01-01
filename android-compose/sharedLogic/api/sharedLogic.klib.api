@@ -5611,6 +5611,10 @@ abstract fun interface ca.oculair.baken.data.subagents/AppServerProcessIdentity 
     abstract fun current(): kotlin/String? // ca.oculair.baken.data.subagents/AppServerProcessIdentity.current|current(){}[0]
 }
 
+abstract fun interface ca.oculair.baken.data.timeline.session/SentReceipts { // ca.oculair.baken.data.timeline.session/SentReceipts|null[0]
+    abstract fun receipt(kotlin/String, kotlin/String?): kotlin/String? // ca.oculair.baken.data.timeline.session/SentReceipts.receipt|receipt(kotlin.String;kotlin.String?){}[0]
+}
+
 abstract fun interface ca.oculair.baken.data.timeline/AcquisitionIdGenerator { // ca.oculair.baken.data.timeline/AcquisitionIdGenerator|null[0]
     abstract fun next(): kotlin/String // ca.oculair.baken.data.timeline/AcquisitionIdGenerator.next|next(){}[0]
 }
@@ -8633,9 +8637,14 @@ abstract interface ca.oculair.baken.ui.chat.session/TimelineChatSession { // ca.
         abstract fun <get-events>(): kotlinx.coroutines.flow/SharedFlow<ca.oculair.baken.data.timeline/TimelineSyncEvent> // ca.oculair.baken.ui.chat.session/TimelineChatSession.events.<get-events>|<get-events>(){}[0]
     abstract val timeline // ca.oculair.baken.ui.chat.session/TimelineChatSession.timeline|{}timeline[0]
         abstract fun <get-timeline>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.timeline/Timeline> // ca.oculair.baken.ui.chat.session/TimelineChatSession.timeline.<get-timeline>|<get-timeline>(){}[0]
+    open val acceptsFollowUps // ca.oculair.baken.ui.chat.session/TimelineChatSession.acceptsFollowUps|{}acceptsFollowUps[0]
+        open fun <get-acceptsFollowUps>(): kotlin/Boolean // ca.oculair.baken.ui.chat.session/TimelineChatSession.acceptsFollowUps.<get-acceptsFollowUps>|<get-acceptsFollowUps>(){}[0]
+    open val replyStreaming // ca.oculair.baken.ui.chat.session/TimelineChatSession.replyStreaming|{}replyStreaming[0]
+        open fun <get-replyStreaming>(): kotlinx.coroutines.flow/Flow<kotlin/Boolean> // ca.oculair.baken.ui.chat.session/TimelineChatSession.replyStreaming.<get-replyStreaming>|<get-replyStreaming>(){}[0]
 
     abstract suspend fun hydrate() // ca.oculair.baken.ui.chat.session/TimelineChatSession.hydrate|hydrate(){}[0]
     abstract suspend fun send(kotlin/String, kotlin.collections/List<ca.oculair.baken.data.model/MessageContentPart.Image>) // ca.oculair.baken.ui.chat.session/TimelineChatSession.send|send(kotlin.String;kotlin.collections.List<ca.oculair.baken.data.model.MessageContentPart.Image>){}[0]
+    open suspend fun sendTracked(ca.oculair.baken.ui.chat.session/TimelineSend, kotlinx.coroutines/CompletableDeferred<kotlin/Unit>, kotlin/Function0<kotlin/Unit>) // ca.oculair.baken.ui.chat.session/TimelineChatSession.sendTracked|sendTracked(ca.oculair.baken.ui.chat.session.TimelineSend;kotlinx.coroutines.CompletableDeferred<kotlin.Unit>;kotlin.Function0<kotlin.Unit>){}[0]
 }
 
 abstract interface ca.oculair.baken.util/TelemetryDelegate { // ca.oculair.baken.util/TelemetryDelegate|null[0]
@@ -60015,11 +60024,15 @@ final class ca.oculair.baken.data.timeline/CanonicalTimelinePresentation { // ca
         final fun <get-live>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/List<ca.oculair.baken.data.chat.projection/ChatRenderItem>> // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.live.<get-live>|<get-live>(){}[0]
     final val missingTarget // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.missingTarget|{}missingTarget[0]
         final fun <get-missingTarget>(): kotlin/String? // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.missingTarget.<get-missingTarget>|<get-missingTarget>(){}[0]
+    final val retriesInPlace // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.retriesInPlace|{}retriesInPlace[0]
+        final fun <get-retriesInPlace>(): kotlin/Boolean // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.retriesInPlace.<get-retriesInPlace>|<get-retriesInPlace>(){}[0]
     final val settled // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.settled|{}settled[0]
         final fun <get-settled>(): kotlinx.coroutines.flow/Flow<androidx.paging/PagingData<ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.Row>> // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.settled.<get-settled>|<get-settled>(){}[0]
     final val target // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.target|{}target[0]
         final fun <get-target>(): kotlinx.coroutines.flow/MutableStateFlow<kotlin/String?> // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.target.<get-target>|<get-target>(){}[0]
 
+    final var hostQueue // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.hostQueue|{}hostQueue[0]
+        final fun <get-hostQueue>(): ca.oculair.baken.ui.chat.session/ChatSendQueueSource? // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.hostQueue.<get-hostQueue>|<get-hostQueue>(){}[0]
     final var viewport // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.viewport|{}viewport[0]
         final fun <get-viewport>(): kotlin/Pair<kotlin/String, kotlin/Int>? // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.viewport.<get-viewport>|<get-viewport>(){}[0]
         final fun <set-viewport>(kotlin/Pair<kotlin/String, kotlin/Int>?) // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.viewport.<set-viewport>|<set-viewport>(kotlin.Pair<kotlin.String,kotlin.Int>?){}[0]
@@ -63395,10 +63408,15 @@ final class ca.oculair.baken.data.transport.appserver/AppServerTimelineConnectio
 
 final class ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport : ca.oculair.baken.data.timeline/TimelineTransport { // ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport|null[0]
     constructor <init>(ca.oculair.baken.data.transport.appserver/AppServerTimelineConnection) // ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport.<init>|<init>(ca.oculair.baken.data.transport.appserver.AppServerTimelineConnection){}[0]
+    constructor <init>(ca.oculair.baken.data.transport.appserver/AppServerTimelineConnection, ca.oculair.baken.data.transport.appserver/AppServerClient) // ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport.<init>|<init>(ca.oculair.baken.data.transport.appserver.AppServerTimelineConnection;ca.oculair.baken.data.transport.appserver.AppServerClient){}[0]
+    constructor <init>(ca.oculair.baken.data.transport.appserver/AppServerTimelineConnection, kotlin.coroutines/SuspendFunction1<ca.oculair.baken.data.transport.appserver/AppServerCommand.Input, ca.oculair.baken.data.transport.appserver/AppServerInboundFrame.InputAccepted>) // ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport.<init>|<init>(ca.oculair.baken.data.transport.appserver.AppServerTimelineConnection;kotlin.coroutines.SuspendFunction1<ca.oculair.baken.data.transport.appserver.AppServerCommand.Input,ca.oculair.baken.data.transport.appserver.AppServerInboundFrame.InputAccepted>){}[0]
 
     final suspend fun list(ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.transport.appserver/AppServerMessagePage): kotlin.collections/List<ca.oculair.baken.data.model/LettaMessage> // ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport.list|list(ca.oculair.baken.data.model.ConversationId;ca.oculair.baken.data.transport.appserver.AppServerMessagePage){}[0]
     final suspend fun listAgentMessages(ca.oculair.baken.data.model/AgentId, kotlin/Int?, kotlin/String?, ca.oculair.baken.data.model/ConversationId?): kotlin.collections/List<ca.oculair.baken.data.model/LettaMessage> // ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport.listAgentMessages|listAgentMessages(ca.oculair.baken.data.model.AgentId;kotlin.Int?;kotlin.String?;ca.oculair.baken.data.model.ConversationId?){}[0]
+    final suspend fun listConversationMessagePage(ca.oculair.baken.data.timeline/TimelineRemotePageRequest, ca.oculair.baken.data.timeline/TimelinePageProgress?): ca.oculair.baken.data.timeline/TimelineRemotePageResult // ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport.listConversationMessagePage|listConversationMessagePage(ca.oculair.baken.data.timeline.TimelineRemotePageRequest;ca.oculair.baken.data.timeline.TimelinePageProgress?){}[0]
     final suspend fun listConversationMessages(ca.oculair.baken.data.model/ConversationId, kotlin/Int?, kotlin/String?, kotlin/String?): kotlin.collections/List<ca.oculair.baken.data.model/LettaMessage> // ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport.listConversationMessages|listConversationMessages(ca.oculair.baken.data.model.ConversationId;kotlin.Int?;kotlin.String?;kotlin.String?){}[0]
+    final suspend fun listConversationMessagesBefore(ca.oculair.baken.data.model/ConversationId, kotlin/Int, kotlin/String, kotlin/String): kotlin.collections/List<ca.oculair.baken.data.model/LettaMessage> // ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport.listConversationMessagesBefore|listConversationMessagesBefore(ca.oculair.baken.data.model.ConversationId;kotlin.Int;kotlin.String;kotlin.String){}[0]
+    final suspend fun originalImage(kotlin/String, ca.oculair.baken.data.media/OriginalImage): ca.oculair.baken.data.media/UiMediaAttachment? // ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport.originalImage|originalImage(kotlin.String;ca.oculair.baken.data.media.OriginalImage){}[0]
     final suspend fun send(ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.model/MessageCreateRequest): kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.model/LettaMessage> // ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport.send|send(ca.oculair.baken.data.model.ConversationId;ca.oculair.baken.data.model.MessageCreateRequest){}[0]
     final suspend fun sendConversationMessage(ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.model/MessageCreateRequest): kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.model/LettaMessage> // ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport.sendConversationMessage|sendConversationMessage(ca.oculair.baken.data.model.ConversationId;ca.oculair.baken.data.model.MessageCreateRequest){}[0]
     final suspend fun stream(ca.oculair.baken.data.model/ConversationId): kotlinx.coroutines.flow/Flow<ca.oculair.baken.data.timeline/TimelineStreamFrame> // ca.oculair.baken.data.transport.appserver/AppServerTimelineTransport.stream|stream(ca.oculair.baken.data.model.ConversationId){}[0]
@@ -68446,6 +68464,15 @@ final class ca.oculair.baken.ui.chat.session/TimelineModelSource { // ca.oculair
         final fun <get-recents>(): ca.oculair.baken.data.model/RecentModelsStore? // ca.oculair.baken.ui.chat.session/TimelineModelSource.recents.<get-recents>|<get-recents>(){}[0]
 }
 
+final class ca.oculair.baken.ui.chat.session/TimelineSend { // ca.oculair.baken.ui.chat.session/TimelineSend|null[0]
+    constructor <init>(kotlin/String, kotlin.collections/List<ca.oculair.baken.data.model/MessageContentPart.Image>) // ca.oculair.baken.ui.chat.session/TimelineSend.<init>|<init>(kotlin.String;kotlin.collections.List<ca.oculair.baken.data.model.MessageContentPart.Image>){}[0]
+
+    final val attachments // ca.oculair.baken.ui.chat.session/TimelineSend.attachments|{}attachments[0]
+        final fun <get-attachments>(): kotlin.collections/List<ca.oculair.baken.data.model/MessageContentPart.Image> // ca.oculair.baken.ui.chat.session/TimelineSend.attachments.<get-attachments>|<get-attachments>(){}[0]
+    final val text // ca.oculair.baken.ui.chat.session/TimelineSend.text|{}text[0]
+        final fun <get-text>(): kotlin/String // ca.oculair.baken.ui.chat.session/TimelineSend.text.<get-text>|<get-text>(){}[0]
+}
+
 final class ca.oculair.baken.ui.chat.session/TimelineSendGate { // ca.oculair.baken.ui.chat.session/TimelineSendGate|null[0]
     constructor <init>(kotlin/Boolean, kotlin/Boolean) // ca.oculair.baken.ui.chat.session/TimelineSendGate.<init>|<init>(kotlin.Boolean;kotlin.Boolean){}[0]
 
@@ -68480,6 +68507,7 @@ final class ca.oculair.baken.ui.chat.session/TimelineSyncLoopSession : ca.oculai
 
     final suspend fun hydrate() // ca.oculair.baken.ui.chat.session/TimelineSyncLoopSession.hydrate|hydrate(){}[0]
     final suspend fun send(kotlin/String, kotlin.collections/List<ca.oculair.baken.data.model/MessageContentPart.Image>) // ca.oculair.baken.ui.chat.session/TimelineSyncLoopSession.send|send(kotlin.String;kotlin.collections.List<ca.oculair.baken.data.model.MessageContentPart.Image>){}[0]
+    final suspend fun sendTracked(ca.oculair.baken.ui.chat.session/TimelineSend, kotlinx.coroutines/CompletableDeferred<kotlin/Unit>, kotlin/Function0<kotlin/Unit>) // ca.oculair.baken.ui.chat.session/TimelineSyncLoopSession.sendTracked|sendTracked(ca.oculair.baken.ui.chat.session.TimelineSend;kotlinx.coroutines.CompletableDeferred<kotlin.Unit>;kotlin.Function0<kotlin.Unit>){}[0]
 }
 
 final class ca.oculair.baken.ui.haptics/HapticGates { // ca.oculair.baken.ui.haptics/HapticGates|null[0]
@@ -75691,6 +75719,8 @@ final fun ca.oculair.baken.data.subagents/projectSubagentRoster(kotlin.collectio
 final fun ca.oculair.baken.data.subagents/subagentIdentityOf(kotlin/String?, kotlin.collections/List<kotlin/String?> = ...): ca.oculair.baken.data.subagents/SubagentIdentity // ca.oculair.baken.data.subagents/subagentIdentityOf|subagentIdentityOf(kotlin.String?;kotlin.collections.List<kotlin.String?>){}[0]
 final fun ca.oculair.baken.data.subagents/subagentViewOf(ca.oculair.baken.data.model/AgentId?, ca.oculair.baken.data.model/ConversationId?, ca.oculair.baken.data.subagents/SubagentViewLabel): ca.oculair.baken.data.subagents/SubagentView? // ca.oculair.baken.data.subagents/subagentViewOf|subagentViewOf(ca.oculair.baken.data.model.AgentId?;ca.oculair.baken.data.model.ConversationId?;ca.oculair.baken.data.subagents.SubagentViewLabel){}[0]
 final fun ca.oculair.baken.data.timeline.api/unboundTimelineWriterResult(kotlin/String): kotlin/Any? // ca.oculair.baken.data.timeline.api/unboundTimelineWriterResult|unboundTimelineWriterResult(kotlin.String){}[0]
+final fun ca.oculair.baken.data.timeline.memory/memoryTimelineCoordinator(ca.oculair.baken.data.timeline/TimelineTransport): ca.oculair.baken.data.timeline/CanonicalTimelineCoordinator // ca.oculair.baken.data.timeline.memory/memoryTimelineCoordinator|memoryTimelineCoordinator(ca.oculair.baken.data.timeline.TimelineTransport){}[0]
+final fun ca.oculair.baken.data.timeline.session/memoryChat(ca.oculair.baken.data.timeline/CanonicalTimelineCoordinator, ca.oculair.baken.data.timeline.snapshot/TimelineScope, kotlinx.coroutines/CoroutineScope, kotlinx.coroutines.flow/MutableStateFlow<ca.oculair.baken.data.timeline/CanonicalTimelinePresentation?>, ca.oculair.baken.data.timeline.session/SentReceipts = ...): ca.oculair.baken.ui.chat.session/TimelineChatSession // ca.oculair.baken.data.timeline.session/memoryChat|memoryChat(ca.oculair.baken.data.timeline.CanonicalTimelineCoordinator;ca.oculair.baken.data.timeline.snapshot.TimelineScope;kotlinx.coroutines.CoroutineScope;kotlinx.coroutines.flow.MutableStateFlow<ca.oculair.baken.data.timeline.CanonicalTimelinePresentation?>;ca.oculair.baken.data.timeline.session.SentReceipts){}[0]
 final fun ca.oculair.baken.data.timeline/enrichTimelineFromSnapshot(ca.oculair.baken.data.timeline/Timeline, kotlin.collections/List<ca.oculair.baken.data.model/LettaMessage>): ca.oculair.baken.data.timeline/Timeline // ca.oculair.baken.data.timeline/enrichTimelineFromSnapshot|enrichTimelineFromSnapshot(ca.oculair.baken.data.timeline.Timeline;kotlin.collections.List<ca.oculair.baken.data.model.LettaMessage>){}[0]
 final fun ca.oculair.baken.data.timeline/parseTimelineInstant(kotlin/String): kotlin.time/Instant // ca.oculair.baken.data.timeline/parseTimelineInstant|parseTimelineInstant(kotlin.String){}[0]
 final fun ca.oculair.baken.data.timeline/reconcileAfterSendSnapshot(ca.oculair.baken.data.timeline/Timeline, kotlin/String, kotlin.collections/List<ca.oculair.baken.data.model/LettaMessage>): ca.oculair.baken.data.timeline/PureReconcileAfterSendResult // ca.oculair.baken.data.timeline/reconcileAfterSendSnapshot|reconcileAfterSendSnapshot(ca.oculair.baken.data.timeline.Timeline;kotlin.String;kotlin.collections.List<ca.oculair.baken.data.model.LettaMessage>){}[0]

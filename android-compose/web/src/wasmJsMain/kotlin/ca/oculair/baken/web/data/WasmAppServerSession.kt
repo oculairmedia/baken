@@ -19,6 +19,9 @@ import ca.oculair.baken.data.runtime.attachTurnStack
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
 import ca.oculair.baken.data.transport.appserver.AppServerTransport
 import ca.oculair.baken.data.transport.appserver.AppServerWebSocketDial
+import ca.oculair.baken.data.timeline.CanonicalTimelineCoordinator
+import ca.oculair.baken.data.timeline.memory.memoryTimelineCoordinator
+import ca.oculair.baken.data.transport.appserver.AppServerTimelineTransport
 import ca.oculair.baken.data.transport.appserver.DefaultAppServerClient
 import ca.oculair.baken.data.transport.appserver.openAppServerWebSocket
 import ca.oculair.baken.web.iroh.IrohWasmAppServerTransport
@@ -39,6 +42,14 @@ internal class WasmAppServerSession(
     private val link: WasmAppServerLink,
     services: WasmAppServerServices,
 ) {
+    private var coordinator: CanonicalTimelineCoordinator? = null
+    private var disconnected = false
+
+    fun timelines(transport: () -> AppServerTimelineTransport): CanonicalTimelineCoordinator {
+        check(!disconnected) { "Session ended" }
+        return coordinator ?: memoryTimelineCoordinator(transport()).also { coordinator = it }
+    }
+
     val client: DefaultAppServerClient get() = link.client
     val graphClient = HistoryFirstClient(link.client)
     val isConnected: Flow<Boolean> get() = link.isConnected
@@ -124,6 +135,9 @@ internal class WasmAppServerSession(
     /** Lets go of everything this session holds over its link; [close] also ends the link. */
     internal suspend fun onTransportDisconnected() {
         withContext(NonCancellable) {
+            disconnected = true
+            coordinator?.revoke()
+            coordinator = null
             graphClient.retire()
             link.iroh?.retireSibling()
             releaseIrohChat()
@@ -269,7 +283,7 @@ internal const val FRAME_PART_CAPABILITY = "frame_part"
  */
 internal fun authCapabilitiesFor(serverUrl: String): List<String>? =
     if (isIrohBackendUrl(serverUrl)) {
-        listOf(FRAME_PART_CAPABILITY, ca.oculair.baken.data.transport.ServerFrame.ConversationActivity.CAPABILITY)
+        listOf(FRAME_PART_CAPABILITY, ca.oculair.baken.data.transport.ServerFrame.ConversationActivity.CAPABILITY, "queue_controls_v1")
     } else {
         null
     }

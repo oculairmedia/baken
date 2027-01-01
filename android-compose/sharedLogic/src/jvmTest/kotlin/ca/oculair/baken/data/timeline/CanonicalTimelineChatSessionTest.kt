@@ -9,6 +9,10 @@ import ca.oculair.baken.data.timeline.api.TimelineExternalTransportWriter
 import ca.oculair.baken.data.timeline.snapshot.TimelineScope
 import ca.oculair.baken.data.timeline.session.CanonicalTimelineChatSession
 import ca.oculair.baken.data.timeline.session.CanonicalTimelineSend
+import ca.oculair.baken.data.timeline.session.CanonicalTurnReceiver
+import ca.oculair.baken.data.timeline.signals.TimelineTurnSignal
+import ca.oculair.baken.ui.chat.session.TimelineSend
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -193,6 +197,122 @@ class CanonicalTimelineChatSessionTest {
             awaitCondition({ "the session must relay the transport failure on the shared event contract" }) {
                 relayed.any { it is TimelineSyncEvent.StreamError }
             }
+        } finally {
+            surfaces.close()
+            harness.close()
+        }
+    }
+
+    @Test fun hostAcceptanceHandsDraftOverBeforeReplyEnds() = runBlocking {
+        val harness = CanonicalTurnHarness.open(scope, durable = emptyList())
+        var clears = 0
+        val receipt = CompletableDeferred<Unit>()
+        val surfaces = harness.openSurfaces(transport = CanonicalTimelineSend { _, _ ->
+            ca.oculair.baken.data.runtime.reportInputAcknowledgement(ca.oculair.baken.data.runtime.TurnInputAcknowledgement.Started)
+            assertEquals(1, clears)
+            assertEquals(true, receipt.isCompleted)
+        })
+        try {
+            surfaces.session.sendTracked(TimelineSend(USER_PROMPT_TEXT, emptyList()), receipt) { clears++ }
+            assertEquals(1, clears)
+        } finally {
+            surfaces.close()
+            harness.close()
+        }
+    }
+
+    @Test fun acceptedPromptSurvivesModelFailure() = runBlocking {
+        val harness = CanonicalTurnHarness.open(scope, durable = emptyList())
+        val writer = CountingWriter(harness.externalWriter())
+        val surfaces = harness.openSurfaces(writer, CanonicalTimelineSend { _, _ ->
+            ca.oculair.baken.data.runtime.reportInputAcknowledgement(ca.oculair.baken.data.runtime.TurnInputAcknowledgement.Started)
+            error("HTTP 400")
+        })
+        try {
+            val events = mutableListOf<TimelineSyncEvent>()
+            surfaces.relayEventsInto(events)
+            val receipt = CompletableDeferred<Unit>()
+            surfaces.session.sendTracked(TimelineSend(USER_PROMPT_TEXT, emptyList()), receipt) {}
+            receipt.await()
+            awaitCondition({ "missing model error" }) { events.any { it is TimelineSyncEvent.StreamError } }
+            assertEquals(0, writer.markedPrompts)
+            assertEquals("The model answered with an error.", events.filterIsInstance<TimelineSyncEvent.StreamError>().single().message)
+        } finally {
+            surfaces.close()
+            harness.close()
+        }
+    }
+
+    @Test fun trackedFailureKeepsDraftAndReportsOnce() = trackedDispatch(IllegalStateException("refused"))
+
+    @Test fun trackedDeliveryClearsDraftOnce() = trackedDispatch(null)
+
+    @Test fun trackedCancellationKeepsDraftWithoutError() = trackedDispatch(CancellationException("closed"))
+
+    private fun trackedDispatch(failure: Exception?) = runBlocking {
+        val harness = CanonicalTurnHarness.open(scope, durable = emptyList())
+        val surfaces = harness.openSurfaces(transport = CanonicalTimelineSend { _, _ -> failure?.let { throw it } })
+        val receipt = CompletableDeferred<Unit>()
+        val relayed = mutableListOf<TimelineSyncEvent>()
+        var clears = 0
+        try {
+            surfaces.relayEventsInto(relayed)
+            val outcome = runCatching {
+                surfaces.session.sendTracked(TimelineSend(USER_PROMPT_TEXT, emptyList()), receipt) { clears++ }
+                receipt.await()
+            }
+            assertEquals(failure?.message, outcome.exceptionOrNull()?.message)
+            assertEquals(if (failure == null) 1 else 0, clears)
+            if (failure != null && failure !is CancellationException) {
+                awaitCondition({ "missing dispatch error" }) { relayed.any { it is TimelineSyncEvent.StreamError } }
+            }
+            assertEquals(if (failure is IllegalStateException && failure !is CancellationException) 1 else 0,
+                relayed.count { it is TimelineSyncEvent.StreamError })
+        } finally {
+            surfaces.close()
+            harness.close()
+        }
+    }
+
+    @Test fun cancelledLocalTurnReleasesItsFence() = runBlocking {
+        val harness = CanonicalTurnHarness.open(scope, durable = emptyList())
+        try {
+            val receiver = CanonicalTurnReceiver(harness.coordinator, harness.owner, harness.externalWriter())
+            assertEquals(true, receiver.beginInput("local"))
+            val job = launch {
+                coroutineContext[kotlinx.coroutines.Job]?.cancel()
+                receiver.endInput("local", false)
+            }
+            job.join()
+            assertEquals(true, receiver.beginInput("successor"))
+        } finally {
+            harness.close()
+        }
+    }
+
+    @Test fun closingRemoteCollectorSettlesFence() = runBlocking {
+        val harness = CanonicalTurnHarness.open(scope, durable = emptyList())
+        try {
+            val receiver = CanonicalTurnReceiver(harness.coordinator, harness.owner, harness.externalWriter())
+            receiver.accept(TimelineTurnSignal.Started("remote"))
+            receiver.close()
+            assertEquals(false, harness.owner.session.live.value?.let { it.settlementRevision == null } ?: false)
+        } finally {
+            harness.close()
+        }
+    }
+
+    @Test fun reconnectSettlesForeignTurnWithMissingTerminal() = runBlocking {
+        val harness = CanonicalTurnHarness.open(scope, durable = settledHistory + newestReply())
+        val surfaces = harness.openSurfaces()
+        try {
+            val receiver = CanonicalTurnReceiver(harness.coordinator, harness.owner, harness.externalWriter())
+            receiver.accept(TimelineTurnSignal.Started("device"))
+            receiver.accept(TimelineTurnSignal.Delta(streamedReply(), "device"))
+            receiver.accept(TimelineTurnSignal.Reconnected)
+            assertEquals(false, harness.owner.session.live.value?.let { it.settlementRevision == null } ?: false)
+            val timeline = surfaces.session.awaitTimeline { SECOND_REPLY_TEXT in it.events.confirmedContents() }
+            assertEquals(1, timeline.events.confirmedContents().count { it == SECOND_REPLY_TEXT })
         } finally {
             surfaces.close()
             harness.close()

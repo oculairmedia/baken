@@ -283,6 +283,8 @@ class AppServerTurnEngine(
      * [eventRouter] must call this for every inbound frame; without a router the engine feeds the
      * frames its turns collect itself.
      */
+    internal fun preserveQueuedInput(key: TurnRuntimeKey, identity: String) = queueHygiene.preserveOnStop(key, identity)
+
     fun observeQueueFrame(frame: AppServerInboundFrame) = queueHygiene.observe(frame)
 
     /** Busy-path owner liveness from the App Server's own loop state. */
@@ -744,6 +746,7 @@ class AppServerTurnEngine(
     internal suspend fun submitInputToActiveTurn(
         command: TurnCommand,
         target: ActiveTurnInputTarget,
+        relay: Boolean = false,
     ): ActiveTurnInputSubmission {
         val message = command.input as? TurnInput.UserMessage
             ?: return ActiveTurnInputSubmission.NotActive("only_user_messages_can_follow_an_active_turn")
@@ -752,8 +755,7 @@ class AppServerTurnEngine(
         val key = TurnRuntimeKey(target.agentId, target.conversationId)
         val slot = leases.peek(key)
         if (current != target || slot == null) {
-            val scopeMismatch = current != null &&
-                (current.agentId != target.agentId || current.conversationId != target.conversationId)
+            val scopeMismatch = current?.hasDifferentScope(target) == true
             val reason = if (scopeMismatch) "active_turn_scope_mismatch" else "active_turn_is_stale"
             return ActiveTurnInputSubmission.NotActive(reason)
         }
@@ -762,6 +764,7 @@ class AppServerTurnEngine(
         // The request sender may run later. Order its final ownership check and enqueue with Stop,
         // leaving the acknowledgement outside the lock.
         val guard = PlacementRetryGuard(slot.retryEnqueue) { captureActiveTurnInputTarget(command, owner) == target }
+        if (relay) queueHygiene.preserveOnStop(key, message.localMessageId)
         queueHygiene.noteSentInput(key, message.localMessageId, command)
         val result = try {
             withContext(guard) { client.sendInputAwaitingAcceptance(input, requestIdFactory()) }
@@ -1437,14 +1440,7 @@ class AppServerTurnEngine(
         val modeReading = readMode(command, scope, draftProcessor)
         val ledger = draftProcessor
         var turnEndReason: String? = null
-        // lgns8.17(c): external-tool invocations run HERE, not on the collect loop.
-        // Same dispatcher as the turn (so a virtual-time test still drives them
-        // deterministically) but a detached SupervisorJob, so:
-        //  - a slow tool cannot back-pressure the fanout and stall frame ingestion
-        //    for every other runtime on this connection, and
-        //  - a turn that terminates mid-invocation still delivers the response the
-        //    App Server is blocking on.
-        // Deliberately NOT cancelled when the turn ends: each job is bounded by
+        // Tools must not block fanout and can outlive the turn. Each response is bounded by
         // EXTERNAL_TOOL_INVOCATION_TIMEOUT_MS and fenced by connection generation.
         val externalToolDispatchScope = CoroutineScope(coroutineContext.minusKey(Job) + SupervisorJob())
         // lgns8.22.4: when the server reassigns run id mid-turn (tool continuation),

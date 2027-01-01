@@ -56,7 +56,10 @@ internal fun CanonicalTimelineSession.createTimelinePager(
         initialKey = anchor,
         remoteMediator = TimelineHistoryMediator(this, selection),
         pagingSourceFactory = {
-            TimelineLedgerPagingSource(engine, selection, selection.scope.agentId, settledProjectionAdapter).also { active.value = it }
+            TimelineLedgerPagingSource(engine, selection, selection.scope.agentId, settledProjectionAdapter).also {
+                if (recoverPagedImages) it.imageTransport = transport
+                active.value = it
+            }
         },
     )
 }

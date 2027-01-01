@@ -24,7 +24,11 @@ internal data class ActiveTurnInputTarget(
     val actingUserId: String?,
     /** Original client message id that acquired the lease, retained through server run promotion. */
     val ownerMessage: String,
-)
+) {
+    /** Whether [target] names another agent or conversation. */
+    fun hasDifferentScope(target: ActiveTurnInputTarget): Boolean =
+        agentId != target.agentId || conversationId != target.conversationId
+}
 
 internal fun InputAcceptance.toActiveTurnSubmission(): ActiveTurnInputSubmission = when (this) {
     InputAcceptance.Started,

@@ -6,6 +6,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlin.test.assertEquals
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -46,6 +51,39 @@ import kotlinx.collections.immutable.toPersistentList
  * and only the part of the held copy that prompt pushes above the line dissolves.
  */
 class TimelineStickyPromptShadingUiTest {
+    @Test
+    fun firstOverflowKeepsTheMaskAndLayerInPlace() {
+        fun shape(alpha: Float) = Modifier.timelineFadingEdges(TimelineFadeAlphas(alpha, 0f))
+            .foldIn(emptyList<Any>()) { types, element -> types + element::class }
+        assertEquals(shape(0f), shape(0.0498f))
+        assertEquals(shape(1f), shape(0f))
+    }
+
+    @Test
+    fun growingReversedListKeepsItsPixelsAcrossFirstOverflow() = runComposeUiTest {
+        val height = mutableIntStateOf(16)
+        setContent {
+            val state = rememberLazyListState()
+            val fades = rememberTimelineFadeAlphas(state.canScrollForward, state.canScrollBackward)
+            LazyColumn(
+                modifier = Modifier.size(100.dp).testTag("growth").background(Color.Black)
+                    .timelineFadingEdges(fades).graphicsLayer { translationY = 0f },
+                reverseLayout = true,
+                state = state,
+            ) {
+                items(5, key = { it }) { index ->
+                    Box(Modifier.size(100.dp, if (index == 0) height.intValue.dp else 16.dp).background(Color.White))
+                }
+            }
+        }
+        for (next in listOf(16, 32, 40, 52, 28)) {
+            runOnIdle { height.intValue = next }
+            waitForIdle()
+            val pixels = onNodeWithTag("growth").captureToImage().toPixelMap()
+            assertTrue(pixels[pixels.width / 2, pixels.height / 2].red > 0.9f, "Missing rows at height $next")
+        }
+    }
+
     @Test
     fun bottomFadeKeepsContentReadableUntilNearEdge() = runComposeUiTest {
         setContent {

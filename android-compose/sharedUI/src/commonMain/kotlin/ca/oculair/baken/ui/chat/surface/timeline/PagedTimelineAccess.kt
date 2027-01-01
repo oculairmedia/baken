@@ -166,7 +166,8 @@ internal fun rememberPagedRows(
     val approvals = params?.state
     val presented = settled.presentedSnapshot
     val snapshot = presented.second
-    return remember(visible, presented.first, leading, queued, approvals?.parkedApprovals) {
+    // Event numbers are local to one presenter. A replacement can already be at the same number.
+    return remember(settled, visible, presented.first, leading, queued, approvals?.parkedApprovals) {
         pagedRowsOf(PagedRowSources(visible, snapshot, presented.first), leading, queued, approvals)
     }
 }

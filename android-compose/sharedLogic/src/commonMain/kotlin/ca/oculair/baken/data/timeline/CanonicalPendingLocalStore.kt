@@ -191,6 +191,13 @@ class CanonicalPendingLocalStore(
         }
     }
 
+    /** Only the host's successful remove response authorizes dropping an accepted queued prompt. */
+    internal suspend fun removeCancelled(scope: TimelineScope, otid: String) = store.transaction(scope) {
+        val previous = readOutbox(timelineCurrentTimeMillis())
+        val retained = previous.filterNot { it.otid == otid }
+        if (retained.size != previous.size) commit(retained)
+    }
+
     /** Called inside the same transaction that durably confirms the server echo. */
     internal suspend fun confirm(transaction: TimelineStoreTransaction, otid: String) {
         confirmEcho(transaction, otid)

@@ -72,6 +72,11 @@ class CanonicalTimelinePresentation private constructor(
 
     /** Whether this presentation draws the host feed instead of the ledger. */
     val isFeedBacked: Boolean get() = feedRows != null
+    /** Snapshot-backed row actions, separate from sender-owned queued drafts. */
+    var hostQueue: ca.oculair.baken.ui.chat.session.ChatSendQueueSource? = null
+        internal set
+
+    internal val replayedQueue = kotlinx.coroutines.flow.MutableStateFlow<List<CanonicalPendingLocalStore.Record>>(emptyList())
     private val owner = lease.owner
 
     internal val conversationId = ConversationId(owner.selection.scope.conversationId)
@@ -217,9 +222,20 @@ class CanonicalTimelinePresentation private constructor(
     }
 
     /** Retry only this conversation's failed prompt, retaining its original transport identity. */
+    internal var retryInPlace: (suspend (MessageId) -> Boolean)? = null
+
+    /** True where a retry is sent at once (web) instead of being queued behind the running turn. */
+    val retriesInPlace: Boolean get() = retryInPlace != null
+
     suspend fun retry(identity: MessageId): Boolean {
         check(job.isActive) { "Presentation closed" }
-        return coordinator.retryPending(owner, identity)
+        return retryInPlace?.invoke(identity) ?: coordinator.retryPending(owner, identity)
+    }
+
+    /** Removal is not an echo: the overlay must not hold this row for a durable replacement. */
+    internal suspend fun removedByHost(identity: MessageId) {
+        sentPrompts.forget(identity.value)
+        owner.session.discardPending(identity, cancelledByHost = true)
     }
 
     /** Explicitly discard only this conversation's failed prompt. */
@@ -310,8 +326,12 @@ class CanonicalTimelinePresentation private constructor(
             mergedPublications,
             owner.session.pending,
             resident,
-        ) { publications, pending, residentSnapshot ->
-            projectLiveItems(publications, pending, residentSnapshot)
+            replayedQueue,
+        ) { publications, pending, residentSnapshot, replayed ->
+            val rows = projectLiveItems(publications, pending, residentSnapshot)
+            val pendingIds = pending.mapTo(mutableSetOf()) { it.otid }
+            replayed.asReversed().filterNot { it.otid in pendingIds || it.otid in residentSnapshot.otids }
+                .map { it.toRenderItem(owner.selection.scope.agentId) } + rows
         }
     }
 

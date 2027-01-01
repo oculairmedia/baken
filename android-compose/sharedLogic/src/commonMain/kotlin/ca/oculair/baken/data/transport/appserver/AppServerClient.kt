@@ -371,12 +371,18 @@ class DefaultAppServerClient(
         registry.failAll(CancellationException(reason))
     }
 
+    internal var hostQueueControls = false
+        private set
+
     override suspend fun auth(command: AppServerCommand.Auth): AppServerInboundFrame.AuthResponse =
         registry.request(
             requestId = command.requestId,
             response = { it as? AppServerInboundFrame.AuthResponse },
             send = { transport.sendControl(command) },
-        )
+        ).also { response ->
+            hostQueueControls = response.success && "queue_controls_v1" in response.capabilities.orEmpty() &&
+                "queue_controls_v1" in command.capabilities.orEmpty()
+        }
 
     override suspend fun appServerInfo(command: AppServerCommand.AppServerInfo): AppServerInboundFrame.AppServerInfoResponse {
         val response = registry.request(
