@@ -1446,18 +1446,14 @@ class AppServerTurnEngine(
         //    App Server is blocking on.
         // Deliberately NOT cancelled when the turn ends: each job is bounded by
         // EXTERNAL_TOOL_INVOCATION_TIMEOUT_MS and fenced by connection generation.
-        val externalToolDispatchScope =
-            CoroutineScope(coroutineContext.minusKey(Job) + SupervisorJob())
+        val externalToolDispatchScope = CoroutineScope(coroutineContext.minusKey(Job) + SupervisorJob())
         // lgns8.22.4: when the server reassigns run id mid-turn (tool continuation),
         // prior ids are superseded and must not complete/mutate this lease.
         slot.beginLease(lease.token, lease.queuedInput.clientMessageId)
         val (fanoutSubscriberId, inboundEvents) = inboundSource.subscribe(scope)
         val frameContext = TurnFrameContext(
-            runtimeScope = scope,
-            command = command,
-            lease = lease,
-            idleWatchdog = idleWatchdog,
-            draftProcessor = draftProcessor,
+            runtimeScope = scope, command = command, lease = lease,
+            idleWatchdog = idleWatchdog, draftProcessor = draftProcessor,
             externalToolDispatchScope = externalToolDispatchScope,
             emit = emitDraft,
             completion = completion,
