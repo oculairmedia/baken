@@ -185,7 +185,7 @@ private fun SettingsNav(
     onPageChange: (ProviderSettingsPage) -> Unit,
     modifier: Modifier,
 ) {
-    LettaSectionRail(modifier.padding(LettaDimens.Space.lg)) {
+    LettaSectionRail(modifier.padding(vertical = LettaDimens.Space.md, horizontal = LettaDimens.Space.lg)) {
         // A window header that already names the page is its only title; without one the column names it.
         if (!LocalHostTitlesPage.current) {
             Text(
