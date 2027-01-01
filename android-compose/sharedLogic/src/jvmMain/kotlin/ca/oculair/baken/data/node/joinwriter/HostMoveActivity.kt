@@ -11,7 +11,7 @@ internal object HostMoveActivity {
 
     fun open(backend: File, url: String, token: String, agent: AgentId, alive: () -> Boolean): MoveActivity {
         val activity = JoinedActivity(backend.toPath(), client, URI(url).resolve("/ws"), token, alive)
-        activity.startForMove(agent.value)
+        activity.start(forMove = agent.value)
         return object : MoveActivity {
             override fun busy() = activity.busy(agent.value)
             override fun close() = activity.close()

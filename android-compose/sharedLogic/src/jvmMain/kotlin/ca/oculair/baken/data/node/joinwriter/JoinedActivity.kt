@@ -44,18 +44,11 @@ internal class JoinedActivity(
 
     private var target: String? = null
 
-    fun startForMove(agent: String) {
-        target = agent
-        schedule()
-    }
-
-    private fun schedule() {
+    /** Starts observing. With [forMove] only that agent's chats are asked, and nobody waits for the connection. */
+    fun start(deadline: Long = 0, forMove: String? = null) {
+        target = forMove
         executor.scheduleWithFixedDelay(::tick, 0, 50, TimeUnit.MILLISECONDS)
-    }
-
-    fun start(deadline: Long) {
-        schedule()
-        opened.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)
+        if (forMove == null) opened.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)
     }
 
     fun busy(agent: String): Boolean = synchronized(lock) {
