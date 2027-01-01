@@ -61,6 +61,13 @@ To reply, call SendAgentMessage with conversation_id conv-abc. """ +
     }
 
     @Test
+    fun noticeWithItsTranscriptLineStaysACard() {
+        val notice = "<task-notification><task-id>x</task-id><status>completed</status><summary>done</summary></task-notification>"
+        assertEquals("completed", row("$notice\nFull transcript available at: /tmp/task.log")?.subagentNotification?.status)
+        assertNull(row(reminder + "body" + notice)?.subagentNotification)
+    }
+
+    @Test
     fun leadingAutomaticBlocksOnly() {
         val task = "<task-notification><summary>done</summary></task-notification>"
         val prefix = "<system-reminder>context</system-reminder>\n$task\n"

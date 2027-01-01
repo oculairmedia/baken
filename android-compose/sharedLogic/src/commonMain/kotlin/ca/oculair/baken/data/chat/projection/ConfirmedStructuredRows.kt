@@ -2,6 +2,7 @@ package ca.oculair.baken.data.chat.projection
 
 import ca.oculair.baken.data.chat.voicecall.VoiceCallJournalEntry
 import ca.oculair.baken.data.chat.voicecall.VoiceCallRecord
+import ca.oculair.baken.data.messaging.inboundHint
 import ca.oculair.baken.data.model.UiMessage
 import ca.oculair.baken.data.model.UiSubagentNotification
 import ca.oculair.baken.data.model.extractSubagentNotification
@@ -61,12 +62,8 @@ private fun compactionUiMessage(ev: TimelineEvent.Confirmed): UiMessage = UiMess
 )
 
 private fun userNotification(ev: TimelineEvent.Confirmed): UiMessage? {
-    val notification = extractSubagentNotification(ev.content) ?: return null
-    // A notification card replaces the entire row. Keep mixed payloads intact instead.
-    val visible = scrubUserEnvelope(ev.content).trim()
-    if (!visible.startsWith("<task-notification", ignoreCase = true)) return null
-    val closing = "</task-notification>"
-    val end = visible.indexOf(closing, ignoreCase = true)
-    if (end >= 0 && end + closing.length < visible.length) return null
-    return subagentNotificationUiMessage(ev, notification)
+    // A card replaces the whole row, so a row that also carries an agent's message stays text. Text after
+    // the notice alone is Letta Code's own transcript line and belongs to the card.
+    if (inboundHint(id = null, owner = null, raw = ev.content) != null) return null
+    return extractSubagentNotification(ev.content)?.let { subagentNotificationUiMessage(ev, it) }
 }
