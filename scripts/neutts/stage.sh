@@ -15,7 +15,13 @@ name=libneutts
 suffix=so
 if [[ $platform == android ]]; then
     export ANDROID_NDK="$ANDROID_NDK_LATEST_HOME" ANDROID_API=26
-    flags=(-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=26 -DANDROID_STL=c++_static)
+    export ICU_WORK_DIR="$root/icu"
+    # ICU's CMake path executes a target tool; upstream's cross build uses host tools instead.
+    bash "$src/runtime/src/runtime/text/icu/build_icu.sh" --target android-arm64 --jobs 4
+    if ! command -v cmake >/dev/null; then
+        export PATH="${ANDROID_NDK%/ndk/*}/cmake/3.22.1/bin:$PATH"
+    fi
+    flags=(-DNORMALISER_ICU_PREFIX="$ICU_WORK_DIR/android-arm64-trimmed" -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=26 -DANDROID_STL=c++_static)
 elif [[ $RUNNER_OS == Windows ]]; then
     export PATH="$(dirname "$(command -v cl.exe)"):$PATH"
     src=$(cygpath -m "$src")
