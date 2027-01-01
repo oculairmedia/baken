@@ -17,9 +17,11 @@ class IrohStreamDeltaServerFrameMapperTest {
     @Test
     fun parsedFeedEntriesMatchStringFramesAcrossAWholeTurn() {
         val stages = listOf(
-            """{"message_type":"user_message","client_message_id":"send","content":[{"type":"text","text":"View µ"},{"type":"image","base64":"aGVsbG8="}]}""",
+            """{"message_type":"user_message","client_message_id":"send","content":[""" +
+                """{"type":"text","text":"View µ"},{"type":"image","base64":"aGVsbG8="}]}""",
             """{"message_type":"assistant_message","logical_message_id":"reply","turn_id":"wire","text_seq":2,"content":"first\nsecond"}""",
-            """{"message_type":"approval_request_message","id":"approval","tool_call":{"tool_call_id":"call","name":"Bash","arguments":"{}"}}""",
+            """{"message_type":"approval_request_message","id":"approval","tool_call":""" +
+                """{"tool_call_id":"call","name":"Bash","arguments":"{}"}}""",
             """{"message_type":"stop_reason","stop_reason":"requires_approval"}""",
             """{"message_type":"tool_return_message","tool_call_id":"call","tool_return":{"status":"success","result":"done"}}""",
             """{"message_type":"stop_reason","stop_reason":"end_turn"}""",
