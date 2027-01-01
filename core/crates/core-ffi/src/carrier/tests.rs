@@ -82,17 +82,24 @@ async fn call_lane_half_closes() {
     .await;
 }
 
+/// A push receive whose task holds the lane. The probe takes the lock for a moment; a task that
+/// tries it just then reports `Busy`, as it must, and is started again.
 async fn pending_push(
     link: &CarrierLink,
 ) -> std::pin::Pin<Box<impl Future<Output = Result<Option<Vec<u8>>, CarrierFailure>> + use<>>> {
-    let mut pending = Box::pin(link.receive_lane(Arc::clone(&link.push)));
     loop {
-        tokio::select! {
-            result = &mut pending => panic!("receive completed early: {result:?}"),
-            () = tokio::task::yield_now() => {},
-        }
-        if link.push.try_lock().is_err() {
-            return pending;
+        let mut pending = Box::pin(link.receive_lane(Arc::clone(&link.push)));
+        loop {
+            tokio::select! {
+                result = &mut pending => match result {
+                    Err(CarrierFailure::Busy) => break,
+                    other => panic!("receive completed early: {other:?}"),
+                },
+                () = tokio::task::yield_now() => {},
+            }
+            if link.push.try_lock().is_err() {
+                return pending;
+            }
         }
     }
 }
