@@ -51,6 +51,7 @@ internal class HeldFeeds(scope: kotlinx.coroutines.CoroutineScope) : Synchronize
     }
 
     fun release(lease: Lease, image: FeedImage) {
+        if (!synchronized(this) { isCurrent(lease) }) return dropped("invalidated")
         image.bytes = image.projector.estimatedBytes() + image.window.estimatedBytes()
         synchronized(this) { store(lease, image) }
     }
@@ -83,10 +84,15 @@ internal class HeldFeeds(scope: kotlinx.coroutines.CoroutineScope) : Synchronize
     }
 
     private fun trim() {
-        val idle = slots.values.filter { it.image != null }.toMutableList()
-        while (idle.size > COUNT || idle.sumOf { checkNotNull(it.image).bytes } > BYTES) {
-            dropped(if (idle.size > COUNT) "count" else "bytes")
-            slots.remove(idle.removeAt(0).key)
+        val idle = slots.values.filter { it.image != null }
+        var count = idle.size
+        var bytes = idle.sumOf { checkNotNull(it.image).bytes }
+        for (lease in idle) {
+            if (count <= COUNT && bytes <= BYTES) break
+            dropped(if (count > COUNT) "count" else "bytes")
+            count--
+            bytes -= checkNotNull(lease.image).bytes
+            slots.remove(lease.key)
         }
     }
 
