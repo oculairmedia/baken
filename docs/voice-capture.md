@@ -59,3 +59,38 @@ zcr tune all all 22.92 32.23 36 66 540
 ```
 
 Choose quiet. Longer onset gap admits synthetic clicks, removing the crossing penalty admits sudden noise, and lengthening pauses violates the 900 ms default. Short calibration increases creak detections (30 to 42). The minimum change alone without playback protection raises echo confirmations from 24 to 81. Longer history costs 46,080 extra bytes at 16 kHz mono; it does not delay confirmation.
+
+## Holdout and neural comparison
+
+Silero v6 (MIT, snakers4/silero-vad; local faster-whisper ONNX export, 1,245,151 bytes) ran single-threaded on this Linux host, median/p95 132/191 us per 32 ms hop. Score applied to both 16 ms halves, 64 samples of context, same tracker and 1600 ms history. This offline comparison uses up to one hop of lookahead. Kept energy during playback. Worth evaluating once desktop ships ONNX Runtime (currently a test dependency; Android already ships it). No dependency added.
+
+```
+quiet test -10 0 17.06 18.63 5 11 118
+quiet test -10 2000 17.06 17.12 0 8 118
+quiet test -10 300 17.06 18.5 0 8 118
+quiet test -10 all 17.06 18.08 5 27 354
+quiet test -20 0 17.84 19.35 7 14 118
+quiet test -20 2000 17.84 18.3 4 11 118
+quiet test -20 300 17.84 18.43 4 11 118
+quiet test -20 all 17.84 18.69 15 36 354
+quiet test 0 0 16.54 18.63 5 11 118
+quiet test 0 2000 16.54 17.19 0 7 118
+quiet test 0 300 16.54 18.43 0 7 118
+quiet test 0 all 16.54 18.08 5 25 354
+quiet test all all 17.15 18.29 25 88 1062
+sil test -10 0 17.06 16.54 0 2 118
+sil test -10 2000 17.06 15.62 0 3 118
+sil test -10 300 17.06 16.01 0 3 118
+sil test -10 all 17.06 16.06 0 8 354
+sil test -20 0 17.84 17.32 0 3 118
+sil test -20 2000 17.84 16.54 0 3 118
+sil test -20 300 17.84 16.47 0 3 118
+sil test -20 all 17.84 16.78 0 9 354
+sil test 0 0 16.54 16.93 0 2 118
+sil test 0 2000 16.54 15.23 0 2 118
+sil test 0 300 16.54 17.25 0 2 118
+sil test 0 all 16.54 16.47 0 6 354
+sil test all all 17.15 16.43 0 23 1062
+quiet {'mismatch': 1571, 'lost': 31, 'splits': 151, 'engine': 4, 'vacuumcleaner': 4, 'doorwoodcreaks': 29, 'washingmachine': 1, 'e': 24, 'footsteps': 23, 'keyboardtyping': 32, 'i': 146, 'mouseclick': 12, 'pink': 0, 'pouringwater': 24, 'sweep': 0, 'doorwoodknock': 26, 'tone': 0, 'new': 0, 'brown': 6, 'white': 0, 'clicks': 0, 'hum': 0, 'silence': 0}
+sil {'mismatch': 1602, 'lost': 0, 'splits': 77, 'engine': 1, 'vacuumcleaner': 3, 'doorwoodcreaks': 2, 'washingmachine': 0, 'e': 24, 'footsteps': 0, 'keyboardtyping': 0, 'i': 146, 'mouseclick': 0, 'pink': 0, 'pouringwater': 0, 'sweep': 0, 'doorwoodknock': 0, 'tone': 0, 'new': 0, 'brown': 0, 'white': 0, 'clicks': 0, 'hum': 0, 'silence': 0}
+```
