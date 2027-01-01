@@ -129,7 +129,7 @@ class CommandPalettePaneTest {
             onAllNodesWithText("Ask Emmanuel", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         onNodeWithTag(CommandPaletteTags.SEARCH).performKeyInput { pressKey(Key.Enter) }
-        runOnIdle { assertEquals(listOf(UnifiedSearchHit(UnifiedSearchKind.Messages, "c1")), selected) }
+        runOnIdle { assertEquals(listOf(UnifiedSearchHit(UnifiedSearchKind.Messages, "c1", "m1", "a1")), selected) }
     }
 
     @Test

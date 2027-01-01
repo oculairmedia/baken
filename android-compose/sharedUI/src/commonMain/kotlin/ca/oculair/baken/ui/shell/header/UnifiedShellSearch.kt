@@ -114,7 +114,12 @@ data class UnifiedSearchQuery(
 }
 
 /** A picked row: what kind it is and the id of the thing to open (for a message, its conversation). */
-data class UnifiedSearchHit(val kind: UnifiedSearchKind, val id: String, val messageIdentity: String? = null)
+data class UnifiedSearchHit(
+    val kind: UnifiedSearchKind,
+    val id: String,
+    val messageIdentity: String? = null,
+    val agentId: String? = null,
+)
 
 /**
  * The one search model behind the shell header's search and the command palette (was desktop's
@@ -144,12 +149,13 @@ object UnifiedShellSearch {
         if (separator <= 0 || separator == rowId.lastIndex) return null
         val kind = UnifiedSearchKind.entries.firstOrNull { it.id == rowId.substring(0, separator) } ?: return null
         val id = rowId.substring(separator + 1)
-        // A message row opens its conversation; its own id only keeps rows apart.
+        val owner = (row.leading as? LettaSearchLeading.Orb)?.agentId
         return when {
             // A settings row opens its group; its own id (the row's title) only keeps rows apart.
             kind == UnifiedSearchKind.Messages -> UnifiedSearchHit(
-                kind, id.substringBefore(ROW_ID_SEPARATOR), id.substringAfter(ROW_ID_SEPARATOR, "").ifBlank { null },
+                kind, id.substringBefore(ROW_ID_SEPARATOR), id.substringAfter(ROW_ID_SEPARATOR, "").ifBlank { null }, owner,
             )
+            kind == UnifiedSearchKind.Conversations -> UnifiedSearchHit(kind, id, agentId = owner)
             kind == UnifiedSearchKind.Settings -> UnifiedSearchHit(kind, id.substringBefore(ROW_ID_SEPARATOR))
             else -> UnifiedSearchHit(kind, id)
         }

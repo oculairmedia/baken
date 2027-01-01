@@ -134,13 +134,20 @@ fun ShellWorkspaceNavigator.openSearchHit(
     destinationOf: (String) -> ShellDestination? = ShellRoute::decode,
 ) {
     when (hit.kind) {
-        UnifiedSearchKind.Messages -> openMessage(hit)
-        UnifiedSearchKind.Conversations -> openConversation(ConversationId(hit.id))
+        UnifiedSearchKind.Messages, UnifiedSearchKind.Conversations -> openChatHit(hit)
         UnifiedSearchKind.Agents -> openAgent(AgentId(hit.id))
         UnifiedSearchKind.Canvases -> openCanvas(CanvasId(hit.id))
         UnifiedSearchKind.Destinations -> destinationOf(hit.id)?.let { navigate(it) }
         UnifiedSearchKind.Settings -> settingsAnchorOf(hit.id)?.let { navigate(ShellDestination.Settings(it)) }
     }
+}
+
+private fun ShellWorkspaceNavigator.openChatHit(hit: UnifiedSearchHit) {
+    val chat = ConversationId(hit.id)
+    val agent = hit.agentId?.let(::AgentId)
+    state.targetMessage(null)
+    if (agent == null) openConversation(chat) else openConversation(chat, agent)
+    if (state.currentFocus.conversationId == chat) state.targetMessage(hit.messageIdentity)
 }
 
 /** The Settings anchor of the group [id] names (a settings row renders the group's own name). */
