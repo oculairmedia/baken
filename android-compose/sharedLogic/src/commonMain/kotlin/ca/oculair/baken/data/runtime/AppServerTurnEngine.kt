@@ -776,9 +776,6 @@ class AppServerTurnEngine(
             ?: acceptance.toActiveTurnSubmission()
     }
 
-    private fun ActiveTurnInputTarget.hasDifferentScope(target: ActiveTurnInputTarget) =
-        agentId != target.agentId || conversationId != target.conversationId
-
     override fun runTurn(command: TurnCommand): Flow<RuntimeEventDraft> = channelFlow {
         val acquiredAtMs = currentTimeMs()
         // letta-mobile-by4vm.7: a provider that throws here fails the turn below, inside the lease.
