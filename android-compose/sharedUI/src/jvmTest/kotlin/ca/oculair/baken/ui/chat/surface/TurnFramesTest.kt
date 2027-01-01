@@ -48,15 +48,17 @@ class TurnFramesTest {
     @Test
     fun backgroundTurnsStopRequestingFrames() {
         println("turn active requested drawn (64 virtual ticks)")
-        val failures = mutableListOf<String>()
-        for (turn in Turn.entries) {
-            for (active in listOf(true, false)) {
-                val count = Fixture(turn).measure(active)
-                println("$turn $active ${count.requests} ${count.draws}")
-                if (!active && count.requests > if (turn == Turn.Stream) 40 else 6) failures += turn.name
-            }
+        val restless = Turn.entries.filter { turn ->
+            requests(turn, active = true)
+            requests(turn, active = false) > if (turn == Turn.Stream) 40 else 6
         }
-        assertTrue(failures.isEmpty(), "Continuous background frames: $failures")
+        assertTrue(restless.isEmpty(), "Continuous background frames: $restless")
+    }
+
+    private fun requests(turn: Turn, active: Boolean): Int {
+        val count = Fixture(turn).measure(active)
+        println("$turn $active ${count.requests} ${count.draws}")
+        return count.requests
     }
 
     private class Fixture(private val turn: Turn) {
@@ -73,7 +75,7 @@ class TurnFramesTest {
         var draws = 0
 
         fun measure(active: Boolean): Fixture {
-            shell.registry.updatePresence(mapOf("a" to AgentPresence(AgentActivityKind.THINKING)))
+            if (current) shell.registry.updatePresence(mapOf("a" to AgentPresence(AgentActivityKind.THINKING)))
             val scene = ImageComposeScene(width = 1024, height = 600) {
                 CompositionLocalProvider(LocalDecorationActive provides active) {
                     MaterialTheme { shell.Provide { Content() } }
