@@ -135,3 +135,6 @@ interface VoiceChatSession {
      */
     fun stopRun()
 }
+
+/** Convert the conversation adapter's namespaced row key to the timeline key. */
+internal fun VoiceRowKey.timelineIdentity(): VoiceRowKey = VoiceRowKey(value.removePrefix("row:"))

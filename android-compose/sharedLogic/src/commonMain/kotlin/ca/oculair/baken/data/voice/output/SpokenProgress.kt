@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.voice.output
 
+import ca.oculair.baken.data.voice.VoiceTurnRef
+import ca.oculair.baken.data.voice.responder.VoiceRowKey
 import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.endpoint.SpeechSpeed
 import ca.oculair.baken.data.voice.engine.SpeechAudioMeter
@@ -36,15 +38,11 @@ data class SpokenSegment(
     val audioDurationMs: Long?,
     /** When it finished playing, or was stopped; null while it plays. */
     val finishedAtMs: Long?,
-) {
-    /** Timeline identity, absent for standalone speech. */
-    var messageId: String? = null
-        internal set
-
+    /** Timeline row supplying this speech. */
+    val messageId: VoiceRowKey? = null,
     /** Host turn, independent of the local timeline identity. */
-    var ownerTurn: String? = null
-        internal set
-}
+    val ownerTurn: VoiceTurnRef? = null,
+)
 
 /** Who holds the current turn. */
 enum class VoiceSpeaker {
@@ -125,10 +123,10 @@ internal class SpokenProgressTracker(
         val text = piece.text
         val index = mutableSegments.value.size
         indices[id] = index
-        mutableSegments.value += SpokenSegment(index, text, clock(), durationMs(text, id), finishedAtMs = null).apply {
-            messageId = piece.messageId
-            ownerTurn = piece.turn?.value
-        }
+        mutableSegments.value += SpokenSegment(
+            index, text, clock(), durationMs(text, id), finishedAtMs = null,
+            messageId = piece.messageId, ownerTurn = piece.turn,
+        )
     }
 
     private fun finished(id: SpeechSegmentId) = synchronized(lock) {
@@ -166,13 +164,7 @@ internal class SpokenProgressTracker(
     private fun edit(index: Int, change: (SpokenSegment) -> SpokenSegment) {
         val current = mutableSegments.value
         if (index !in current.indices) return
-        mutableSegments.value = current.toMutableList().also {
-            val previous = it[index]
-            it[index] = change(previous).apply {
-                messageId = previous.messageId
-                ownerTurn = previous.ownerTurn
-            }
-        }
+        mutableSegments.value = current.toMutableList().also { it[index] = change(it[index]) }
     }
 
     /** Exact once all audio arrived; before that the longer of the audio so far and the text's estimate. */

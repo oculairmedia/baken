@@ -64,7 +64,7 @@ internal class ChatReplyTracker(start: VoiceChatState, private val sent: ClientM
         .filter { it.kind == VoiceRowKind.ASSISTANT_TEXT }
         .mapNotNull { row ->
             newText(row)?.let { delta ->
-                VoiceReplyEvent.Text(VoiceText(delta)).apply { messageId = row.key.value.removePrefix("row:") }
+                VoiceReplyEvent.Text(VoiceText(delta), row.key.timelineIdentity())
             }
         }
 

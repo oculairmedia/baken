@@ -85,7 +85,7 @@ internal object Transitions {
         val (tone, untagged) = ToneCues.untag(text.value)
         val words = VoiceText(untagged)
         val speech = model.speech.copy(outstanding = model.speech.outstanding + (id to words), nextId = model.speech.nextId + 1)
-        val piece = SpeechSegment(id, words, tone, speech.ownerTurn).also { it.messageId = source?.value }
+        val piece = SpeechSegment(id, words, tone, speech.ownerTurn, source)
         return Step(model.copy(speech = speech), listOf(LoopEffect.Speak(piece)))
     }
 

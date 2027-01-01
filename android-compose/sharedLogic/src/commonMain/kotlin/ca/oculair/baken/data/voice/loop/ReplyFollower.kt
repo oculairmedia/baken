@@ -149,7 +149,7 @@ private class ReplyForwarder(
     private var segmented = false
     private val tones = ToneCueStream()
     private var tone: ToneCue? = null
-    private var messageId: String? = null
+    private var messageId: VoiceRowKey? = null
 
     suspend fun forward(event: VoiceReplyEvent) {
         when (event) {
@@ -238,7 +238,7 @@ private class ReplyForwarder(
         if (batches.isNotEmpty()) segmented = true
         return batches.map {
             shape.add(it.value.length, tone)
-            ReplySignal.Segment(VoiceText(ToneCues.tag(tone, it.value)), messageId?.let(::VoiceRowKey))
+            ReplySignal.Segment(VoiceText(ToneCues.tag(tone, it.value)), messageId)
         }
     }
 

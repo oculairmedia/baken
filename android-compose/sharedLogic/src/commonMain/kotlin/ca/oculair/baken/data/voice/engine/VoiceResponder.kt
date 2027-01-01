@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.voice.engine
 
+import ca.oculair.baken.data.voice.VoiceTurnRef
+import ca.oculair.baken.data.voice.responder.VoiceRowKey
 import ca.oculair.baken.data.voice.CallEscalation
 import ca.oculair.baken.data.voice.VoiceError
 import ca.oculair.baken.data.voice.VoiceText
@@ -62,9 +64,11 @@ sealed interface VoiceReplyEvent {
     data class Text(
         /** The new text. */
         val delta: VoiceText,
-    ) : VoiceReplyEvent {
-        internal var messageId: String? = null
-    }
+        /** Timeline row supplying this delta. */
+        val messageId: VoiceRowKey? = null,
+        /** Host turn when the responder provides one. */
+        val ownerTurn: VoiceTurnRef? = null,
+    ) : VoiceReplyEvent
 
     /**
      * One whole segment whose boundaries the answerer decided (a host that voices its own sentences):
