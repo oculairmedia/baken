@@ -60014,8 +60014,6 @@ final class ca.oculair.baken.data.timeline/CanonicalTimelinePresentation { // ca
         final fun <get-isFeedBacked>(): kotlin/Boolean // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.isFeedBacked.<get-isFeedBacked>|<get-isFeedBacked>(){}[0]
     final val isOpenTraced // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.isOpenTraced|{}isOpenTraced[0]
         final fun <get-isOpenTraced>(): kotlin/Boolean // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.isOpenTraced.<get-isOpenTraced>|<get-isOpenTraced>(){}[0]
-    final val hostQueue // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.hostQueue|{}hostQueue[0]
-        final fun <get-hostQueue>(): ca.oculair.baken.ui.chat.session/ChatSendQueueSource? // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.hostQueue.<get-hostQueue>|<get-hostQueue>(){}[0]
     final val live // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.live|{}live[0]
         final fun <get-live>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/List<ca.oculair.baken.data.chat.projection/ChatRenderItem>> // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.live.<get-live>|<get-live>(){}[0]
     final val missingTarget // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.missingTarget|{}missingTarget[0]
@@ -60025,6 +60023,8 @@ final class ca.oculair.baken.data.timeline/CanonicalTimelinePresentation { // ca
     final val target // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.target|{}target[0]
         final fun <get-target>(): kotlinx.coroutines.flow/MutableStateFlow<kotlin/String?> // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.target.<get-target>|<get-target>(){}[0]
 
+    final var hostQueue // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.hostQueue|{}hostQueue[0]
+        final fun <get-hostQueue>(): ca.oculair.baken.ui.chat.session/ChatSendQueueSource? // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.hostQueue.<get-hostQueue>|<get-hostQueue>(){}[0]
     final var viewport // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.viewport|{}viewport[0]
         final fun <get-viewport>(): kotlin/Pair<kotlin/String, kotlin/Int>? // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.viewport.<get-viewport>|<get-viewport>(){}[0]
         final fun <set-viewport>(kotlin/Pair<kotlin/String, kotlin/Int>?) // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.viewport.<set-viewport>|<set-viewport>(kotlin.Pair<kotlin.String,kotlin.Int>?){}[0]
