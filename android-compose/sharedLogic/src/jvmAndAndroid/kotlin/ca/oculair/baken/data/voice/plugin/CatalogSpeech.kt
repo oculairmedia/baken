@@ -12,7 +12,11 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.onEach
 
-/** Retire a failed engine once. Only retry a sentence before its first PCM was delivered. */
+/**
+ * Retry only before the first PCM. Once playback has begun the listener hears the prefix,
+ * then a cut, not a replay: there is no reliable word boundary for the remaining audio.
+ * Post one notice and use the route's original voice starting with the next sentence.
+ */
 internal class CatalogSpeech(
     private val selected: DeviceSpeech,
     private val fallback: () -> DeviceSpeech?,

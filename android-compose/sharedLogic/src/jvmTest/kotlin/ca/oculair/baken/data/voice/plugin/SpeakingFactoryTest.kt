@@ -30,6 +30,8 @@ import ca.oculair.baken.data.voice.audio.port.VoiceAudio
 import ca.oculair.baken.data.voice.engine.SpeechSegment
 import ca.oculair.baken.data.voice.engine.SpeechSegmentId
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
 
 class SpeakingFactoryTest {
     internal class Fake : NeuPort {
@@ -86,6 +88,23 @@ class SpeakingFactoryTest {
                 set.release()
             }
         }
+    }
+
+    @Test fun partialSentenceNeverReplays() = runBlocking {
+        val heard = mutableListOf<String>()
+        var notices = 0
+        val selected = PluginSpeech { flow {
+            emit(PcmChunk(shortArrayOf(1), PcmFormat()))
+            error("interrupted synthesis")
+        } }
+        val fallback = PluginSpeech { heard.add(it.value); flowOf(PcmChunk(shortArrayOf(2), PcmFormat())) }
+        val speech = CatalogSpeech(selected, { fallback }) { notices++ }
+        speech.use {
+            assertEquals(1, it.stream(VoiceText("first")).toList().single().samples.single().toInt())
+            assertEquals(2, it.stream(VoiceText("next")).toList().single().samples.single().toInt())
+        }
+        assertEquals(listOf("next"), heard)
+        assertEquals(1, notices)
     }
 
     @Test fun orderedCascadeFallback() = exercise(false)
