@@ -43,12 +43,12 @@ internal class CatalogListener(
     private val setup: VoiceSetupStore,
     private val registry: SpeechRegistry,
     private val pool: ModelPool,
-    private val library: () -> MiskalPort,
+    private val library: (SpeechManifest) -> NativeBatchPort,
 ) : PreparedRecognizer, LanguageSupport, LocalSpeechRecognizer by original {
     private val engine = registry.engines.first { it.id == setup.listeningEngineId }
     private var closed = false
     private lateinit var source: AudioFrameSource
-    private var decoder: MiskalDecoder? = null
+    private var decoder: NativeBatchDecoder? = null
     override var fellBack = false
     override val echoCancelled get() = this::source.isInitialized && source.echoCancelled && !fellBack
     override fun attach(source: AudioFrameSource) { this.source = source }
@@ -80,9 +80,10 @@ internal class CatalogListener(
         }.open(request)
     }
 
-    private suspend fun acquire(loaded: (Long) -> Unit): MiskalDecoder? {
+    private suspend fun acquire(loaded: (Long) -> Unit): NativeBatchDecoder? {
         pool.files.restore(registry.engines)
-        return registry.resolve<MiskalDecoder?>(Role.LISTENING, { null }) { selected ->
+        return registry.resolve<NativeBatchDecoder?>(Role.LISTENING, { null }) { selected ->
+            check(selected == engine)
             pool.reserve()
             var acquired = false
             try {
@@ -109,14 +110,14 @@ internal class CatalogListener(
         pool.drop()
     }
 
-    private suspend fun preload(engine: SpeechManifest, loaded: (Long) -> Unit): MiskalDecoder {
+    private suspend fun preload(engine: SpeechManifest, loaded: (Long) -> Unit): NativeBatchDecoder {
         val mark = TimeSource.Monotonic.markNow()
         val port = try {
-            withContext(Dispatchers.IO) { library() }
+            withContext(Dispatchers.IO) { library(engine) }
         } catch (missing: LinkageError) {
             throw IllegalStateException(missing)
         }
-        val running = MiskalDecoder(pool.files.directory(engine), port)
+        val running = NativeBatchDecoder(pool.files.directory(engine), port)
         var success = false
         try {
             running.preload()

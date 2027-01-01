@@ -6,10 +6,21 @@ import java.util.concurrent.Executors
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 
-internal interface MiskalPort {
-    fun load(weights: String, vocab: String): Long
+/** All batch engines share worker lifetime, cancellation, wiping and release. */
+internal interface NativeBatchPort {
+    fun open(directory: File): Long
     fun decode(handle: Long, samples: ShortArray): String?
     fun release(handle: Long)
+}
+
+internal interface MiskalPort : NativeBatchPort {
+    override fun open(directory: File): Long {
+        val weights = directory.resolve("miskal-en.fry")
+        val vocab = directory.resolve("spm-en-1024-v1.model")
+        check(weights.isFile && vocab.isFile)
+        return load(weights.path, vocab.path)
+    }
+    fun load(weights: String, vocab: String): Long
 }
 
 internal object MiskalJni : MiskalPort {
@@ -19,7 +30,7 @@ internal object MiskalJni : MiskalPort {
 }
 
 /** Only the worker touches the handle. Cancellation detaches the waiter, never frees a busy handle. */
-internal class MiskalDecoder(private val directory: File, private val port: MiskalPort) : BatchDecoder {
+internal class NativeBatchDecoder(private val directory: File, private val port: NativeBatchPort) : BatchDecoder {
     private val worker = Executors.newSingleThreadExecutor()
     private val pending = mutableSetOf<CompletableDeferred<VoiceText?>>()
     private var handle = 0L
@@ -68,10 +79,7 @@ internal class MiskalDecoder(private val directory: File, private val port: Misk
 
     private fun load() {
         if (handle == 0L) {
-            val weights = directory.resolve("miskal-en.fry")
-            val vocab = directory.resolve("spm-en-1024-v1.model")
-            check(weights.isFile && vocab.isFile)
-            handle = port.load(weights.path, vocab.path)
+            handle = port.open(directory)
             check(handle != 0L)
         }
     }

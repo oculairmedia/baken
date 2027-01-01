@@ -36,7 +36,7 @@ class SpeechPlugins internal constructor(
     private val setup: VoiceSetupStore,
     private val pool: ModelPool,
     private val registry: SpeechRegistry,
-    private val library: () -> MiskalPort,
+    private val library: (SpeechManifest) -> NativeBatchPort,
 ) {
     private val files = pool.files
     private val sources = miskal.files.associateWith { weight ->
