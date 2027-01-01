@@ -54,19 +54,24 @@ internal class CaptureSession(
         source.frames().catch { pending.close(it) }.collect { frame ->
             val epoch = generation.value
             val active = frame.outputAtCapture ?: playing.value
-            if (halfDuplex && (active || tail > 0)) {
+            val guarded = active || tail > 0
+            if (halfDuplex && guarded) {
                 tail = if (active) format.sampleRateHz * 384 / 1000 else tail - frame.samples.size
                 return@collect
             }
             val copy = AudioFrame(frame.samples.copyOf(), frame.start)
             copy.outputAtCapture = active
             copy.muteGeneration = epoch
-            if (pending.trySend(copy).isFailure) {
-                pending.tryReceive().getOrNull()?.let { it.samples.fill(0); overflow() }
-                if (pending.trySend(copy).isFailure) copy.samples.fill(0)
-            }
+            enqueue(pending, copy)
         }
         pending.close()
+    }
+
+    private fun enqueue(pending: Channel<AudioFrame>, copy: AudioFrame) {
+        if (pending.trySend(copy).isFailure) {
+            pending.tryReceive().getOrNull()?.let { it.samples.fill(0); overflow() }
+            if (pending.trySend(copy).isFailure) copy.samples.fill(0)
+        }
     }
 
     private fun drain(pending: Channel<AudioFrame>) {
