@@ -43,12 +43,12 @@ internal class CatalogListener(
     private val setup: VoiceSetupStore,
     private val registry: SpeechRegistry,
     private val pool: ModelPool,
-    private val library: (SpeechManifest) -> NativeBatchPort,
+    private val library: (SpeechManifest) -> ListenerFactory,
 ) : PreparedRecognizer, LanguageSupport, LocalSpeechRecognizer by original {
     private val engine = registry.engines.first { it.id == setup.listeningEngineId }
     private var closed = false
     private lateinit var source: AudioFrameSource
-    private var decoder: NativeBatchDecoder? = null
+    private var decoder: LoadedListener? = null
     override var fellBack = false
     override val echoCancelled get() = this::source.isInitialized && source.echoCancelled && !fellBack
     override fun attach(source: AudioFrameSource) { this.source = source }
@@ -71,18 +71,19 @@ internal class CatalogListener(
         }
         val frames = { source.frames().map { Frame(it.samples, output()) } }
         val policy = setup.setup.value.tuning.turnPolicy(source.echoCancelled)
-        val borrowed = object : BatchDecoder by running {
+        val borrowed = running.decoder?.let { decoder -> object : BatchDecoder by decoder {
             override val liveWords = setup.setup.value.tuning.livePartials ?: true
             override fun close() = Unit
-        }
-        return PluginRecognizer(engine, frames, policy, echoCancelled = source.echoCancelled, batch = { borrowed }) {
-            _, _ -> error("Batch decoder required")
+        } }
+        val batch = borrowed?.let { { it } }
+        return PluginRecognizer(engine, frames, policy, echoCancelled = source.echoCancelled, batch = batch) { request, words ->
+            checkNotNull(running.stream).open(pool.files.directory(engine), request, words)
         }.open(request)
     }
 
-    private suspend fun acquire(loaded: (Long) -> Unit): NativeBatchDecoder? {
+    private suspend fun acquire(loaded: (Long) -> Unit): LoadedListener? {
         pool.files.restore(registry.engines)
-        return registry.resolve<NativeBatchDecoder?>(Role.LISTENING, { null }) { selected ->
+        return registry.resolve<LoadedListener?>(Role.LISTENING, { null }) { selected ->
             check(selected == engine)
             pool.reserve()
             var acquired = false
@@ -110,17 +111,16 @@ internal class CatalogListener(
         pool.drop()
     }
 
-    private suspend fun preload(engine: SpeechManifest, loaded: (Long) -> Unit): NativeBatchDecoder {
+    private suspend fun preload(engine: SpeechManifest, loaded: (Long) -> Unit): LoadedListener {
         val mark = TimeSource.Monotonic.markNow()
-        val port = try {
-            withContext(Dispatchers.IO) { library(engine) }
+        val running = try {
+            withContext(Dispatchers.IO) { LoadedListener(library(engine), pool.files.directory(engine)) }
         } catch (missing: LinkageError) {
             throw IllegalStateException(missing)
         }
-        val running = NativeBatchDecoder(pool.files.directory(engine), port)
         var success = false
         try {
-            running.preload()
+            running.decoder?.preload()
             loaded(mark.elapsedNow().inWholeMilliseconds)
             success = true
             return running
@@ -128,4 +128,10 @@ internal class CatalogListener(
             if (!success) running.close()
         }
     }
+}
+
+private class LoadedListener(factory: ListenerFactory, directory: java.io.File) {
+    val decoder = (factory as? BatchFactory)?.let { NativeBatchDecoder(directory, it.port()) }
+    val stream = factory as? StreamFactory
+    fun close() { decoder?.close() }
 }

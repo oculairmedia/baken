@@ -19,6 +19,10 @@ class ParakeetTest {
     private val setup = VoiceSetupStore(InMemorySecureSettingsStore(), null)
     private val ample = SpeechMemory(8_000_000_000, 4_000_000_000)
 
+    private fun probes(load: (String) -> Unit) = SpeechLibraries(load, listOf(
+        smallListener, largeListener, miniEngine().let { it.copy(native = it.native.copy(cpu = { true })) },
+    ))
+
     @Test fun missingLibraryHidesOnlyParakeet() {
         val host = SpeechHost(File("."), true) { ample }
         val catalog = host.plugins(setup) { throw UnsatisfiedLinkError(it) }
@@ -31,7 +35,7 @@ class ParakeetTest {
     @Test fun settingsProbeOnce() = runBlocking {
         val calls = mutableListOf<String>()
         val caller = Thread.currentThread()
-        val libraries = SpeechLibraries({ assertFalse(Thread.currentThread() === caller); calls.add(it) }) { true }
+        val libraries = probes { assertFalse(Thread.currentThread() === caller); calls.add(it) }
         val host = SpeechHost(File("."), true) { ample }
         fun rows() = buildList { host.plugins(setup, libraries).catalog { id, _, _, _, _ -> add(id) } }
         assertEquals(listOf(miskal.id), rows())
@@ -43,7 +47,7 @@ class ParakeetTest {
 
     @Test fun missingProbeIsolated() = runBlocking {
         val host = SpeechHost(File("."), true) { ample }
-        val catalog = host.plugins(setup, SpeechLibraries({ if (it == "parakeet") throw UnsatisfiedLinkError() }) { true })
+        val catalog = host.plugins(setup, probes { if (it == "parakeet") throw UnsatisfiedLinkError() })
         catalog.restore()
         assertEquals(listOf(miskal.id), buildList { catalog.catalog { id, _, _, _, _ -> add(id) } })
         assertEquals(listOf(mini.id), buildList { catalog.speakers { id, _, _, _, _, _ -> add(id) } })
@@ -51,14 +55,14 @@ class ParakeetTest {
 
     @Test fun independentLibraries() {
         val calls = mutableListOf<String>()
-        val libraries = SpeechLibraries({ calls.add(it) }) { true }
-        libraries.requireSpeaker()
+        val libraries = probes { calls.add(it) }
+        libraries.requireReady(mini, ample)
         assertEquals(listOf("neutts", "neutts_bridge"), calls)
         calls.clear()
-        libraries.listener(parakeet)
+        libraries.requireReady(parakeet, ample)
         assertEquals(listOf("onnxruntime", "sherpa-onnx-c-api", "parakeet"), calls)
         calls.clear()
-        libraries.listener(miskal)
+        libraries.requireReady(miskal, ample)
         assertEquals(listOf("miskal"), calls)
     }
 
@@ -91,10 +95,10 @@ class ParakeetTest {
             val registry = SpeechRegistry(models, setup, files) {}
             var memory = SpeechMemory(8_000_000_000, 100)
             val ports = mutableListOf<String>()
-            val catalog = SpeechPlugins(setup, ModelPool(files), registry, { memory }) {
-                ports.add(it.id)
-                Probe()
+            val definitions = models.zip(listOf(smallListener, largeListener)) { model, definition ->
+                definition.copy(manifest = model, factory = BatchFactory { ports.add(model.id); Probe() })
             }
+            val catalog = SpeechPlugins(setup, ModelPool(files), registry, { memory }, SpeechLibraries({}, definitions))
             catalog.choose(miskal.id)
             val first = catalog.listener(FakeLocalRecognizer()) as CatalogListener
             assertTrue(first.start {})

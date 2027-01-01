@@ -13,22 +13,6 @@ internal interface NativeBatchPort {
     fun release(handle: Long)
 }
 
-internal interface MiskalPort : NativeBatchPort {
-    override fun open(directory: File): Long {
-        val weights = directory.resolve("miskal-en.fry")
-        val vocab = directory.resolve("spm-en-1024-v1.model")
-        check(weights.isFile && vocab.isFile)
-        return load(weights.path, vocab.path)
-    }
-    fun load(weights: String, vocab: String): Long
-}
-
-internal object MiskalJni : MiskalPort {
-    external override fun load(weights: String, vocab: String): Long
-    external override fun decode(handle: Long, samples: ShortArray): String?
-    external override fun release(handle: Long)
-}
-
 /** Only the worker touches the handle. Cancellation detaches the waiter, never frees a busy handle. */
 internal class NativeBatchDecoder(private val directory: File, private val port: NativeBatchPort) : BatchDecoder {
     private val worker = Executors.newSingleThreadExecutor()

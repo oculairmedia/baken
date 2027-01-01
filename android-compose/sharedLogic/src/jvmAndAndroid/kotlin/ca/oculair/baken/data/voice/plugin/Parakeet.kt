@@ -1,7 +1,6 @@
 package ca.oculair.baken.data.voice.plugin
 
 import java.io.File
-import java.net.URL
 
 private const val REPO = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
 
@@ -19,12 +18,11 @@ internal val parakeet = SpeechManifest(
     capabilities = Claims(externalVad = true, punctuation = true),
 )
 
-/** Reject a full response to a range request instead of appending it to a prefix. */
-internal fun SpeechManifest.download(weight: Weight, offset: Long): java.io.InputStream {
-    val repo = if (id == parakeet.id) REPO else "freyavoice/miskal-en"
-    val url = URL("https://huggingface.co/$repo/resolve/$version/${weight.name}")
-    return modelStream(url, null, DownloadRange(weight.size, offset))
-}
+internal val largeListener = EngineDefinition(
+    parakeet, hubWeights(REPO, parakeet),
+    NativeRequirements(listOf("onnxruntime", "sherpa-onnx-c-api", "parakeet"), total = 6_000_000_000L, peak = 1435),
+    BatchFactory { ParakeetJni },
+)
 
 internal object ParakeetJni : NativeBatchPort {
     override fun open(directory: File) = load(parakeet.files.map { directory.resolve(it.name).path }.toTypedArray())

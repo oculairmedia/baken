@@ -64,7 +64,8 @@ class EndpointSpeakerTest {
             mini.files.single { it.name == file.name }.sha256
         }
         val registry = SpeechRegistry(listOf(mini), setup, files) {}
-        val plugins = SpeechPlugins(setup, ModelPool(files), registry, speakerPort = port) { error("listener") }
+        private val voice = miniEngine(port).let { it.copy(native = it.native.copy(cpu = { true })) }
+        val plugins = SpeechPlugins(setup, ModelPool(files), registry, { SpeechMemory(0, 0) }, SpeechLibraries({}, listOf(voice)))
         suspend fun install() {
             val directory = files.directory(mini)
             directory.mkdirs()
@@ -112,9 +113,10 @@ class EndpointSpeakerTest {
     @Test fun unsupportedCpuKeepsListener() {
         Installed().use { fixture ->
             fixture.setup.speakingEngineId = mini.id
-            val engines = supportedEngines(true) { false }
+            val engines = listOf(smallListener, miniEngine().let { it.copy(native = it.native.copy(cpu = { false })) })
             val host = SpeechHost(fixture.root, true) { SpeechMemory(0, 0) }
-            val plugins = host.catalogPlugins(engines, fixture.setup) { error("native load") }
+            val plugins = host.plugins(fixture.setup, SpeechLibraries({ check(it == "miskal") }, engines))
+            runBlocking { plugins.restore() }
             val listeners = buildList { plugins.catalog { id, _, _, _, _ -> add(id) } }
             assertEquals(listOf("miskal-en"), listeners)
             plugins.speakers { _, _, _, _, _, _ -> error("unsupported speaker") }

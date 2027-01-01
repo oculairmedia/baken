@@ -5,7 +5,6 @@ import ca.oculair.baken.data.voice.audio.port.DeviceSpeech
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
 import ca.oculair.baken.data.voice.endpoint.SpeechSpeed
 import ca.oculair.baken.data.voice.endpoint.StreamingSpeechSynthesizer
-import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
@@ -42,15 +41,6 @@ internal class CatalogSpeech(
     }
 }
 
-internal fun localSpeaker(directory: File, nora: Boolean): Long {
-    for (language in listOf("base", "english")) {
-        val dest = directory.resolve("neutts-data/$language")
-        dest.mkdirs()
-        directory.resolve("$language.txt").copyTo(dest.resolve("acronyms.txt"), overwrite = true)
-    }
-    return NeuNative.open(directory.absolutePath.encodeToByteArray(), nora)
-}
-
 /** Decorate the existing audio port, leaving the default path lazy. */
 internal class CatalogAudio(private val base: VoiceAudio, private val catalog: SpeechPlugins) : VoiceAudio by base {
     override val deviceSpeech get() = base.deviceSpeech || catalog.hasSpeaker
@@ -60,20 +50,4 @@ internal class CatalogAudio(private val base: VoiceAudio, private val catalog: S
         } }
 
     override fun openSpeech(owner: CoroutineScope) = catalog.openSpeaker(owner) { base.openSpeech(owner) }
-}
-
-internal object SpeechCpu {
-    external fun supported(): Boolean
-}
-
-/** Android arm64 uses baseline kernels. Never load x86 inference code to check CPU support. */
-internal fun supportsSpeechCpu(): Boolean {
-    if (System.getProperty("os.arch") !in listOf("amd64", "x86_64")) return true
-    val root = System.getProperty("compose.application.resources.dir") ?: return false
-    return try {
-        System.load(File(root, System.mapLibraryName("neutts_cpu")).absolutePath)
-        SpeechCpu.supported()
-    } catch (_: LinkageError) {
-        false
-    }
 }

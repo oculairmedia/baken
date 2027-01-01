@@ -1,7 +1,6 @@
 package ca.oculair.baken.data.voice.plugin
 
-import java.io.InputStream
-import java.net.HttpURLConnection
+import java.io.File
 import java.net.URL
 
 private const val SOURCE = "https://raw.githubusercontent.com/neuphonic/neutts/dfd1c3c88297c190f69ca6b7f7b3431373a211fa"
@@ -20,70 +19,14 @@ internal val mini = SpeechManifest(
     ),
 )
 
-internal fun miniDownload(weight: Weight, token: String?, offset: Long): InputStream {
+private fun miniSource(weight: Weight): URL {
     val name = weight.name
     val source = when {
         name.endsWith(".mtv") -> "$SOURCE/neutts/voices/$name"
         name.endsWith(".txt") -> "$SOURCE/runtime/src/runtime/text/resources/${name.substringBefore('.')}/acronyms.txt"
         else -> "https://huggingface.co/neuphonic/neutts-mini-1/resolve/$SNAPSHOT/$name"
     }
-    return gatedStream(URL(source), token, DownloadRange(weight.size, offset))
-}
-
-/** Resume only the exact missing suffix of the pinned file. */
-internal class DownloadRange(private val size: Long, private val offset: Long) {
-    fun applyTo(connection: HttpURLConnection) {
-        connection.setRequestProperty("Accept-Encoding", "identity")
-        if (offset > 0) connection.setRequestProperty("Range", "bytes=$offset-")
-    }
-
-    fun accepts(connection: HttpURLConnection): Boolean = if (offset == 0L) connection.responseCode == 200
-        else connection.responseCode == 206 && connection.getHeaderField("Content-Range") == "bytes $offset-${size - 1}/$size"
-}
-
-/** Never let the HTTP stack forward credentials to a signed storage URL. */
-internal fun gatedStream(
-    source: URL,
-    token: String?,
-    range: DownloadRange = DownloadRange(0, 0),
-    connect: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
-): InputStream {
-    require(!token.isNullOrBlank()) { "Requires Hugging Face access token" }
-    return modelStream(source, token, range, connect)
-}
-
-private fun URL.canAuthorize(hop: Int) = hop == 0 && host == "huggingface.co" && port in listOf(-1, 443)
-
-private fun HttpURLConnection.nextLocation(): String {
-    val location = getHeaderField("Location")
-    val redirect = responseCode in listOf(301, 302, 303, 307, 308)
-    disconnect()
-    check(redirect && location != null) { "Check model access and accepted terms" }
-    return location
-}
-
-internal fun modelStream(
-    source: URL,
-    token: String?,
-    range: DownloadRange,
-    connect: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection },
-): InputStream {
-    var url = source
-    repeat(6) { hop ->
-        require(url.protocol == "https" && url.userInfo == null)
-        val connection = connect(url).apply {
-            instanceFollowRedirects = false
-            connectTimeout = 15_000
-            readTimeout = 15_000
-            range.applyTo(this)
-            if (token != null && source.canAuthorize(hop)) {
-                setRequestProperty("Authorization", "Bearer $token")
-            }
-        }
-        if (range.accepts(connection)) return connection.inputStream
-        url = URL(url, connection.nextLocation())
-    }
-    error("Too many redirects")
+    return URL(source)
 }
 
 internal fun miniDetails(): Map<String, String> {
@@ -100,3 +43,40 @@ internal fun miniDetails(): Map<String, String> {
         "sources" to "$source/neutts/voices/VOICES.md",
     )
 }
+
+internal fun localSpeaker(directory: File, nora: Boolean): Long {
+    for (language in listOf("base", "english")) {
+        val dest = directory.resolve("neutts-data/$language")
+        dest.mkdirs()
+        directory.resolve("$language.txt").copyTo(dest.resolve("acronyms.txt"), overwrite = true)
+    }
+    return NeuNative.open(directory.absolutePath.encodeToByteArray(), nora)
+}
+
+internal object SpeechCpu {
+    external fun supported(): Boolean
+}
+
+/** Android arm64 uses baseline kernels. Never load x86 inference code to check CPU support. */
+internal fun supportsSpeechCpu(): Boolean {
+    if (System.getProperty("os.arch") !in listOf("amd64", "x86_64")) return true
+    val root = System.getProperty("compose.application.resources.dir") ?: return false
+    return try {
+        System.load(File(root, System.mapLibraryName("neutts_cpu")).absolutePath)
+        SpeechCpu.supported()
+    } catch (_: LinkageError) {
+        false
+    }
+}
+
+internal fun miniEngine(port: NeuPort = NeuNative) = EngineDefinition(
+    mini, WeightSource(true, ::miniSource),
+    NativeRequirements(listOf("neutts", "neutts_bridge"), peak = 160, cpu = ::supportsSpeechCpu),
+    SpeakerFactory { owner, preset, directory ->
+        NeuSpeech(owner, port) {
+            val path = directory()
+            if (port === NeuNative) localSpeaker(path, preset == "Nora")
+            else port.open(path.absolutePath.encodeToByteArray(), preset == "Nora")
+        }
+    }, miniDetails(),
+)

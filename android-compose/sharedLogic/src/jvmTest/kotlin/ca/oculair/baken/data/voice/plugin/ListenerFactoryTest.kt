@@ -160,10 +160,10 @@ class ListenerFactoryTest {
             plugins.choose(manifest.id)
             plugins.chooseSpeaker(mini.id)
         }
-        val plugins = SpeechPlugins(setup, pool, registry, { memory }, speaker) {
-            if (missing) throw UnsatisfiedLinkError()
-            port
-        }
+        private val definition = builtInEngines.single { it.manifest.id == manifest.id }
+            .copy(manifest = manifest, factory = BatchFactory { if (missing) throw UnsatisfiedLinkError() else port })
+        private val voice = miniEngine(speaker).let { it.copy(native = it.native.copy(cpu = { true })) }
+        val plugins = SpeechPlugins(setup, pool, registry, { memory }, SpeechLibraries({}, listOf(definition, voice)))
         fun listener() = plugins.listener(platform) as CatalogListener
         override fun close() { resume.countDown(); root.deleteRecursively() }
     }
