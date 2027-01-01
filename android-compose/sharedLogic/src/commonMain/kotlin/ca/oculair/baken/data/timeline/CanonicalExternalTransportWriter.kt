@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.timeline
 
+import ca.oculair.baken.data.timeline.api.CommittedPendingReservation
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.timeline.api.TimelinePendingSendAttempt
 import ca.oculair.baken.data.model.LettaMessage
@@ -7,6 +8,7 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.timeline.api.TimelineExternalTransportWriter
 import ca.oculair.baken.data.timeline.api.TimelineIngestSources
+import ca.oculair.baken.data.timeline.api.PendingSendPublication
 import ca.oculair.baken.data.timeline.snapshot.TimelineScope
 import ca.oculair.baken.util.Telemetry
 import kotlinx.coroutines.CancellationException
@@ -59,11 +61,15 @@ class CanonicalExternalTransportWriter(
         content: String,
         attachments: List<MessageContentPart.Image>,
         accept: () -> Boolean,
-    ): Boolean = CanonicalPendingLocalStore(coordinator.pendingStorage).accept(
-        resolveScope(attempt.agent.value, attempt.conversation.value),
-        CanonicalPendingLocalStore.Record(attempt.identity.value, content, attachments, now(), attempt = attempt.generation),
-        accept,
-    )
+    ): Boolean {
+        val scope = resolveScope(attempt.agent.value, attempt.conversation.value)
+        val record = CanonicalPendingLocalStore.Record(attempt.identity.value, content, attachments, now(), attempt = attempt.generation)
+        val publication = accept as? PendingSendPublication
+        val onCommitted: ((CommittedPendingReservation) -> Unit)? = publication?.let {
+            { reservation -> it.capture { coordinator.publishReservedPending(coordinator.acquire(scope), reservation) } }
+        }
+        return CanonicalPendingLocalStore(coordinator.pendingStorage).accept(scope, record, onCommitted, accept)
+    }
 
     /**
      * A retry is current only while it still waits in the outbox. Once one dispatcher has started
