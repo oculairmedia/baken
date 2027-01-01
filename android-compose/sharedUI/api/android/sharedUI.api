@@ -6023,6 +6023,10 @@ public final class ca/oculair/baken/ui/shell/workspace/ShellWorkspaceHeaderBindi
 	public final fun getTabFor ()Lkotlin/jvm/functions/Function1;
 }
 
+public final class ca/oculair/baken/ui/shell/workspace/SearchWindowKt {
+	public static final fun bindWindowSearch (Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;Lca/oculair/baken/data/shell/ShellWorkspaceNavigator;Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;
+}
+
 public final class ca/oculair/baken/ui/shell/workspace/ShellWorkspaceHeaderBindingKt {
 	public static final fun rememberShellWorkspaceHeader (Lca/oculair/baken/ui/shell/workspace/ShellWorkspaceHeaderBinding;Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/ui/shell/workspace/ShellWorkspaceHeaderState;
 	public static final fun tabStripActions (Lca/oculair/baken/data/shell/ShellWorkspaceNavigator;)Lca/oculair/baken/ui/components/tabs/LettaTabStripActions;

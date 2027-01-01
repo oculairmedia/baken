@@ -301,7 +301,7 @@ internal fun rememberDesktopSearchSources(
             conversations, focus.rosterAgents, canvases, focus.avatarStyleByAgentId, focus.selectedAgentId, destinations,
             settings = settings, messageSearch = messages,
         )
-    }
+    }.let { ca.oculair.baken.ui.shell.workspace.bindWindowSearch(it, context.router) }
 }
 
 /**

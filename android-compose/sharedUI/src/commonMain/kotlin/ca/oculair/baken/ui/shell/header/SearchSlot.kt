@@ -39,7 +39,9 @@ class SearchSlot(
     val onDismiss: () -> Unit = {},
     /** Opens the pane from outside the field (Android chat's `/search` command); null: only the field opens it. */
     val openRequest: LettaSearchOpenRequest? = null,
-)
+) {
+    internal var window: ca.oculair.baken.ui.shell.workspace.SearchWindow? = null
+}
 
 /**
  * The header search of a page that filters itself (a block library, a model list, an archive): each
@@ -119,7 +121,7 @@ fun rememberShellSearchSlot(
             UnifiedShellSearch.hitOf(row)?.let(onOpen)
         },
         onDismiss = search::dismiss,
-    )
+    ).also { it.window = sources.window }
 }
 
 private fun unifiedSearchConfig(
