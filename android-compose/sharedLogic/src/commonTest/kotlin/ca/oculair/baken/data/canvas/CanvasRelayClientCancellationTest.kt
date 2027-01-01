@@ -137,8 +137,10 @@ class CanvasRelayClientCancellationTest {
         session.startSync(backgroundScope)
         client.expectHost(true)
         val host = CanvasRelayHost(hostLog, hostId = { "host-1" }, assets = hostAssets)
-        backgroundScope.launch { client.run(TestConnection.to(host, "phone")) }
+        val connection = TestConnection.to(host, "phone")
+        backgroundScope.launch { client.run(connection) }
         runCurrent()
+        assertTrue(connection.sent.any { it is CanvasRelayMessage.Join }, "the board joined before the edit: ${connection.sent}")
 
         val board = backgroundScope.launch { session.applyLocal(element(first, 5)) }
         queued.await()
@@ -147,7 +149,8 @@ class CanvasRelayClientCancellationTest {
         advanceTimeBy(10.minutes)
         runCurrent()
 
-        assertEquals(listOf("op-first"), hostOps(), "sent over the same connection, without another edit")
+        val state = "sent ${connection.sent}, still queued ${store.queued(topic)}, board ${board.isCancelled}"
+        assertEquals(listOf("op-first"), hostOps(), "sent over the same connection, without another edit; $state")
     }
 
     @Test
