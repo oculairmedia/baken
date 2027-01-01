@@ -210,8 +210,8 @@ internal class LiveContextPreparation(
         val refresh = minOf(window.optionalMs(), REFRESH_MS)
         // A skipped/timed-out refresh is different from a completed read that returned no authorized rows.
         val latest = withTimeoutOrNull(refresh) { SnapshotRefresh(readSnapshot(sources.rows, window.mayRead)) }
-            ?: return snapshot to composed
-        return when (val rows = latest.rows) {
+        val rows = if (latest == null) snapshot else latest.rows
+        return when (rows) {
             null -> nothing
             snapshot -> snapshot to composed
             else -> parseTranscript(rows, sources.voiceWords)?.let { rows to compose(it, identity, TurnSet.NONE) } ?: nothing

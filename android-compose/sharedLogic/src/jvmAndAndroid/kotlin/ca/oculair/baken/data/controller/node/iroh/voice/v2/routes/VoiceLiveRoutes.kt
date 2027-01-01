@@ -393,7 +393,7 @@ internal class VoiceLiveRoutes(
             release = release,
         )
         val refused: BackendErrorCode = try {
-            openTimed(call, request)?.let { return it }
+            backend.openWithTiming(request)?.let { return it }
             BackendErrorCode.SETUP_TIMEOUT
         } catch (_: PreambleRejected) {
             reportContextFailure(stream, call.id, "expired_revoked_or_enqueue_failed")
@@ -402,16 +402,6 @@ internal class VoiceLiveRoutes(
             failure.code
         }
         return reportBackendFailure(stream, call.id, backend.name.value, refused)
-    }
-
-    private suspend fun openTimed(call: Call, request: SessionOpen): BackendCall? {
-        val opening = TimeSource.Monotonic.markNow()
-        val opened = withTimeoutOrNull(OPEN_TIMEOUT_MS) { backend.open(request) } ?: return null
-        Telemetry.event(
-            TAG, "live.backend.opened", "callId" attr call.id.value, "backend" attr backend.name.value,
-            "openMs" attr opening.elapsedNow().inWholeMilliseconds, "seeded" attr (call.seed != null),
-        )
-        return opened
     }
 
     private suspend fun uploadAudio(stream: BiStream, relay: BackendCallRelay, backendCall: BackendCall) {
@@ -489,6 +479,16 @@ internal class VoiceLiveRoutes(
             }
         }
     }
+}
+
+private suspend fun ActiveVoiceBackend.openWithTiming(request: SessionOpen): BackendCall? {
+    val opening = TimeSource.Monotonic.markNow()
+    val opened = withTimeoutOrNull(OPEN_TIMEOUT_MS) { open(request) } ?: return null
+    Telemetry.event(
+        TAG, "live.backend.opened", "callId" attr request.binding.callId, "backend" attr name.value,
+        "openMs" attr opening.elapsedNow().inWholeMilliseconds, "seeded" attr (request.opening != null),
+    )
+    return opened
 }
 
 private fun LiveContextSlot.fail() {
