@@ -14,7 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import ca.oculair.baken.data.voice.plugin.AndroidSpeechPlugins
+import ca.oculair.baken.data.voice.plugin.androidPlugins
 import ca.oculair.baken.data.voice.audio.android.AndroidVoiceAudio
 import ca.oculair.baken.data.voice.endpoint.SpeechHttpEngines
 import ca.oculair.baken.data.voice.session.MicrophoneAccess
@@ -40,8 +40,8 @@ internal actual fun rememberVoiceAudio(): VoiceAudio? {
     return remember(context, decorator, store) {
         AndroidVoiceAudio(context, devBuild = dev, microphoneDecorator = decorator).apply {
             if (store != null) {
-                val catalog by lazy { AndroidSpeechPlugins(context.applicationContext, store) {} }
-                bind { platform -> if (store.listeningEngineId == null) platform else catalog.listener(platform) }
+                val catalog by lazy { androidPlugins(context.applicationContext, store) }
+                bind { catalog.listener(it) }
             }
         }
     }

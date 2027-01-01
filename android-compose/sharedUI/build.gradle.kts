@@ -149,6 +149,7 @@ kotlin {
         }
 
         jvmMain {
+            kotlin.srcDir("src/jvmAndAndroid/kotlin")
             dependsOn(skikoMain)
             dependencies {
                 implementation(libs.nucleus.webview)
@@ -185,6 +186,7 @@ kotlin {
         }
 
         androidMain {
+            kotlin.srcDir("src/jvmAndAndroid/kotlin")
             dependsOn(mediaDataUriMain)
             dependencies {
                 implementation("androidx.webkit:webkit:1.14.0")

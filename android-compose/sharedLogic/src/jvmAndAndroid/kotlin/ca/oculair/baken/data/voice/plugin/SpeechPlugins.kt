@@ -1,0 +1,82 @@
+package ca.oculair.baken.data.voice.plugin
+
+import ca.oculair.baken.data.voice.session.VoiceSetupStore
+import ca.oculair.baken.data.voice.local.LocalSpeechRecognizer
+import java.io.File
+import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+private const val REVISION = "498b3147c4750e775a09d7de59778cbc600a9b82"
+private val miskal = SpeechManifest(
+    id = "miskal-en", displayName = "Miskal English", version = REVISION, kind = Role.LISTENING,
+    license = "Apache-2.0", credits = "Freya Voice AI", languages = listOf("en"),
+    files = listOf(
+        Weight("miskal-en.fry", 5_854_208, "4e33219daf775b16fc2ea7decd5d8c689e833d67d9ad525382e9876e75b1030e"),
+        Weight("spm-en-1024-v1.model", 15_934, "277660be595c3c99abecbcc7b5375507920cf76a6a6d7f765389cd3331f74d4f"),
+    ),
+    capabilities = Claims(externalVad = true),
+)
+
+private val pools = mutableMapOf<File, ModelPool>()
+
+internal fun plugins(root: File, supported: Boolean, setup: VoiceSetupStore, load: () -> Unit): SpeechPlugins {
+    val pool = synchronized(pools) { pools.getOrPut(root) { ModelPool(SpeechFiles(root)) } }
+    val registry = SpeechRegistry(listOfNotNull(miskal.takeIf { supported }), setup, pool.files) {}
+    return SpeechPlugins(setup, pool, registry) { load(); MiskalJni }
+}
+
+/** Shared settings and session binding. Only explicit installation opens a network connection. */
+class SpeechPlugins internal constructor(
+    private val setup: VoiceSetupStore,
+    private val pool: ModelPool,
+    private val registry: SpeechRegistry,
+    private val library: () -> MiskalPort,
+) {
+    private val files = pool.files
+    private val sources = miskal.files.associateWith { weight ->
+        URL("https://huggingface.co/freyavoice/miskal-en/resolve/$REVISION/${weight.name}")
+    }
+
+    /** User-facing name from the manifest, falling back to the stable ID. */
+    fun displayName(id: String): String = registry.engines.single { it.id == id }.displayName
+
+    /** Installed or available listening engines, including their size and attribution. */
+    fun catalog(visit: (String, String, String, Long, Boolean) -> Unit) {
+        registry.engines.forEach { engine ->
+            visit(engine.id, engine.languages.joinToString(), engine.license, engine.files.sumOf { it.size }, files.installed(engine))
+        }
+    }
+
+    /** Refresh local installation state without downloading anything. */
+    suspend fun restore() = files.restore(registry.engines)
+
+    /** Select a verified local listener, or null for the platform default. */
+    fun choose(id: String?) = registry.choose(Role.LISTENING, id)
+
+    /** Download and verify the selected catalog entry. */
+    suspend fun install(id: String, progress: (Long) -> Unit) = withContext(Dispatchers.IO) {
+        val engine = registry.engines.single { it.id == id }
+        files.install(engine, progress) { weight ->
+            val url = sources.getValue(weight)
+            require(url.protocol == "https" && url.path.contains("/resolve/${engine.version}/"))
+            url.openConnection().apply {
+                connectTimeout = 15_000
+                readTimeout = 15_000
+            }.getInputStream()
+        }
+    }
+
+    /** Remove the model and clear any preference for it. */
+    suspend fun remove(id: String) = withContext(Dispatchers.IO) {
+        pool.remove(registry.engines.single { it.id == id })
+        if (setup.listeningEngineId == id) choose(null)
+    }
+
+    /** Resolve the listener against the session microphone, retaining its decoder until ear release. */
+    fun listener(original: LocalSpeechRecognizer): LocalSpeechRecognizer =
+        selectedListener(original, setup) {
+            if (registry.engines.none { it.id == setup.listeningEngineId }) original
+            else CatalogListener(original, setup, registry, pool, library)
+        }
+}
