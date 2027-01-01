@@ -65,6 +65,25 @@ import kotlin.test.assertTrue
 class IrohTransportEngineTest {
 
     @Test
+    fun reconnectApproveAll() = runTest {
+        val modes = ca.oculair.baken.data.runtime.PermissionModeRegistry(MutableStateFlow(AppServerPermissionMode.Standard))
+        modes.observed(RUNTIME, AppServerPermissionMode.Unrestricted)
+        val host = IrohTransportEngine(backgroundScope, externalToolRegistry = null, modes = modes)
+        val dial = host.dial(DialClient())
+        val engine = host.engine(CLIENT_VERSION)
+        val turn = startTurn(engine)
+        runCurrent()
+        host.endDial(dial, LOST)
+        val second = DialClient()
+        host.dial(second)
+        second.emit(ca.oculair.baken.data.runtime.TurnEngineTestFrames(RUNTIME).approvalRequestMessage("Bash"))
+        runCurrent()
+        assertEquals(AppServerPermissionMode.Unrestricted, second.runtimeStartCommands.single().mode)
+        assertTrue(engine.pendingApprovalDetails.value.isEmpty())
+        turn.job.cancel()
+    }
+
+    @Test
     fun reattachRecoversOpenBashUnderConfirmedMode() = runTest {
         val modes = ca.oculair.baken.data.runtime.PermissionModeRegistry(MutableStateFlow(AppServerPermissionMode.Unrestricted))
         val host = IrohTransportEngine(backgroundScope, externalToolRegistry = null, modes = modes)
