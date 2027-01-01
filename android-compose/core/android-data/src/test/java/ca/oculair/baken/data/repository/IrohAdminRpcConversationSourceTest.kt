@@ -166,7 +166,7 @@ class IrohAdminRpcConversationSourceTest {
     @Test
     fun `a failed page fails the list instead of storing half of it`() = runTest {
         val transport = listingHost(chats = 120)
-        val answer = transport.adminRpcHandler
+        val answer = checkNotNull(transport.adminRpcHandler)
         transport.adminRpcHandler = { method, path, body ->
             if ("after" in body.orEmpty()) AppServerInboundFrame.AdminRpcResponse("req", success = false, error = "boom")
             else answer(method, path, body)
