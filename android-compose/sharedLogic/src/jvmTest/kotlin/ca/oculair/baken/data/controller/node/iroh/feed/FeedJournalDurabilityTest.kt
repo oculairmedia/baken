@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh.feed
 
+import ca.oculair.baken.data.controller.node.iroh.assertOnlyCurrentUserAllowed
 import ca.oculair.baken.data.feed.wire.ConversationFeedWire
 import ca.oculair.baken.data.feed.wire.FeedCursor
 import java.nio.file.Files
@@ -338,7 +339,6 @@ class FeedJournalDurabilityTest : FeedJournalTestBase() {
         }
         val acl = Files.getFileAttributeView(file, AclFileAttributeView::class.java)
         assumeTrue("neither a POSIX nor an ACL permission view on this filesystem", acl != null)
-        val owner = Files.getOwner(file)
-        return acl!!.acl.all { entry -> entry.principal() == owner }
+        return runCatching { assertOnlyCurrentUserAllowed(file) }.isSuccess
     }
 }

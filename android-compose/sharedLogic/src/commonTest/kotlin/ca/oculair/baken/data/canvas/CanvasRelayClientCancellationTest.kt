@@ -119,9 +119,13 @@ class CanvasRelayClientCancellationTest {
         val queued = CompletableDeferred<Unit>()
         val goOn = CompletableDeferred<Unit>()
         val store = InMemoryCanvasDeliveryStore()
+        var reservations = 0
         val held = object : CanvasDeliveryStore by store {
             override suspend fun enqueue(topic: String, opIds: Collection<CanvasOpId>) {
                 store.enqueue(topic, opIds)
+                // Joining a host queues too (nothing, here), and the session reserves the edit when it logs it. Held is
+                // the second reservation of the edit: the one publish makes.
+                if (first !in opIds || ++reservations < 2) return
                 queued.complete(Unit)
                 goOn.await()
             }
@@ -135,8 +139,10 @@ class CanvasRelayClientCancellationTest {
         session.startSync(backgroundScope)
         client.expectHost(true)
         val host = CanvasRelayHost(hostLog, hostId = { "host-1" }, assets = hostAssets)
-        backgroundScope.launch { client.run(TestConnection.to(host, "phone")) }
+        val connection = TestConnection.to(host, "phone")
+        backgroundScope.launch { client.run(connection) }
         runCurrent()
+        assertTrue(connection.sent.any { it is CanvasRelayMessage.Join }, "the board joined before the edit: ${connection.sent}")
 
         val board = backgroundScope.launch { session.applyLocal(element(first, 5)) }
         queued.await()
@@ -145,7 +151,8 @@ class CanvasRelayClientCancellationTest {
         advanceTimeBy(10.minutes)
         runCurrent()
 
-        assertEquals(listOf("op-first"), hostOps(), "sent over the same connection, without another edit")
+        val state = "sent ${connection.sent}, still queued ${store.queued(topic)}, board ${board.isCancelled}"
+        assertEquals(listOf("op-first"), hostOps(), "sent over the same connection, without another edit; $state")
     }
 
     @Test
