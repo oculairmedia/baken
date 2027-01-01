@@ -18,5 +18,3 @@ internal actual fun timelineInstantDurationMillis(start: TimelineInstant, end: T
     java.time.Duration.between(start, end).toMillis()
 
 internal actual fun newTimelineClientId(): String = UUID.randomUUID().toString()
-
-internal actual fun queueReceipt(key: String, stamp: String?): String? = null

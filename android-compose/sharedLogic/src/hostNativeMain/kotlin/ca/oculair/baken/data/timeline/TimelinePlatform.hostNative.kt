@@ -29,5 +29,3 @@ internal actual fun newTimelineClientId(): String {
             }
         }
 }
-
-internal actual fun queueReceipt(key: String, stamp: String?): String? = null

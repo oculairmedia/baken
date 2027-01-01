@@ -55899,7 +55899,8 @@ public final class ca/oculair/baken/data/timeline/presentation/FeedFrame {
 }
 
 public final class ca/oculair/baken/data/timeline/session/MemoryChatKt {
-	public static final fun memoryChat (Lca/oculair/baken/data/timeline/CanonicalTimelineCoordinator;Lca/oculair/baken/data/timeline/snapshot/TimelineScope;Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/MutableStateFlow;)Lca/oculair/baken/ui/chat/session/TimelineChatSession;
+	public static final fun memoryChat (Lca/oculair/baken/data/timeline/CanonicalTimelineCoordinator;Lca/oculair/baken/data/timeline/snapshot/TimelineScope;Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/MutableStateFlow;Lkotlin/jvm/functions/Function2;)Lca/oculair/baken/ui/chat/session/TimelineChatSession;
+	public static synthetic fun memoryChat$default (Lca/oculair/baken/data/timeline/CanonicalTimelineCoordinator;Lca/oculair/baken/data/timeline/snapshot/TimelineScope;Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/MutableStateFlow;Lkotlin/jvm/functions/Function2;ILjava/lang/Object;)Lca/oculair/baken/ui/chat/session/TimelineChatSession;
 }
 
 public abstract interface class ca/oculair/baken/data/timeline/snapshot/ConfirmedTimelineReadResult {

@@ -29,11 +29,3 @@ internal actual fun newTimelineClientId(): String {
             }
         }
 }
-
-internal actual fun queueReceipt(key: String, stamp: String?): String? = js("""(() => {
-    try {
-        const name = 'baken.queued.' + key;
-        if (stamp !== null) sessionStorage.setItem(name, stamp);
-        return sessionStorage.getItem(name);
-    } catch (_) { return null; }
-})()""")
