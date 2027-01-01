@@ -60018,6 +60018,8 @@ final class ca.oculair.baken.data.timeline/CanonicalTimelinePresentation { // ca
         final fun <get-live>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/List<ca.oculair.baken.data.chat.projection/ChatRenderItem>> // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.live.<get-live>|<get-live>(){}[0]
     final val missingTarget // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.missingTarget|{}missingTarget[0]
         final fun <get-missingTarget>(): kotlin/String? // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.missingTarget.<get-missingTarget>|<get-missingTarget>(){}[0]
+    final val retriesInPlace // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.retriesInPlace|{}retriesInPlace[0]
+        final fun <get-retriesInPlace>(): kotlin/Boolean // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.retriesInPlace.<get-retriesInPlace>|<get-retriesInPlace>(){}[0]
     final val settled // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.settled|{}settled[0]
         final fun <get-settled>(): kotlinx.coroutines.flow/Flow<androidx.paging/PagingData<ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.Row>> // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.settled.<get-settled>|<get-settled>(){}[0]
     final val target // ca.oculair.baken.data.timeline/CanonicalTimelinePresentation.target|{}target[0]

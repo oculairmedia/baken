@@ -52359,6 +52359,7 @@ public final class ca/oculair/baken/data/timeline/CanonicalTimelinePresentation 
 	public final fun getHostQueue ()Lca/oculair/baken/ui/chat/session/ChatSendQueueSource;
 	public final fun getLive ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getMissingTarget ()Ljava/lang/String;
+	public final fun getRetriesInPlace ()Z
 	public final fun getSettled ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getTarget ()Lkotlinx/coroutines/flow/MutableStateFlow;
 	public final fun getViewport ()Lkotlin/Pair;

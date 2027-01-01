@@ -224,6 +224,9 @@ class CanonicalTimelinePresentation private constructor(
     /** Retry only this conversation's failed prompt, retaining its original transport identity. */
     internal var retryInPlace: (suspend (MessageId) -> Boolean)? = null
 
+    /** True where a retry is sent at once (web) instead of being queued behind the running turn. */
+    val retriesInPlace: Boolean get() = retryInPlace != null
+
     suspend fun retry(identity: MessageId): Boolean {
         check(job.isActive) { "Presentation closed" }
         return retryInPlace?.invoke(identity) ?: coordinator.retryPending(owner, identity)

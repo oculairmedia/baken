@@ -54,6 +54,7 @@ import ca.oculair.baken.sharedui.resources.rows_dismiss
 import ca.oculair.baken.sharedui.resources.rows_waiting_no_content
 import ca.oculair.baken.ui.chat.HostQueueActions
 import ca.oculair.baken.sharedui.resources.pending_retry_rejected
+import ca.oculair.baken.sharedui.resources.pending_retry_unconfirmed
 import ca.oculair.baken.sharedui.resources.pending_dismiss_rejected
 import ca.oculair.baken.ui.chat.ChatColumnMaxWidth
 import ca.oculair.baken.ui.chat.surface.timeline.rows.hasWaitingApproval
@@ -386,7 +387,10 @@ internal fun PendingPromptActions(item: ChatRenderItem, presentation: CanonicalT
     presentation.hostQueue?.let { HostQueueActions(it.queue, identity, it::sendNow, it::cancel) }
     var rejected by remember(identity) { mutableStateOf<String?>(null) }
     var busy by remember(identity) { mutableStateOf(false) }
-    val retryRejected = stringResource(Res.string.pending_retry_rejected)
+    val retryRejected = stringResource(
+        // A client that sends at once refuses while it cannot tell whether the host already has the prompt.
+        if (presentation.retriesInPlace) Res.string.pending_retry_unconfirmed else Res.string.pending_retry_rejected,
+    )
     val dismissRejected = stringResource(Res.string.pending_dismiss_rejected)
     if (!message.isSendFailed) return
     fun perform(message: String, action: suspend () -> Boolean) {
