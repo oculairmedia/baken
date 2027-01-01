@@ -69,13 +69,17 @@ class BatchWordsTest {
 
     @Test fun pauseResume() = runBlocking {
         val p = Probe()
-        p.tick(600)
+        p.tick(400)
+        p.tick(350, 350)
         p.complete("first")
-        p.tick(400, 400)
         p.tick(200)
-        p.complete("second")
-        assertEquals("second", p.turn.awaitText()?.value)
         assertEquals(2, p.requests.size)
+        p.complete("first and")
+        assertEquals("first and", p.tick(20))
+        p.tick(350, 350)
+        assertEquals(3, p.requests.size)
+        p.complete("first and second")
+        assertEquals("first and second", p.turn.awaitText()?.value)
     }
 
     @Test fun noiseAndCancel() {

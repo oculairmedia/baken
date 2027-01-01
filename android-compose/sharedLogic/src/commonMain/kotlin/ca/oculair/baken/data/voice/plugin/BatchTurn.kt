@@ -29,7 +29,6 @@ internal class BatchTurn(
     private var size = 0L
     private var lastVoice = 0L
     private var pending: Snapshot? = null
-    private var early = false
     private var words: VoiceText? = null
 
     private inner class Snapshot(val end: Long, val preview: Boolean) {
@@ -51,9 +50,8 @@ internal class BatchTurn(
     fun observe(end: Long, pause: Duration?, listening: Boolean) {
         lastVoice = end
         if (!listening || pause == null) return
-        if (busyOrCovered(end) || early) return
+        if (busyOrCovered(end)) return
         if (pause >= EarlyTurns.DEFAULT_PAUSE && silence > EarlyTurns.DEFAULT_PAUSE) {
-            early = true
             pending = Snapshot(end, false)
         } else if (cadence.due(size, pause)) {
             pending = Snapshot(end, true)
