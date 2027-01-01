@@ -62,12 +62,11 @@ class ParakeetTest {
                 Probe()
             }
             catalog.choose(miskal.id)
-            assertFails { catalog.choose(parakeet.id) }
-            assertEquals(miskal.id, setup.listeningEngineId)
             val first = catalog.listener(FakeLocalRecognizer()) as CatalogListener
             assertTrue(first.start {})
-            memory = ample
             catalog.choose(parakeet.id)
+            assertEquals(parakeet.id, setup.listeningEngineId)
+            memory = ample
             assertTrue(first.start {})
             first.release()
             val next = catalog.listener(FakeLocalRecognizer()) as CatalogListener

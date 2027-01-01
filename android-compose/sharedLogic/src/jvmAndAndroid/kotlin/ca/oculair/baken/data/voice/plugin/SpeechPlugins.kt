@@ -25,10 +25,11 @@ private class ModelRoots {
 
 private val roots = ModelRoots()
 
-/** Conservatively allow for the observed 1128 MiB native peak, app heap and simultaneous system activity. */
+/** At open, allow 1128 MiB measured peak plus 920 MiB for allocation variance and concurrent activity.
+ * Android already subtracts the system low-memory threshold. A transient shortage must not change selection. */
 internal class SpeechMemory(val total: Long, val available: Long) {
     val supported get() = total >= 6_000_000_000L
-    fun requireRoom() = check(supported && available >= 3_000_000_000L) { "speech.memory" }
+    fun requireRoom() = check(supported && available >= 2L * 1024 * 1024 * 1024) { "speech.memory" }
 }
 
 internal class SpeechHost(val root: File, val supported: Boolean, val memory: () -> SpeechMemory)
@@ -55,7 +56,6 @@ internal fun SpeechHost.plugins(setup: VoiceSetupStore, load: (String) -> Unit):
     val registry = SpeechRegistry(catalog, setup, pool.files) {}
     return SpeechPlugins(setup, pool, registry, memory) { engine ->
         if (engine == parakeet) {
-            memory().requireRoom()
             ParakeetJni
         } else {
             load("miskal")
@@ -91,14 +91,12 @@ class SpeechPlugins internal constructor(
 
     /** Select a verified local listener, or null for the platform default. */
     fun choose(id: String?) {
-        if (id == parakeet.id) memory().requireRoom()
         registry.choose(Role.LISTENING, id)
     }
 
     /** Download and verify the selected catalog entry. */
     suspend fun install(id: String, progress: (Long) -> Unit) = withContext(Dispatchers.IO) {
         val engine = registry.engines.single { it.id == id }
-        if (engine == parakeet) memory().requireRoom()
         files.resume(engine, progress) { weight, offset -> engine.download(weight, offset) }
     }
 
@@ -112,6 +110,9 @@ class SpeechPlugins internal constructor(
     fun listener(original: LocalSpeechRecognizer): LocalSpeechRecognizer =
         selectedListener(original, setup) {
             if (registry.engines.none { it.id == setup.listeningEngineId }) original
-            else CatalogListener(original, setup, registry, pool, library)
+            else CatalogListener(original, setup, registry, pool) { engine ->
+                if (engine.id == parakeet.id) memory().requireRoom()
+                library(engine)
+            }
         }
 }
