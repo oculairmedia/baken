@@ -51,10 +51,8 @@ internal class HeldFeeds(scope: kotlinx.coroutines.CoroutineScope) : Synchronize
     }
 
     fun release(lease: Lease, image: FeedImage) {
-        if (image.follower.cursor != null) {
-            if (!synchronized(this) { isCurrent(lease) }) return dropped("invalidated")
-            image.bytes = image.projector.estimatedBytes() + image.window.estimatedBytes()
-        }
+        if (!synchronized(this) { isCurrent(lease) }) return dropped("invalidated")
+        image.bytes = image.projector.estimatedBytes() + image.window.estimatedBytes()
         synchronized(this) { store(lease, image) }
     }
 
