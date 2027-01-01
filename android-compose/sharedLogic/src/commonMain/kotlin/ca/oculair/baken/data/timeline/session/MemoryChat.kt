@@ -83,12 +83,17 @@ private class MemoryChat(
                 receiver.close()
             }
         }
-        presentation.value = CanonicalTimelinePresentation.open(coordinator, owner, scope).also {
-            it.retryInPlace = chat::retryInPlace
-            it.hostQueue = (transport as? AppServerTimelineTransport)?.hostRows(owner, scope, failure = { message ->
+        presentation.value = CanonicalTimelinePresentation.open(coordinator, owner, scope).also { view ->
+            if (transport is AppServerTimelineTransport) scope.launch {
+                transport.replayed.collect { snapshots ->
+                    view.replayedQueue.value = snapshots[target.conversationId].orEmpty().mapNotNull { it.clientMessageId }
+                }
+            }
+            view.retryInPlace = chat::retryInPlace
+            view.hostQueue = (transport as? AppServerTimelineTransport)?.hostRows(owner, view, scope, failure = { message ->
                 events.emit(TimelineSyncEvent.StreamError("queue", message))
             }) { id ->
-                it.removedByHost(ca.oculair.baken.data.model.MessageId(id.value))
+                view.removedByHost(ca.oculair.baken.data.model.MessageId(id.value))
             }
         }
         chat

@@ -301,7 +301,23 @@ class IrohNodeConnection internal constructor(
      */
     private suspend fun registerAsViewer(conversationId: String) {
         val subscription = viewerSubscription ?: return
-        if (subscription.subscribe(conversationId)) reportJoined(subscription, ConversationId(conversationId))
+        if (subscription.subscribe(conversationId)) {
+            reportJoined(subscription, ConversationId(conversationId))
+            replayQueue(ConversationId(conversationId))
+        }
+    }
+
+    private suspend fun replayQueue(conversation: ConversationId) {
+        if ("queue_controls_v1" !in peerCapabilities.get()) return
+        val entry = controller.queueSnapshots.value.entries.singleOrNull { it.key.conversationId == conversation.value } ?: return
+        if (entry.value.items.isEmpty()) return
+        val runtime = AppServerRuntimeScope(entry.key.agentId, entry.key.conversationId)
+        val fields = buildJsonObject {
+            put("queue", Json.encodeToJsonElement(entry.value.items))
+            put("paused", JsonPrimitive(entry.value.paused))
+            put("viewer_snapshot", JsonPrimitive(true))
+        }
+        selfViewer?.writeProtocolFrame("update_queue", runtime, fields)
     }
 
     private fun reportJoined(subscription: ConversationViewerSubscription, conversation: ConversationId) {
@@ -501,11 +517,16 @@ class IrohNodeConnection internal constructor(
         // letta-mobile-wbgpc: every page and catch-up re-observes a followed conversation; only a
         // real join (first read, re-join after eviction) is a registration worth reporting.
         val conversation = ConversationId(conversationId)
-        val settle = subscription.observe(conversation) { reportJoined(subscription, conversation) }
+        var joined = false
+        val settle = subscription.observe(conversation) {
+            joined = true
+            reportJoined(subscription, conversation)
+        }
         val settleFeed = subscription.observeFeed(conversation, method == ConversationFeedWire.SUBSCRIBE)
         return { succeeded ->
             settleFeed(succeeded)
             settle(succeeded)
+            if (succeeded && joined) replayQueue(conversation)
             if (succeeded && method == ConversationFeedWire.SUBSCRIBE) {
                 // The host attaches the followed conversation's runtime, so turns other clients run
                 // in it reach the feed this connection reads (the App Server routes a runtime only to who started it).

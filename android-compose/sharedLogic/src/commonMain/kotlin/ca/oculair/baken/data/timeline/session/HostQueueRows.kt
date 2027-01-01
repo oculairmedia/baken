@@ -65,6 +65,7 @@ internal class HostQueueRows(
 
 internal fun AppServerTimelineTransport.hostRows(
     owner: CanonicalTimelineCoordinator.Owner,
+    view: ca.oculair.baken.data.timeline.CanonicalTimelinePresentation,
     scope: CoroutineScope,
     failure: suspend (String) -> Unit,
     removed: suspend (QueuedSendId) -> Unit,
@@ -77,7 +78,7 @@ internal fun AppServerTimelineTransport.hostRows(
     val commands = QueueCommands(scope, failure)
     return HostQueueRows(
         key, engine.queueSnapshots,
-        pending = owner.session.waitingIdentities(),
+        pending = owner.session.waitingIdentities(view.replayedQueue),
         remove = { item, identity -> commands.submit("Could not remove the waiting message.") {
             val result = client.removeQueueItem(AppServerCommand.RemoveQueueItem(it, runtime, item))
             if (result.success) removed(identity)
@@ -111,11 +112,12 @@ internal class QueueCommands(private val scope: CoroutineScope, private val fail
 }
 
 /** A durable echo or streamed user echo supersedes a stale host snapshot. */
-private fun CanonicalTimelineSession.waitingIdentities(): StateFlow<Set<String>> {
+private fun CanonicalTimelineSession.waitingIdentities(replayed: StateFlow<List<String>>): StateFlow<Set<String>> {
     fun current(): Set<String> {
         val ids = pending.value.mapTo(mutableSetOf()) { it.otid }
+        ids.addAll(replayed.value)
         live.value?.block?.events?.forEach { ids.remove(it.otid) }
         return ids
     }
-    return DerivedStateFlow(combine(pending, live) { _, _ -> current() }, ::current)
+    return DerivedStateFlow(combine(pending, live, replayed) { _, _, _ -> current() }, ::current)
 }

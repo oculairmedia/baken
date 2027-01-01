@@ -255,12 +255,26 @@ class AppServerTimelineTransport(
         return result
     }
 
+    internal val replayed = MutableStateFlow<Map<String, List<AppServerQueueItem>>>(emptyMap())
+
+    private fun observeSnapshot(received: AppServerReceivedFrame) {
+        val update = received.frame as? AppServerInboundFrame.UpdateQueue ?: return
+        val conversation = update.runtime.conversationId
+        replayed.update { current ->
+            val previous = current[conversation].orEmpty()
+            val rows = if (received.raw["viewer_snapshot"] == JsonPrimitive(true)) update.items
+            else update.items.filter { item -> previous.any { it.id == item.id } }
+            if (rows.isEmpty()) current - conversation else current + (conversation to rows)
+        }
+        queueEngine?.observeQueueFrame(update)
+    }
+
     /** Independent of the legacy observer: an overlapping local send never hides a foreign terminal. */
     internal fun turnSignals(conversation: ConversationId): Flow<TimelineTurnSignal<LettaMessage>> = flow {
         val running = TurnSignals()
         var generation: Long? = null
         connection.events.collect { received ->
-            if (received.frame is AppServerInboundFrame.UpdateQueue) queueEngine?.observeQueueFrame(received.frame)
+            observeSnapshot(received)
             val next = received.connectionGeneration ?: generation
             if (generation != null && next != generation) {
                 running.clear()
