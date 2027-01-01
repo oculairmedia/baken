@@ -75,6 +75,14 @@ internal fun rememberSharedMarkdownComponents(text: String): MarkdownComponents 
             codeFence = { SharedCodeFence(it, mermaidRenderer, deferIncompleteMermaid) },
             table = { SharedMarkdownTable(it) },
             paragraph = { GestureMarkdownParagraph(it, backgroundLink) },
+            heading1 = { GestureMarkdownParagraph(it, backgroundLink) },
+            heading2 = { GestureMarkdownParagraph(it, backgroundLink) },
+            heading3 = { GestureMarkdownParagraph(it, backgroundLink) },
+            heading4 = { GestureMarkdownParagraph(it, backgroundLink) },
+            heading5 = { GestureMarkdownParagraph(it, backgroundLink) },
+            heading6 = { GestureMarkdownParagraph(it, backgroundLink) },
+            setextHeading1 = { GestureMarkdownParagraph(it, backgroundLink) },
+            setextHeading2 = { GestureMarkdownParagraph(it, backgroundLink) },
         )
     }
 }
