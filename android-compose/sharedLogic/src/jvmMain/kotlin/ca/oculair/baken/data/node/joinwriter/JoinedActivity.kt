@@ -42,9 +42,13 @@ internal class JoinedActivity(
     private var generation = 0L
     private var closed = false
 
-    fun start(deadline: Long) {
+    private var target: String? = null
+
+    /** Starts observing. With [forMove] only that agent's chats are asked, and nobody waits for the connection. */
+    fun start(deadline: Long = 0, forMove: String? = null) {
+        target = forMove
         executor.scheduleWithFixedDelay(::tick, 0, 50, TimeUnit.MILLISECONDS)
-        opened.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)
+        if (forMove == null) opened.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS)
     }
 
     fun busy(agent: String): Boolean = synchronized(lock) {
@@ -84,7 +88,7 @@ internal class JoinedActivity(
             logger.warning("Skipped ${snapshot.unreadable} unreadable joined backend records")
             loggedUnreadable = true
         }
-        snapshot.scopes.forEach { scopes.getOrPut(it) { ScopeSync() } }
+        snapshot.scopes.filter { target == null || it.agentId == target }.forEach { scopes.getOrPut(it) { ScopeSync() } }
         scopes.forEach { (scope, state) ->
             state.updatePresence(scope in snapshot.scopes, turns.hasRunningTurn(scope), turns.busy(scope))
         }
@@ -139,12 +143,15 @@ internal class JoinedActivity(
         if (connection !== source) return@synchronized
         val frame = received.frame
         val scope = frame.runtime?.copy(actingUserId = null) ?: return@synchronized
+        if (target != null && scope.agentId != target) return@synchronized
         val state = scopes.getOrPut(scope) { ScopeSync(discoveredOnStream = true) }
         if (state.present) turns.observe(received.copy(connectionGeneration = generation))
         when (frame) {
+            is AppServerInboundFrame.UpdateDeviceStatus -> state.processes(frame)
+            is AppServerInboundFrame.UpdateSubagentState -> state.subagents()
             is AppServerInboundFrame.UpdateLoopStatus -> state.loop(frame)
             is AppServerInboundFrame.SyncResponse -> {
-                if (state.answer(frame)) reconnect.reset()
+                if (state.answer(frame, requireWorkers = target != null)) reconnect.reset()
                 pump(source)
             }
             else -> Unit

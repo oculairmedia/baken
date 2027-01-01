@@ -10,6 +10,10 @@ import ca.oculair.baken.data.model.MessageCreateRequest
 import kotlinx.coroutines.flow.Flow
 
 interface TimelineTransport {
+    /**
+     * The full-size picture [ref] names in [conversation], whose history row carries a small preview only. Null when the host
+     * cannot send it: the caller then keeps showing the preview.
+     */
     suspend fun originalImage(conversation: String, ref: OriginalImage): UiMediaAttachment? = null
 
     suspend fun sendConversationMessage(

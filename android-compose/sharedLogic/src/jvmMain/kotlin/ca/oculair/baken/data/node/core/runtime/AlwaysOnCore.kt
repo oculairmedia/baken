@@ -79,7 +79,13 @@ class AlwaysOnCore internal constructor(
         requireNotNull(bindings.turns as? TurnLedgerRegistry) { "Host requires a live turn registry" },
         launch.network,
         CronFenceBinding(runtime, scope),
-    )
+    ) {
+        if (network?.joined == null) turns.moveProbe = { agent ->
+            checkNotNull(bindings.appServer.currentConnection { url, token, alive ->
+                ca.oculair.baken.data.node.joinwriter.HostMoveActivity.open(bindings.backendDir(), url, token, agent, alive)
+            }) { "No running App Server" }
+        }
+    }
 
     /** Only an explicitly networked host exposes placement controls to authenticated administrators. */
     fun installControls(composition: NodeComposition) {
