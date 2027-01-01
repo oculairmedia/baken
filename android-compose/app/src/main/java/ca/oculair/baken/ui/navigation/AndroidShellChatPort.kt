@@ -56,7 +56,7 @@ class AndroidShellChatPort(
     override val selectedConversation: ConversationId? get() = workspace.currentFocus.conversationId
 
     override fun selectConversation(conversation: ConversationId) {
-        val agent = agentOf(fleet(), conversation) ?: return
+        val agent = agentOf(conversation) ?: return
         if (!select(agent, conversation, CurrentFocusChatMode.Exact)) return
         opening = Opening(agent, conversation, workspace.requestToken(), workspace).also(onOpening)
     }
@@ -73,7 +73,7 @@ class AndroidShellChatPort(
     }
 
     override fun send(conversation: ConversationId, text: String) {
-        val agent = agentOf(fleet(), conversation) ?: return
+        val agent = agentOf(conversation) ?: return
         if (!select(agent, conversation, CurrentFocusChatMode.Exact)) return
         opening = Opening(agent, conversation, workspace.requestToken(), workspace, firstMessage = text).also(onOpening)
     }
@@ -147,10 +147,11 @@ class AndroidShellChatPort(
             shown.request.focusRevision == workspace.focusRevision && shown.agent == workspace.currentFocus.agentId
     }
 
-    companion object {
-        private fun agentOf(fleet: List<Conversation>, conversation: ConversationId): AgentId? =
-            fleet.filter { it.id == conversation }.map { it.agentId }.distinct().singleOrNull()
+    private fun agentOf(conversation: ConversationId): AgentId? =
+        workspace.currentFocus.takeIf { it.conversationId == conversation }?.agentId
+            ?: fleet().filter { it.id == conversation }.map { it.agentId }.distinct().singleOrNull()
 
+    companion object {
         /** Opaque host namespace bound to the graph's captured endpoint/principal configuration. */
         internal fun sourceKey(
             graph: ca.oculair.baken.data.session.SessionGraph,
@@ -165,4 +166,7 @@ class AndroidShellChatPort(
         }
     }
 
+    internal val needsChatOwner: Boolean get() = workspace.run {
+        destination is ca.oculair.baken.data.shell.ShellDestination.Chat && selectedConversationId != null && focusedAgentId == null
+    }
 }

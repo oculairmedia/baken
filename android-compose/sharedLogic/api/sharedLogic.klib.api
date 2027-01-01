@@ -28732,6 +28732,7 @@ final class <#A: ca.oculair.baken.data.chat.runtime/ChatConversationStore> ca.oc
     final fun hold(#A, kotlin.collections/List<ca.oculair.baken.data.model/Conversation>) // ca.oculair.baken.data.chat.conversations.listing/SessionConversationList.hold|hold(1:0;kotlin.collections.List<ca.oculair.baken.data.model.Conversation>){}[0]
     final suspend fun changed(#A, kotlin.collections/Map<ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.model/AgentId?>): ca.oculair.baken.data.chat.conversations.listing/ListedConversations // ca.oculair.baken.data.chat.conversations.listing/SessionConversationList.changed|changed(1:0;kotlin.collections.Map<ca.oculair.baken.data.model.ConversationId,ca.oculair.baken.data.model.AgentId?>){}[0]
     final suspend fun focus(#A, ca.oculair.baken.data.model/AgentId): ca.oculair.baken.data.chat.conversations.listing/ListedConversations // ca.oculair.baken.data.chat.conversations.listing/SessionConversationList.focus|focus(1:0;ca.oculair.baken.data.model.AgentId){}[0]
+    final suspend fun nextRecent(#A): ca.oculair.baken.data.chat.conversations.listing/ListedConversations? // ca.oculair.baken.data.chat.conversations.listing/SessionConversationList.nextRecent|nextRecent(1:0){}[0]
     final suspend fun open(#A, kotlin/Boolean = ...): ca.oculair.baken.data.chat.conversations.listing/ListedConversations // ca.oculair.baken.data.chat.conversations.listing/SessionConversationList.open|open(1:0;kotlin.Boolean){}[0]
 }
 
@@ -34176,6 +34177,7 @@ final class ca.oculair.baken.data.chat.conversations/TimelineConversationLists {
     final fun hasMore(ca.oculair.baken.data.model/AgentId): kotlin/Boolean // ca.oculair.baken.data.chat.conversations/TimelineConversationLists.hasMore|hasMore(ca.oculair.baken.data.model.AgentId){}[0]
     final suspend fun focusAgent(ca.oculair.baken.data.model/AgentId) // ca.oculair.baken.data.chat.conversations/TimelineConversationLists.focusAgent|focusAgent(ca.oculair.baken.data.model.AgentId){}[0]
     final suspend fun loadMore(ca.oculair.baken.data.model/AgentId) // ca.oculair.baken.data.chat.conversations/TimelineConversationLists.loadMore|loadMore(ca.oculair.baken.data.model.AgentId){}[0]
+    final suspend fun nextRecent(): kotlin/Boolean // ca.oculair.baken.data.chat.conversations/TimelineConversationLists.nextRecent|nextRecent(){}[0]
     final suspend fun prefetchPinnedAgents(kotlin.collections/Set<ca.oculair.baken.data.model/AgentId>) // ca.oculair.baken.data.chat.conversations/TimelineConversationLists.prefetchPinnedAgents|prefetchPinnedAgents(kotlin.collections.Set<ca.oculair.baken.data.model.AgentId>){}[0]
     final suspend fun prepareSearch(ca.oculair.baken.data.model/AgentId? = ...) // ca.oculair.baken.data.chat.conversations/TimelineConversationLists.prepareSearch|prepareSearch(ca.oculair.baken.data.model.AgentId?){}[0]
     final suspend fun refresh() // ca.oculair.baken.data.chat.conversations/TimelineConversationLists.refresh|refresh(){}[0]
@@ -38980,6 +38982,7 @@ final class ca.oculair.baken.data.home/HomePageController : ca.oculair.baken.dat
     final val state // ca.oculair.baken.data.home/HomePageController.state|{}state[0]
         final fun <get-state>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.home/HomePageState> // ca.oculair.baken.data.home/HomePageController.state.<get-state>|<get-state>(){}[0]
 
+    final fun bindRecentPage(kotlin.coroutines/SuspendFunction0<kotlin/Boolean>) // ca.oculair.baken.data.home/HomePageController.bindRecentPage|bindRecentPage(kotlin.coroutines.SuspendFunction0<kotlin.Boolean>){}[0]
     final fun clearSearch() // ca.oculair.baken.data.home/HomePageController.clearSearch|clearSearch(){}[0]
     final fun close() // ca.oculair.baken.data.home/HomePageController.close|close(){}[0]
     final fun loadIfStale() // ca.oculair.baken.data.home/HomePageController.loadIfStale|loadIfStale(){}[0]
@@ -38992,6 +38995,7 @@ final class ca.oculair.baken.data.home/HomePageController : ca.oculair.baken.dat
     final fun updateFavorite(ca.oculair.baken.data.home/HomeAgentRef?) // ca.oculair.baken.data.home/HomePageController.updateFavorite|updateFavorite(ca.oculair.baken.data.home.HomeAgentRef?){}[0]
     final fun updateFleet(ca.oculair.baken.data.home/FleetOverview) // ca.oculair.baken.data.home/HomePageController.updateFleet|updateFleet(ca.oculair.baken.data.home.FleetOverview){}[0]
     final fun updateSearchQuery(kotlin/String) // ca.oculair.baken.data.home/HomePageController.updateSearchQuery|updateSearchQuery(kotlin.String){}[0]
+    final suspend fun nextRecent(): kotlin/Boolean // ca.oculair.baken.data.home/HomePageController.nextRecent|nextRecent(){}[0]
 }
 
 final class ca.oculair.baken.data.home/HomePageState { // ca.oculair.baken.data.home/HomePageState|null[0]
@@ -57468,6 +57472,7 @@ final class ca.oculair.baken.data.shell/ShellWorkspaceNavigator { // ca.oculair.
     final fun navigate(ca.oculair.baken.data.shell/ShellDestination) // ca.oculair.baken.data.shell/ShellWorkspaceNavigator.navigate|navigate(ca.oculair.baken.data.shell.ShellDestination){}[0]
     final fun openAgent(ca.oculair.baken.data.model/AgentId) // ca.oculair.baken.data.shell/ShellWorkspaceNavigator.openAgent|openAgent(ca.oculair.baken.data.model.AgentId){}[0]
     final fun openConversation(ca.oculair.baken.data.model/ConversationId) // ca.oculair.baken.data.shell/ShellWorkspaceNavigator.openConversation|openConversation(ca.oculair.baken.data.model.ConversationId){}[0]
+    final fun openConversation(ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.model/AgentId) // ca.oculair.baken.data.shell/ShellWorkspaceNavigator.openConversation|openConversation(ca.oculair.baken.data.model.ConversationId;ca.oculair.baken.data.model.AgentId){}[0]
     final fun openNewChat(ca.oculair.baken.data.model/AgentId?) // ca.oculair.baken.data.shell/ShellWorkspaceNavigator.openNewChat|openNewChat(ca.oculair.baken.data.model.AgentId?){}[0]
     final fun sendToSelectedConversation(kotlin/String) // ca.oculair.baken.data.shell/ShellWorkspaceNavigator.sendToSelectedConversation|sendToSelectedConversation(kotlin.String){}[0]
     final fun submitHomePrompt(ca.oculair.baken.data.shell/ShellHomePrompt) // ca.oculair.baken.data.shell/ShellWorkspaceNavigator.submitHomePrompt|submitHomePrompt(ca.oculair.baken.data.shell.ShellHomePrompt){}[0]
@@ -70438,6 +70443,7 @@ open class ca.oculair.baken.data.repository/CachedAllConversationsRepository : c
     open fun handleOptimisticUpdate(ca.oculair.baken.data.model/Conversation) // ca.oculair.baken.data.repository/CachedAllConversationsRepository.handleOptimisticUpdate|handleOptimisticUpdate(ca.oculair.baken.data.model.Conversation){}[0]
     open fun hasFreshConversations(kotlin/Long): kotlin/Boolean // ca.oculair.baken.data.repository/CachedAllConversationsRepository.hasFreshConversations|hasFreshConversations(kotlin.Long){}[0]
     open fun loadedCountEstimate(): ca.oculair.baken.data.model/ConversationCountEstimate? // ca.oculair.baken.data.repository/CachedAllConversationsRepository.loadedCountEstimate|loadedCountEstimate(){}[0]
+    final suspend fun advanceRecent(): kotlin/Boolean // ca.oculair.baken.data.repository/CachedAllConversationsRepository.advanceRecent|advanceRecent(){}[0]
     open suspend fun clearForBackendSwitch() // ca.oculair.baken.data.repository/CachedAllConversationsRepository.clearForBackendSwitch|clearForBackendSwitch(){}[0]
     open suspend fun loadNextPage() // ca.oculair.baken.data.repository/CachedAllConversationsRepository.loadNextPage|loadNextPage(){}[0]
     open suspend fun refresh() // ca.oculair.baken.data.repository/CachedAllConversationsRepository.refresh|refresh(){}[0]

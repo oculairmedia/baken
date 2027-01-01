@@ -312,7 +312,7 @@ private fun guardedMemfsActions(
                 val agent = target.agentId
                 when {
                     target.pageRoute == "chat" && target.chatMode == CurrentFocusChatMode.Exact && conversation != null ->
-                        navigator.openConversation(conversation)
+                        if (agent != null) navigator.openConversation(conversation, agent) else navigator.openConversation(conversation)
                     target.pageRoute == "chat" && target.chatMode == CurrentFocusChatMode.New -> navigator.openNewChat(agent)
                     target.pageRoute == "chat" && agent != null -> navigator.openAgent(agent)
                     else -> workspace.selectFocus(target)

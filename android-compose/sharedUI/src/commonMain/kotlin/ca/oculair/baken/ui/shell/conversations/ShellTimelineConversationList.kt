@@ -131,6 +131,9 @@ internal fun SyncTimelineConversations(
         val agent = focus.agentId ?: return@LaunchedEffect
         owner?.takeIf { state.loaded }?.readThroughFocused(agent)
     }
+    LaunchedEffect(owner, focus, state.selected, state.conversations) {
+        ca.oculair.baken.ui.shell.workspace.lookup.completeListedFocus(workspace, state.selected, state.conversations)
+    }
     LaunchedEffect(owner, focus, state.selected) {
         val conversation = focus.conversationId ?: return@LaunchedEffect
         if (focus.chatMode == CurrentFocusChatMode.Exact && state.selected != conversation) {

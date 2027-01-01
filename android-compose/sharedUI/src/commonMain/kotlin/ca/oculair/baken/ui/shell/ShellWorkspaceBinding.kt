@@ -150,6 +150,7 @@ internal fun ShellWorkspaceState.navDrawerState(
 
 /** Where the drawer's controls go; [afterNavigate] closes a modal drawer. */
 internal fun ShellWorkspaceNavigator.navDrawerActions(afterNavigate: () -> Unit): ShellNavDrawerActions {
+    val drawerOwner = state.focusedAgentId
     fun go(destination: ShellDestination) {
         navigate(destination)
         afterNavigate()
@@ -174,7 +175,7 @@ internal fun ShellWorkspaceNavigator.navDrawerActions(afterNavigate: () -> Unit)
             onNewChat = ::newChat,
             onEditAgent = { state.focusedAgentId?.let { go(ShellDestination.AgentEditor(it.value)) } },
             onConversationSelected = { id ->
-                openConversation(ConversationId(id))
+                if (drawerOwner != null) openConversation(ConversationId(id), drawerOwner) else openConversation(ConversationId(id))
                 afterNavigate()
             },
         ),

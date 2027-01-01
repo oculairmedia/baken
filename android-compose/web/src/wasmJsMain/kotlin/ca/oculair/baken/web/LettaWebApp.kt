@@ -54,7 +54,7 @@ fun LettaWebApp(telemetry: ca.oculair.baken.util.TelemetryRecorder) {
     LaunchedEffect(browserRoute, workspace.route) { browserRoute.publish(workspace.route) }
     val controllers = rememberShellLibraryControllers(app.gateway.sessionGraphProvider, app.services.sources, scope)
     val chat = rememberShellTimelineChat(webTimelineChat(app, shell, connection, controllers.home.state.collectAsState().value))
-    SideEffect { shell.chat.owner = chat.owner }
+    SideEffect { shell.chat.owner = chat.owner; controllers.home.bindRecentPage { chat.owner?.lists?.nextRecent() ?: false } }
     LaunchedEffect(Unit) { startWebMemoryPressure() }
     val graph by app.gateway.sessionGraphProvider.currentGraph.collectAsState()
     ShellHomeBackendFleetEffect(controllers.home, chat.list.state.conversations, backend.agents.value)
