@@ -27,8 +27,10 @@ class DrawerChatHistoryTest {
     private fun pick(agent: String, chat: String) {
         navigator.navDrawerActions {}.rail.onAgentSelected(agent)
         val pending = state.requestToken()
-        state.conversationShown(pending, ConversationId(chat), AgentId(agent))
-        port.selectConversation(ConversationId(chat))
+        if (pending.mode == CurrentFocusChatMode.Resume) {
+            check(state.conversationShown(pending, ConversationId(chat), AgentId(agent)))
+        }
+        check(state.selectedConversationId == ConversationId(chat))
     }
 
     @Test
@@ -46,7 +48,8 @@ class DrawerChatHistoryTest {
         pick("a", "120")
         navigator.navDrawerActions {}.panel.onConversationSelected("123")
         navigator.navigate(ShellDestination.Settings())
-        pick("a", "126")
+        navigator.navDrawerActions {}.panel.onConversationSelected("126")
+        assertEquals(ConversationId("126"), state.selectedConversationId)
         navigator.backOrHome()
         assertEquals(ShellDestination.Settings(), state.destination)
         navigator.backOrHome()
@@ -55,6 +58,17 @@ class DrawerChatHistoryTest {
         assertEquals(ConversationId("120"), state.selectedConversationId)
         navigator.backOrHome()
         assertEquals(ShellDestination.Home, state.destination)
+    }
+
+    @Test
+    fun returningToTheFirstChatByChoicePreservesBothSteps() {
+        pick("a", "126")
+        pick("b", "178")
+        pick("a", "126")
+        assertTrue(navigator.back())
+        assertEquals(ShellDestination.Chat("b", "178"), state.destination)
+        assertTrue(navigator.back())
+        assertEquals(ShellDestination.Chat("a", "126"), state.destination)
     }
 
     @Test

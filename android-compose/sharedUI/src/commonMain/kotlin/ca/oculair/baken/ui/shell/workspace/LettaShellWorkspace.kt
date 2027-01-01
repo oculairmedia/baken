@@ -46,7 +46,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
-import ca.oculair.baken.ui.shell.sidebar.ShellConversationRowModel
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
@@ -128,12 +127,6 @@ fun LettaShellWorkspace(
             WorkspaceSurface(state, host, modifier)
         }
     }
-}
-
-/** What each listed conversation is for, by its id; rows without a lane are left out. */
-@Composable
-private fun rememberConversationPurposes(conversations: List<ShellConversationRowModel>) = remember(conversations) {
-    conversations.mapNotNull { row -> row.lane?.let { row.id to it } }.toMap()
 }
 
 @Composable
