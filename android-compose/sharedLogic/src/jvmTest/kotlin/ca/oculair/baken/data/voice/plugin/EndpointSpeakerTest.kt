@@ -113,7 +113,8 @@ class EndpointSpeakerTest {
         Installed().use { fixture ->
             fixture.setup.speakingEngineId = mini.id
             val engines = supportedEngines(true) { false }
-            val plugins = catalogPlugins(fixture.root, engines, fixture.setup) { error("native load") }
+            val host = SpeechHost(fixture.root, true) { SpeechMemory(0, 0) }
+            val plugins = host.catalogPlugins(engines, fixture.setup) { error("native load") }
             val listeners = buildList { plugins.catalog { id, _, _, _, _ -> add(id) } }
             assertEquals(listOf("miskal-en"), listeners)
             plugins.speakers { _, _, _, _, _, _ -> error("unsupported speaker") }

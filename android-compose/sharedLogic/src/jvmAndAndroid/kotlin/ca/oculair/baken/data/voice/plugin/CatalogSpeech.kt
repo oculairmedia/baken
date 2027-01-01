@@ -62,9 +62,9 @@ internal fun localSpeaker(directory: File, nora: Boolean): Long {
 
 /** Decorate the existing audio port, leaving the default path lazy. */
 internal class CatalogAudio(private val base: VoiceAudio, private val catalog: SpeechPlugins) : VoiceAudio by base {
-    override val deviceSpeech get() = base.deviceSpeech || catalog.hasSpeaker()
+    override val deviceSpeech get() = base.deviceSpeech || catalog.hasSpeaker
     override fun selectedSpeech(owner: CoroutineScope, server: StreamingSpeechSynthesizer): DeviceSpeech? =
-        if (!catalog.hasSpeaker()) null else catalog.openSpeaker(owner) { object : DeviceSpeech, StreamingSpeechSynthesizer by server {
+        if (!catalog.hasSpeaker) null else catalog.openSpeaker(owner) { object : DeviceSpeech, StreamingSpeechSynthesizer by server {
             override fun close() = Unit
         } }
 

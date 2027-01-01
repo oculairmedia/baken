@@ -52,6 +52,16 @@ internal fun gatedStream(
     return modelStream(source, token, range, connect)
 }
 
+private fun URL.canAuthorize(hop: Int) = hop == 0 && host == "huggingface.co" && port in listOf(-1, 443)
+
+private fun HttpURLConnection.nextLocation(): String {
+    val location = getHeaderField("Location")
+    val redirect = responseCode in listOf(301, 302, 303, 307, 308)
+    disconnect()
+    check(redirect && location != null) { "Check model access and accepted terms" }
+    return location
+}
+
 internal fun modelStream(
     source: URL,
     token: String?,
@@ -66,16 +76,12 @@ internal fun modelStream(
             connectTimeout = 15_000
             readTimeout = 15_000
             range.applyTo(this)
-            if (hop == 0 && token != null && source.host == "huggingface.co" && source.port in listOf(-1, 443)) {
+            if (token != null && source.canAuthorize(hop)) {
                 setRequestProperty("Authorization", "Bearer $token")
             }
         }
         if (range.accepts(connection)) return connection.inputStream
-        val location = connection.getHeaderField("Location")
-        val redirect = connection.responseCode in listOf(301, 302, 303, 307, 308)
-        connection.disconnect()
-        check(redirect && location != null) { "Check model access and accepted terms" }
-        url = URL(url, location)
+        url = URL(url, connection.nextLocation())
     }
     error("Too many redirects")
 }

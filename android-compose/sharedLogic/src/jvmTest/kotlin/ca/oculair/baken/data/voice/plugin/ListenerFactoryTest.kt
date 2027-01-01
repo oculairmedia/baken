@@ -103,22 +103,25 @@ class ListenerFactoryTest {
         }
     }
 
-    private class Fixture : AutoCloseable {
+    private class Fixture(listenerId: String = parakeet.id) : AutoCloseable {
         val platform = FakeLocalRecognizer()
         val mic = Mic()
         val root = createTempDirectory().toFile()
         val settings = InMemorySecureSettingsStore()
         val setup = VoiceSetupStore(settings, null)
         var memory = SpeechMemory(8_000_000_000, 2_147_483_648)
-        val manifest = SpeechManifest(parakeet.id, "1", Role.LISTENING, "test", "test", listOf("en"), listOf(
+        val manifest = SpeechManifest(listenerId, "1", Role.LISTENING, "test", "test", listOf("en"), listOf(
             Weight("miskal-en.fry", 1, "0".repeat(64)), Weight("spm-en-1024-v1.model", 1, "0".repeat(64)),
         ))
         var hashes = 0
         var notices = 0
         var loads = 0
         var fail = false
-        val files = SpeechFiles(root) { hashes++; "0".repeat(64) }
-        val registry = SpeechRegistry(listOf(manifest), setup, files) { notices++ }
+        val files = SpeechFiles(root) { file ->
+            hashes++
+            mini.files.find { it.name == file.name }?.sha256 ?: "0".repeat(64)
+        }
+        val registry = SpeechRegistry(listOf(manifest, mini), setup, files) { notices++ }
         val decoded = CompletableDeferred<Unit>()
         val loading = CompletableDeferred<Unit>()
         val freed = CompletableDeferred<Unit>()
@@ -146,7 +149,18 @@ class ListenerFactoryTest {
             setup.listeningEngineId = manifest.id
         }
         var missing = false
-        val plugins = SpeechPlugins(setup, pool, registry, { memory }) {
+        val speaker = SpeakingFactoryTest.Fake()
+        suspend fun selectBoth() {
+            val dir = files.directory(mini)
+            dir.mkdirs()
+            mini.files.forEach { weight ->
+                java.io.RandomAccessFile(dir.resolve(weight.name), "rw").use { it.setLength(weight.size) }
+            }
+            plugins.restore()
+            plugins.choose(manifest.id)
+            plugins.chooseSpeaker(mini.id)
+        }
+        val plugins = SpeechPlugins(setup, pool, registry, { memory }, speaker) {
             if (missing) throw UnsatisfiedLinkError()
             port
         }
@@ -156,7 +170,7 @@ class ListenerFactoryTest {
 
     private fun Fixture.build(scope: CoroutineScope, host: Boolean, mute: Boolean): VoiceEngineSet {
         val local = plugins.listener(platform)
-        val audio = Audio(mic, local)
+        val audio = plugins.audio(Audio(mic, local))
         val cascade = EndpointVoiceEngineFactory(audio, { MockEngine { error("network") } }, wake = { mic })
         val factory = HostTriageEngineFactory(cascade, audio, HostTurnAccess { HostSimulator() })
         val config = VoiceSetup(
@@ -277,6 +291,48 @@ class ListenerFactoryTest {
             assertEquals(0, f.loads)
             assertEquals(1, f.notices)
             assertEquals(parakeet.id, VoiceSetupStore(f.settings, null).listeningEngineId)
+        }
+    }
+
+    @Test fun bothSelected() = runBlocking {
+        for (id in listOf(miskal.id, parakeet.id)) Fixture(id).use { f ->
+            f.selectBoth()
+            val listener = f.listener()
+            val speech = checkNotNull(f.plugins.openSpeaker(this) { null })
+            try {
+                assertTrue(listener.start {})
+                speech.stream(VoiceText("first")).collect {}
+                assertEquals(listOf("first"), f.speaker.words)
+                assertEquals(id, f.setup.listeningEngineId)
+                assertEquals(mini.id, f.setup.speakingEngineId)
+            } finally {
+                speech.close()
+                listener.release()
+            }
+        }
+    }
+
+    @Test fun bothFailDuringOutput() = runBlocking {
+        for (id in listOf(miskal.id, parakeet.id)) Fixture(id).use { f ->
+            f.selectBoth()
+            f.fail = true
+            val set = f.build(this, false, false)
+            set.engines.ear.setOutputActive(true)
+            val listen = launch { set.engines.ear.listen().collect {} }
+            val speech = checkNotNull(f.plugins.openSpeaker(this) { PluginSpeech { emptyFlow() } })
+            try {
+                withTimeout(3000) { while (set.handover.value != LocalHandoverReason.ENGINE_UNAVAILABLE) yield() }
+                repeat(2) { speech.stream(VoiceText("fail")).collect {} }
+                assertTrue(f.setup.speakerFailed.value)
+                assertTrue(f.platform.recognitions.isEmpty())
+                set.engines.ear.setOutputActive(false)
+                withTimeout(3000) { while (f.platform.recognitions.isEmpty()) yield() }
+                assertEquals(1, f.notices)
+            } finally {
+                speech.close()
+                listen.cancelAndJoin()
+                set.release()
+            }
         }
     }
 

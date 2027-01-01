@@ -59,7 +59,7 @@ internal fun SpeechHost.plugins(setup: VoiceSetupStore, load: (String) -> Unit):
             if (parakeetAvailable(load)) add(parakeet)
         }
     }
-    return catalogPlugins(root, catalog, setup, memory) { engine ->
+    return catalogPlugins(catalog, setup) { engine ->
         if (engine == parakeet) {
             ParakeetJni
         } else {
@@ -72,11 +72,9 @@ internal fun SpeechHost.plugins(setup: VoiceSetupStore, load: (String) -> Unit):
 internal fun supportedEngines(supported: Boolean, cpu: () -> Boolean) =
     listOf(miskal, mini).filter { supported && (it != mini || cpu()) }
 
-internal fun catalogPlugins(
-    root: File,
+internal fun SpeechHost.catalogPlugins(
     engines: List<SpeechManifest>,
     setup: VoiceSetupStore,
-    memory: () -> SpeechMemory = { SpeechMemory(0, 0) },
     load: (SpeechManifest) -> NativeBatchPort,
 ): SpeechPlugins {
     val pool = roots.shared(root)
@@ -151,10 +149,10 @@ class SpeechPlugins internal constructor(
     /** Decorate device output without replacing endpoint routing. */
     fun audio(base: VoiceAudio): VoiceAudio = CatalogAudio(base, this)
 
-    internal fun hasSpeaker() = registry.engines.any { it.kind == Role.SPEAKING && it.id == setup.speakingEngineId }
+    internal val hasSpeaker get() = registry.engines.any { it.kind == Role.SPEAKING && it.id == setup.speakingEngineId }
 
     internal fun openSpeaker(owner: CoroutineScope, fallback: () -> DeviceSpeech?): DeviceSpeech? {
-        if (!hasSpeaker()) return fallback()
+        if (!hasSpeaker) return fallback()
         val preset = setup.speakingPreset
         val speech = NeuSpeech(owner, speakerPort) {
             check(files.verify(mini))

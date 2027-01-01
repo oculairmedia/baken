@@ -16,8 +16,17 @@ class GatedStreamTest {
         override fun disconnect() = Unit
         override fun usingProxy() = false
         override fun getResponseCode() = status
-        override fun getHeaderField(name: String) = "https://example.org/signed"
+        override fun getHeaderField(name: String) = if (name == "Content-Range") "bytes 3-9/10" else "https://example.org/signed"
         override fun getInputStream() = "content".byteInputStream()
+    }
+
+    @Test fun resumedRedirect() {
+        val initial = Response(origin, 302)
+        val final = Response(storage, 206)
+        gatedStream(origin, "fake", DownloadRange(10, 3)) { if (it.host == origin.host) initial else final }.close()
+        assertEquals("bytes=3-", final.getRequestProperty("Range"))
+        assertNull(final.getRequestProperty("Authorization"))
+        assertFailsWith<IllegalStateException> { gatedStream(origin, "fake", DownloadRange(10, 3)) { Response(it, 200) } }
     }
 
     @Test fun noToken() {
