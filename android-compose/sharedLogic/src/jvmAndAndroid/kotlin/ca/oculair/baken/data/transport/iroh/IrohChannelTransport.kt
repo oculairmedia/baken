@@ -257,11 +257,18 @@ class IrohChannelTransport(
     private val notebookHandlerFactory =
         IrohTransportSupport.createNotebookHandlerFactory(notebookPeers?.invoke(), notebookStore, notebookDirectory)
 
+    private var relayModes: ca.oculair.baken.data.runtime.PermissionModeRegistry? = null
+
+    /** Bind the session's approval controls before the first dial. */
+    fun bindPermissionModes(modes: ca.oculair.baken.data.runtime.PermissionModeRegistry) {
+        relayModes = modes
+    }
+
     private val irohDialer = IrohDialer(
         scope = transportScope,
         secretKeyStore = secretKeyStore,
         onConnectionLost = { reason, handle -> supervisor.onConnectionLostAsync(reason, handle) },
-        engineFactory = { IrohTransportEngine(it, externalToolRegistry, agentDefaults) },
+        engineFactory = { IrohTransportEngine(it, externalToolRegistry, agentDefaults, relayModes, directDialer != null) },
         notebookHandlerFactory = notebookHandlerFactory,
         syncBudget = syncBudget,
         remoteSessions = remoteSessions,

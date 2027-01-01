@@ -161,6 +161,9 @@ class PermissionModeRegistry(
         return entry.requested?.let { stricter(running, it) } ?: running
     }
 
+    /** Only a mode actually reported by the runtime, never a preference or a pending choice. */
+    fun confirmedMode(runtime: AppServerRuntimeScope): AppServerPermissionMode? = entries.value[runtime]?.mode
+
     fun observe(runtime: AppServerRuntimeScope): Flow<PermissionModeState> =
         combine(entries, defaultMode) { all, default ->
             val entry = entryOf(all, runtime)

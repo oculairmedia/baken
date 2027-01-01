@@ -84,7 +84,7 @@ class AppServerTurnEngine(
     // without an explicit mode approves tool calls instead of parking the turn.
     private val permissionMode: AppServerPermissionMode = RuntimePermissionDefaults.DEFAULT_MODE,
     /** The mode in force for the runtime, read at runtime_start and again for every approval. */
-    private val permissionModeProvider: (TurnCommand) -> AppServerPermissionMode = { permissionMode },
+    private val permissionModeProvider: (TurnCommand) -> AppServerPermissionMode? = { permissionMode },
     /** Told a runtime's mode (runtime_start's, or a device status); answers the mode still wanted, if it differs. */
     private val onPermissionModeInForce: (AppServerRuntimeScope, AppServerPermissionMode) -> AppServerPermissionMode? = { _, _ -> null },
     private val requestIdFactory: () -> String = defaultRequestId,
@@ -298,7 +298,7 @@ class AppServerTurnEngine(
         leaseHeld = { key -> leases.peek(key)?.lease != null },
         // letta-mobile-jvctq: without auto-allow no runtime's policy is ours to apply, so nothing is answered.
         runtimeOwned = { key -> autoAllowApprovals && leases.peek(key) != null },
-        permissionModeFor = { key -> permissionModeProvider(unleasedCommandFor(key)) },
+        permissionModeFor = { key -> approvalMode(unleasedCommandFor(key)) },
         runtimeScopeFor = { key -> leases.peek(key)?.runtimeScope },
         parkLeftPending = { key, parked ->
             approvals.park(key, parked)
@@ -774,7 +774,7 @@ class AppServerTurnEngine(
     override fun runTurn(command: TurnCommand): Flow<RuntimeEventDraft> = channelFlow {
         val acquiredAtMs = currentTimeMs()
         // letta-mobile-by4vm.7: a provider that throws here fails the turn below, inside the lease.
-        val ownerProcessRole = runCatching { permissionModeProvider(command).name }.getOrNull()
+        val ownerProcessRole = runCatching { permissionModeProvider(command)?.name }.getOrNull()
         val leaseToken = leaseTokenSeq.incrementAndGet()
         val slot = slotFor(command)
         val queuedInput = QueuedInputTracker((command.input as? TurnInput.UserMessage)?.localMessageId)
@@ -1125,7 +1125,7 @@ class AppServerTurnEngine(
         val key = wiring.lease.slot.key
         // Never park a finished call again (replay), nor replace a control request's real id with this one.
         if (callId in ledger.returned || approvals.approvalIdFor(callId) != null) return
-        if (!gatesStreamedApproval(approval, permissionModeProvider(wiring.command))) return
+        if (!gatesStreamedApproval(approval, approvalMode(wiring.command))) return
         approvals.park(key, PendingApprovalDetails(approval.requestId, callId, approval.toolName ?: "tool"))
         approvals.record(key, ApprovalRegistry.Gate(callId, approval.requestId))
     }
@@ -1600,7 +1600,7 @@ class AppServerTurnEngine(
         // letta-mobile-vilsn: runtime user-input tools (AskUserQuestion, ExitPlanMode) are NEVER
         // auto-approved (that closes them with no answer and the agent stalls); jna0o.7: an
         // allow-listed `meridian` CLI call is approved in every mode, like the tool it replaces.
-        if (!autoAllowApprovals || !approval.autoAllowPermitted(permissionModeProvider(command))) return false
+        if (!autoAllowApprovals || !approval.autoAllowPermitted(approvalMode(command))) return false
         Telemetry.event(
             "IrohTurn", "approval.auto_allow",
             "approvalId" attr approval.requestId,
@@ -1633,9 +1633,12 @@ class AppServerTurnEngine(
      * `runtime` field, so two concurrent conversations would evict each other's
      * scope on every turn (and an abort could be addressed to the wrong runtime).
      */
+    private fun approvalMode(command: TurnCommand): AppServerPermissionMode =
+        permissionModeProvider(command) ?: AppServerPermissionMode.Standard
+
     private suspend fun ensureRuntime(
         command: TurnCommand,
-        turnPermissionMode: AppServerPermissionMode,
+        turnPermissionMode: AppServerPermissionMode?,
         slot: TurnLeaseSlot,
     ): AppServerRuntimeScope {
         runtimeScopeResolver(command)?.let { resolved ->
@@ -1669,7 +1672,7 @@ class AppServerTurnEngine(
             error("Connection generation superseded during runtime_start")
         }
         slot.runtimeScope = returnedRuntime
-        onPermissionModeInForce(returnedRuntime, turnPermissionMode)
+        turnPermissionMode?.let { onPermissionModeInForce(returnedRuntime, it) }
             ?.let { deviceState.changePermissionMode(returnedRuntime, it, report = onPermissionModeInForce) }
         onRuntimeEnsured(command, response, generationAtStart)
         return returnedRuntime

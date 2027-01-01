@@ -44322,6 +44322,7 @@ public final class ca/oculair/baken/data/runtime/AppServerTurnStackSpec {
 	public final fun copy (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeStartClientInfo;Lca/oculair/baken/data/transport/appserver/AppServerPermissionMode;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/controller/extras/ExternalToolRegistry;ZLca/oculair/baken/data/runtime/DurableTurnDelivery;Lca/oculair/baken/data/runtime/AgentDefaultsRepository;)Lca/oculair/baken/data/runtime/AppServerTurnStackSpec;
 	public static synthetic fun copy$default (Lca/oculair/baken/data/runtime/AppServerTurnStackSpec;Lca/oculair/baken/data/transport/appserver/AppServerRuntimeStartClientInfo;Lca/oculair/baken/data/transport/appserver/AppServerPermissionMode;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/controller/extras/ExternalToolRegistry;ZLca/oculair/baken/data/runtime/DurableTurnDelivery;Lca/oculair/baken/data/runtime/AgentDefaultsRepository;ILjava/lang/Object;)Lca/oculair/baken/data/runtime/AppServerTurnStackSpec;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun forIroh (Lca/oculair/baken/data/runtime/PermissionModeRegistry;)Lca/oculair/baken/data/runtime/AppServerTurnStackSpec;
 	public final fun getAgentDefaults ()Lca/oculair/baken/data/runtime/AgentDefaultsRepository;
 	public final fun getAutoAllowApprovals ()Z
 	public final fun getClientInfo ()Lca/oculair/baken/data/transport/appserver/AppServerRuntimeStartClientInfo;
@@ -44706,6 +44707,7 @@ public final class ca/oculair/baken/data/runtime/PermissionModeRegistry {
 	public fun <init> (Lkotlinx/coroutines/flow/StateFlow;Lca/oculair/baken/data/storage/SecureSettingsStore;)V
 	public synthetic fun <init> (Lkotlinx/coroutines/flow/StateFlow;Lca/oculair/baken/data/storage/SecureSettingsStore;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun change (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;Lca/oculair/baken/data/transport/appserver/AppServerPermissionMode;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun confirmedMode (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;)Lca/oculair/baken/data/transport/appserver/AppServerPermissionMode;
 	public final fun forget (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;)V
 	public final fun modeFor (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;)Lca/oculair/baken/data/transport/appserver/AppServerPermissionMode;
 	public final fun observe (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;)Lkotlinx/coroutines/flow/Flow;
@@ -66448,6 +66450,7 @@ public final class ca/oculair/baken/data/transport/iroh/IrohChannelTransport : c
 	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/controller/node/iroh/IrohSecretKeyStore;Lca/oculair/baken/data/controller/extras/ExternalToolRegistry;Lca/oculair/baken/data/runtime/AgentDefaultsRepository;Ljava/nio/file/Path;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;JJJIJJJJLca/oculair/baken/data/canvas/NotebookLocalStore;Lca/oculair/baken/data/controller/SyncBudgetPolicy;Lca/oculair/baken/data/transport/iroh/DirectAppServerDialer;Lca/oculair/baken/data/transport/iroh/RemoteNodeSessionOpener;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun adminRpc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun adminRpcStream (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;)Lkotlinx/coroutines/flow/Flow;
+	public final fun bindPermissionModes (Lca/oculair/baken/data/runtime/PermissionModeRegistry;)V
 	public fun bye ()Z
 	public fun cancel (Ljava/lang/String;)Lkotlinx/coroutines/Deferred;
 	public final fun close (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

@@ -78,6 +78,7 @@ private fun createIrohTransport(config: LettaConfig, runtime: DesktopChatRuntime
             NotebookPeerProvisioning.read(ca.oculair.baken.data.bakenhome.BakenHome.path("notebooks", "peers.json"))
         },
     ).also { transport ->
+        transport.bindPermissionModes(runtime.dataBindings.permissionModeSettings.modes)
         // Canvases ride beside the App Server on the same host, so every app on it shares them.
         ca.oculair.baken.desktop.canvas.DesktopCanvasHostSync.client.attach(transport.readyHandle)
     }
