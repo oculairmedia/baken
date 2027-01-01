@@ -34,6 +34,7 @@ import ca.oculair.baken.ui.theme.tokens.LettaBeamMotion
 import ca.oculair.baken.ui.theme.tokens.LettaBeamPalette
 import ca.oculair.baken.ui.theme.tokens.LettaBeamTone
 import ca.oculair.baken.ui.theme.tokens.LettaComponentDimens
+import ca.oculair.baken.ui.theme.LocalDecorationActive
 import ca.oculair.baken.ui.theme.tokens.LocalLettaReducedMotion
 import kotlin.math.min
 import kotlin.random.Random
@@ -217,7 +218,7 @@ internal class BorderBeamNode(spec: LettaBeamSpec, active: Boolean, private val 
         invalidateDraw()
     }
 
-    private fun readReducedMotion() = observeReads { reducedMotion = currentValueOf(LocalLettaReducedMotion) }
+    private fun readReducedMotion() = observeReads { reducedMotion = currentValueOf(LocalLettaReducedMotion) || !currentValueOf(LocalDecorationActive) }
 
     fun update(spec: LettaBeamSpec, active: Boolean) {
         if (spec != this.spec) {
@@ -289,7 +290,7 @@ internal class BorderBeamNode(spec: LettaBeamSpec, active: Boolean, private val 
         val key = OutlineKey(size, density, fontScale, layoutDirection)
         if (outlineKey == key) return
         observeReads {
-            reducedMotion = currentValueOf(LocalLettaReducedMotion)
+            reducedMotion = currentValueOf(LocalLettaReducedMotion) || !currentValueOf(LocalDecorationActive)
             cornersFor(spec.shape, this, frame.cornersPx)
         }
         outlineKey = key

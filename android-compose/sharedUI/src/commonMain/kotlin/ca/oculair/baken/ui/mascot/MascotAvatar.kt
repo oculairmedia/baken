@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
+import kotlin.time.Duration.Companion.milliseconds
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -182,7 +183,9 @@ internal fun MascotLive(
     // is asked for: a seat that stays composed must not redraw the window every vsync (MascotRest).
     val gestures = rememberMascotGestureEffects(entry, onClick, MotionPreference(reducedMotion))
     val engaged = mascotEngaged(presence) || gestures.petting || LocalMascotLoading.current
-    val moving = identity.rememberMascotMoving(engaged, gestures.touches + wake, pointer = cursor, wake = mascotPresenceWake(presence))
+    val awake = identity.rememberMascotMoving(engaged, gestures.touches + wake, pointer = cursor, wake = mascotPresenceWake(presence))
+    val moving = ca.oculair.baken.ui.theme.decorationMoves(awake)
+    if (awake && !moving) SettleMascot(entry, presence)
     // At rest the clock leaves composition and asks for no frames.
     if (moving) MascotClock(entry, registry)
     // Gaze: this tile vs the pointer, the composer / timeline rects, the other mascots and every
@@ -225,6 +228,17 @@ internal fun MascotLive(
     ) {
         host.Surface(entry, Modifier.matchParentSize(), playing = moving)
         if (touch == MascotTouch.ANSWERS) MascotGestureArea(size, gestures)
+    }
+}
+
+/** Finish short director holds without requesting vsync or advancing the native surface. */
+@Composable
+private fun SettleMascot(entry: MascotEntry, presence: AgentPresence) {
+    LaunchedEffect(entry, presence) {
+        repeat(30) {
+            kotlinx.coroutines.delay(100.milliseconds)
+            entry.settleStep()
+        }
     }
 }
 

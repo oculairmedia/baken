@@ -166,9 +166,9 @@ internal fun AgentActivityOrb(
     Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
         if (activity != AgentActivity.Idle) {
             val color = activity.ringColor()
-            val transition = rememberInfiniteTransition(label = "agentActivity")
+            val transition = if (ca.oculair.baken.ui.theme.decorationMoves()) rememberInfiniteTransition(label = "agentActivity") else null
             val ringProgress = (0 until ActivityRingCount).map { ring ->
-                transition.animateFloat(
+                transition?.animateFloat(
                     initialValue = 0f,
                     targetValue = 1f,
                     animationSpec = infiniteRepeatable(
@@ -185,7 +185,7 @@ internal fun AgentActivityOrb(
                 val innerRadius = maxRadius * SphereFraction
                 val stroke = maxRadius * 0.08f
                 ringProgress.forEach { progress ->
-                    val p = progress.value
+                    val p = progress?.value ?: 0.5f
                     val radius = innerRadius + (maxRadius - innerRadius) * p
                     drawCircle(
                         color = color.copy(alpha = (1f - p) * ActivityRingPeakAlpha),

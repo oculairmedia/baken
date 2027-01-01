@@ -281,6 +281,7 @@ private fun CastDriver(stage: CastStage) {
 /** Frames for the motion only while a mascot moves; none at all once the cast has settled. */
 @Composable
 private fun CastFrames(motion: CastMotion) {
+    if (!ca.oculair.baken.ui.theme.decorationMoves()) return
     LaunchedEffect(motion) {
         while (true) {
             motion.awaitMotion()

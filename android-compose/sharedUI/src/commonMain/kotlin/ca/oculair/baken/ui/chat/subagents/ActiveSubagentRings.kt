@@ -45,7 +45,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import ca.oculair.baken.ui.theme.LettaDimens
-import ca.oculair.baken.ui.theme.LocalReducedMotion
+import ca.oculair.baken.ui.theme.decorationMoves
 import ca.oculair.baken.ui.theme.customColors
 import kotlinx.collections.immutable.ImmutableList
 import kotlin.time.Clock
@@ -188,7 +188,7 @@ private fun ActivityRing(
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {},
 ) {
-    val reducedMotion = LocalReducedMotion.current
+    val reducedMotion = !decorationMoves()
     val ringState = subagent.ringState(now)
     val color = ringColor(ringState)
 
