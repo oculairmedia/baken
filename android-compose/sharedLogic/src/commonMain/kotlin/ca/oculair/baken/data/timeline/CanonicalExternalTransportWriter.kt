@@ -64,7 +64,7 @@ class CanonicalExternalTransportWriter(
         val scope = resolveScope(attempt.agent.value, attempt.conversation.value)
         val record = CanonicalPendingLocalStore.Record(attempt.identity.value, content, attachments, now(), attempt = attempt.generation)
         val publication = accept as? PendingSendPublication
-        val onCommitted: ((CanonicalPendingLocalStore.CommittedReservation) -> Unit)? = publication?.let {
+        val onCommitted: ((CommittedPendingReservation) -> Unit)? = publication?.let {
             { reservation -> it.capture { coordinator.publishReservedPending(coordinator.acquire(scope), reservation) } }
         }
         return CanonicalPendingLocalStore(coordinator.pendingStorage).accept(scope, record, onCommitted, accept)

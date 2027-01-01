@@ -28,7 +28,7 @@ class CanonicalPendingLocalStoreTest {
         val record = CanonicalPendingLocalStore.Record(
             "image", "caption", listOf(MessageContentPart.Image("aGVsbG8=", "image/png")), secondsAgo(1),
         )
-        var snapshot: CanonicalPendingLocalStore.CommittedReservation? = null
+        var snapshot: CommittedPendingReservation? = null
         assertTrue(pending.accept(scope, record, { snapshot = it }) {
             assertTrue(ledger.evidence.isNotEmpty(), "Reservation must be durable before dispatch")
             true

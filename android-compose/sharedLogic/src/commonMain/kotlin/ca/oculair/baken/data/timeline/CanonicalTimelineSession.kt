@@ -155,7 +155,7 @@ class CanonicalTimelineCoordinator(
         owner.session.appendPending(record)
     }
 
-    internal suspend fun publishReservedPending(owner: Owner, reservation: CanonicalPendingLocalStore.CommittedReservation) =
+    internal suspend fun publishReservedPending(owner: Owner, reservation: CommittedPendingReservation) =
         mutex.withLock {
             check(owners[owner.selection.scope] === owner && owner.selection.scope == reservation.scope) { "Stale canonical owner" }
             owner.session.publishReservedPending(reservation)
@@ -384,7 +384,7 @@ class CanonicalTimelineSession(
         mutablePending.value = pendingStore.load(scope)
     }
 
-    internal suspend fun publishReservedPending(reservation: CanonicalPendingLocalStore.CommittedReservation) =
+    internal suspend fun publishReservedPending(reservation: CommittedPendingReservation) =
         pendingMutex.withLock {
             mutablePending.value = pendingStore.loadCommitted(reservation)
         }
