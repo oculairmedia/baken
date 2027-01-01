@@ -22,12 +22,23 @@ import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import kotlinx.coroutines.CompletableDeferred
 import ca.oculair.baken.ui.chat.surface.timeline.rows.ChatReplyViewer
+import coil3.PlatformContext
+import coil3.request.maxBitmapSize
+import coil3.size.Precision
+import coil3.size.Size
 import kotlin.test.Test
 import kotlin.test.assertTrue
 import kotlin.test.assertEquals
 
 /** Exercise the actual loading slot and semantics without a network or an Android device. */
 class ReplyImageUiTest {
+    @Test
+    fun cappedWithoutUpscaling() {
+        val request = replyImageRequest(PlatformContext.INSTANCE, "https://example.org/icon")
+        assertEquals(Precision.INEXACT, request.precision)
+        assertEquals(Size(2048, 2048), request.maxBitmapSize)
+    }
+
     @Test
     fun blankAltHasLabelAndNaturalSize() = runComposeUiTest {
         val painter = object : androidx.compose.ui.graphics.painter.Painter() {

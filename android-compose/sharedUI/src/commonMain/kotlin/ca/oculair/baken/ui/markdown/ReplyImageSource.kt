@@ -29,29 +29,34 @@ internal sealed interface ReplyPart {
 }
 
 /** Use the chat grammar so literal examples in fences and code spans stay intact. */
-internal fun replyParts(source: String, streaming: Boolean): List<ReplyPart> {
+internal fun replyParts(
+    source: String,
+    streaming: Boolean,
+    definitions: Map<String, String> = markdownReferenceDefinitions(source),
+    imageLabel: String = "",
+): List<ReplyPart> {
     val text = if (streaming) stablePrefix(source) else source
-    if ("![" !in text) return if (text.isEmpty()) emptyList() else listOf(ReplyPart.Body(text))
+    if ("![" !in text) return plainReply(text)
     val root = MarkdownParser(ChatMarkdownFlavourDescriptor()).buildMarkdownTreeFromString(text)
     return buildList {
         var offset = 0
         for (block in root.children) {
-            val images = block.images().filter { it.destination() != null }.toList()
+            val images = block.images().mapNotNull { node -> node.picture(text, definitions)?.let { node to it } }.toList()
             if (images.isEmpty()) continue
-            val pictures = images.map { it.picture(text) }
             var body = text.substring(offset, block.endOffset)
-            for (index in images.indices.reversed()) {
-                val node = images[index]
-                val replacement = pictures[index].inlineText(text, node, block)
+            for ((node, picture) in images.asReversed()) {
+                val replacement = picture.inlineText(text, node, block, imageLabel)
                 body = body.replaceRange(node.startOffset - offset, node.endOffset - offset, replacement)
             }
             appendBody(body)
-            addAll(pictures)
+            images.forEach { add(it.second) }
             offset = block.endOffset
         }
         appendBody(text.substring(offset))
     }
 }
+
+private fun plainReply(text: String): List<ReplyPart> = if (text.isEmpty()) emptyList() else listOf(ReplyPart.Body(text))
 
 private fun MutableList<ReplyPart>.appendBody(text: String) {
     if (text.isNotBlank()) add(ReplyPart.Body(text.trim('\n')))
@@ -60,21 +65,6 @@ private fun MutableList<ReplyPart>.appendBody(text: String) {
 private fun ASTNode.images(): Sequence<ASTNode> = when (type) {
     MarkdownElementTypes.IMAGE -> sequenceOf(this)
     else -> children.asSequence().flatMap { it.images() }
-}
-
-/** Null for `![x]` alone: the grammar calls it a reference image, but without an address it is text. */
-private fun ASTNode.destination(): ASTNode? =
-    children.flatMap { it.children }.firstOrNull { it.type == MarkdownElementTypes.LINK_DESTINATION }
-
-private fun ASTNode.picture(text: String): ReplyPart.Picture {
-    val content = text.substring(startOffset, endOffset)
-    val alt = content.substringAfter("![").substringBefore(']')
-    return ReplyPart.Picture(alt, destination()?.let { text.substring(it.startOffset, it.endOffset).removeSurrounding("<", ">") }.orEmpty())
-}
-
-private fun ReplyPart.Picture.inlineText(text: String, node: ASTNode, block: ASTNode): String {
-    if (text.substring(block.startOffset, block.endOffset).trim() == text.substring(node.startOffset, node.endOffset)) return ""
-    return link?.let { "[$alt]($it)" } ?: alt
 }
 
 private const val MAX_ALT = 256

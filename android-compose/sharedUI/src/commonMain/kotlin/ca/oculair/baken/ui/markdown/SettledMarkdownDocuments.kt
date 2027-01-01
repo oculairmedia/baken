@@ -15,9 +15,11 @@ fun rememberStreamingMarkdownDocument(
     state: StreamingMarkdownDocumentState,
     isStreaming: Boolean,
 ): StreamingMarkdownDocument {
+    val definitions = LocalMessageReferenceDefinitions.current
+    val key = ParseKey(source, definitions?.takeIf { it.isNotEmpty() })
     val parses = LocalSettledMarkdownParses.current?.takeUnless { isStreaming }
-    return remember(source, parses) {
-        parses?.document(source) ?: state.update(source.text).also { parses?.keepDocument(source, it) }
+    return remember(source, parses, definitions) {
+        parses?.document(key) ?: state.updateWithDefinitions(source.text, definitions).also { parses?.keepDocument(key, it) }
     }
 }
 

@@ -108,9 +108,11 @@ class StreamingMarkdownDocumentState {
         return update(previousRawText + chunk)
     }
 
-    fun update(text: String): StreamingMarkdownDocument {
+    fun update(text: String): StreamingMarkdownDocument = updateWithDefinitions(text, null)
+
+    internal fun updateWithDefinitions(text: String, definitions: Map<String, String>?): StreamingMarkdownDocument {
         if (text == previousRawText) {
-            return StreamingMarkdownDocument(previousBlocks, previousDefinitions)
+            return StreamingMarkdownDocument(previousBlocks, definitions ?: previousDefinitions)
         }
 
         // Streaming updates are append-only in the hot path. Reparse only the active tail plus
@@ -139,7 +141,7 @@ class StreamingMarkdownDocumentState {
 
         previousRawText = text
         previousBlocks = reconciled
-        previousDefinitions = markdownReferenceDefinitions(text)
+        previousDefinitions = definitions ?: markdownReferenceDefinitions(text)
         return StreamingMarkdownDocument(reconciled, previousDefinitions)
     }
 
