@@ -12,7 +12,9 @@ if [[ $1 == Windows ]]; then
     # Git Bash also ships a link.exe. Select MSVC for Ninja and the JNI link.
     speech_msvc
     options+=(-DCMAKE_C_COMPILER=cl.exe -DCMAKE_CXX_COMPILER=cl.exe
-        -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL)
+        -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL
+        # Upstream picks the runtime by this name, which only Visual Studio generators set, not Ninja.
+        -DCMAKE_VS_PLATFORM_NAME=x64)
 elif [[ $1 == android ]]; then
     # Link against the app's existing runtime. Upstream Android binaries require API 26.
     curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.22.0/onnxruntime-android-1.22.0.aar -o ort.aar
