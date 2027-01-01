@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.local.FakeLocalRecognizer
 import ca.oculair.baken.data.voice.session.EndpointVoiceEngineFactory
 import ca.oculair.baken.data.voice.session.VoiceEngineRequest
 import ca.oculair.baken.data.voice.session.VoiceSetup

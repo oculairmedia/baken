@@ -453,6 +453,9 @@ class VoiceModeController(
         val words = scope.launch {
             loop.state.map { it.partialTranscript }.distinctUntilChanged().collect { mutablePartialTranscript.value = it }
         }
+        val speechNotice = scope.launch {
+            store.speakerFailed.collect { if (it) mutableHandover.value = LocalHandoverReason.SPEAKER_UNAVAILABLE }
+        }
         val handedOver = scope.launch { set.handover.collect { reason -> if (reason != null) mutableHandover.value = reason } }
         val controlled = scope.launch { controls.follow(loop.state) }
         val called = scope.launch {
@@ -463,7 +466,7 @@ class VoiceModeController(
                 })
             }
         }
-        val watchers = listOf(follower, goodbye, tracer, watcher, hearing, playing, words, handedOver, controlled, called)
+        val watchers = listOf(follower, goodbye, tracer, watcher, hearing, playing, words, speechNotice, handedOver, controlled, called)
         return LiveVoice(loop, set, job, watchers, session, request)
     }
 
@@ -485,6 +488,7 @@ class VoiceModeController(
         mutableLiveWords.value = null
         mutableLiveContextUnavailable.value = false
         mutablePartialTranscript.value = null
+        store.speakerFailed.value = false
         mutableHandover.value = null
         controls.endSession()
         mutableState.value = next

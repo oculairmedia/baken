@@ -106,7 +106,7 @@ class SpeechPlugins internal constructor(
             check(files.verify(mini))
             localSpeaker(files.directory(mini), preset == "Nora")
         }
-        return CatalogSpeech(speech, fallback) { setup.speakingEngineId = null }
+        return CatalogSpeech(speech, fallback) { setup.speakerFailed.value = true }
     }
 
     /** Resolve the listener against the session microphone, retaining its decoder until ear release. */

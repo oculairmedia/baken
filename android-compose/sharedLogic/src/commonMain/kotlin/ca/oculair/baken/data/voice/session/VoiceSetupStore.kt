@@ -218,6 +218,7 @@ class VoiceSetupStore(
     /** The stored setup, updated by every [save]. */
     val setup: StateFlow<VoiceSetup> = state.asStateFlow()
 
+    internal val speakerFailed = MutableStateFlow(false)
     private val phone = MutableStateFlow(settings.getString("voice.phone") == "true")
 
     /** Explicit phone override, independent of saved host and endpoint credentials. */
