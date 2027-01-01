@@ -36,9 +36,13 @@ internal class TurnTimings(
     }
 
     /** An ear that decides with its transcript produced its final result [sinceEndOfSpeech] after the speech ended. */
-    fun heardLocally(sinceEndOfSpeech: Duration?) = synchronized(lock) {
+    fun heardLocally(sinceEndOfSpeech: Duration?, decision: Duration? = null) = synchronized(lock) {
         val since = sinceEndOfSpeech ?: Duration.ZERO
-        turn = Turn(speechEnd = timeSource.markNow() - since, sttMs = sinceEndOfSpeech?.inWholeMilliseconds)
+        turn = Turn(
+            speechEnd = timeSource.markNow() - since - (decision ?: Duration.ZERO),
+            decisionMs = decision?.inWholeMilliseconds,
+            sttMs = sinceEndOfSpeech?.inWholeMilliseconds,
+        )
     }
 
     /** The closed turn's final transcript was accepted. */

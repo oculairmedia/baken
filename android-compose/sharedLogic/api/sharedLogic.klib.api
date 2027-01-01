@@ -65700,9 +65700,15 @@ final class ca.oculair.baken.data.voice.session/VoiceSetupStore { // ca.oculair.
     final val setup // ca.oculair.baken.data.voice.session/VoiceSetupStore.setup|{}setup[0]
         final fun <get-setup>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.voice.session/VoiceSetup> // ca.oculair.baken.data.voice.session/VoiceSetupStore.setup.<get-setup>|<get-setup>(){}[0]
 
+    final var listeningEngineId // ca.oculair.baken.data.voice.session/VoiceSetupStore.listeningEngineId|{}listeningEngineId[0]
+        final fun <get-listeningEngineId>(): kotlin/String? // ca.oculair.baken.data.voice.session/VoiceSetupStore.listeningEngineId.<get-listeningEngineId>|<get-listeningEngineId>(){}[0]
+        final fun <set-listeningEngineId>(kotlin/String?) // ca.oculair.baken.data.voice.session/VoiceSetupStore.listeningEngineId.<set-listeningEngineId>|<set-listeningEngineId>(kotlin.String?){}[0]
     final var phoneSelected // ca.oculair.baken.data.voice.session/VoiceSetupStore.phoneSelected|{}phoneSelected[0]
         final fun <get-phoneSelected>(): kotlin/Boolean // ca.oculair.baken.data.voice.session/VoiceSetupStore.phoneSelected.<get-phoneSelected>|<get-phoneSelected>(){}[0]
         final fun <set-phoneSelected>(kotlin/Boolean) // ca.oculair.baken.data.voice.session/VoiceSetupStore.phoneSelected.<set-phoneSelected>|<set-phoneSelected>(kotlin.Boolean){}[0]
+    final var speakingEngineId // ca.oculair.baken.data.voice.session/VoiceSetupStore.speakingEngineId|{}speakingEngineId[0]
+        final fun <get-speakingEngineId>(): kotlin/String? // ca.oculair.baken.data.voice.session/VoiceSetupStore.speakingEngineId.<get-speakingEngineId>|<get-speakingEngineId>(){}[0]
+        final fun <set-speakingEngineId>(kotlin/String?) // ca.oculair.baken.data.voice.session/VoiceSetupStore.speakingEngineId.<set-speakingEngineId>|<set-speakingEngineId>(kotlin.String?){}[0]
 
     final fun acknowledgeHostAudio(ca.oculair.baken.data.voice.consent/EndpointOrigin?) // ca.oculair.baken.data.voice.session/VoiceSetupStore.acknowledgeHostAudio|acknowledgeHostAudio(ca.oculair.baken.data.voice.consent.EndpointOrigin?){}[0]
     final fun apiKey(): ca.oculair.baken.data.voice.endpoint/SpeechApiKey? // ca.oculair.baken.data.voice.session/VoiceSetupStore.apiKey|apiKey(){}[0]

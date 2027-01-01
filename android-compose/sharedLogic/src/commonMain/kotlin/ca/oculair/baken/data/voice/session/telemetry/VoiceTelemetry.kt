@@ -224,14 +224,22 @@ internal class VoiceEarTelemetry(private val telemetry: VoiceTelemetry) : EarObs
  * platform-neutral error and the failures in a row, and `local.handover` with its reason.
  */
 internal class LocalEarTelemetry(private val telemetry: VoiceTelemetry) : LocalEarObserver, LocalResultObserver {
-    override fun result(event: LocalRecognitionEvent.Final) = telemetry.event(
-        "local.result", "kind" attr if (event.fromStop) "stopped" else "final", "characters" attr event.text.value.length,
-    )
+    private var decision: Duration? = null
+    private var flush: Duration? = null
+
+    override fun result(event: LocalRecognitionEvent.Final) {
+        decision = event.decision
+        flush = event.flush
+        telemetry.event(
+            "local.result", "kind" attr if (event.fromStop) "stopped" else "final", "characters" attr event.text.value.length,
+        )
+    }
 
     override fun heard(characters: Int, sinceEndOfSpeech: Duration?) {
-        telemetry.turnEnded(sinceEndOfSpeech ?: Duration.ZERO)
-        telemetry.timings.heardLocally(sinceEndOfSpeech)
-        telemetry.event("local.heard", "characters" attr characters, "endToFinalMs" attr sinceEndOfSpeech?.inWholeMilliseconds)
+        val elapsed = flush ?: sinceEndOfSpeech
+        telemetry.turnEnded(elapsed ?: Duration.ZERO)
+        telemetry.timings.heardLocally(elapsed, decision)
+        telemetry.event("local.heard", "characters" attr characters, "endToFinalMs" attr elapsed?.inWholeMilliseconds)
     }
 
     override fun discarded(reason: TurnDiscardReason) {

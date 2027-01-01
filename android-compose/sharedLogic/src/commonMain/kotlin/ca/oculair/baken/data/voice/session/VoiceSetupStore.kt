@@ -231,6 +231,16 @@ class VoiceSetupStore(
             phone.value = enabled
         }
 
+    /** Preferred local listening plugin, or null for existing routing. */
+    var listeningEngineId: String?
+        get() = settings.getString("voice.engine.listening")
+        set(value) = settings.writeName("voice.engine.listening", value.orEmpty())
+
+    /** Preferred local speaking plugin, or null for existing routing. */
+    var speakingEngineId: String?
+        get() = settings.getString("voice.engine.speaking")
+        set(value) = settings.writeName("voice.engine.speaking", value.orEmpty())
+
     /** Whether this platform can keep an API key (in its secure store). */
     val keepsApiKey: Boolean get() = secrets != null
 

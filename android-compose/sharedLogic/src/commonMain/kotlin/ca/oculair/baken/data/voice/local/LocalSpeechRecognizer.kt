@@ -3,6 +3,7 @@ package ca.oculair.baken.data.voice.local
 import ca.oculair.baken.data.voice.AudioLevel
 import ca.oculair.baken.data.voice.VoiceText
 import kotlinx.coroutines.flow.Flow
+import kotlin.time.Duration
 
 /**
  * The device's own speech-to-text, as voice mode uses it: a port each platform implements over its
@@ -102,6 +103,8 @@ sealed interface LocalRecognitionEvent {
         val text: VoiceText,
     ) : LocalRecognitionEvent {
         internal var fromStop = false
+        internal var flush: Duration? = null
+        internal var decision: Duration? = null
     }
 
     /** The recognition ended without a result; [error] says why. */
