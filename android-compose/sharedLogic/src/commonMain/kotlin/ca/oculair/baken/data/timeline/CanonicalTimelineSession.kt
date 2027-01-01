@@ -423,7 +423,7 @@ class CanonicalTimelineSession(
         val streaming = streamingSince(lastFrameMillis.value)
         val covered = loaded.filter {
             MessageId(it.otid) in recoveryCandidates && it.delivery != CanonicalPendingLocalStore.Delivery.Failed &&
-                (historyPage?.hasMore == false || historyCovers(it.sentAt))
+                (historyPage?.hasMore == false || historyCovers(recoveryHistoryStart, it.sentAt))
         }
         // Read which sends this process still delivers only when history would otherwise fail one.
         val inFlight = if (covered.isEmpty()) emptySet() else pendingStore.inFlightHere(scope, streaming)
@@ -435,12 +435,6 @@ class CanonicalTimelineSession(
         recoveryCandidates = recoveryCandidates.intersect(loaded.map { MessageId(it.otid) }.toSet())
         val retired = pendingStore.retireLostEchoes(scope, loaded, streaming = streaming)
         mutablePending.value = if (abandoned.isNotEmpty() || retired > 0) pendingStore.load(scope) else loaded
-    }
-
-    private fun historyCovers(sentAt: String): Boolean {
-        val oldest = recoveryHistoryStart ?: return false
-        val sent = parseTimelineInstantOrNull(sentAt) ?: return false
-        return compareTimelineInstants(sent, oldest) >= 0
     }
 
     suspend fun loadOlder(selection: TimelineEngineSelection): TimelineEnginePageOutcome {
@@ -482,6 +476,12 @@ class CanonicalTimelineSession(
         engine.acknowledgeSettlement(fence, presented)
 
     suspend fun close(selection: TimelineEngineSelection) = engine.release(selection)
+}
+
+private fun historyCovers(oldest: TimelineInstant?, sentAt: String): Boolean {
+    if (oldest == null) return false
+    val sent = parseTimelineInstantOrNull(sentAt) ?: return false
+    return compareTimelineInstants(sent, oldest) >= 0
 }
 
 /** Whether a live frame accepted at [lastFrameMillis] (0: none) still marks its turn as streaming. */
