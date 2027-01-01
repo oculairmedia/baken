@@ -28,7 +28,13 @@ if [[ $1 == android ]]; then
     mkdir -p ../arm64-v8a
     cp "$so" ../arm64-v8a/
 else
-    cargo-slot build --release --locked --lib
+    # Override upstream x86-64-v3; kernels.rs dispatches accelerated kernels at runtime.
+    export RUSTFLAGS='-C target-cpu=x86-64'
+    if [[ -n ${CI:-} ]]; then cargo build --release --locked --lib; else cargo-slot build --release --locked --lib; fi
+    if [[ $1 == desktop ]]; then
+        bash "$here/link.sh"
+        exit
+    fi
     url=https://huggingface.co/freyavoice/miskal-en/resolve/498b3147c4750e775a09d7de59778cbc600a9b82
     for file in miskal-en.fry spm-en-1024-v1.model; do curl --proto '=https' --proto-redir '=https' -fsSLO "$url/$file"; done
     sha256sum -c "$here/weights.sha256"

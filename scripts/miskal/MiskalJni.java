@@ -16,6 +16,7 @@ final class MiskalJni {
         long handle = api.load("miskal-en.fry", "spm-en-1024-v1.model");
         if (handle == 0) throw new AssertionError("load");
         try {
+            if (api.decode(handle, new short[32000]) == null) throw new AssertionError("silence");
             for (String path : args) {
                 ByteBuffer pcm = ByteBuffer.wrap(Files.readAllBytes(Path.of(path))).order(ByteOrder.LITTLE_ENDIAN);
                 short[] shorts = new short[pcm.remaining() / Float.BYTES];

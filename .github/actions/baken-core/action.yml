@@ -143,3 +143,34 @@ runs:
         fi
         cp "$dest/arm64-v8a/libmiskal.so" "$OUT/arm64-v8a/"
         wc -c "$OUT/arm64-v8a/libmiskal.so"
+
+    - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+      if: inputs.abi == '' && runner.os == 'Windows'
+    - name: Cache desktop speech bridge
+      if: inputs.abi == '' && inputs.cache == 'true'
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/speech-lib
+        key: speech-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/miskal/**') }}
+    - name: Stage and exercise the desktop speech bridge
+      if: inputs.abi == ''
+      shell: bash
+      env:
+        CORE: ${{ steps.build.outputs.library }}
+      run: |
+        set -euo pipefail
+        dest="$RUNNER_TEMP/speech-lib"
+        lib=libmiskal.so
+        if [[ $RUNNER_OS == Windows ]]; then lib=miskal.dll; fi
+        if [[ ! -s $dest/$lib ]]; then
+          bash scripts/miskal/build.sh desktop "$RUNNER_TEMP/speech-build"
+          mkdir -p "$dest"
+          cp "$RUNNER_TEMP/speech-build/$lib" "$dest/"
+        fi
+        cp "$dest/$lib" "$(dirname "$CORE")/"
+        wc -c "$dest/$lib"
+        verify="$PWD/scripts/miskal/verify.sh"
+        mkdir -p "$RUNNER_TEMP/speech-check"
+        cp "$dest/$lib" "$RUNNER_TEMP/speech-check/"
+        cd "$RUNNER_TEMP/speech-check"
+        bash "$verify"
