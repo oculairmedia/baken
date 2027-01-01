@@ -227,11 +227,13 @@ class LiveVoiceDriver(
     suspend fun run(): LiveVoiceOutcome {
         check(!started) { "A LiveVoiceDriver runs one call" }
         started = true
+        val timings = LiveVoiceTimings(clock, trace)
         val call = try {
-            Call()
+            Call(timings)
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (expectedFailure: Exception) {
+            timings.localFailure("construction", expectedFailure)
             // No codec on this device (unsupported, too old an API level, an unsupported rate): the call cannot start.
             withContext(NonCancellable) { withTimeoutOrNull(config.closeTimeout) { session.close() } }
             publish(LiveVoicePhase.ENDED)
@@ -253,10 +255,9 @@ class LiveVoiceDriver(
         (failure as? VoiceAudioException)?.code ?: VoiceErrorCode.UNREACHABLE
 
     /** All of one call's mutable state, touched only by the reactor except where noted. */
-    private inner class Call {
+    private inner class Call(private val timings: LiveVoiceTimings) {
         private val commands = Channel<LiveVoiceCommand>(Channel.UNLIMITED) // overflow: see inbox
         private val ledger = PlaybackLedger()
-        private val timings = LiveVoiceTimings(clock, trace)
         private val playback = PlaybackSide()
         private val format = PcmFormat(config.sampleRateHz, 1)
         private val microphone = LiveMicrophone(
@@ -266,7 +267,10 @@ class LiveVoiceDriver(
                 muted = { microphoneMuted.value },
                 onLevel = { level -> mutableState.update { it.copy(inputLevel = if (microphoneMuted.value) 0f else level) } },
                 send = { commands.trySend(LiveVoiceCommand.AppendAudio(it)) },
-                onFailed = { code -> inbox.trySend(Input.Failed(code)) },
+                onFailed = { code, failure ->
+                    failure?.let { timings.localFailure("capture.${code.name}", it) }
+                    inbox.trySend(Input.Failed(code))
+                },
             ),
         )
         private var decoder: OpusDecoder? = null
