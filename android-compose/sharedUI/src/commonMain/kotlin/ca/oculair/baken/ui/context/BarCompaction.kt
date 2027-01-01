@@ -165,9 +165,9 @@ internal fun compactMessage(result: CompactionOutcome, max: Int?): String = when
     CompactionOutcome.Busy -> stringResource(Res.string.composer_compact_busy)
     CompactionOutcome.Pending -> stringResource(Res.string.composer_compact_pending)
     CompactionOutcome.Unsupported -> stringResource(Res.string.composer_compact_unsupported)
-    is CompactionOutcome.Failed -> stringResource(
-        if (result.message.isEmpty()) Res.string.composer_compact_unknown else Res.string.composer_compact_failed,
-    )
+    is CompactionOutcome.Failed -> if (result.message.isEmpty()) {
+        stringResource(Res.string.composer_compact_unknown)
+    } else stringResource(Res.string.composer_compact_failed, result.message)
 }
 
 /** Any visible or host-owned turn blocks compaction, including a remote tool run without local tokens. */

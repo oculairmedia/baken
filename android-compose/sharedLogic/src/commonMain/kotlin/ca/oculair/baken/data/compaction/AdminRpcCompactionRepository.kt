@@ -1,6 +1,9 @@
 package ca.oculair.baken.data.compaction
 
 import ca.oculair.baken.data.repository.modelcontrol.AdminRpcInvoker
+import ca.oculair.baken.data.node.carrier.NodeCarrierException
+import ca.oculair.baken.data.node.carrier.NodeCarrierFailure
+import ca.oculair.baken.data.node.carrier.NodeLinkClosure
 import ca.oculair.baken.data.transport.iroh.AdminRpcErrors
 import ca.oculair.baken.util.runCatchingCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -55,18 +58,32 @@ internal class AdminRpcCompactionRepository(
             val answer = runCatchingCancellable { rpc.invoke(ConversationCompactRpc.METHOD, probe) }
             val failure = answer.exceptionOrNull()
             if (failure != null && lost(failure)) continue
-            val result = answer.getOrNull()
-            return when (result) {
-                null -> CompactionOutcome.Failed("")
-                notReceived -> call(params).getOrElse { CompactionOutcome.Failed("") }
-                else -> decode(result)
-            }
+            return recovered(answer, params)
         }
         return CompactionOutcome.Failed("")
     }
 
-    private fun lost(error: Throwable): Boolean = error.message.orEmpty().let {
-        it.contains("NodeLinkClosure") || it.contains("Not connected", ignoreCase = true)
+    private suspend fun recovered(answer: Result<JsonElement?>, params: JsonObject): CompactionOutcome {
+        val result = answer.getOrElse { failure ->
+            val message = failure.message.orEmpty()
+            return if (message.contains("agent_id required") || message.contains("missing agent_id")) {
+                CompactionOutcome.Failed("")
+            } else classify(message)
+        }
+        return when (result) {
+            null -> CompactionOutcome.Failed("")
+            notReceived -> call(params).getOrElse { classify(it.message.orEmpty()) }
+            else -> decode(result)
+        }
+    }
+
+    private fun lost(error: Throwable): Boolean {
+        val carrier = (error as? NodeCarrierException)?.failure
+        if (carrier != null) return carrier == NodeCarrierFailure.Closed(NodeLinkClosure.LOST)
+        // Some transports have already flattened the exception into the RPC error field.
+        val message = error.message.orEmpty()
+        return message == NodeCarrierFailure.Closed(NodeLinkClosure.LOST).toString() ||
+            message.startsWith("Not connected", ignoreCase = true)
     }
 
     private fun decode(result: JsonElement): CompactionOutcome = try {
@@ -79,7 +96,7 @@ internal class AdminRpcCompactionRepository(
         AdminRpcErrors.isUnknownMethod(message) -> CompactionOutcome.Unsupported
         message.contains(CAPABILITY_UNAVAILABLE) || message.contains(NO_ADMIN_RPC) -> CompactionOutcome.Unsupported
         message.startsWith(PENDING) -> CompactionOutcome.Pending
-        else -> CompactionOutcome.Failed(message.removePrefix(FAILED_PREFIX).ifBlank { "Compaction failed" })
+        else -> CompactionOutcome.Failed(message.removePrefix(FAILED_PREFIX).compactReason())
     }
 
     private companion object {

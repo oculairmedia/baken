@@ -48,11 +48,11 @@ internal class AppServerCompactionRepository(
             return when (error) {
                 is UnsupportedOperationException -> null
                 is AppServerRequestTimeoutException -> CompactionOutcome.Pending
-                else -> CompactionOutcome.Failed(error.message ?: "Compaction failed")
+                else -> CompactionOutcome.Failed(error.message.compactReason())
             }
         }
         if (!answer.success && answer.output.orEmpty().startsWith(UNKNOWN_COMMAND)) return null
-        if (!answer.success) return CompactionOutcome.Failed(answer.output ?: "Compaction failed")
+        if (!answer.success) return CompactionOutcome.Failed(answer.output.compactReason())
         return CompactCommandOutput.parse(answer.output).toOutcome()
     }
 
@@ -69,10 +69,10 @@ internal class AppServerCompactionRepository(
             return when (error) {
                 is UnsupportedOperationException -> CompactionOutcome.Unsupported
                 is AppServerRequestTimeoutException -> CompactionOutcome.Pending
-                else -> CompactionOutcome.Failed(error.message ?: "Compaction failed")
+                else -> CompactionOutcome.Failed(error.message.compactReason())
             }
         }
-        if (!response.success) return CompactionOutcome.Failed(response.error ?: "Compaction failed")
+        if (!response.success) return CompactionOutcome.Failed(response.error.compactReason())
         return response.compaction.toResult().toOutcome()
     }
 
