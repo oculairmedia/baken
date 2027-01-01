@@ -67,6 +67,15 @@ class ReplyImageTest {
     }
 
     @Test
+    fun bracketsWithoutAnAddressStayText() {
+        for (literal in listOf("![x]", "See ![x] here.", "![x](unfinished\nmore")) {
+            assertEquals(listOf<ReplyPart>(ReplyPart.Body(literal)), replyParts(literal, streaming = false))
+        }
+        val mixed = replyParts("![x] and ![neutral]($lan)", streaming = false)
+        assertEquals(listOf(ReplyPart.Body("![x] and [neutral]($lan)"), picture), mixed)
+    }
+
+    @Test
     fun streamingPreservesCodeProseAndLongLines() {
         for (literal in listOf(
             "```rust\nvec![\nmore", "```rust\n![alt](abc", "`![alt](abc` after", "![ in prose after",
