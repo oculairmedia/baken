@@ -20,7 +20,6 @@ import com.mikepenz.markdown.model.MarkdownAnimations
 import com.mikepenz.markdown.model.MarkdownColors
 import com.mikepenz.markdown.model.MarkdownState
 import com.mikepenz.markdown.model.MarkdownTypography
-import com.mikepenz.markdown.model.ReferenceLinkHandlerImpl
 import com.mikepenz.markdown.model.markdownAnimations
 import com.mikepenz.markdown.model.rememberMarkdownState
 import com.mikepenz.markdown.model.State
@@ -192,7 +191,8 @@ internal fun rememberSharedMarkdownState(text: String, retainState: Boolean): Ma
     // A settled text already parsed once (its row scrolled away and back) starts from that parse:
     // its first frame is its final layout. Parsing it again started from the empty loading box and
     // the renderer grew the text in from the top, so every row replayed an entrance on scroll back.
-    val parses = LocalSettledMarkdownParses.current?.takeIf { retainState }
+    val definitions = LocalMessageReferenceDefinitions.current
+    val parses = LocalSettledMarkdownParses.current?.takeIf { retainState && definitions.isNullOrEmpty() }
     val source = MarkdownSource(text)
     val settled = parses?.let { kept -> remember(kept, source) { kept[source] } }
     if (settled != null) {
@@ -201,7 +201,7 @@ internal fun rememberSharedMarkdownState(text: String, retainState: Boolean): Ma
     }
     val flavour = remember { ChatMarkdownFlavourDescriptor() }
     val parser = remember(flavour) { MarkdownParser(flavour) }
-    val links = remember { ReferenceLinkHandlerImpl() }
+    val links = rememberMessageReferenceLinks()
     val state = rememberMarkdownState(
         content = text,
         retainState = retainState,

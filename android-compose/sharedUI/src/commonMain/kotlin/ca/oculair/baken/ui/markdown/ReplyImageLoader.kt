@@ -57,13 +57,17 @@ internal val LocalReplyLoader = staticCompositionLocalOf<ReplyImageLoader?> { nu
 /** Only the unfinished text receives the host streaming cursor. */
 @Composable
 internal fun ReplyParts(text: String, modifier: Modifier, streaming: Boolean, render: @Composable (String, Boolean) -> Unit) {
-    val parts = remember(text, streaming) { replyParts(text, streaming) }
+    val label = stringResource(Res.string.reply_image_label)
+    val definitions = remember(text) { markdownReferenceDefinitions(text) }
+    val parts = remember(text, streaming, label) { replyParts(text, streaming, definitions, label) }
     val context = LocalPlatformContext.current
     val loader = LocalReplyLoader.current ?: remember(context) { replyImageLoader(context) }
     Column(modifier) {
         parts.forEachIndexed { index, part ->
             when (part) {
-                is ReplyPart.Body -> render(part.text, streaming && index == parts.lastIndex)
+                is ReplyPart.Body -> MessageReferenceDefinitions(definitions) {
+                    render(part.text, streaming && index == parts.lastIndex)
+                }
                 is ReplyPart.Picture -> key(part) { ReplyImage(part, loader) }
             }
         }

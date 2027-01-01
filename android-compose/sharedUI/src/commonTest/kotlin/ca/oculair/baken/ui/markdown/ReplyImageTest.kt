@@ -86,4 +86,35 @@ class ReplyImageTest {
         val data = "![x](data:image/png;base64," + "A".repeat(8192)
         assertEquals(emptyList(), replyParts(data, streaming = true))
     }
+
+    @Test
+    fun wholeMessageImageReferences() {
+        val parts = replyParts("![plot][p]\n\n![missing][z]\n\n[p]: $lan", false)
+        assertEquals(ReplyPart.Picture("plot", lan), parts.first())
+        assertEquals(ReplyPart.Body("![missing][z]\n\n[p]: $lan"), parts.last())
+    }
+
+    @Test
+    fun parsedAltAndAddress() {
+        val parts = replyParts("See ![a\\]b]($lan?q=1&amp;b=\\(a\\))", false)
+        assertEquals(ReplyPart.Picture("a]b", "$lan?q=1&b=(a)"), parts.last())
+        assertEquals(ReplyPart.Body("See [a\\]b]($lan?q=1&b=\\(a\\))"), parts.first())
+    }
+
+    @Test
+    fun linkedBadgePreservesOuterLink() {
+        val parts = replyParts("[![build]($lan)](https://ci)", false)
+        assertEquals(ReplyPart.Body("[build](https://ci)"), parts.first())
+        val empty = replyParts("[![]($lan)](https://ci)", false, imageLabel = "Image")
+        assertEquals(ReplyPart.Body("[Image](https://ci)"), empty.first())
+    }
+
+    @Test
+    fun splitBlocksShareDefinitions() {
+        val definitions = markdownReferenceDefinitions("[docs][d]\n\n![neutral]($lan)\n\n[d]: https://docs")
+        val state = StreamingMarkdownDocumentState()
+        val block = state.updateWithDefinitions("[docs][d]", definitions)
+        assertEquals("https://docs", block.referenceDefinitions["[d]"])
+        assertEquals(definitions, block.referenceDefinitions)
+    }
 }
