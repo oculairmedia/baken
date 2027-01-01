@@ -160,7 +160,7 @@ class ShellWorkspaceNavigator(
             chat.stageComposerText(text)
             return
         }
-        val target = homeConversation(prompt.focusedAgent)
+        val target = chat.homeConversation(prompt.focusedAgent)
         if (target != null) {
             openConversation(target)
             if (state.selectedConversationId == target) chat.send(target, text)
@@ -191,16 +191,6 @@ class ShellWorkspaceNavigator(
         if (active && next.agentId != null) next.conversationId?.let(chat::selectConversation)
     }
 
-    private fun homeConversation(agent: AgentId?): ConversationId? {
-        val conversations = chat.conversations().filter {
-            it.agent != null && it.lane.isHumanFallback
-        }
-        return when (agent) {
-            null -> newest(conversations)
-            else -> newest(conversations.filter { it.agent == agent })
-        }
-    }
-
     private fun startConversation(text: String, agent: AgentId?) {
         if (!state.selectFocus(CurrentFocus("chat", agent, chatMode = CurrentFocusChatMode.New))) return
         val token = state.requestToken()
@@ -211,6 +201,16 @@ class ShellWorkspaceNavigator(
         } else {
             chat.stageComposerText(text)
         }
+    }
+}
+
+private fun ShellChatPort.homeConversation(agent: AgentId?): ConversationId? {
+    val conversations = conversations().filter {
+        it.agent != null && it.lane.isHumanFallback
+    }
+    return when (agent) {
+        null -> newest(conversations)
+        else -> newest(conversations.filter { it.agent == agent })
     }
 }
 
