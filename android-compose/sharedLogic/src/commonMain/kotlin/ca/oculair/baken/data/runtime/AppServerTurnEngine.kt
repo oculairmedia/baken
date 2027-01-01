@@ -1465,7 +1465,7 @@ class AppServerTurnEngine(
             collectorReady.complete(Unit)
             val projectionErrors = FrameProjectionErrorBudget()
             withContext(collection) {
-                val modeJob = learnHostMode(command, scope, draftProcessor)
+                val modeJob = relayModes?.run { learnFor(command, scope, client, requestIdFactory, draftProcessor::releaseApprovals) }
                 // letta-mobile-qygvv.16 / by4vm.9: a torn-down stream ends the turn; an interrupted
                 // session gets SESSION_RECONNECT_GRACE_MS to come back first.
                 SessionLossCutOff(draftProcessor, command, lease, inboundSource.sessionLink)
@@ -1635,25 +1635,14 @@ class AppServerTurnEngine(
         return true
     }
 
+    private fun approvalMode(command: TurnCommand): AppServerPermissionMode =
+        permissionModeProvider(command) ?: AppServerPermissionMode.Standard
+
     /**
      * The started-runtime cache is KEYED. It used to be one
      * `runtime` field, so two concurrent conversations would evict each other's
      * scope on every turn (and an abort could be addressed to the wrong runtime).
      */
-    private fun CoroutineScope.learnHostMode(command: TurnCommand, runtime: AppServerRuntimeScope, processor: TurnDraftProcessor): Job? {
-        val relay = relayModes ?: return null
-        if (relay(command) != null) return null
-        return launch {
-            val fetch = launch { relay.learn(runtime, client, requestIdFactory) }
-            relay.registry?.awaitConfirmation(runtime)
-            fetch.cancel()
-            if (relay(command) != null) processor.releaseApprovals()
-        }
-    }
-
-    private fun approvalMode(command: TurnCommand): AppServerPermissionMode =
-        permissionModeProvider(command) ?: AppServerPermissionMode.Standard
-
     private suspend fun ensureRuntime(
         command: TurnCommand,
         turnPermissionMode: AppServerPermissionMode?,
