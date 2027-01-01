@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import ca.oculair.baken.ui.markdown.blockEdges
 import androidx.compose.ui.graphics.Color
 import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.output.SpokenSegment
