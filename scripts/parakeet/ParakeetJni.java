@@ -21,6 +21,8 @@ final class ParakeetJni {
     }
 
     public static void main(String[] args) throws Exception {
+        System.loadLibrary("onnxruntime");
+        System.loadLibrary("sherpa-onnx-c-api");
         System.loadLibrary("parakeet");
         ParakeetJni api = new ParakeetJni();
         long start = System.nanoTime();
