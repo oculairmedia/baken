@@ -2756,6 +2756,7 @@ public final class ca/oculair/baken/ui/markdown/SharedMarkdownTextKt {
 }
 
 public final class ca/oculair/baken/ui/markdown/SpeechInkKt {
+	public static final fun SpeechAside (Lcom/mikepenz/markdown/compose/components/MarkdownComponentModel;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
 	public static final fun SpeechParagraph (Lcom/mikepenz/markdown/compose/components/MarkdownComponentModel;Landroidx/compose/runtime/Composer;I)V
 }
 

@@ -6,6 +6,7 @@ import ca.oculair.baken.ui.chat.voice.spokenReply
 import ca.oculair.baken.ui.chat.voice.speakableReply
 import ca.oculair.baken.ui.chat.voice.spokenAnnotated
 import ca.oculair.baken.ui.chat.voice.spokenCharacters
+import ca.oculair.baken.ui.markdown.asideReached
 import ca.oculair.baken.ui.markdown.blockEdges
 import androidx.compose.ui.graphics.Color
 import ca.oculair.baken.data.voice.VoiceText
@@ -107,7 +108,7 @@ class VoiceSpokenTextTest {
 
     @Test
     fun cleanedSpeechMapsToRenderedGlyphs() {
-        for (source in listOf("Go now", "**Go** now", "[Go](https://example.org) now", "- Go now", "`Go` now",
+        for (source in listOf("Go now", "**Go** now", "[Go](https://example.org) now", "- Go now", "> Go now", "`Go` now",
             "```\nGo now\n```\nGo now")) {
             assertEquals(2, blockEdges(speakableReply(source), "Go now", "Go now")[2], source)
         }
@@ -124,5 +125,12 @@ class VoiceSpokenTextTest {
         assertEquals(first, playbackPiece(VoiceModeState.Speaking, pieces))
         assertEquals(null, playbackPiece(VoiceModeState.WaitingForReply, pieces))
         assertEquals(null, playbackPiece(VoiceModeState.Hearing, pieces))
+    }
+
+    @Test
+    fun silentBlocksWaitForTheirPrecedingParagraph() {
+        val boundary = speakableReply("Go now.").length
+        assertEquals(false, asideReached(boundary - 1, boundary))
+        assertEquals(true, asideReached(boundary, boundary))
     }
 }
