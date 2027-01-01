@@ -7,22 +7,19 @@ import ca.oculair.baken.runtime.RuntimeRunStatus
 import ca.oculair.baken.runtime.isAdvisory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.milliseconds
 
-internal class TurnToolCallLedger {
-    val emitted = mutableSetOf<String>()
-    val returned = mutableSetOf<String>()
-}
-
 internal data class TurnDraftCallbacks(
     val autoApprovedDraft: suspend (RuntimeEventDraft) -> RuntimeEventDraft?,
-    val track: (RuntimeEventDraft, TurnToolCallLedger) -> Unit,
+    val track: (RuntimeEventDraft, TurnDraftProcessor) -> Unit,
     val clearApprovals: () -> Unit,
     val emit: suspend (RuntimeEventDraft) -> Unit,
-    val settle: suspend (TurnToolCallLedger, String) -> Unit,
+    val settle: suspend (TurnDraftProcessor, String) -> Unit,
     val completedDraft: (RunId?) -> RuntimeEventDraft,
     val recordTerminal: (RuntimeEventDraft, Long?) -> Unit,
     val noteCompleted: (Long?) -> Unit,
@@ -31,6 +28,7 @@ internal data class TurnDraftCallbacks(
     val settleDelayMs: Long,
     /** Whether the turn already ended, by this processor or another path (an abrupt local ending). */
     val isComplete: () -> Boolean = { false },
+    val awaitingMode: () -> Boolean = { false },
 )
 
 internal class TurnDraftProcessor(
@@ -39,7 +37,21 @@ internal class TurnDraftProcessor(
     /** The turn's one identity stamper; every stream-frame draft passes through it. */
     val identity: TurnStreamIdentity = turnStreamIdentityFor(null),
 ) {
-    val ledger = TurnToolCallLedger()
+    val emitted = mutableSetOf<String>()
+    val returned = mutableSetOf<String>()
+    private val held = mutableMapOf<String, RuntimeEventDraft>()
+    private val policyLock = Mutex()
+
+    suspend fun releaseApprovals() = policyLock.withLock {
+        held.forEach { (call, draft) ->
+            if (call in returned || isTurnOver()) return@forEach
+            if (!emitAutoApproved(draft)) {
+                callbacks.track(draft, this)
+                callbacks.emit(draft)
+            }
+        }
+        held.clear()
+    }
     private val tail = TurnTailBuffer()
 
     /**
@@ -113,8 +125,7 @@ internal class TurnDraftProcessor(
         // (a later draft of the same frame, a frame already in flight) may be processed.
         val draft = stampWhileLive(incoming) ?: return
         flushClosedRoundTail(draft)
-        if (emitAutoApproved(draft)) return
-        callbacks.track(draft, ledger)
+        if (consumeApproval(draft)) return
         observeContinuedActivity(draft)
         if (bufferTail(draft, frameSeq)) return
         if (authoritative && draft.isTerminalLifecycle()) {
@@ -135,6 +146,20 @@ internal class TurnDraftProcessor(
         callbacks.emit(draft)
     }
 
+    private suspend fun consumeApproval(draft: RuntimeEventDraft): Boolean = policyLock.withLock {
+        val payload = draft.payload
+        if (payload is RuntimeEventPayload.ApprovalRequested) held.remove(payload.request.callId.value)
+        if (callbacks.awaitingMode() && payload is RuntimeEventPayload.RemoteStreamFrame) {
+            draft.toApprovalAutoAllowRequest()?.toolCallId?.let { call ->
+                held[call] = draft
+                return@withLock true
+            }
+        }
+        if (emitAutoApproved(draft)) return@withLock true
+        callbacks.track(draft, this)
+        false
+    }
+
     private fun stampWhileLive(incoming: RuntimeEventDraft): RuntimeEventDraft? =
         if (isTurnOver()) null else identity.stampDraft(incoming)
 
@@ -142,7 +167,7 @@ internal class TurnDraftProcessor(
 
     private suspend fun emitAutoApproved(draft: RuntimeEventDraft): Boolean {
         val approved = callbacks.autoApprovedDraft(draft) ?: return false
-        callbacks.track(approved, ledger)
+        callbacks.track(approved, this)
         callbacks.emit(approved)
         return true
     }
@@ -186,7 +211,7 @@ internal class TurnDraftProcessor(
 
     private suspend fun publishTerminal(draft: RuntimeEventDraft, frameSeq: Long?) {
         if (draft.isAbnormalTerminal()) {
-            callbacks.settle(ledger, "Tool execution interrupted by turn termination")
+            callbacks.settle(this, "Tool execution interrupted by turn termination")
         }
         flushTail()
         callbacks.recordTerminal(draft, frameSeq)

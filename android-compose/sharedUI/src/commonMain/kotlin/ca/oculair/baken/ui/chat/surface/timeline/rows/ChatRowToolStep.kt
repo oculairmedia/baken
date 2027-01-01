@@ -186,7 +186,7 @@ private fun stepLineSpec(toolCall: UiToolCall, state: ToolTimelineState, callbac
     val line = rememberToolStepLine(toolCall, elapsed ?: toolCall.executionTimeMs)
     val agent = toolCall.subagentDispatch?.let { subagentIdentityOf(it.subagentType, listOf(it.subagentAgentId)) }
     return StepLineSpec(
-        title = line.title(),
+        title = if (state == ToolTimelineState.AwaitingApproval) toolCall.name else line.title(),
         target = line.target,
         note = noteOf(line, state),
         running = running,

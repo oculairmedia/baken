@@ -51,6 +51,7 @@ class SessionChannelTransportFactory @Inject constructor(
      * verified to answer the `get_cwd_map` read that keeps a chosen cwd from being replaced.
      */
     private val agentDefaults: AgentDefaultsRepository? = null,
+    private val permissions: ca.oculair.baken.data.runtime.PermissionModeSettings? = null,
 ) {
     fun create(
         scope: CoroutineScope,
@@ -84,6 +85,7 @@ class SessionChannelTransportFactory @Inject constructor(
                     },
                     activeConfigProvider = connectConfig,
                 ).also { transport ->
+                    permissions?.let { transport.bindPermissionModes(it.modes) }
                     // Canvases ride beside the App Server on the same host; ends with this graph.
                     canvasClient?.attach(transport.readyHandle, scope)
                 }

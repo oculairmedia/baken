@@ -9,6 +9,7 @@ import ca.oculair.baken.util.Telemetry
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -149,7 +150,7 @@ class PermissionModeRegistry(
     private val seqs = atomic(0)
 
     private fun entryOf(all: Map<AppServerRuntimeScope, Entry>, runtime: AppServerRuntimeScope): Entry =
-        all[runtime] ?: Entry(requested = persistedChoice(runtime))
+        all[runtime] ?: Entry(requested = store.choiceOf(runtime, defaultMode.value))
 
     /**
      * The mode to start the runtime with, and the one to enforce: never looser than what the server
@@ -159,6 +160,18 @@ class PermissionModeRegistry(
         val entry = entryOf(entries.value, runtime)
         val running = entry.mode ?: return entry.requested ?: defaultMode.value
         return entry.requested?.let { stricter(running, it) } ?: running
+    }
+
+    /** Only a mode actually reported by the runtime, never a preference or a pending choice. */
+    fun confirmedMode(runtime: AppServerRuntimeScope): AppServerPermissionMode? = entries.value[runtime]?.mode
+
+    /** A GET already in flight cannot undo a newer confirmed push or SET. */
+    internal fun learnInitialMode(runtime: AppServerRuntimeScope, mode: AppServerPermissionMode) {
+        update(runtime) { entry -> if (entry.mode == null) entry.copy(mode = mode) else entry }
+    }
+
+    internal suspend fun awaitConfirmation(runtime: AppServerRuntimeScope) {
+        entries.first { it[runtime]?.mode != null }
     }
 
     fun observe(runtime: AppServerRuntimeScope): Flow<PermissionModeState> =
@@ -185,7 +198,7 @@ class PermissionModeRegistry(
     ): Boolean {
         val seq = seqs.incrementAndGet()
         // Memory follows the store: a choice that could not be written is flagged, not silently kept.
-        val saved = persist(runtime, mode)
+        val saved = store.keep(runtime, mode)
         if (!record(runtime, seq, mode, saved)) {
             // letta-mobile-by4vm.38: a newer change was recorded while this one was being written. It
             // supersedes this one: nothing is sent, and the store is put back to the newer choice.
@@ -217,7 +230,7 @@ class PermissionModeRegistry(
     /** A superseded write may have landed after the newer one: the store goes back to what memory holds. */
     private fun restoreNewerChoice(runtime: AppServerRuntimeScope) {
         val entry = entries.value[runtime] ?: return
-        (entry.requested ?: entry.mode)?.let { persist(runtime, it) }
+        (entry.requested ?: entry.mode)?.let { store.keep(runtime, it) }
     }
 
     private fun settle(runtime: AppServerRuntimeScope, seq: Int, mode: AppServerPermissionMode, result: ModeChangeResult) {
@@ -254,12 +267,12 @@ class PermissionModeRegistry(
         }
         // Anything stricter than the product default is remembered (a restart must not relax it), but
         // never while a different choice is outstanding: that would overwrite what the person picked.
-        if (next.requested == null && worthRemembering(runtime, mode)) persist(runtime, mode)
+        if (next.requested == null && worthRemembering(runtime, mode)) store.keep(runtime, mode)
         return next.requested.takeUnless { wasStarted }
     }
 
     private fun worthRemembering(runtime: AppServerRuntimeScope, mode: AppServerPermissionMode) =
-        mode != RuntimePermissionDefaults.DEFAULT_MODE || persistedChoice(runtime) != null
+        mode != RuntimePermissionDefaults.DEFAULT_MODE || store.choiceOf(runtime, defaultMode.value) != null
 
     /** Drops what is held for [runtime] (its conversation was removed). */
     fun forget(runtime: AppServerRuntimeScope) {
@@ -270,36 +283,34 @@ class PermissionModeRegistry(
     private fun update(key: AppServerRuntimeScope, change: (Entry) -> Entry) {
         entries.update { all -> all + (key to change(entryOf(all, key))) }
     }
-
-    /** Length-prefixed, so no pair of ids can spell another pair's key. */
-    private fun storeKey(runtime: AppServerRuntimeScope) =
-        "$KEY_PREFIX${runtime.agentId.length}:${runtime.agentId}:${runtime.conversationId}"
-
-    /**
-     * The stored choice. A value that is present but unreadable (corrupt, or written by a newer
-     * version) is read as the stricter of the default and Standard: never looser than the person may
-     * have asked for. (The default key itself falls back to the product default, as before.)
-     */
-    private fun persistedChoice(runtime: AppServerRuntimeScope): AppServerPermissionMode? {
-        val raw = runCatching { store?.getString(storeKey(runtime)) }.getOrNull() ?: return null
-        return AppServerPermissionMode.fromWireValue(raw) ?: stricter(defaultMode.value, AppServerPermissionMode.Standard)
-    }
-
-    /** True when the choice is in the store. */
-    private fun persist(runtime: AppServerRuntimeScope, mode: AppServerPermissionMode): Boolean =
-        runCatching { store?.putString(storeKey(runtime), mode.wireValue()) }
-            .onFailure { Telemetry.event(
-                "PermissionModeRegistry",
-                "choice.writeFailed",
-                "error" attr it.message,
-                level = Telemetry.Level.WARN,
-            ) }
-            .isSuccess
-
-    private companion object {
-        const val KEY_PREFIX = "runtime.permission_mode."
-    }
 }
+
+private const val KEY_PREFIX = "runtime.permission_mode."
+
+/** Length-prefixed, so no pair of ids can spell another pair's key. */
+private fun storeKey(runtime: AppServerRuntimeScope) =
+    "$KEY_PREFIX${runtime.agentId.length}:${runtime.agentId}:${runtime.conversationId}"
+
+/**
+ * The stored choice. A value that is present but unreadable (corrupt, or written by a newer
+ * version) is read as the stricter of the default and Standard: never looser than the person may
+ * have asked for. (The default key itself falls back to the product default, as before.)
+ */
+private fun SecureSettingsStore?.choiceOf(runtime: AppServerRuntimeScope, default: AppServerPermissionMode): AppServerPermissionMode? {
+    val raw = runCatching { this@choiceOf?.getString(storeKey(runtime)) }.getOrNull() ?: return null
+    return AppServerPermissionMode.fromWireValue(raw) ?: stricter(default, AppServerPermissionMode.Standard)
+}
+
+/** True when the choice is in the store. */
+private fun SecureSettingsStore?.keep(runtime: AppServerRuntimeScope, mode: AppServerPermissionMode): Boolean =
+    runCatching { this@keep?.putString(storeKey(runtime), mode.wireValue()) }
+        .onFailure { Telemetry.event(
+            "PermissionModeRegistry",
+            "choice.writeFailed",
+            "error" attr it.message,
+            level = Telemetry.Level.WARN,
+        ) }
+        .isSuccess
 
 /** The more restrictive of two modes: the one that approves less on its own. */
 internal fun stricter(a: AppServerPermissionMode, b: AppServerPermissionMode): AppServerPermissionMode =

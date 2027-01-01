@@ -1,7 +1,9 @@
 package ca.oculair.baken.data.transport.iroh
 
+import ca.oculair.baken.data.runtime.pendingApprovalDetails
 import ca.oculair.baken.data.controller.fanout.RuntimeSessionLink
 import ca.oculair.baken.data.transport.appserver.connection.AppServerNotConnectedException
+import ca.oculair.baken.data.transport.appserver.AppServerPermissionMode
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.runtime.AppServerTurnEngine
@@ -62,6 +64,50 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class IrohTransportEngineTest {
+
+    @Test
+    fun reconnectApproveAll() = runTest {
+        val modes = ca.oculair.baken.data.runtime.PermissionModeRegistry(MutableStateFlow(AppServerPermissionMode.Standard))
+        modes.observed(RUNTIME, AppServerPermissionMode.Unrestricted)
+        val host = IrohTransportEngine(backgroundScope, externalToolRegistry = null, modes = modes)
+        val dial = host.dial(DialClient())
+        val engine = host.engine(CLIENT_VERSION)
+        val turn = startTurn(engine)
+        runCurrent()
+        host.endDial(dial, LOST)
+        val second = DialClient()
+        host.dial(second)
+        second.emit(ca.oculair.baken.data.runtime.TurnEngineTestFrames(RUNTIME).approvalRequestMessage("Bash"))
+        runCurrent()
+        assertEquals(AppServerPermissionMode.Unrestricted, second.runtimeStartCommands.single().mode)
+        assertTrue(engine.pendingApprovalDetails.value.isEmpty())
+        turn.job.cancel()
+    }
+
+    @Test
+    fun reattachRecoversOpenBashUnderConfirmedMode() = runTest {
+        val modes = ca.oculair.baken.data.runtime.PermissionModeRegistry(MutableStateFlow(AppServerPermissionMode.Unrestricted))
+        val host = IrohTransportEngine(backgroundScope, externalToolRegistry = null, modes = modes)
+        val first = DialClient()
+        val dial = host.dial(first)
+        val engine = host.engine(CLIENT_VERSION)
+        val turn = startTurn(engine)
+        runCurrent()
+        assertEquals(null, first.runtimeStartCommands.single().mode)
+        modes.observed(RUNTIME, AppServerPermissionMode.Standard)
+        val request = ca.oculair.baken.data.runtime.TurnEngineTestFrames(RUNTIME).approvalRequestMessage("Bash")
+        first.emit(request)
+        runCurrent()
+        assertTrue("tool-call-1" in engine.pendingApprovalDetails.value)
+        host.endDial(dial, LOST)
+        val second = DialClient()
+        host.dial(second)
+        second.emit(request)
+        runCurrent()
+        assertEquals(AppServerPermissionMode.Standard, second.runtimeStartCommands.single().mode)
+        assertEquals(setOf("tool-call-1"), engine.pendingApprovalDetails.value.keys)
+        turn.job.cancel()
+    }
 
     @Test
     fun theEngineAndRouterOutliveTheDialThatBuiltThem() = runTest {

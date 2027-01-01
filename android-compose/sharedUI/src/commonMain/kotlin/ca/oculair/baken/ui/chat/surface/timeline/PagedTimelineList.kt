@@ -88,9 +88,7 @@ internal fun PagedTimelineFrame(
     settled: PagedTimelineItems<CanonicalTimelinePresentation.Row>,
 ) {
     val presentation = params.presentation
-    val queued = rememberUndrawnQueue(params, live)
-    val visibleLive = remember(live, queued) { live.filterNot(queued::containsQueuedPrompt) }
-    val rows = rememberPagedRows(visibleLive, settled, if (params.thinking) 1 else 0, queued)
+    val rows = rememberPagedRows(live, settled, if (params.thinking) 1 else 0, params)
     TimelineOpenSettleEffect(presentation, rows)
     ObserveResidentRows(presentation, settled) {
         residentReport(settled.itemSnapshotList.items, settled.loadState.refresh)

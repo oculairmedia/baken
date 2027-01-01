@@ -114,19 +114,15 @@ class DesktopAppServerChatGatewayBuilder(
     private fun childScope(): CoroutineScope =
         CoroutineScope(controllerScope.coroutineContext + SupervisorJob(controllerScope.coroutineContext[Job]))
 
-    /**
-     * iroh:// — the shared reconnect owner mints one QUIC connection per generation
-     * (letta-mobile-by4vm.56), exactly as it mints sockets for ws://, so a dropped connection is
-     * redialled behind the same client and a turn in flight survives it. Over Iroh the node sets
-     * its own mode and the chip is not offered: the engine runs Unrestricted and the persisted
-     * default does not reach it.
-     */
+    /** Redial QUIC behind the same client; only a confirmed host mode governs Iroh approvals. */
     private suspend fun createIrohGateway(serverUrl: String, lettaConfig: LettaConfig): DesktopAppServerChatGateway {
         return createSessionGateway(
             SessionGatewaySpec(
                 isIroh = true,
                 local = lettaConfig.mode == LettaConfig.Mode.LOCAL,
                 permissionModes = null,
+                start = { start, runtime -> start.copy(mode = permissionModes?.confirmedMode(runtime)) },
+                stack = { it.forIroh(permissionModes) },
                 open = { scope, listener ->
                     val source = irohGenerations(serverUrl, lettaConfig.accessToken, scope)
                     DesktopDirectAppServerSession.openWith(
@@ -179,6 +175,8 @@ class DesktopAppServerChatGatewayBuilder(
         val isIroh: Boolean,
         val local: Boolean,
         val permissionModes: PermissionModeRegistry?,
+        val start: (AppServerCommand.RuntimeStart, AppServerRuntimeScope) -> AppServerCommand.RuntimeStart = { start, _ -> start },
+        val stack: (AppServerTurnStackSpec) -> AppServerTurnStackSpec = { it },
         val open: suspend (scope: CoroutineScope, listener: ReconnectingClientListener) -> DesktopDirectAppServerSession,
     )
 
@@ -201,7 +199,7 @@ class DesktopAppServerChatGatewayBuilder(
                     router = router,
                     onSessionLost = { engine?.invalidateRuntime(notifyHost = false) },
                     reattach = { client, runtimes ->
-                        client.reattachRuntimes(runtimes) { desktopReattachCommand(it, toolRegistry, spec.permissionModes) }
+                        client.reattachRuntimes(runtimes) { spec.start(desktopReattachCommand(it, toolRegistry, spec.permissionModes), it) }
                     },
                 ),
             )
@@ -213,7 +211,7 @@ class DesktopAppServerChatGatewayBuilder(
             val turnEngine = router.attachTurnStack(
                 opened.client,
                 controllerScope,
-                desktopTurnStackSpec(toolRegistry, spec.permissionModes).copy(agentDefaults = agentDefaults),
+                spec.stack(desktopTurnStackSpec(toolRegistry, spec.permissionModes).copy(agentDefaults = agentDefaults)),
             ).also { engine = it }
             if (spec.local) leases += DesktopLocalAppServerClientRegistry.turns.install(turnEngine)
             return DesktopAppServerChatGateway(

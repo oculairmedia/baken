@@ -257,11 +257,18 @@ class IrohChannelTransport(
     private val notebookHandlerFactory =
         IrohTransportSupport.createNotebookHandlerFactory(notebookPeers?.invoke(), notebookStore, notebookDirectory)
 
+    private var relayModes: ca.oculair.baken.data.runtime.PermissionModeRegistry? = null
+
+    /** Bind the session's approval controls before the first dial. */
+    fun bindPermissionModes(modes: ca.oculair.baken.data.runtime.PermissionModeRegistry) {
+        relayModes = modes
+    }
+
     private val irohDialer = IrohDialer(
         scope = transportScope,
         secretKeyStore = secretKeyStore,
         onConnectionLost = { reason, handle -> supervisor.onConnectionLostAsync(reason, handle) },
-        engineFactory = { IrohTransportEngine(it, externalToolRegistry, agentDefaults) },
+        engineFactory = { IrohTransportEngine(it, externalToolRegistry, agentDefaults, relayModes, directDialer != null) },
         notebookHandlerFactory = notebookHandlerFactory,
         syncBudget = syncBudget,
         remoteSessions = remoteSessions,
@@ -978,13 +985,16 @@ class IrohChannelTransport(
             },
             mapSuccess = { result ->
                 val decoded = subagentJson.decodeFromJsonElement<CronListRpcResult>(result)
-                ServerFrame.CronListResponse(id = IrohTransportSupport.frameId("cron_list"), ts = IrohTransportSupport.nowIso(), requestId = requestId, success = true, tasks = decoded.tasks)
+                ServerFrame.CronListResponse(id = IrohTransportSupport.frameId("cron_list"), ts = IrohTransportSupport.nowIso(),
+                    requestId = requestId, success = true, tasks = decoded.tasks)
             },
             onFailure = IrohTransportSupport::cronListFailure,
         )
     }
 
-    override suspend fun sendCronAdd(agentId: String, name: String, description: String, prompt: String, recurring: Boolean, cron: String?, every: String?, at: String?, timezone: String?, conversationId: String?, timeoutMs: Long): ServerFrame.CronAddResponse {
+    override suspend fun sendCronAdd(agentId: String, name: String, description: String, prompt: String,
+        recurring: Boolean, cron: String?, every: String?, at: String?, timezone: String?,
+        conversationId: String?, timeoutMs: Long): ServerFrame.CronAddResponse {
         val requestId = "iroh-cron-add-${UUID.randomUUID()}"
         return cronInvoke(
             op = "cron.add",
@@ -1004,7 +1014,8 @@ class IrohChannelTransport(
             },
             mapSuccess = { result ->
                 val decoded = subagentJson.decodeFromJsonElement<CronMutationRpcResult>(result)
-                ServerFrame.CronAddResponse(id = IrohTransportSupport.frameId("cron_add"), ts = IrohTransportSupport.nowIso(), requestId = requestId, success = true, task = decoded.task, warning = decoded.warning)
+                ServerFrame.CronAddResponse(id = IrohTransportSupport.frameId("cron_add"), ts = IrohTransportSupport.nowIso(),
+                    requestId = requestId, success = true, task = decoded.task, warning = decoded.warning)
             },
             onFailure = IrohTransportSupport::cronAddFailure,
         )
@@ -1019,7 +1030,8 @@ class IrohChannelTransport(
             body = buildJsonObject { put("task_id", taskId) },
             mapSuccess = { result ->
                 val decoded = subagentJson.decodeFromJsonElement<CronMutationRpcResult>(result)
-                ServerFrame.CronGetResponse(id = IrohTransportSupport.frameId("cron_get"), ts = IrohTransportSupport.nowIso(), requestId = requestId, success = true, task = decoded.task)
+                ServerFrame.CronGetResponse(id = IrohTransportSupport.frameId("cron_get"), ts = IrohTransportSupport.nowIso(),
+                    requestId = requestId, success = true, task = decoded.task)
             },
             onFailure = IrohTransportSupport::cronGetFailure,
         )
@@ -1044,7 +1056,8 @@ class IrohChannelTransport(
             body = buildJsonObject { put("agent_id", agentId) },
             mapSuccess = { result ->
                 val decoded = subagentJson.decodeFromJsonElement<CronDeleteAllRpcResult>(result)
-                ServerFrame.CronDeleteAllResponse(id = IrohTransportSupport.frameId("cron_delete_all"), ts = IrohTransportSupport.nowIso(), requestId = requestId, success = true, count = decoded.deleted)
+                ServerFrame.CronDeleteAllResponse(id = IrohTransportSupport.frameId("cron_delete_all"), ts = IrohTransportSupport.nowIso(),
+                    requestId = requestId, success = true, count = decoded.deleted)
             },
             onFailure = IrohTransportSupport::cronDeleteAllFailure,
         )
