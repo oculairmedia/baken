@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.loop
 
+import ca.oculair.baken.data.voice.responder.VoiceRowKey
 import ca.oculair.baken.data.voice.VoiceError
 import ca.oculair.baken.data.voice.VoiceErrorCode
 import ca.oculair.baken.data.voice.VoicePort
@@ -237,7 +238,7 @@ private class ReplyForwarder(
         if (batches.isNotEmpty()) segmented = true
         return batches.map {
             shape.add(it.value.length, tone)
-            ReplySignal.Segment(VoiceText(ToneCues.tag(tone, it.value)), messageId)
+            ReplySignal.Segment(VoiceText(ToneCues.tag(tone, it.value)), messageId?.let(::VoiceRowKey))
         }
     }
 

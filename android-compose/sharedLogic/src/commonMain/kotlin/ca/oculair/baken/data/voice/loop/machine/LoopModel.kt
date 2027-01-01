@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.loop.machine
 
+import ca.oculair.baken.data.voice.responder.VoiceRowKey
 import ca.oculair.baken.data.voice.AudioLevel
 import ca.oculair.baken.data.voice.CallEscalation
 import ca.oculair.baken.data.voice.CapturedAudioHandle
@@ -37,7 +38,7 @@ internal data class PendingReply(
     val textArrived: Boolean = false,
     /** Segments that arrived before this answer could be spoken. */
     val held: List<VoiceText> = emptyList(),
-    val heldIds: List<String?> = emptyList(),
+    val heldIds: List<VoiceRowKey?> = emptyList(),
     /** What the person said, kept so a failed answer can be asked again. */
     val utterance: VoiceUtterance? = null,
 )
@@ -139,7 +140,7 @@ internal data class LoopModel(
     val escalation: CallEscalation? = null,
     /** What the ear decided about listening after the latest answered turn. */
     val followUp: FollowUp = FollowUp.LOOP_MODE,
-    /** A bounded follow-up window is open: the ear closes it ([ca.oculair.baken.data.voice.engine.VoiceEarEvent.FollowUpClosed]) when nothing is said. */
+    /** A bounded follow-up window is open: the ear closes it (FollowUpClosed) when nothing is said. */
     val window: Boolean = false,
 ) {
     /** Whether the microphone should be open: always while listening, while answering only for barge-in. */
@@ -208,7 +209,7 @@ internal sealed interface ReplySignal {
     data object TextStarted : ReplySignal
 
     /** One speakable segment. */
-    data class Segment(val text: VoiceText, val messageId: String? = null) : ReplySignal
+    data class Segment(val text: VoiceText, val messageId: VoiceRowKey? = null) : ReplySignal
 
     /** The rest arrives later. */
     data object Delegated : ReplySignal

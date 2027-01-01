@@ -1,4 +1,4 @@
-package ca.oculair.baken.ui.chat.surface.composer
+package ca.oculair.baken.ui.chat.voice
 
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.runtime.LaunchedEffect
@@ -6,7 +6,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import ca.oculair.baken.ui.chat.voice.LocalVoiceMode
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.Composable
