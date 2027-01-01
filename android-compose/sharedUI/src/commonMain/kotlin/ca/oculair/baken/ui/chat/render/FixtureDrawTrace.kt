@@ -1,4 +1,4 @@
-package ca.oculair.baken.ui.chat.surface.timeline.rows
+package ca.oculair.baken.ui.chat.render
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -8,7 +8,7 @@ import ca.oculair.baken.util.Telemetry
 
 /** Opt-in stage markers for synthetic benchmark rows. Never includes message content in the trace. */
 @Composable
-internal fun rememberFixtureDrawTrace(text: String, prefix: String, key: Any, stage: String): Modifier {
+internal fun rememberFixtureDrawTrace(text: String, prefix: String, key: String, stage: String): Modifier {
     if (!text.startsWith(prefix) || !Telemetry.isTimelineOpenTraceEnabled()) return Modifier
     val prompt = text.removePrefix(prefix).substringBefore(' ')
     val id = prompt.substringAfterLast('-')

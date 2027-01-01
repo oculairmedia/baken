@@ -77286,6 +77286,10 @@ public final class ca/oculair/baken/util/TimelineOpenTrace$Stage : java/lang/Enu
 	public static fun values ()[Lca/oculair/baken/util/TimelineOpenTrace$Stage;
 }
 
+public final class ca/oculair/baken/util/TimelineOpenTraceKt {
+	public static final fun firstUsable (Lca/oculair/baken/util/Telemetry;Ljava/lang/String;)V
+}
+
 public final class ca/oculair/baken/util/flight/DesktopFlightRecordingKt {
 	public static final fun installDesktopTelemetry (Ljava/lang/String;Lkotlinx/coroutines/CoroutineScope;)Ljava/lang/AutoCloseable;
 }

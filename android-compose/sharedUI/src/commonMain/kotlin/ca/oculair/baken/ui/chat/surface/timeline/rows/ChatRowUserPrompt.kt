@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface.timeline.rows
 
+import ca.oculair.baken.ui.chat.render.rememberFixtureDrawTrace
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.hoverable

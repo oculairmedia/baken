@@ -137,7 +137,7 @@ target's `input_accepted` refers to the remote host, particularly when testing
 with alternate transports or a core co-located on the device.
 
 Keep the Benchmark JSON and Perfetto trace per sample. Run
-`python3 ../perf/interactive-report.py < benchmarkData.json` for sample counts,
+`python3 ../../scripts/perf/interactive-report.py < benchmarkData.json` for sample counts,
 p50, p95, and deadline misses across the measured send/stream window, including
 any approval. Android API 31 or newer is required for `frameOverrunMs`. Inspect
 the trace between `InteractiveSend/replyDrawn.*` and the terminal for stream-only
