@@ -47,7 +47,6 @@ import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.DurationUnit
 
@@ -200,7 +199,7 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
     private val detector = parts.config.detectorFactory().create(format)
     private val tracker = TurnTracker(parts.config.policy, format, detector.hop)
     private val splitter = HopSplitter(detector.hop)
-    private val guardedHistory = samplesOf(160.milliseconds, format)
+    private val guardedHistory = samplesOf(CaptureRecorder.GUARDED_HISTORY, format)
     private val recorder = CaptureRecorder(samplesOf(parts.config.policy.preRoll, format), limit())
     private val pending = PendingTurns()
     private val observer = parts.config.observer

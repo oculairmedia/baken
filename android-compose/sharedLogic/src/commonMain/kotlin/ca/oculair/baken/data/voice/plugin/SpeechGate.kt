@@ -69,9 +69,11 @@ private class ExternalGate(policy: EndOfTurnPolicy, private val detector: Speech
     private var peak = -120.0
     val report get() = EarTurnReport((tracker.voicedSamples / 16_000.0).seconds, peak, detector.noiseFloorDb)
     private val split = HopSplitter(detector.hop)
+    private val guardedHistory = samples(CaptureRecorder.GUARDED_HISTORY)
     private val recorder = CaptureRecorder(samples(policy.preRoll), samples(policy.maxTurn + policy.preRoll))
 
     fun accept(frame: AudioFrame, muted: Boolean, push: (ShortArray) -> Unit): Boolean {
+        recorder.guard(muted)
         detector.setOutputActive(muted)
         for (hop in split.split(frame)) {
             val observed = HopObservation(detector.probability(hop.samples), hop.end, muted)
@@ -79,7 +81,10 @@ private class ExternalGate(policy: EndOfTurnPolicy, private val detector: Speech
             if (signal == TurnSignal.Candidate) peak = -120.0
             if (tracker.recording) peak = maxOf(peak, PcmLevels.dbfs(hop.samples))
             if (tracker.lastVoiceEnd > 0) decision = ((hop.end.value - tracker.lastVoiceEnd) / 16_000.0).seconds
-            if (signal is TurnSignal.Ended) return false
+            if (signal is TurnSignal.Ended) {
+                recorder.wipe()
+                return false
+            }
             feed(signal, hop, push)
         }
         return true
@@ -96,7 +101,7 @@ private class ExternalGate(policy: EndOfTurnPolicy, private val detector: Speech
             tracker.confirmed -> push(hop.samples)
             tracker.recording -> recorder.record(hop.samples)
         }
-        recorder.remember(hop.samples)
+        recorder.remember(signal, hop, guardedHistory)
     }
 
     fun reset() {

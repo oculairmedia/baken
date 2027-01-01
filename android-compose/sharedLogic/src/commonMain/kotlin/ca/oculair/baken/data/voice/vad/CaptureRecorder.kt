@@ -2,6 +2,7 @@ package ca.oculair.baken.data.voice.vad
 
 import ca.oculair.baken.data.voice.audio.AudioFrame
 import ca.oculair.baken.data.voice.audio.SamplePosition
+import kotlin.time.Duration.Companion.milliseconds
 
 /** One detector-sized run of mono samples and where it ends in the capture. */
 internal class Hop(val samples: ShortArray, val end: SamplePosition)
@@ -133,7 +134,10 @@ internal class CaptureRecorder(preRoll: Long, private val limit: Long) {
         turn = bigger
     }
 
-    private companion object {
-        const val INITIAL_CAPACITY = 16_000
+    companion object {
+        /** Retain only the onset of an interruption while output or its tail is active. */
+        val GUARDED_HISTORY = 160.milliseconds
+
+        private const val INITIAL_CAPACITY = 16_000
     }
 }
