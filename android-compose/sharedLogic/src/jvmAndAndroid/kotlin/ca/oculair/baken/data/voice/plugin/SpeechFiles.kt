@@ -5,23 +5,47 @@ import ca.oculair.baken.data.pairing.journey.device.sha256
 import ca.oculair.baken.data.pairing.journey.device.verifyModel
 import java.io.File
 import java.io.InputStream
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /** Single owner of a private directory. Run on an IO dispatcher. */
-internal class SpeechFiles(private val root: File) {
+internal class SpeechFiles(
+    private val root: File,
+    private val hash: (File) -> String = { it.sha256() },
+) : InstallationIndex {
+    private val index = MutableStateFlow(emptySet<SpeechManifest>())
+    override val published = index.asStateFlow()
     private val writes = Mutex()
 
     fun directory(engine: SpeechManifest) = root.resolve(engine.id).resolve(engine.version)
 
-    fun installed(engine: SpeechManifest): Boolean = engine.files.all {
-        val file = directory(engine).resolve(it.name)
-        file.isFile && file.length() == it.size && file.sha256() == it.sha256
+    suspend fun restore(catalog: List<SpeechManifest>) = withContext(Dispatchers.IO) {
+        writes.withLock {
+            index.value = catalog.filter { engine ->
+                engine.files.all { directory(engine).resolve(it.name).length() == it.size }
+            }.toSet()
+        }
+    }
+
+    override suspend fun verify(engine: SpeechManifest) = withContext(Dispatchers.IO) {
+        writes.withLock {
+            val valid = engine.files.all {
+                val file = directory(engine).resolve(it.name)
+                file.isFile && file.length() == it.size && hash(file) == it.sha256
+            }
+            if (!valid) index.value -= engine
+            valid
+        }
     }
 
     suspend fun remove(engine: SpeechManifest) = writes.withLock {
+        index.value -= engine
         check(directory(engine).deleteRecursively())
     }
 
@@ -43,11 +67,25 @@ internal class SpeechFiles(private val root: File) {
                 total += weight.size
             }
             currentCoroutineContext().ensureActive()
-            val target = directory(engine)
-            target.parentFile!!.mkdirs()
-            check(target.deleteRecursively() && stage.renameTo(target))
+            publish(engine, stage)
         } finally {
             stage.deleteRecursively()
         }
+    }
+
+    private fun publish(engine: SpeechManifest, stage: File) {
+        val target = directory(engine)
+        val versions = target.parentFile!!
+        versions.mkdirs()
+        val backup = root.resolve(".previous")
+        check(backup.deleteRecursively())
+        if (target.exists()) check(target.renameTo(backup))
+        if (!stage.renameTo(target)) {
+            if (backup.exists()) check(backup.renameTo(target))
+            error("Could not publish speech weights")
+        }
+        backup.deleteRecursively()
+        index.value = index.value.filterNot { it.id == engine.id }.toSet() + engine
+        versions.listFiles()?.filter { it != target }?.forEach { it.deleteRecursively() }
     }
 }

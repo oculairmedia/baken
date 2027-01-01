@@ -97,7 +97,7 @@ class SpeechPluginTest {
         val engine = fixture("ear")
         val root = createTempDirectory().toFile()
         var hashes = 0
-        val files = SpeechFiles(root) { hashes++; it.readText() == "abc" }
+        val files = SpeechFiles(root) { hashes++; engine.files.single().sha256 }
         val notices = mutableListOf<String>()
         val registry = SpeechRegistry(listOf(engine), VoiceSetupStore(Memory(), null), files) { notices.add(it) }
         try {

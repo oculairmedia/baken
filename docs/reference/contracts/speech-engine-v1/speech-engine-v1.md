@@ -19,14 +19,17 @@ Platform integration
 2. On Android/JVM use one SpeechFiles per private root on IO. Only an explicit Install
    supplies a stream per file from the trusted catalog. Progress counts cumulative bytes.
    Retry clears staging. Same-filesystem directory rename publishes all verified weights;
-   installed checks sizes and hashes again. Serialize removal with engine use.
-3. Wrap the device VoiceAudio with PluginAudio. Probe at factory open; missing weights
+   call restore(catalog) at startup to rebuild the observable publication index.
+   Reads use that index. Each session verifies hashes on IO before native open.
+   Serialize upgrades and removal with engine use. Versions are immutable.
+3. Wrap the device VoiceAudio with PluginAudio.prepare once per session. Probe at factory open; missing weights
    or failed opens use original routing with one notice per role until reselected.
    Never replay captured speech on another backend after a mid-stream failure.
    Leave host selection, endpoint consent and live calls alone.
 4. PluginRecognizer takes a cold flow of mono 16 kHz signed PCM16 frames (256 samples
    for external detection), marked during playback. Provide a fresh NativeTurn per
-   recognition: push, poll nullable partial and final, finish to flush, close to discard.
+   recognition. Pass VoiceTuning.turnPolicy(echoCancelled) and supply context words
+   only for engines that request them. Native operations: push, poll nullable partial and final, finish to flush, close to discard.
    Stop frames on cancellation. PluginSpeech takes a cold flow of PcmChunk per text;
    release synthesis resources in finally and cooperate with cancellation.
 

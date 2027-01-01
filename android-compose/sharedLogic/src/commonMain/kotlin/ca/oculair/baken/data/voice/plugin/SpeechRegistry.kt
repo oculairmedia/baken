@@ -2,12 +2,19 @@ package ca.oculair.baken.data.voice.plugin
 
 import ca.oculair.baken.data.voice.session.VoiceSetupStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.StateFlow
+
+internal interface InstallationIndex {
+    val published: StateFlow<Set<SpeechManifest>>
+    fun installed(engine: SpeechManifest) = engine in published.value
+    suspend fun verify(engine: SpeechManifest): Boolean
+}
 
 /** One per platform catalog, used serially by the setup and session owners. */
 internal class SpeechRegistry(
     val engines: List<SpeechManifest>,
     private val setup: VoiceSetupStore,
-    val installed: (SpeechManifest) -> Boolean,
+    val files: InstallationIndex,
     private val notice: (String) -> Unit,
 ) {
     private val warned = mutableSetOf<Role>()
@@ -21,7 +28,7 @@ internal class SpeechRegistry(
         Role.speaking -> setup::speakingEngineId
     }
 
-    private fun available(role: Role, id: String) = engines.find { it.kind == role && it.id == id && installed(it) }
+    private fun available(role: Role, id: String) = engines.find { it.kind == role && it.id == id && files.installed(it) }
 
     fun choose(role: Role, id: String?) {
         require(id == null || available(role, id) != null)
@@ -33,10 +40,10 @@ internal class SpeechRegistry(
 
     fun controls(role: Role) = chosen(role)?.capabilities ?: Claims()
 
-    fun <T> resolve(role: Role, default: () -> T, open: (SpeechManifest) -> T): T {
+    suspend fun <T> resolve(role: Role, default: () -> T, open: (SpeechManifest) -> T): T {
         val id = preference(role).get() ?: return default()
         val plugin = try {
-            available(role, id)?.let(open)
+            available(role, id)?.takeIf { files.verify(it) }?.let(open)
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {

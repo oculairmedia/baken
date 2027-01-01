@@ -5,19 +5,27 @@ import ca.oculair.baken.data.voice.audio.port.VoiceAudio
 import ca.oculair.baken.data.voice.local.LocalSpeechRecognizer
 import kotlinx.coroutines.CoroutineScope
 
-/** Supply to the existing device route. Factories must probe native support before returning. */
-internal class PluginAudio(
+/** Session snapshot. No disk or native setup on the synchronous audio getters. */
+internal class PluginAudio private constructor(
     private val original: VoiceAudio,
-    private val registry: SpeechRegistry,
-    private val listener: (SpeechManifest) -> LocalSpeechRecognizer,
-    private val speakerFactory: (SpeechManifest, CoroutineScope) -> DeviceSpeech,
+    private val listener: LocalSpeechRecognizer?,
+    private val speech: DeviceSpeech?,
 ) : VoiceAudio by original {
-    override val deviceSpeech: Boolean
-        get() = original.deviceSpeech || registry.chosen(Role.speaking) != null
+    override val deviceSpeech: Boolean get() = speech != null || original.deviceSpeech
+    override fun localRecognizer() = listener ?: original.localRecognizer()
+    override fun openSpeech(owner: CoroutineScope) = speech ?: original.openSpeech(owner)
 
-    override fun localRecognizer(): LocalSpeechRecognizer? =
-        registry.resolve(Role.listening, original::localRecognizer, listener)
-
-    override fun openSpeech(owner: CoroutineScope): DeviceSpeech? =
-        registry.resolve(Role.speaking, { original.openSpeech(owner) }) { speakerFactory(it, owner) }
+    companion object {
+        /** Prepare once per session. The session owns and closes its device speech. */
+        suspend fun prepare(
+            original: VoiceAudio,
+            registry: SpeechRegistry,
+            listener: (SpeechManifest) -> LocalSpeechRecognizer,
+            speaker: (SpeechManifest) -> DeviceSpeech,
+        ) = PluginAudio(
+            original,
+            registry.resolve(Role.listening, { null }, listener),
+            registry.resolve(Role.speaking, { null }, speaker),
+        )
+    }
 }
