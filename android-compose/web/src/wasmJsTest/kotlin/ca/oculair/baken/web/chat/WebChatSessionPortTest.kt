@@ -203,7 +203,7 @@ class WebChatSessionPortTest {
             """[{"message_type":"user_message","id":"m-1","date":"2026-10-02T09:00:00Z","content":"hi"},""" +
                 """{"message_type":"assistant_message","id":"m-2","date":"2026-10-02T09:00:01Z","content":"hello there"}]""",
         )
-        const val REPLY_DELTA = """{"message_type":"assistant_message","id":"m-9","content":"pong"}"""
+        const val REPLY_DELTA = """{"message_type":"assistant_message","id":"m-9","logical_message_id":"lm-9","text_seq":1,"content":"pong"}"""
     }
 }
 
@@ -450,6 +450,6 @@ class WebWrapperControlsTest {
     private companion object {
         const val TIMEOUT_MS = 10_000L
         val EMPTY_HISTORY: JsonElement = JsonArray(emptyList())
-        const val REPLY_DELTA = """{"message_type":"assistant_message","id":"m-9","content":"pong"}"""
+        const val REPLY_DELTA = """{"message_type":"assistant_message","id":"m-9","logical_message_id":"lm-9","text_seq":1,"content":"pong"}"""
     }
 }
