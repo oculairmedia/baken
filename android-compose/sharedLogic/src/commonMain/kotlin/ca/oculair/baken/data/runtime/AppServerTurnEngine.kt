@@ -283,6 +283,8 @@ class AppServerTurnEngine(
      * [eventRouter] must call this for every inbound frame; without a router the engine feeds the
      * frames its turns collect itself.
      */
+    internal fun preserveQueuedInput(key: TurnRuntimeKey, identity: String) = queueHygiene.preserveOnStop(key, identity)
+
     fun observeQueueFrame(frame: AppServerInboundFrame) = queueHygiene.observe(frame)
 
     /** Busy-path owner liveness from the App Server's own loop state. */
@@ -742,6 +744,7 @@ class AppServerTurnEngine(
     internal suspend fun submitInputToActiveTurn(
         command: TurnCommand,
         target: ActiveTurnInputTarget,
+        relay: Boolean = false,
     ): ActiveTurnInputSubmission {
         val message = command.input as? TurnInput.UserMessage
             ?: return ActiveTurnInputSubmission.NotActive("only_user_messages_can_follow_an_active_turn")
@@ -760,6 +763,7 @@ class AppServerTurnEngine(
         // The request sender may run later. Order its final ownership check and enqueue with Stop,
         // leaving the acknowledgement outside the lock.
         val guard = PlacementRetryGuard(slot.retryEnqueue) { captureActiveTurnInputTarget(command, owner) == target }
+        if (relay) queueHygiene.preserveOnStop(key, message.localMessageId)
         queueHygiene.noteSentInput(key, message.localMessageId, command)
         val result = try {
             withContext(guard) { client.sendInputAwaitingAcceptance(input, requestIdFactory()) }

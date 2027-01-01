@@ -127,6 +127,8 @@ class AppServerTimelineTransport(
         val command = turnCommand(ids, userInput(OutboundMessageCreate.decode(request)))
         val target = AppServerRuntimeScope(agent.value, conversation.value)
         val input = command.toInputCommand(target, null).copy(requestId = ids.turnId)
+        val key = ca.oculair.baken.data.runtime.TurnRuntimeKey(agent.value, conversation.value)
+        queueEngine?.preserveQueuedInput(key, (command.input as TurnInput.UserMessage).localMessageId)
         val response = submit(input)
         check(response.runtime == target && response.requestId == input.requestId && response.accepted) {
             response.error ?: "Input not accepted"

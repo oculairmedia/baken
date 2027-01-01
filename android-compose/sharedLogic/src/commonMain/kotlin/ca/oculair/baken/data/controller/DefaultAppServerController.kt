@@ -604,7 +604,7 @@ class DefaultAppServerController(
 
     internal val activeInputs = ActiveTurnInputController { command, ownerMessage ->
         turnEngine.captureActiveTurnInputTarget(command, ownerMessage)?.let { target ->
-            turnEngine.submitInputToActiveTurn(command, target)
+            turnEngine.submitInputToActiveTurn(command, target, relay = true)
         } ?: ca.oculair.baken.data.runtime.delivery.ActiveTurnInputSubmission.NotActive("engine_has_no_active_turn")
     }
 
