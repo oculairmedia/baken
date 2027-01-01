@@ -7,7 +7,12 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
 options=(-DSHERPA_ONNX_USE_PRE_INSTALLED_ONNXRUNTIME_IF_AVAILABLE=OFF)
-if [[ $1 == android ]]; then
+if [[ $1 == Windows ]]; then
+    # Git Bash also ships a link.exe. Select MSVC for Ninja and the JNI link.
+    export PATH="$(dirname "$(command -v cl.exe)"):$PATH"
+    options+=(-DCMAKE_C_COMPILER=cl.exe -DCMAKE_CXX_COMPILER=cl.exe
+        -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL)
+elif [[ $1 == android ]]; then
     # Link against the app's existing runtime. Upstream Android binaries require API 26.
     curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.22.0/onnxruntime-android-1.22.0.aar -o ort.aar
     printf '%s  ort.aar\n' 04a4617a9c797cf49225595e45b5546081cb34c86ac817581141577d3b7dbfe2 | sha256sum -c -
@@ -35,6 +40,9 @@ if [[ $1 == Windows ]]; then
     MSYS2_ARG_CONV_EXCL='*' cl.exe /LD /O2 /MD /I. "/I$jdk/include" "/I$jdk/include/win32" \
         "$(cygpath -w "$src/bridge.c")" sherpa-onnx-c-api.lib /link /OUT:parakeet.dll
     cp parakeet.dll "$out/"
+    for dll in "$out"/*.dll; do
+        MSYS2_ARG_CONV_EXCL='*' dumpbin.exe /dependents "$(cygpath -w "$dll")"
+    done
 elif [[ $1 == android ]]; then
     "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" \
         -o "$out/libsherpa-onnx-c-api.so" build/lib/libsherpa-onnx-c-api.so
