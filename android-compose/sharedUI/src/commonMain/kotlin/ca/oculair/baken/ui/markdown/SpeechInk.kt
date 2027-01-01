@@ -35,8 +35,9 @@ internal fun Modifier.speechInk(text: String, prefix: String, layout: () -> Text
         val edge = edges[ink.edge.value.coerceIn(edges.indices)]
         drawContent()
         val hasSuffix = edge < text.length
-        val matchesLayout = shape?.layoutInput?.text?.text == text
-        if (shape != null && hasSuffix && matchesLayout) {
+        if (shape == null) return@drawWithContent
+        val matchesLayout = shape.layoutInput.text.text == text
+        if (hasSuffix && matchesLayout) {
             clipPath(shape.getPathForRange(edge, text.length)) {
                 drawRect(Color.Black, alpha = 0.55f, blendMode = BlendMode.DstOut)
             }
@@ -51,13 +52,7 @@ internal fun blockEdges(clean: String, spoken: String, rendered: String, start: 
     val block = rendered.filterNot(Char::isWhitespace)
     val aligned = block.isNotEmpty() && expected.startsWith(block, start)
     val speechMatches = expected.startsWith(actual)
-    if (!aligned || !speechMatches) {
-        var heard = 0
-        return IntArray(spoken.length + 1) { offset ->
-            if (offset > 0 && !spoken[offset - 1].isWhitespace()) heard++
-            if (heard > start) rendered.length else 0
-        }
-    }
+    if (!aligned || !speechMatches) return fallbackEdges(spoken, start, rendered.length)
     val glyphs = rendered.indices.filterNot { rendered[it].isWhitespace() }
     var count = 0
     return IntArray(spoken.length + 1) { offset ->
@@ -83,3 +78,11 @@ fun SpeechAside(model: MarkdownComponentModel, content: @Composable () -> Unit) 
 }
 
 internal fun asideReached(edge: Int, boundary: Int): Boolean = edge >= boundary
+
+private fun fallbackEdges(spoken: String, start: Int, length: Int): IntArray {
+    var heard = 0
+    return IntArray(spoken.length + 1) { offset ->
+        if (offset > 0 && !spoken[offset - 1].isWhitespace()) heard++
+        if (heard > start) length else 0
+    }
+}
