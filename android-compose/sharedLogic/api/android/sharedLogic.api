@@ -70508,6 +70508,7 @@ public final class ca/oculair/baken/data/voice/plugin/AndroidSpeechPlugins {
 	public fun <init> (Landroid/content/Context;Lca/oculair/baken/data/voice/session/VoiceSetupStore;Lkotlin/jvm/functions/Function1;)V
 	public final fun catalog (Lkotlin/jvm/functions/Function5;)V
 	public final fun choose (Ljava/lang/String;)V
+	public final fun displayName (Ljava/lang/String;)Ljava/lang/String;
 	public final fun install (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun listener (Lca/oculair/baken/data/voice/local/LocalSpeechRecognizer;)Lca/oculair/baken/data/voice/local/LocalSpeechRecognizer;
 	public final fun remove (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;

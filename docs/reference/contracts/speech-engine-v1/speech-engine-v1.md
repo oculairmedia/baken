@@ -41,6 +41,8 @@ saved choice visible when missing and explain fallback. Use controls(role) only:
 show context words if supported, list presets when present, Record only with clone
 rules (show limits and request speaker consent), Describe only with described.
 
+The optional `displayName` is the readable catalog name. Missing means `id`.
+
 ## Miskal (Android ARM64, opt-in)
 
 The [pinned model](https://huggingface.co/freyavoice/miskal-en/blob/498b3147c4750e775a09d7de59778cbc600a9b82/README.md) is Apache 2.0. Download only, 5,870,142 bytes with vocabulary. JNI measured 1,002,344 bytes with four 16 KiB-aligned LOADs (NDK 28.2.13676358).

@@ -203,5 +203,6 @@
     <string name="voice_engine_select">Select</string>
     <string name="voice_engine_selected">Selected</string>
     <string name="voice_engine_cancel">Cancel</string>
-    <string name="voice_engine_failed">Installation failed. Check storage and connection, then retry.</string>
+    <string name="voice_engine_failed">Could not change this engine. Stop voice mode and check storage and network access, then retry.</string>
+    <string name="voice_engine_server">The speech server is selected. Switch listening to Local to use a device engine.</string>
 </resources>

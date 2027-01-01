@@ -5,7 +5,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.MainScope
+import ca.oculair.baken.sharedui.resources.voice_engine_server
 import androidx.compose.runtime.setValue
 import ca.oculair.baken.data.settings.SettingsRow
 import ca.oculair.baken.data.settings.SettingsStatus
@@ -26,16 +27,16 @@ import ca.oculair.baken.ui.settings.engine.rememberEngineCatalog
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun SettingsScope.SpeechEngineRows(store: VoiceSetupStore) {
+internal fun SettingsScope.SpeechEngineRows(store: VoiceSetupStore, server: Boolean) {
     val catalog = rememberEngineCatalog(store) ?: return
-    val scope = rememberCoroutineScope()
-    val panel = remember(catalog) { EnginePanel(catalog, scope) }
+    val panel = remember(store) { panelFor(store, catalog) }
     if (panel.entries.isEmpty()) return
     LaunchedEffect(panel) { panel.restore() }
     var choice by remember(panel) { mutableStateOf(store.listeningEngineId) }
     val select: (String?) -> Unit = { panel.choose(it); choice = it }
     val title = stringResource(Res.string.voice_engine_title)
     NoteRow(SettingsRow.Note("engine-title", SettingsStatus(title)))
+    if (server) NoteRow(SettingsRow.Note("engine-server", SettingsStatus(stringResource(Res.string.voice_engine_server))))
     val default = stringResource(Res.string.voice_engine_default)
     val reset = ActionButton("engine-default", default, { select(null) }, enabled = choice != null)
     ActionRow("engine-default-row", listOf(reset))
@@ -52,7 +53,8 @@ private fun SettingsScope.EngineRow(entry: EngineEntry, panel: EnginePanel, sele
     val id = entry.id
     val busy = panel.busy == id
     val percent = if (busy) " ${panel.progress * 100 / entry.bytes}%" else ""
-    val detail = "$id / ${entry.languages} / ${entry.bytes / 1000} kB / ${entry.license}$percent"
+    val mb = "${entry.bytes / 1_000_000}.${entry.bytes / 100_000 % 10}"
+    val detail = "${entry.name} / ${entry.languages} / $mb MB / ${entry.license}$percent"
     NoteRow(SettingsRow.Note("engine-$id", SettingsStatus(detail)))
     val actions = when {
         busy -> listOf(ActionButton("cancel-$id", stringResource(Res.string.voice_engine_cancel), panel::cancel))
@@ -67,4 +69,11 @@ private fun SettingsScope.EngineRow(entry: EngineEntry, panel: EnginePanel, sele
         else -> listOf(ActionButton("install-$id", stringResource(Res.string.voice_engine_install), { panel.install(id) }))
     }
     ActionRow("actions-$id", actions)
+}
+
+private var current: Pair<VoiceSetupStore, EnginePanel>? = null
+
+private fun panelFor(store: VoiceSetupStore, catalog: ca.oculair.baken.ui.settings.engine.EngineCatalog): EnginePanel {
+    current?.takeIf { it.first === store }?.let { return it.second }
+    return EnginePanel(catalog, MainScope()).also { current = store to it }
 }

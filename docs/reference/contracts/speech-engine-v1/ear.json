@@ -1,5 +1,6 @@
 {
   "id": "ear",
+  "displayName": "Example listener",
   "version": "1",
   "kind": "listening",
   "license": "Example",

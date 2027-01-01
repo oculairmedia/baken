@@ -14,7 +14,7 @@ internal actual fun rememberEngineCatalog(store: VoiceSetupStore): EngineCatalog
         object : EngineCatalog {
             override fun entries() = buildList {
                 plugins.catalog { id, languages, license, size, installed ->
-                    add(EngineEntry(id, languages, license, size, installed))
+                    add(EngineEntry(id, languages, license, size, installed, plugins.displayName(id)))
                 }
             }
             override fun choose(id: String?) = plugins.choose(id)

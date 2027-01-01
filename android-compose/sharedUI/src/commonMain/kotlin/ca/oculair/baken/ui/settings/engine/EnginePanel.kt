@@ -10,7 +10,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-internal data class EngineEntry(val id: String, val languages: String, val license: String, val bytes: Long, val installed: Boolean)
+internal data class EngineEntry(
+    val id: String,
+    val languages: String,
+    val license: String,
+    val bytes: Long,
+    val installed: Boolean,
+    val name: String = id,
+)
 
 internal interface EngineCatalog {
     fun entries(): List<EngineEntry>

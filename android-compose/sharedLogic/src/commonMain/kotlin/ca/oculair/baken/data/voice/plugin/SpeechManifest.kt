@@ -23,6 +23,7 @@ internal data class SpeechManifest(
     val languages: List<String>,
     val files: List<Weight>,
     val capabilities: Claims = Claims(),
+    val displayName: String = id,
 ) {
     init {
         require(id.matches(safe) && version.matches(safe))
