@@ -1,5 +1,9 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.manifest.Claims
+import ca.oculair.baken.data.voice.plugin.manifest.Role
+import ca.oculair.baken.data.voice.plugin.manifest.SpeechManifest
+
 import ca.oculair.baken.data.voice.plugin.runtime.Frame
 
 import ca.oculair.baken.data.storage.SecureSettingsStore

@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.manifest.SpeechManifest
+
 import ca.oculair.baken.data.voice.plugin.runtime.NativeRequirements
 import ca.oculair.baken.data.voice.plugin.runtime.SpeechMemory
 /** One cached dependency check per definition; a transient shortage is never cached. */

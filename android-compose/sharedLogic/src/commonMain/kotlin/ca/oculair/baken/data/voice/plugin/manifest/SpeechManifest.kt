@@ -1,4 +1,4 @@
-package ca.oculair.baken.data.voice.plugin
+package ca.oculair.baken.data.voice.plugin.manifest
 
 import kotlinx.serialization.Serializable
 import ca.oculair.baken.data.serialization.LettaJson

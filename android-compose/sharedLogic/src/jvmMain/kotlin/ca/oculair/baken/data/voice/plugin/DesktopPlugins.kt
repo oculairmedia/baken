@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.manifest.Role
+
 import ca.oculair.baken.data.voice.plugin.runtime.SpeechMemory
 import ca.oculair.baken.data.voice.session.VoiceSetupStore
 import java.io.File

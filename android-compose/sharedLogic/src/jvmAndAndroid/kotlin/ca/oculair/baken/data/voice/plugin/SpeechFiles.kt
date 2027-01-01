@@ -1,5 +1,8 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.manifest.SpeechManifest
+import ca.oculair.baken.data.voice.plugin.manifest.Weight
+
 import java.security.MessageDigest
 import java.io.File
 import java.io.InputStream

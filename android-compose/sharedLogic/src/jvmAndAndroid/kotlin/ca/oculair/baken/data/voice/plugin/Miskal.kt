@@ -1,5 +1,10 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.manifest.Claims
+import ca.oculair.baken.data.voice.plugin.manifest.Role
+import ca.oculair.baken.data.voice.plugin.manifest.SpeechManifest
+import ca.oculair.baken.data.voice.plugin.manifest.Weight
+
 import ca.oculair.baken.data.voice.plugin.runtime.NativeBatchPort
 import ca.oculair.baken.data.voice.plugin.runtime.NativeRequirements
 import ca.oculair.baken.data.voice.plugin.runtime.Packaging
