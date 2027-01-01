@@ -4,6 +4,10 @@ import ca.oculair.baken.data.chat.send.ConversationSendQueue
 import ca.oculair.baken.data.chat.send.QueueConversationId
 import ca.oculair.baken.data.chat.send.QueuedChatSend
 import ca.oculair.baken.data.chat.send.QueuedSendId
+import ca.oculair.baken.data.model.UserMessage
+import ca.oculair.baken.data.timeline.CanonicalPendingLocalStore
+import ca.oculair.baken.data.timeline.parseTimelineInstantOrNull
+import ca.oculair.baken.data.transport.appserver.AppServerQueueItem
 import ca.oculair.baken.data.runtime.AppServerQueueSnapshot
 import ca.oculair.baken.data.runtime.TurnRuntimeKey
 import ca.oculair.baken.ui.chat.session.ChatSendQueueSource
@@ -112,12 +116,25 @@ internal class QueueCommands(private val scope: CoroutineScope, private val fail
 }
 
 /** A durable echo or streamed user echo supersedes a stale host snapshot. */
-private fun CanonicalTimelineSession.waitingIdentities(replayed: StateFlow<List<String>>): StateFlow<Set<String>> {
+private fun CanonicalTimelineSession.waitingIdentities(
+    replayed: StateFlow<List<CanonicalPendingLocalStore.Record>>,
+): StateFlow<Set<String>> {
     fun current(): Set<String> {
         val ids = pending.value.mapTo(mutableSetOf()) { it.otid }
-        ids.addAll(replayed.value)
+        replayed.value.mapTo(ids) { it.otid }
         live.value?.block?.events?.forEach { ids.remove(it.otid) }
         return ids
     }
     return DerivedStateFlow(combine(pending, live, replayed) { _, _, _ -> current() }, ::current)
+}
+
+internal fun AppServerQueueItem.replayedPrompt(receipt: String?): CanonicalPendingLocalStore.Record? {
+    val identity = clientMessageId ?: return null
+    if (receipt == null) return null
+    if (source != "user" || kind != "message") return null
+    val stamp = enqueuedAt?.takeIf { parseTimelineInstantOrNull(it) != null } ?: receipt
+    val prompt = UserMessage(id = identity, contentRaw = content, date = stamp)
+    return CanonicalPendingLocalStore.Record(
+        identity, prompt.content, prompt.attachments, stamp, CanonicalPendingLocalStore.Delivery.Sent,
+    )
 }

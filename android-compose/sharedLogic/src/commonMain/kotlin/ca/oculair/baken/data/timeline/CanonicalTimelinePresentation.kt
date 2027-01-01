@@ -76,7 +76,7 @@ class CanonicalTimelinePresentation private constructor(
     var hostQueue: ca.oculair.baken.ui.chat.session.ChatSendQueueSource? = null
         internal set
 
-    internal val replayedQueue = kotlinx.coroutines.flow.MutableStateFlow<List<String>>(emptyList())
+    internal val replayedQueue = kotlinx.coroutines.flow.MutableStateFlow<List<CanonicalPendingLocalStore.Record>>(emptyList())
     private val owner = lease.owner
 
     internal val conversationId = ConversationId(owner.selection.scope.conversationId)
@@ -327,11 +327,8 @@ class CanonicalTimelinePresentation private constructor(
         ) { publications, pending, residentSnapshot, replayed ->
             val rows = projectLiveItems(publications, pending, residentSnapshot)
             val pendingIds = pending.mapTo(mutableSetOf()) { it.otid }
-            replayed.asReversed().filterNot { it in pendingIds || it in residentSnapshot.otids }.map { identity ->
-                CanonicalPendingLocalStore.Record(
-                    identity, "Waiting", emptyList(), "1970-01-01T00:00:00Z", CanonicalPendingLocalStore.Delivery.Sent,
-                ).toRenderItem(owner.selection.scope.agentId)
-            } + rows
+            replayed.asReversed().filterNot { it.otid in pendingIds || it.otid in residentSnapshot.otids }
+                .map { it.toRenderItem(owner.selection.scope.agentId) } + rows
         }
     }
 

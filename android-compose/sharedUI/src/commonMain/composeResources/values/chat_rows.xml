@@ -297,4 +297,5 @@
     <string name="rows_host_waiting">Waiting</string>
     <string name="rows_host_resume">Send now</string>
     <string name="rows_host_remove">Remove</string>
+    <string name="rows_waiting_no_content">A message is waiting.</string>
 </resources>

@@ -51,6 +51,7 @@ import ca.oculair.baken.sharedui.resources.timeline_missing_target
 import ca.oculair.baken.sharedui.resources.timeline_retry_history
 import ca.oculair.baken.sharedui.resources.run_error_action_retry
 import ca.oculair.baken.sharedui.resources.rows_dismiss
+import ca.oculair.baken.sharedui.resources.rows_waiting_no_content
 import ca.oculair.baken.ui.chat.HostQueueActions
 import ca.oculair.baken.sharedui.resources.pending_retry_rejected
 import ca.oculair.baken.sharedui.resources.pending_dismiss_rejected
@@ -365,7 +366,11 @@ private fun PagedRow(item: ChatRenderItem, neighbours: Pair<ChatRenderItem?, Cha
         pagedBoundaryDate(item, older, days = scope.calendar.days)?.let { date ->
             DayDividerRow(date, scope.calendar.today)
         }
-        TimelineItemRow(item, scope.bindings, spacing = rememberRowSpacing(item, older, neighbours.second))
+        if (item.isEmptyQueuedPrompt() && scope.params.presentation.hostQueue != null) {
+            Text(stringResource(Res.string.rows_waiting_no_content), style = MaterialTheme.typography.bodySmall)
+        } else {
+            TimelineItemRow(item, scope.bindings, spacing = rememberRowSpacing(item, older, neighbours.second))
+        }
         PendingPromptActions(item, scope.params.presentation)
     }
 }
@@ -507,4 +512,9 @@ private fun RecordReadingPosition(
                 presentation.viewport = row.identity.value to offset
             }
     }
+}
+
+private fun ChatRenderItem.isEmptyQueuedPrompt(): Boolean {
+    val row = (this as? ChatRenderItem.Single)?.message ?: return false
+    return row.role == "user" && row.clientMessageId != null && row.content.isBlank() && row.attachments.isEmpty()
 }
