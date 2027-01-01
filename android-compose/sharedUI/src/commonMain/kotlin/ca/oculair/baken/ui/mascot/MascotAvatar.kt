@@ -47,6 +47,7 @@ import ca.oculair.baken.data.presence.AgentActivityKind
 import ca.oculair.baken.data.presence.AgentPresence
 import ca.oculair.baken.ui.mascot.sync.GazeWriter
 import ca.oculair.baken.ui.theme.LettaDimens
+import ca.oculair.baken.ui.theme.LocalDecorationActive
 import ca.oculair.baken.ui.theme.LocalReducedMotion
 import ca.oculair.baken.ui.theme.tokens.LettaSurfaceSizes
 
@@ -186,10 +187,12 @@ internal fun MascotLive(
     val engaged = mascotEngaged(presence) || gestures.petting || LocalMascotLoading.current
     val awake = identity.rememberMascotMoving(engaged, gestures.touches + wake, pointer = cursor, wake = mascotPresenceWake(presence))
     // Only the window rests it here; the director answers reduced motion itself ([MascotPlatformFacts]).
-    val moving = awake && ca.oculair.baken.ui.theme.LocalDecorationActive.current
-    if (!moving) SettleMascot(entry, presence, awake)
-    // At rest the clock leaves composition and asks for no frames.
-    if (moving) MascotClock(entry, registry)
+    val moving = awake && LocalDecorationActive.current
+    // An awake mascot uses one clock. At rest neither effect stays in composition.
+    when {
+        moving -> MascotClock(entry, registry)
+        awake -> SettleMascot(entry, presence)
+    }
     // Gaze: this tile vs the pointer, the composer / timeline rects, the other mascots and every
     // attention point the registry holds. Null input/timeline skip those plan rows; OWN/USER
     // (and CURSOR when the pointer is present) still run so the eyes are never dead. All of it is
@@ -240,8 +243,7 @@ private const val SETTLE_STEPS = 31
 
 /** Finish short director holds without requesting vsync or advancing the native surface. */
 @Composable
-private fun SettleMascot(entry: MascotEntry, presence: AgentPresence, awake: Boolean) {
-    if (!awake) return
+private fun SettleMascot(entry: MascotEntry, presence: AgentPresence) {
     LaunchedEffect(entry, presence) {
         // Its own count of tenths of a second. The entry allows for the change of clock: a step back is no
         // time, and the first frame after the return is one step at most.
