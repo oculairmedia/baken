@@ -5,11 +5,9 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.attribute.PosixFilePermissions
-import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.put
 
 internal interface ChatStore {
@@ -22,7 +20,12 @@ internal class SqlChatStore(private val directory: File) : ChatStore {
     @Volatile private var ready = false
     @Volatile private var complete = false
 
+    var linesRead = 0L
+    var longestWrite = 0L
+
     override fun refresh(chats: File) {
+        linesRead = 0L
+        longestWrite = 0L
         if (!file.exists()) ready = false
         if (!ready) initialize()
         connect().use { db ->
@@ -30,7 +33,7 @@ internal class SqlChatStore(private val directory: File) : ChatStore {
             chats.listFiles().orEmpty().forEach { folder ->
                 if (Thread.interrupted()) throw InterruptedException()
                 val revision = revision(folder) ?: return@forEach
-                if (old.remove(folder.name) != revision) db.replace(folder, revision)
+                if (old.remove(folder.name) != revision) update(db, folder, revision)
             }
             old.keys.forEach { db.remove(it) }
             complete = true
@@ -47,12 +50,12 @@ internal class SqlChatStore(private val directory: File) : ChatStore {
         file.protect("rw-------")
         connect().use { db ->
             db.runSql("pragma journal_mode=wal")
-            db.runSql("create table if not exists files(path text primary key,revision text)")
+            db.runSql("create table if not exists files(path text primary key,revision text,pos integer,signature text,owner text)")
             db.runSql("create virtual table if not exists hits using fts5(body, agent unindexed, chat unindexed," +
                 " mid unindexed, date unindexed, role unindexed, path unindexed)")
             db.runSql("create index if not exists paths on hits_content(c6)")
-            db.prepare("pragma user_version").use { check(it.step() && it.getLong(0) in 0L..1L) }
-            db.runSql("pragma user_version=1")
+            db.prepare("pragma user_version").use { check(it.step() && it.getLong(0) in listOf(0L, 2L)) }
+            db.runSql("pragma user_version=2")
             db.runSql("insert into hits(hits) values('integrity-check')")
         }
         ready = true
@@ -110,7 +113,7 @@ private fun revision(folder: File): String? {
     return files.joinToString { "${it.length()}:${Files.getLastModifiedTime(it.toPath())}" }
 }
 
-private fun SQLiteConnection.runSql(sql: String, vararg args: String) = prepare(sql).use { statement ->
+internal fun SQLiteConnection.runSql(sql: String, vararg args: String) = prepare(sql).use { statement ->
     args.forEachIndexed { i, arg -> statement.bindText(i + 1, arg) }
     statement.step()
 }
@@ -119,26 +122,8 @@ private fun SQLiteConnection.revisions() = prepare("select path,revision from fi
     buildMap { while (q.step()) put(q.getText(0), q.getText(1)) }
 }
 
-private fun SQLiteConnection.remove(path: String) {
+internal fun SQLiteConnection.remove(path: String) {
     runSql("delete from hits where rowid in (select id from hits_content where c6=?)", path)
     runSql("delete from files where path=?", path)
 }
 
-private fun SQLiteConnection.replace(folder: File, stamp: String) {
-    runSql("begin")
-    remove(folder.name)
-    val meta = runCatching { Json.parseToJsonElement(folder.resolve("conversation.json").readText()).jsonObject }.getOrNull()
-    if (meta != null && meta.field("hidden") != "true") index(folder, meta)
-    if (meta != null) runSql("insert into files values(?,?)", folder.name, stamp)
-    runSql("commit")
-    Thread.sleep(2)
-}
-
-private fun SQLiteConnection.index(folder: File, meta: JsonObject) {
-    val agent = meta.field("agent_id") ?: return
-    val chat = meta.field("id") ?: return
-    folder.resolve("messages.jsonl").forEachLine { line ->
-        val row = runCatching { searchRow(line) }.getOrNull() ?: return@forEachLine
-        runSql("insert into hits values(?,?,?,?,?,?,?)", row.text, agent, chat, row.id, row.date, row.role, folder.name)
-    }
-}

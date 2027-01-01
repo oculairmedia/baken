@@ -22,6 +22,8 @@ class ChatIndexTest {
         store.refresh(chats)
         check(hits(0).single().toString().contains("\"b\""))
         check(hits(1).isEmpty())
+        check(store.search(params, null, setOf("c"))["hits"]!!.jsonArray.single().toString().contains("\"c\""))
+        check(store.search(params, setOf("b"), setOf("a"))["hits"]!!.jsonArray.isEmpty())
         chats.resolve("b/messages.jsonl").writeText("""{"role":"assistant","id":"b","content":"edited"}""")
         store.refresh(chats)
         check(hits(0).isEmpty())
@@ -52,6 +54,10 @@ class ChatIndexTest {
         val query = JsonObject(mapOf("query" to JsonPrimitive("sample")))
         val hits = store.search(query, null, null).toString()
         check(keep in hits && token !in hits)
+        file.appendText("""{"id":"y","role":"assistant","content":"sample"}""" + "\n")
+        store.refresh(dir.parentFile)
+        check(store.linesRead == 1L)
+        check(store.search(query, null, null)["hits"]!!.jsonArray.size == 2)
         check(data.listFiles()!!.none { token in it.readText(Charsets.ISO_8859_1) })
     }
 }
