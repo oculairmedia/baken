@@ -13,6 +13,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.key
@@ -58,14 +59,14 @@ internal val LocalReplyLoader = staticCompositionLocalOf<ReplyImageLoader?> { nu
 @Composable
 internal fun ReplyParts(text: String, modifier: Modifier, streaming: Boolean, render: @Composable (String, Boolean) -> Unit) {
     val label = stringResource(Res.string.reply_image_label)
-    val definitions = remember(text) { markdownReferenceDefinitions(text) }
-    val parts = remember(text, streaming, label) { replyParts(text, streaming, definitions, label) }
+    val definitions = remember(text) { if ("![" in text) markdownReferenceDefinitions(text) else null }
+    val parts = remember(text, streaming, label) { replyParts(text, streaming, definitions.orEmpty(), label) }
     val context = LocalPlatformContext.current
     val loader = LocalReplyLoader.current ?: remember(context) { replyImageLoader(context) }
     Column(modifier) {
         parts.forEachIndexed { index, part ->
             when (part) {
-                is ReplyPart.Body -> MessageReferenceDefinitions(definitions) {
+                is ReplyPart.Body -> CompositionLocalProvider(LocalMessageReferenceDefinitions provides definitions) {
                     render(part.text, streaming && index == parts.lastIndex)
                 }
                 is ReplyPart.Picture -> key(part) { ReplyImage(part, loader) }

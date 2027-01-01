@@ -117,4 +117,12 @@ class ReplyImageTest {
         assertEquals("https://docs", block.referenceDefinitions["[d]"])
         assertEquals(definitions, block.referenceDefinitions)
     }
+
+    @Test
+    fun destinationsDecodeOnce() {
+        val encoded = "$lan?a=&amp;&#38;&quot;\\(x\\)%26&amp;amp;"
+        val decoded = "$lan?a=&&\"(x)%26&amp;"
+        assertEquals(decoded, markdownReferenceDefinitions("[p]: $encoded")["[p]"])
+        assertEquals(ReplyPart.Picture("x", decoded), replyParts("![x]($encoded)", false).single())
+    }
 }

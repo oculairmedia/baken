@@ -38,6 +38,8 @@ private fun collectDefinitions(node: ASTNode, text: String, into: MutableMap<Str
 
 internal fun ASTNode.unescapedText(text: String): String =
     EntityConverter.replaceEntities(getTextInNode(text), processEntities = true, processEscapes = true)
+        // The converter emits HTML-safe text. Undo its output escaping exactly once, ampersand last.
+        .replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 
 /** The reference definitions of the message whose blocks render inside; empty outside one. */
 internal val LocalMessageReferenceDefinitions = staticCompositionLocalOf<Map<String, String>?> { null }

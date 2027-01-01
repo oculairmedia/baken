@@ -192,12 +192,11 @@ internal fun rememberSharedMarkdownState(text: String, retainState: Boolean): Ma
     // its first frame is its final layout. Parsing it again started from the empty loading box and
     // the renderer grew the text in from the top, so every row replayed an entrance on scroll back.
     val definitions = LocalMessageReferenceDefinitions.current
-    val parses = LocalSettledMarkdownParses.current?.takeIf { retainState && definitions.isNullOrEmpty() }
-    val source = MarkdownSource(text)
-    val settled = parses?.let { kept -> remember(kept, source) { kept[source] } }
+    val parses = LocalSettledMarkdownParses.current?.takeIf { retainState }
+    val source = ParseKey(MarkdownSource(text), definitions?.takeIf { it.isNotEmpty() })
+    val settled = parses?.let { kept -> remember(kept, source) { kept.settled(source) } }
     if (settled != null) {
-        val settledLinks = remember(parses, source) { parses.links(source) }
-        return remember(settled, settledLinks) { SettledMarkdownState(settled, settledLinks) }
+        return remember(settled) { SettledMarkdownState(settled.parsed, settled.links) }
     }
     val flavour = remember { ChatMarkdownFlavourDescriptor() }
     val parser = remember(flavour) { MarkdownParser(flavour) }
@@ -215,10 +214,10 @@ internal fun rememberSharedMarkdownState(text: String, retainState: Boolean): Ma
 
 /** Keeps [state]'s parse of [source] in [parses] once it lands, for the row's next time in composition. */
 @Composable
-private fun KeepSettledParse(parses: SettledMarkdownParses, state: MarkdownState, source: MarkdownSource) {
+private fun KeepSettledParse(parses: SettledMarkdownParses, state: MarkdownState, source: ParseKey) {
     LaunchedEffect(parses, state, source) {
         val parsed = state.state.first { it !is State.Loading }
-        if (parsed is State.Success && parsed.content == source.text) parses.keep(parsed, state.links.value.withTargets())
+        if (parsed is State.Success && parsed.content == source.source.text) parses.keep(source, parsed, state.links.value.withTargets())
     }
 }
 
