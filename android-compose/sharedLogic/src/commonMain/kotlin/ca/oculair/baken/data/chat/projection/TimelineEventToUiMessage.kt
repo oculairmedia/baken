@@ -1,6 +1,6 @@
 package ca.oculair.baken.data.chat.projection
 
-import ca.oculair.baken.data.messaging.AgentMessageProvenanceProjection
+import ca.oculair.baken.data.messaging.inboundHint
 import ca.oculair.baken.data.media.UiMediaAttachment
 import ca.oculair.baken.data.model.toUiMediaAttachment
 import ca.oculair.baken.data.media.MediaKind
@@ -158,7 +158,7 @@ private fun TimelineEvent.Local.toLocalUiMessage(
         attachments = messageAttachments(attachments, uiToolCalls),
         // Locals have no owning agent yet; the decoded envelope provides the recipient fallback.
         agentMessageProvenance = if (role == "user") {
-            AgentMessageProvenanceProjection.projectInbound(clientMessageId = otid, ownAgentId = context.ownAgentId)
+            inboundHint(otid, context.ownAgentId, content)
         } else {
             null
         },
@@ -246,7 +246,7 @@ private fun TimelineEvent.Confirmed.toConfirmedUiMessage(context: TimelineMessag
         approvalResponse = null,
         attachments = messageAttachments(attachments, uiToolCalls),
         agentMessageProvenance = if (role == "user") {
-            AgentMessageProvenanceProjection.projectInbound(clientMessageId = otid, ownAgentId = agentId)
+            inboundHint(otid, agentId, content)
         } else {
             null
         },

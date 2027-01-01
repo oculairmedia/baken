@@ -65,15 +65,13 @@ class TimelineConversationLists internal constructor(
 
     /** Loads the first page only for this agent, once per session. */
     suspend fun focusAgent(agent: AgentId) {
-        if (!isVisibleAgent(agent)) return
+        if (!roster().includesVisible(agent)) return
         updateListing { listing.focus(agent) }
     }
 
-    private fun isVisibleAgent(agent: AgentId): Boolean = roster().visibleInLists().any { it.id == agent }
-
     /** Reads another page only for this agent. */
     suspend fun loadMore(agent: AgentId) {
-        if (!isVisibleAgent(agent)) return
+        if (!roster().includesVisible(agent)) return
         updateListing { listing.loadMore(agent) }
     }
 
@@ -86,7 +84,7 @@ class TimelineConversationLists internal constructor(
     }
 
     /** Whether this agent still has unread pages. */
-    fun hasMore(agent: AgentId): Boolean = isVisibleAgent(agent) && listing.hasMore(agent)
+    fun hasMore(agent: AgentId): Boolean = roster().includesVisible(agent) && listing.hasMore(agent)
 
     /** Explicit search demand reads unvisited agents; null scope searches the visible roster. */
     suspend fun prepareSearch(agent: AgentId? = null) = operations.withLock {
@@ -118,6 +116,13 @@ class TimelineConversationLists internal constructor(
     }
 
     /** Publishes [rows]; a bounded visible recents page among them ends any earlier whole-set claim. */
+    /** Continue the visible index; let the requesting footer handle a failed read. */
+    suspend fun nextRecent(): Boolean = operations.withLock {
+        if (listing.legacyMode || !listing.hasMore) return@withLock false
+        publishRows(listing.loadMore())
+        listing.hasMore
+    }
+
     private fun publishRows(rows: List<Conversation>) {
         // Read before the update: a page holds one bounded window of the host's rows, so a consumer must not prune
         // conversations outside it — not even after the reads that follow it fail and this becomes the last word.
@@ -149,3 +154,5 @@ class TimelineConversationLists internal constructor(
         const val LIST_FAILED = "Could not list the conversations"
     }
 }
+
+private fun List<Agent>.includesVisible(agent: AgentId): Boolean = visibleInLists().any { it.id == agent }

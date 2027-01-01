@@ -43,7 +43,9 @@ data class TimelineComposerDraft(
 
 /** One message to send: its text and staged images. */
 class TimelineSend(
+    /** The message as the person wrote it. */
     val text: String,
+    /** The staged images, in order. */
     val attachments: List<MessageContentPart.Image>,
 ) {
     // Kotlin interface delegation runs default methods on the delegate. Keep the originating
@@ -127,7 +129,11 @@ internal fun timelineChatUiState(
 )
 
 private fun TimelineRunState.conversationState(conversationId: String): ConversationState = when {
-    loadError != null -> ConversationState.Error(loadError)
+    loadError != null -> ConversationState.Error(
+        loadError,
+        notFound = loadError == "app_server_error: message.list failed: Conversation $conversationId not found" ||
+            loadError == "app_server_error: conversation.get failed: Conversation $conversationId not found",
+    )
     loading -> ConversationState.Loading
     else -> ConversationState.Ready(conversationId)
 }

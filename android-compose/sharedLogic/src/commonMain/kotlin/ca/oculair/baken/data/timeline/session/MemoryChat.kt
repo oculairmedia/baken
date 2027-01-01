@@ -35,12 +35,6 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 
-/** Which messages this client sent, kept across a reload. */
-fun interface SentReceipts {
-    /** The time [key] was sent at, or null for another client's message. A [stamp] records it first. */
-    fun receipt(key: String, stamp: String?): String?
-}
-
 /**
  * Opens a presentation on the connection's ledger. Cancelling [scope] releases this view, not the ledger. [receipts]
  * tells this client's own waiting messages from those of others.

@@ -169,6 +169,7 @@ class AppServerTimelineTransport(
         order: String,
     ): List<LettaMessage> = list(conversationId, AppServerMessagePage(limit = limit, before = before, order = order))
 
+    /** The messages of [conversationId]; the App Server lists by conversation, so without one the answer is empty. */
     override suspend fun listAgentMessages(
         agentId: AgentId,
         limit: Int?,
@@ -211,6 +212,7 @@ class AppServerTimelineTransport(
     suspend fun list(conversation: ConversationId, page: AppServerMessagePage): List<LettaMessage> =
         decodeAppServerMessageList(readPage(conversation, page))
 
+    /** One history page for the ledger, asked again in smaller pages when the answer is too large. */
     override suspend fun listConversationMessagePage(
         request: TimelineRemotePageRequest,
         progress: TimelinePageProgress?,

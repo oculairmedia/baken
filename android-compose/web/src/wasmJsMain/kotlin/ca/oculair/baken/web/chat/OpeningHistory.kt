@@ -3,6 +3,7 @@ package ca.oculair.baken.web.chat
 import ca.oculair.baken.data.timeline.CanonicalTimelinePresentation
 import ca.oculair.baken.data.timeline.session.memoryChat
 import ca.oculair.baken.data.timeline.snapshot.TimelineScope
+import ca.oculair.baken.web.clientstore.TabSentReceipts
 import kotlinx.coroutines.plus
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow

@@ -117,9 +117,7 @@ class SharedNavDrawerViewModel @Inject constructor(
 
     /** Re-reads the canvases and brings the fleet's and [agent]'s lists up to date (cached ones stay); as the panel opens. */
     fun refresh(agent: AgentId?, roster: Boolean = false) {
-        if (roster) run("Couldn't reload the agents") { graph ->
-            (graph?.agentRepository ?: sources.agents).refreshAgents()
-        }
+        if (roster) run("Couldn't reload the agents") { (it?.agentRepository ?: sources.agents).refreshAgents() }
         viewModelScope.launch { _canvases.value = runCatchingNonCancel { canvasStore.listAll() } ?: _canvases.value }
         run(null) { graph -> (graph?.allConversationsRepository ?: allConversations).refreshIfStale(ACTIVITY_MAX_AGE_MS) }
         if (agent == null) return
@@ -133,7 +131,10 @@ class SharedNavDrawerViewModel @Inject constructor(
 
     fun setConversationArchived(conversation: ConversationId, agent: AgentId, archived: Boolean) =
         run("Couldn't ${if (archived) "archive" else "restore"} the chat") {
-            (it?.conversationRepository ?: sources.conversations).setConversationArchived(conversation, agent, archived)
+            val chats = it?.conversationRepository ?: sources.conversations
+            val fleet = it?.allConversationsRepository ?: allConversations
+            chats.setConversationArchived(conversation, agent, archived)
+            fleet.handleOptimisticUpdate(chats.getConversation(conversation).copy(archived = archived))
         }
 
     fun setAgentPinned(agent: AgentId, pinned: Boolean) = run("Couldn't ${if (pinned) "pin" else "unpin"} the agent") {
@@ -159,6 +160,7 @@ class SharedNavDrawerViewModel @Inject constructor(
 
     fun deleteConversation(conversation: ConversationId, agent: AgentId) = run("Couldn't delete the chat") {
         (it?.conversationRepository ?: sources.conversations).deleteConversation(conversation, agent)
+        (it?.allConversationsRepository ?: allConversations).handleOptimisticDelete(conversation)
     }
 
     private val _failures = MutableSharedFlow<String>(extraBufferCapacity = FAILURE_BUFFER)
@@ -197,9 +199,7 @@ class SharedNavDrawerViewModel @Inject constructor(
         chatStores.entries.removeAll { it.value === store }
         store.clear()
     }
-    override fun onCleared() {
-        WorkspaceChatStoreOwner.clearRetained(this)
-    }
+    override fun onCleared() = WorkspaceChatStoreOwner.clearRetained(this)
 
     private companion object {
         const val TAG = "SharedNavDrawer"

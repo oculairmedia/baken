@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -217,12 +218,19 @@ open class CachedAllConversationsRepository(
         publish(listing.reconnect())
     }
 
+    /** Load an older window and report continuation even if the visible rows did not change. */
+    suspend fun advanceRecent(): Boolean {
+        loadNextPage()
+        return hasMore.value
+    }
+
     override suspend fun loadNextPage() = refreshMutex.withLock {
         if (!_hasMore.value) return@withLock
         if (!hasLoadedAtLeastOnce) return@withLock refreshLocked()
         val listed = listing.loadMore()
         // Rows the list gained meanwhile (a push, an optimistic write) stay.
-        publish(listed + _conversations.value.filterNot { row -> listed.any { it.id == row.id } })
+        val ids = listed.mapTo(mutableSetOf()) { it.id }
+        publish(listed + _conversations.value.filterNot { it.id in ids })
     }
 
     /**
@@ -274,15 +282,26 @@ open class CachedAllConversationsRepository(
                 listOf(conversation) + current
             }
         }
-        repositoryScope.launch {
-            localCache?.invoke()?.upsert(conversation)
+        val owner = listing
+        repositoryScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            refreshMutex.withLock {
+                if (listing !== owner) return@withLock
+                listing.record(listOf(conversation), listedRoster)
+                localCache?.invoke()?.upsert(conversation)
+            }
         }
     }
 
     override fun handleOptimisticDelete(conversationId: ConversationId) {
         _conversations.update { current -> current.filter { it.id != conversationId } }
-        repositoryScope.launch {
-            localCache?.invoke()?.delete(conversationId.value)
+        val owner = listing
+        repositoryScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            refreshMutex.withLock {
+                if (listing !== owner) return@withLock
+                listing.discard(setOf(conversationId))
+                _conversations.update { rows -> rows.filterNot { it.id == conversationId } }
+                localCache?.invoke()?.delete(conversationId.value)
+            }
         }
     }
 

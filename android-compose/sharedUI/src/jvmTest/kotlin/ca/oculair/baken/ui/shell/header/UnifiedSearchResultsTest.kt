@@ -2,6 +2,10 @@
 
 package ca.oculair.baken.ui.shell.header
 
+import ca.oculair.baken.ui.shell.workspace.search.connected
+import ca.oculair.baken.ui.shell.workspace.search.connectedCatalog
+import ca.oculair.baken.data.chat.runtime.ChatConversationSummary
+import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.SideEffect
 import ca.oculair.baken.ui.search.LettaSearchSource
@@ -42,6 +46,56 @@ import kotlin.test.assertNull
 
 /** The unified search carries the requested scopes, message mode, roles and preparation status. */
 class UnifiedSearchResultsTest {
+    private class PageTransport : ca.oculair.baken.data.transport.api.NoOpChannelTransport() {
+        override val hostCapabilities = setOf("chat.search")
+        var calls = 0
+        override suspend fun adminRpc(method: String, path: String, body: String?): AppServerInboundFrame.AdminRpcResponse {
+            val page = calls++
+            val hits = List(20) { i ->
+                """{"conversation_id":"c","agent_id":"a","message_id":"$page-$i","snippet":"sample","date":"","role":"user"}"""
+            }
+            val json = kotlinx.serialization.json.Json.parseToJsonElement("""{"hits":[${hits.joinToString()}],"building":false}""")
+            return AppServerInboundFrame.AdminRpcResponse("request", true, json)
+        }
+    }
+
+    @Test
+    fun refreshedFleetKeepsPages() = runComposeUiTest {
+        val transport = PageTransport()
+        val fleet = mutableStateOf(emptyList<ChatConversationSummary>())
+        lateinit var result: UnifiedSearchResults
+        setContent {
+            val sources = UnifiedSearchSources(conversations = fleet.value).connected(transport)
+            result = rememberUnifiedSearch(UnifiedSearchQuery("sample"), sources)
+        }
+        mainClock.advanceTimeBy(500)
+        runOnIdle { checkNotNull(result.more).invoke() }
+        mainClock.advanceTimeBy(500)
+        runOnIdle { fleet.value = listOf(ChatConversationSummary("c", "title", "name", "now", "")) }
+        mainClock.advanceTimeBy(500)
+        runOnIdle {
+            assertEquals(2, transport.calls)
+            assertEquals(40, result.sections.single { it.title == "Messages" }.rows.size)
+        }
+    }
+
+    @Test
+    fun paletteMore() = runComposeUiTest {
+        val transport = PageTransport()
+        lateinit var result: ca.oculair.baken.ui.shell.palette.PaletteResults
+        val catalog = mutableStateOf(emptyList<Conversation>())
+        setContent { result = rememberPaletteResults(connectedCatalog(transport, catalog.value, emptyMap()), "sample") }
+        mainClock.advanceTimeBy(500)
+        runOnIdle {
+            assertEquals(1, transport.calls)
+            assertTrue(result.loadMore(ca.oculair.baken.ui.search.LettaSearchRow(MORE_MESSAGES, "More")))
+        }
+        mainClock.advanceTimeBy(500)
+        runOnIdle { catalog.value = listOf(Conversation(ConversationId("c"), AgentId("a"))) }
+        mainClock.advanceTimeBy(500)
+        runOnIdle { assertEquals(2, transport.calls) }
+    }
+
     private val large = UnifiedSearchSources(settings = List(1500) {
         UnifiedSettingsOption("group$it", "section", if (it == 499) "Ada" else "Adam $it")
     })

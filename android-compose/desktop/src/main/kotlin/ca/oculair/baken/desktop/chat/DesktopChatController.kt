@@ -551,7 +551,12 @@ class DesktopChatController(
 
     /** Restore the deleted chat and its archive state, only on the backend that deleted it. */
     fun undoDeleteConversation(offer: ConversationDeletionUndo.Offer) = listHost.restoreDeletedChat(scope, offer) {
-        refreshConversationRoster { conversationList.open(it) }
+        refreshConversationRoster { source ->
+            val restored = source.getConversation(offer.conversationId.value).copy(archived = offer.wasArchived)
+            if (!isCurrentGateway(source)) return@refreshConversationRoster ListedConversations(emptyList(), emptyList())
+            conversationList.hold(source, listOf(restored))
+            conversationList.open(source)
+        }
     }
 
     /** Create for an explicit agent; the callback decides whether the result is still current. */
@@ -964,6 +969,14 @@ class DesktopChatController(
     }
 
     /** Refresh the catalog without selecting a chat or disturbing its active timeline: a push, a focus or an explicit re-list. */
+    internal val nextRecent: suspend () -> Boolean = {
+        gateway?.let { source ->
+            conversationList.nextRecent(source)?.let { rows ->
+                source === gateway && refreshConversationRoster { rows }
+            }
+        } ?: false
+    }
+
     private suspend fun refreshConversationRoster(read: suspend (DesktopChatGateway) -> ListedConversations): Boolean {
         val nextGateway = gateway?.takeUnless { closed } ?: return false
         val runtime = _state.value.runtimeState
