@@ -32,7 +32,7 @@ class BatchWordsTest {
         override fun close() = Unit
     }
 
-    @Test fun correctedWordsAndCover() = runBlocking {
+    @Test fun quietEndingNeedsTail() = runBlocking {
         val p = Probe()
         p.tick(600)
         p.complete("red")
@@ -40,9 +40,12 @@ class BatchWordsTest {
         p.tick(580)
         p.complete("read this")
         assertEquals("read this", p.tick(20, 20))
-        p.tick(880, 900)
-        assertEquals("read this", p.turn.awaitText()?.value)
-        assertEquals(2, p.requests.size)
+        p.tick(330, 350)
+        assertEquals(3, p.requests.size)
+        p.complete("read this twice")
+        p.tick(550, 900)
+        assertEquals("read this twice", p.turn.awaitText()?.value)
+        assertEquals(3, p.requests.size)
     }
 
     @Test fun slowAndDisabled() = runBlocking {

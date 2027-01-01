@@ -36,6 +36,7 @@ internal class BatchTurn(
         val start = clock.markNow()
         val result = decoder.submit(snapshot())
         var read = false
+        fun covers(last: Long) = !preview && end == last && !result.isCancelled
     }
 
     override fun push(samples: ShortArray) {
@@ -50,18 +51,20 @@ internal class BatchTurn(
     fun observe(end: Long, pause: Duration?, listening: Boolean) {
         lastVoice = end
         if (!listening || pause == null) return
-        if (busyOrCovered(end)) return
-        if (pause >= EarlyTurns.DEFAULT_PAUSE && silence > EarlyTurns.DEFAULT_PAUSE) {
+        val settling = pause >= EarlyTurns.DEFAULT_PAUSE && silence > EarlyTurns.DEFAULT_PAUSE
+        if (busyOrCovered(end, settling)) return
+        if (settling) {
             pending = Snapshot(end, false)
         } else if (cadence.due(size, pause)) {
             pending = Snapshot(end, true)
         }
     }
 
-    private fun busyOrCovered(end: Long): Boolean {
+    private fun busyOrCovered(end: Long, settling: Boolean): Boolean {
         val previous = pending ?: return false
         if (!previous.result.isCompleted) return true
         if (!previous.read) publish(previous)
+        if (settling && previous.preview) return false
         return previous.end == end && !previous.result.isCancelled
     }
 
@@ -78,7 +81,8 @@ internal class BatchTurn(
         val attempt = pending
         if (attempt != null) {
             attempt.result.join()
-            if (attempt.end == lastVoice && !attempt.result.isCancelled) return attempt.result.await()
+            // Only the early decode includes the trailing audio needed for soft consonants.
+            if (attempt.covers(lastVoice)) return attempt.result.await()
         }
         return Snapshot(lastVoice, false).also { pending = it }.result.await()
     }
