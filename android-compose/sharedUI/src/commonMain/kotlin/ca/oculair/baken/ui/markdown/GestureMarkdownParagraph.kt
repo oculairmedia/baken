@@ -27,17 +27,12 @@ import ca.oculair.baken.ui.text.SeparateRootSelection
 import com.mikepenz.markdown.annotator.AnnotatorSettings
 import com.mikepenz.markdown.annotator.annotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
-import com.mikepenz.markdown.compose.elements.MarkdownParagraph
 import com.mikepenz.markdown.compose.elements.MarkdownText
 import com.mikepenz.markdown.compose.components.MarkdownComponentModel
 
 @Composable
 internal fun GestureMarkdownParagraph(model: MarkdownComponentModel, background: ((String) -> Unit)?) {
     val style = model.typography.paragraph
-    if (background == null && LocalSpeechInk.current == null) {
-        MarkdownParagraph(model.content, model.node, style = style)
-        return
-    }
     val settings = annotatorSettings()
     val text = buildAnnotatedString {
         pushStyle(style.toSpanStyle())
