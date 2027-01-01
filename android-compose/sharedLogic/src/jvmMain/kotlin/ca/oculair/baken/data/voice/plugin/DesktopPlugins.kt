@@ -3,7 +3,9 @@ package ca.oculair.baken.data.voice.plugin
 import ca.oculair.baken.data.voice.session.VoiceSetupStore
 import java.io.File
 import com.sun.jna.Memory
-import com.sun.jna.NativeLibrary
+import com.sun.jna.Native
+import com.sun.jna.Pointer
+import com.sun.jna.win32.StdCallLibrary
 
 /** Use the packaged library only, never a DLL from the current directory. */
 fun loadDesktopSpeech() = loadSpeechLibrary("miskal")
@@ -47,10 +49,17 @@ private fun linuxMemory(): SpeechMemory {
     return SpeechMemory(bytes("MemTotal"), bytes("MemAvailable"))
 }
 
+/** Registered explicitly as a JNA proxy in the desktop native image. */
+internal interface SpeechKernel32 : StdCallLibrary {
+    @Suppress("FunctionNaming")
+    fun GlobalMemoryStatusEx(status: Pointer): Int
+}
+
+private val kernel32 by lazy { Native.load("kernel32", SpeechKernel32::class.java) }
+
 /** MEMORYSTATUSEX: ullAvailPhys includes standby, free and zero lists, not virtual commit. */
 private fun windowsMemory(): SpeechMemory = Memory(64).use { status ->
     status.setInt(0, 64)
-    val query = NativeLibrary.getInstance("kernel32").getFunction("GlobalMemoryStatusEx")
-    if (query.invokeInt(arrayOf(status)) == 0) SpeechMemory(0, 0)
+    if (kernel32.GlobalMemoryStatusEx(status) == 0) SpeechMemory(0, 0)
     else SpeechMemory(status.getLong(8), status.getLong(16))
 }
