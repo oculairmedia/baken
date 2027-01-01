@@ -51,11 +51,16 @@ internal fun lineFor(selection: AudioDeviceSelection, info: DataLine.Info): Line
 
 /** Microphone lines on `TargetDataLine`, 16-bit little-endian in exactly the asked format. */
 internal class JavaSoundInputDevice(private val selection: AudioDeviceSelection) : PcmInputDevice {
-    override fun open(format: AudioFrameFormat): PcmInputLine = javaSound {
+    override fun open(format: AudioFrameFormat): PcmInputLine =
+        openMicrophone(format, System.getProperty("os.name").startsWith("Windows"), ::openAt)
+
+    private fun openAt(format: AudioFrameFormat): PcmInputLine = javaSound {
         val audioFormat = pcm16(format.sampleRateHz, format.channels)
         val line = lineFor(selection, DataLine.Info(TargetDataLine::class.java, audioFormat)) as TargetDataLine
-        line.open(audioFormat, format.samplesPerFrame * BYTES_PER_SAMPLE * BUFFERED_FRAMES)
-        line.start()
+        runCatching {
+            line.open(audioFormat, format.samplesPerFrame * BYTES_PER_SAMPLE * BUFFERED_FRAMES)
+            line.start()
+        }.onFailure { line.close() }.getOrThrow()
         JavaSoundInputLine(line)
     }
 
