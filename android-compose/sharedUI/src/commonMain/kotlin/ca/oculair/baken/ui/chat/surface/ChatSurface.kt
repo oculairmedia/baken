@@ -170,6 +170,10 @@ fun ChatSurface(
     val effectiveHost = rememberPageHost(stableHost, canvas != null, canvasActions, stableOnIntent)
     // One scroll position per conversation (and paged presentation), kept across mode changes.
     val conversation by remember(uiState) { derivedStateOf { uiState.value.conversationState } }
+    if (conversation is ConversationState.Error) {
+        ChatOpenError(conversation, viewedPort.actions::retryLoad, modifier)
+        return
+    }
     val conversationId = (conversation as? ConversationState.Ready)?.conversationId
     AcknowledgeLaneTranscript(uiState)
     ReleaseImagesOnConversationChange(conversationId)

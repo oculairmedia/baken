@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.shell.pages
 
+import ca.oculair.baken.ui.chat.surface.LocalBackToChats
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -131,7 +132,10 @@ private fun shellPageDeps(
             ProvideToolStepExpansions(host.settings) {
                 ProvideVoiceSetup(voice, openVoice) {
                     val login = voiceDestination::openKeys.takeIf { host.modelControl != null }
-                    CompositionLocalProvider(LocalOpenProviderLogin provides login) {
+                    CompositionLocalProvider(
+                        LocalOpenProviderLogin provides login,
+                        LocalBackToChats provides { host.navigator.state.selectFocus(CurrentFocus("chat")) },
+                    ) {
                         ProvideShellMemoryPreview(controllers, host.navigator.state) { page.Content(destination, modifier) }
                     }
                 }
