@@ -42,6 +42,9 @@ class AudioFrame(
     /** Where the frame starts in the capture. */
     val start: SamplePosition,
 ) {
+    /** Playback at acquisition, null for sources without capture-time information. */
+    internal var outputAtCapture: Boolean? = null
+
     override fun toString(): String = "AudioFrame(samples=${samples.size}, start=${start.value})"
 }
 
