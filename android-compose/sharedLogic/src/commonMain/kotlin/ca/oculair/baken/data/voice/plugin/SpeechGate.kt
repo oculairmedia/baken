@@ -44,7 +44,11 @@ internal class SpeechGate(
             external?.reset()
             return true
         }
-        if (external != null) return external.accept(audio, muted) { push(turn, it) }
+        if (external != null) {
+            val keep = external.accept(audio, muted) { push(turn, it) }
+            if (turn is BatchTurn && started) turn.observe(external.voiceEnd, decision, keep)
+            return keep
+        }
         push(turn, frame.samples)
         return true
     }
@@ -61,6 +65,7 @@ private class ExternalGate(policy: EndOfTurnPolicy, private val detector: Speech
     var decision: Duration? = null
         private set
     private val tracker = TurnTracker(policy, AudioFrameFormat(), detector.hop)
+    val voiceEnd get() = tracker.lastVoiceEnd
     private var peak = -120.0
     val report get() = EarTurnReport((tracker.voicedSamples / 16_000.0).seconds, peak, detector.noiseFloorDb)
     private val split = HopSplitter(detector.hop)
