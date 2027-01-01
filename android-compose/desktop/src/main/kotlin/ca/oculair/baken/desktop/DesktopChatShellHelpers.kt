@@ -1,6 +1,7 @@
 package ca.oculair.baken.desktop
 
 import ca.oculair.baken.data.search.host.hostSearch
+import ca.oculair.baken.data.search.host.withFallback
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceOverlayActions
 import ca.oculair.baken.data.shell.ShellRoute
 import androidx.compose.runtime.Composable
@@ -289,7 +290,7 @@ internal fun rememberDesktopSearchSources(
     val canvases = canvasLibrary.documents
     val recent = rememberConversationMessageIndex(conversations, chat.conversationManagement.messageReader)
     val transport = context.core.iroh.transport
-    val messages = remember(transport, recent) { transport?.hostSearch() ?: recent }
+    val messages = remember(transport, recent) { transport?.hostSearch()?.withFallback(recent) ?: recent }
     val workPlayMode = context.navigator.workPlayMode
     val destinations = remember(workPlayMode) { buildPaletteDestinations(workPlayMode) }
     val settings = rememberUnifiedSearchOptions(

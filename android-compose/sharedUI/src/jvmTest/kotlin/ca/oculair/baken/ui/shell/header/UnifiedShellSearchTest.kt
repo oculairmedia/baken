@@ -15,6 +15,9 @@ import kotlin.test.assertTrue
 class UnifiedShellSearchTest {
     @Test
     fun exactBeyondTwenty() {
+        val many = List(21) { MessageSearchHit("c", "a", "m-$it", "sample") }
+        val section = UnifiedShellSearch.sections(UnifiedSearchQuery("sample"), UnifiedSearchSources(), many)
+        assertEquals(21, section.single().rows.size)
         val titles = List(21) { "Rebuild $it" } + listOf("Build log", "Build")
         val sources = UnifiedSearchSources(settings = titles.map { UnifiedSettingsOption("group", "section", it) })
         val rows = UnifiedShellSearch.sections(UnifiedSearchQuery(" build "), sources).single().rows

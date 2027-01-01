@@ -47967,6 +47967,7 @@ public final class ca/oculair/baken/data/search/TextMatch {
 
 public final class ca/oculair/baken/data/search/host/HostSearchKt {
 	public static final fun hostSearch (Lca/oculair/baken/data/transport/api/IChannelTransport;)Lca/oculair/baken/data/search/MessageSearchSource;
+	public static final fun withFallback (Lca/oculair/baken/data/search/MessageSearchSource;Lca/oculair/baken/data/search/MessageSearchSource;)Lca/oculair/baken/data/search/MessageSearchSource;
 }
 
 public final class ca/oculair/baken/data/secrets/AgentSecret {

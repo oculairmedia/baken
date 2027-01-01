@@ -166,7 +166,7 @@ object UnifiedShellSearch {
         query: UnifiedSearchQuery,
         sources: UnifiedSearchSources,
         messages: List<MessageSearchHit> = emptyList(),
-        limitPerSection: Int = DEFAULT_LIMIT,
+        limitPerSection: Int = maxOf(DEFAULT_LIMIT, messages.size),
     ): List<LettaSearchSection> = collectSections(query, SearchedSources(sources, messages), limitPerSection) {}
 
     internal suspend fun metadata(query: UnifiedSearchQuery, sources: UnifiedSearchSources): List<LettaSearchSection> {

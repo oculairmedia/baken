@@ -25,8 +25,20 @@ private class HostSearch(val transport: IChannelTransport) : MessageSearchSource
     override val capabilities = MessageSearchCapabilities.LOCAL.copy(roles = MessageSearchRole.DEFAULT)
 
     override suspend fun search(query: MessageSearchQuery): RecentResult {
+        val hits = mutableListOf<MessageSearchHit>()
+        repeat(5) {
+            val page = page(query, hits.size)
+            hits += page.hits
+            if (page.building || page.hits.size < 20) return RecentResult(hits).also { it.indexing = page.building }
+        }
+        return RecentResult(hits)
+    }
+
+    private suspend fun page(query: MessageSearchQuery, offset: Int): RecentResult {
         val params = buildJsonObject {
             put("query", query.text)
+            put("limit", 20)
+            put("offset", offset)
             query.agentId?.let { put("agent_id", it) }
             put("roles", query.selection.effectiveRoles().joinToString(",") { it.id })
         }
@@ -45,4 +57,17 @@ private fun JsonObject.hit(): MessageSearchHit {
         field("conversation_id"), field("agent_id"), field("message_id"), field("snippet"), field("date"),
         if (field("role") == "user") MessageSearchRole.User else MessageSearchRole.Assistant,
     )
+}
+
+/** Preserve the earlier local reader when the host is rebuilding or unreachable. */
+fun MessageSearchSource.withFallback(recent: MessageSearchSource): MessageSearchSource = object : MessageSearchSource {
+    override val capabilities = this@withFallback.capabilities
+
+    override suspend fun search(query: MessageSearchQuery): RecentResult = try {
+        this@withFallback.search(query)
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (_: Exception) {
+        recent.search(query)
+    }
 }
