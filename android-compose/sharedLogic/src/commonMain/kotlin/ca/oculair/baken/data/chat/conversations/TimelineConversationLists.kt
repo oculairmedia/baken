@@ -65,15 +65,13 @@ class TimelineConversationLists internal constructor(
 
     /** Loads the first page only for this agent, once per session. */
     suspend fun focusAgent(agent: AgentId) {
-        if (!isVisibleAgent(agent)) return
+        if (!roster().includesVisible(agent)) return
         updateListing { listing.focus(agent) }
     }
 
-    private fun isVisibleAgent(agent: AgentId): Boolean = roster().visibleInLists().any { it.id == agent }
-
     /** Reads another page only for this agent. */
     suspend fun loadMore(agent: AgentId) {
-        if (!isVisibleAgent(agent)) return
+        if (!roster().includesVisible(agent)) return
         updateListing { listing.loadMore(agent) }
     }
 
@@ -86,7 +84,7 @@ class TimelineConversationLists internal constructor(
     }
 
     /** Whether this agent still has unread pages. */
-    fun hasMore(agent: AgentId): Boolean = isVisibleAgent(agent) && listing.hasMore(agent)
+    fun hasMore(agent: AgentId): Boolean = roster().includesVisible(agent) && listing.hasMore(agent)
 
     /** Explicit search demand reads unvisited agents; null scope searches the visible roster. */
     suspend fun prepareSearch(agent: AgentId? = null) = operations.withLock {
@@ -156,3 +154,5 @@ class TimelineConversationLists internal constructor(
         const val LIST_FAILED = "Could not list the conversations"
     }
 }
+
+private fun List<Agent>.includesVisible(agent: AgentId): Boolean = visibleInLists().any { it.id == agent }

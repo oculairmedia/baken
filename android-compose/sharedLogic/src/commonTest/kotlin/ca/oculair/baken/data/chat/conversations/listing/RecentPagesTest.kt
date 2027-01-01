@@ -51,12 +51,18 @@ class RecentPagesTest {
     }
 
     @Test
-    fun oldestOpensAcrossAgents() = runTest { browse(Host()) }
+    fun oldestOpensAcrossAgents() = runTest {
+        val host = Host()
+        assertEquals(host.rows.last(), browse(host))
+    }
 
     @Test
-    fun oldestOpensWithinAgent() = runTest { browse(Host(single = true)) }
+    fun oldestOpensWithinAgent() = runTest {
+        val host = Host(single = true)
+        assertEquals(host.rows.last(), browse(host))
+    }
 
-    private suspend fun browse(host: Host) {
+    private suspend fun browse(host: Host): Conversation {
         val list = RecentConversationListing(host)
         list.refresh(emptyList(), emptySet()) {}
         assertEquals(1, host.calls)
@@ -70,7 +76,7 @@ class RecentPagesTest {
         assertEquals(6, host.calls)
         assertEquals(100, list.conversations.size)
         val oldest = list.conversations.single { it.id == host.rows.last().id }
-        assertEquals(oldest, host.getConversation(oldest.id))
+        return host.getConversation(oldest.id)
     }
 
     @Test

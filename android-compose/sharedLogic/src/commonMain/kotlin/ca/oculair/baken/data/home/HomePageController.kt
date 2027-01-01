@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import ca.oculair.baken.data.model.ParsedSearchMessage
 import ca.oculair.baken.data.objectverbs.ObjectRef
 import ca.oculair.baken.data.objectverbs.binding.AgentPinSource
+import ca.oculair.baken.data.objectverbs.binding.PinBinding
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -197,7 +198,7 @@ class HomePageController(
     suspend fun nextRecent() = nextPage()
 
     /** The hosted shell's binding; fake/custom Home stores may have no object-verb provider. */
-    val objectPins: ca.oculair.baken.data.objectverbs.binding.PinBinding?
+    val objectPins: PinBinding?
         get() = (pins as? SettingsStoreHomePinStore)?.binding
 
     private val stateFlow = MutableStateFlow(HomePageState(availableShortcuts = config.availableShortcuts))
@@ -239,7 +240,7 @@ class HomePageController(
         val awaitMessages = source.supportsMessageSearch
         stateFlow.update { HomePageReducer.withQuery(it, query, awaitMessages) }
         messageSearchJob?.cancel()
-        messageSearchJob = if (awaitMessages && query.isNotBlank()) launchMessageSearch(query) else null
+        messageSearchJob = if (awaitMessages && query.isNotBlank()) scope.launchMessageSearch(query, source, stateFlow) else null
     }
 
     override fun clearSearch() {
@@ -252,7 +253,7 @@ class HomePageController(
 
     override fun reorderPins(keys: List<String>) {
         val agents = keys.mapNotNull(HomePinnedItem::parseAgentKey).map { ObjectRef("agent", it) }
-        if (!editAgents { it.reorder(agents) }) {
+        if (!scope.editAgents(objectPins) { it.reorder(agents) }) {
             pins.setOrder(keys)
         } else {
             pins.setOrder(keys.filter { HomePinnedItem.parseAgentKey(it) == null })
@@ -264,19 +265,9 @@ class HomePageController(
     }
 
     override fun setAgentPinned(agentId: String, pinned: Boolean) {
-        if (!editAgents { it.setPinned(ObjectRef("agent", agentId), pinned) }) {
+        if (!scope.editAgents(objectPins) { it.setPinned(ObjectRef("agent", agentId), pinned) }) {
             pins.setPinned(HomePinnedItem.agentKey(agentId), pinned)
         }
-    }
-
-    private fun editAgents(edit: suspend (AgentPinSource) -> Boolean): Boolean {
-        val binding = objectPins ?: return false
-        val session = binding.agentSession.value ?: return false
-        if (session.agents.value == null) return false
-        scope.launch {
-            if (binding.agentSession.value === session && binding.source.value == session.namespace) edit(session)
-        }
-        return true
     }
 
     override fun close() {
@@ -285,17 +276,29 @@ class HomePageController(
         messageSearchJob?.cancel()
         source.close()
     }
+}
 
-    /** Debounced so typing does not fire a request per keystroke; a newer query cancels this one. */
-    private fun launchMessageSearch(query: String): Job = scope.launch {
-        delay(MESSAGE_SEARCH_DEBOUNCE_MS.milliseconds)
-        // A failed search shows no message hits rather than an error: local matches are still useful.
-        val result = runCatching { source.searchMessages(query) }
-        (result.exceptionOrNull() as? CancellationException)?.let { throw it }
-        stateFlow.update { HomePageReducer.withMessages(it, query, result.getOrDefault(emptyList())) }
+private fun CoroutineScope.editAgents(objectPins: PinBinding?, edit: suspend (AgentPinSource) -> Boolean): Boolean {
+    val binding = objectPins ?: return false
+    val session = binding.agentSession.value ?: return false
+    if (session.agents.value == null) return false
+    launch {
+        if (binding.agentSession.value === session && binding.source.value == session.namespace) edit(session)
     }
+    return true
+}
 
-    private companion object {
-        const val MESSAGE_SEARCH_DEBOUNCE_MS = 180L
-    }
+private const val MESSAGE_SEARCH_DEBOUNCE_MS = 180L
+
+/** Debounced so typing does not fire a request per keystroke; a newer query cancels this one. */
+private fun CoroutineScope.launchMessageSearch(
+    query: String,
+    source: HomePageSource,
+    stateFlow: MutableStateFlow<HomePageState>,
+): Job = launch {
+    delay(MESSAGE_SEARCH_DEBOUNCE_MS.milliseconds)
+    // A failed search shows no message hits rather than an error: local matches are still useful.
+    val result = runCatching { source.searchMessages(query) }
+    (result.exceptionOrNull() as? CancellationException)?.let { throw it }
+    stateFlow.update { HomePageReducer.withMessages(it, query, result.getOrDefault(emptyList())) }
 }
