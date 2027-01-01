@@ -343,7 +343,13 @@ internal class VoiceLiveRoutes(
         current.get()?.let { openPreparedSession(it, it.conversation.await(), refuse) }
 
     private suspend fun openPreparedSession(call: Call, conversation: ConversationId, stream: FrameSink): BackendCall? {
+        val waiting = TimeSource.Monotonic.markNow()
         val result = call.context?.take()
+        val outcome = if (result is LiveContextResult.Ready) "ready" else (result as? LiveContextResult.Unavailable)?.reason ?: "absent"
+        Telemetry.event(
+            TAG, "live.context.waited", "callId" attr call.id.value, "backend" attr backend.name.value,
+            "reason" attr outcome, "waitMs" attr waiting.elapsedNow().inWholeMilliseconds,
+        )
         if (result is LiveContextResult.Unavailable) {
             if (!result.degradable) {
                 reportContextFailure(stream, call.id, result.reason)
@@ -365,7 +371,7 @@ internal class VoiceLiveRoutes(
         // A contract plugin is told what may go out when its session.open is sent, after its handshake; asked once here too,
         // so a peer that is no longer authorized costs no handshake.
         val release = if (backend.isLegacyRealtime) null else contractRelease(call.authorized, context)
-        if (release?.invoke() == ContextRelease.NOTHING) {
+        if (release?.invoke() == ContextRelease.NOTHING || (backend.isLegacyRealtime && call.authorized?.invoke() == false)) {
             reportContextFailure(stream, call.id, "expired_revoked_or_enqueue_failed")
             return null
         }
@@ -384,8 +390,15 @@ internal class VoiceLiveRoutes(
             release = release,
         )
         val refused: BackendErrorCode = try {
+            val opening = TimeSource.Monotonic.markNow()
             val opened = withTimeoutOrNull(OPEN_TIMEOUT_MS) { backend.open(request) }
-            if (opened != null) return opened
+            if (opened != null) {
+                Telemetry.event(
+                    TAG, "live.backend.opened", "callId" attr call.id.value, "backend" attr backend.name.value,
+                    "openMs" attr opening.elapsedNow().inWholeMilliseconds, "seeded" attr (call.seed != null),
+                )
+                return opened
+            }
             BackendErrorCode.SETUP_TIMEOUT
         } catch (_: PreambleRejected) {
             reportContextFailure(stream, call.id, "expired_revoked_or_enqueue_failed")

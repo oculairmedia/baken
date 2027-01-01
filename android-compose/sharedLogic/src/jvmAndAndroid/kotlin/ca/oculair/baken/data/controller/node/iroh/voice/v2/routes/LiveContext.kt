@@ -149,7 +149,11 @@ internal class LiveContextPreparation(
         val started = clock.markNow()
         val within = { limitMs: Long -> isAuthorized() && started.elapsedNow().inWholeMilliseconds < limitMs }
         return try {
-            withTimeoutOrNull(PREPARE_MS) { readHandoff(sources, seedFollows, { within(READ_MS) }, { within(RELEASE_MS) }) }
+            withTimeoutOrNull(PREPARE_MS) {
+                readHandoff(sources, seedFollows, { within(READ_MS) }, { within(RELEASE_MS) }) {
+                    PREPARE_MS - started.elapsedNow().inWholeMilliseconds - FINALIZE_MS
+                }
+            }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
@@ -165,6 +169,7 @@ internal class LiveContextPreparation(
         seedFollows: Boolean,
         mayRead: () -> Boolean,
         mayRelease: () -> Boolean,
+        remainingOptionalMs: () -> Long,
     ): LiveContext? =
         coroutineScope {
             val meta = async { runCatchingMeta(sources.meta, mayRead) }
@@ -172,7 +177,7 @@ internal class LiveContextPreparation(
             val identity = meta.await()
             if (!mayRead()) return@coroutineScope null
             // A chat that cannot be read costs the excerpt and never the identity.
-            val (chat, handoff) = handoffOf(snapshot, identity, sources, mayRead)
+            val (chat, handoff) = handoffOf(snapshot, identity, sources, mayRead, remainingOptionalMs)
             if (!mayRead() || hasNothingToSay(handoff, identity)) return@coroutineScope null
             val content = LiveContent(identity, handoff, seedFollows)
             LiveContext(request, digest(chat?.toString().orEmpty()), content, mayRelease, callAuthorized)
@@ -183,25 +188,35 @@ internal class LiveContextPreparation(
     /**
      * The handoff, with the rows it was made from. The chat is read again once it is composed: when a message arrived
      * meanwhile, the newer rows are used instead, without asking the selector again (its judgment was about the older turns).
+     * Optional work must leave time to return the authorized initial snapshot before the preparation deadline.
      */
     private suspend fun handoffOf(
         snapshot: JsonArray?,
         identity: LiveMeta,
         sources: LiveSources,
         mayRead: () -> Boolean,
+        remainingOptionalMs: () -> Long,
     ): Pair<JsonArray?, LiveHandoff> {
         val nothing = snapshot to LiveHandoff(null, null)
         val transcript = snapshot?.let { parseTranscript(it, sources.voiceWords) } ?: return nothing
-        val pinned = if (transcript.spans.isEmpty()) null else sources.selection.select(transcript.spans, mayRead)
+        val pinned = if (transcript.spans.isEmpty()) null else withTimeoutOrNull(remainingOptionalMs()) {
+            sources.selection.select(transcript.spans, mayRead)
+        }
         val composed = compose(transcript, identity, pinned ?: TurnSet.NONE)
         if (!request.chat) return snapshot to composed
-        val latest = if (mayRead()) readSnapshot(sources.rows, mayRead) else null
-        return when (latest) {
+        if (!mayRead()) return nothing
+        val refresh = minOf(remainingOptionalMs(), REFRESH_MS)
+        // A skipped/timed-out refresh is different from a completed read that returned no authorized rows.
+        val latest = withTimeoutOrNull(refresh) { SnapshotRefresh(readSnapshot(sources.rows, mayRead)) }
+            ?: return snapshot to composed
+        return when (val rows = latest.rows) {
             null -> nothing
             snapshot -> snapshot to composed
-            else -> parseTranscript(latest, sources.voiceWords)?.let { latest to compose(it, identity, TurnSet.NONE) } ?: nothing
+            else -> parseTranscript(rows, sources.voiceWords)?.let { rows to compose(it, identity, TurnSet.NONE) } ?: nothing
         }
     }
+
+    private class SnapshotRefresh(val rows: JsonArray?)
 
     private fun compose(transcript: LiveTranscript, identity: LiveMeta, pinned: TurnSet): LiveHandoff {
         val title = identity.title?.takeIf { request.chat }?.let(::Title)
@@ -225,6 +240,8 @@ internal class LiveContextPreparation(
         /** How long after the preparation began the chat may still be read. */
         const val READ_MS = 1_000L
         const val PREPARE_MS = 900L
+        const val REFRESH_MS = 150L
+        const val FINALIZE_MS = 75L
 
         /**
          * How long after the preparation began the chat may still go out: longer than a call may take to connect (ten seconds
