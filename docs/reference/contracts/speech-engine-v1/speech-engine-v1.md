@@ -7,6 +7,8 @@ claims. Required: unique id, version, kind (listening or speaking), license, cre
 languages and nonempty files (flat name, positive byte size, lowercase SHA-256).
 Ignore unknown JSON fields at every level. Missing capabilities mean no support.
 
+Register an engine by supplying one `EngineDefinition` in `builtInEngines`: manifest, weight source, runtime requirements, links and batch, streaming or synthesis factory. The catalog owns dependency probes, credentials, verification and fallback. Native libraries stay in the packaged application; manifests never select executable code.
+
 Listening flags: partials, punctuation, endOfTurn, contextWords and externalVad
 (requires the shared energy detector). Speaking: streaming, presets (voice IDs),
 clone (inclusive minSeconds/maxSeconds, formats, transcript required if true),

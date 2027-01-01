@@ -1666,3 +1666,7 @@ The shared adapter advertises user and assistant roles and preserves the host in
 # Package ca.oculair.baken.data.voice.plugin
 
 Device speech manifests, verified installation and local recognition and synthesis adapters.
+
+# Package ca.oculair.baken.data.voice.plugin.runtime
+
+Device speech dependency checks, native batch port and verified download ranges.
