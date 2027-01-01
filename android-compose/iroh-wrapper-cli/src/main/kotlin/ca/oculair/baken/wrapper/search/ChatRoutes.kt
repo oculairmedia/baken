@@ -16,34 +16,68 @@ import kotlinx.serialization.json.JsonObject
 
 private const val SEARCH = "chat.search"
 
-internal fun chatRoutes(scope: CoroutineScope, backend: File): AdminRpcRoutes {
+internal class IndexHealth {
+    @Volatile var available = true
+    var waitMillis = 5000L
+
+    fun attempt(action: () -> Unit) {
+        try {
+            action()
+            available = true
+            waitMillis = 5000L
+        } catch (failure: Throwable) {
+            available = false
+            waitMillis = minOf(300000L, waitMillis * 2)
+            report(failure)
+        }
+    }
+}
+
+private fun report(failure: Throwable) {
+    System.err.println("[chat-index] unavailable: ${failure.javaClass.simpleName}")
+}
+
+internal fun chatRoutes(scope: CoroutineScope, backend: File): AdminRpcRoutes? = runCatching {
+    androidx.sqlite.driver.bundled.BundledSQLiteDriver().open(":memory:").use { db ->
+        db.runSql("create virtual table probe using fts5(body)")
+    }
     val key = UUID.nameUUIDFromBytes(backend.absolutePath.toByteArray())
     val directory = File(System.getProperty("user.home"), ".baken/search-$key")
     val store = SqlChatStore(directory)
+    val health = IndexHealth()
     val worker = Executors.newSingleThreadExecutor { work ->
         Thread(work, "chat-index").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }
     }.asCoroutineDispatcher()
-    scope.launch(worker) {
+    val supervisor = kotlinx.coroutines.SupervisorJob(scope.coroutineContext[kotlinx.coroutines.Job])
+    scope.launch(worker + supervisor) {
         while (isActive) {
-            try {
-                runInterruptible { store.refresh(backend.resolve("conversations")) }
-            } catch (_: androidx.sqlite.SQLiteException) {
-                store.discard()
-            } catch (_: IllegalStateException) {
-                store.discard()
-            } catch (_: java.io.IOException) {
-                // A transcript may disappear while being read. Reconcile on the next pass.
+            runInterruptible {
+                health.attempt {
+                    store.refreshRecovering(backend.resolve("conversations"))
+                }
             }
-            delay(5000)
+            delay(health.waitMillis)
         }
-    }.invokeOnCompletion { worker.close() }
-    return routes(store)
+    }.invokeOnCompletion { worker.close(); supervisor.complete() }
+    routes(store, health)
+}.onFailure(::report).getOrNull()
+
+private fun SqlChatStore.refreshRecovering(chats: File) {
+    try {
+        refresh(chats)
+    } catch (failure: androidx.sqlite.SQLiteException) {
+        discard()
+        throw failure
+    } catch (failure: IllegalStateException) {
+        discard()
+        throw failure
+    }
 }
 
-private fun routes(store: ChatStore) = AdminRpcRoutes { router ->
+private fun routes(store: ChatStore, health: IndexHealth) = AdminRpcRoutes { router ->
     router.registerScoped(SEARCH) { params, context ->
         withContext(Dispatchers.IO) {
-            check(context.authenticated)
+            check(context.authenticated && health.available)
             store.search(params ?: JsonObject(emptyMap()), context.authorizedAgentIds, context.authorizedConversationIds)
         }
     }

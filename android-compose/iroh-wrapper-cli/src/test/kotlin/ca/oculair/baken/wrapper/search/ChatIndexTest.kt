@@ -60,4 +60,17 @@ class ChatIndexTest {
         check(store.search(query, null, null)["hits"]!!.jsonArray.size == 2)
         check(data.listFiles()!!.none { token in it.readText(Charsets.ISO_8859_1) })
     }
+
+    @Test
+    fun isolatesFailures() {
+        val guard = IndexHealth()
+        val errors = listOf(IllegalArgumentException(), SecurityException(), UnsatisfiedLinkError())
+        for (failure in errors) {
+            val previous = guard.waitMillis
+            guard.attempt { throw failure }
+            check(!guard.available && guard.waitMillis > previous)
+        }
+        guard.attempt { Unit }
+        check(guard.available)
+    }
 }
