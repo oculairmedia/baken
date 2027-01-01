@@ -15,7 +15,7 @@ final class ParakeetJni {
         ByteBuffer pcm = ByteBuffer.wrap(Files.readAllBytes(Path.of(path))).order(ByteOrder.LITTLE_ENDIAN);
         short[] samples = new short[pcm.remaining() / Float.BYTES];
         for (int i = 0; i < samples.length; i++) {
-            samples[i] = (short)Math.round(Math.max(-1f, Math.min(1f, pcm.getFloat())) * 32767);
+            samples[i] = (short)Math.max(-32768, Math.min(32767, Math.round(pcm.getFloat() * 32768f)));
         }
         return samples;
     }
