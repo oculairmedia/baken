@@ -479,6 +479,10 @@ Shared navigation controls and URL validation for embedded browser panes.
 
 The workspace mounted by desktop/browser hosts. LettaShellWorkspaceState and LettaShellWorkspaceHost connect product layout to hosts; native windows, backend repositories and transport lifecycles stay outside workspace composition.
 
+# Package ca.oculair.baken.ui.shell.workspace.search
+
+Connection bindings for the shared header and palette. The transport selects the host index or a recent-message reader; updates to the conversation catalog refresh that reader without restarting the active search.
+
 # Package ca.oculair.baken.ui.text
 
 Touch text-selection and menu-density adaptation. Provide toolbar/quote-sink bindings and selection locals; clipboard/platform menu effects remain host bindings, while transport or message mutations stay outside selection handling.

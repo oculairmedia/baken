@@ -134,7 +134,8 @@ fun ShellWorkspaceNavigator.openSearchHit(
     destinationOf: (String) -> ShellDestination? = ShellRoute::decode,
 ) {
     when (hit.kind) {
-        UnifiedSearchKind.Conversations, UnifiedSearchKind.Messages -> openConversation(ConversationId(hit.id))
+        UnifiedSearchKind.Messages -> openMessage(hit)
+        UnifiedSearchKind.Conversations -> openConversation(ConversationId(hit.id))
         UnifiedSearchKind.Agents -> openAgent(AgentId(hit.id))
         UnifiedSearchKind.Canvases -> openCanvas(CanvasId(hit.id))
         UnifiedSearchKind.Destinations -> destinationOf(hit.id)?.let { navigate(it) }

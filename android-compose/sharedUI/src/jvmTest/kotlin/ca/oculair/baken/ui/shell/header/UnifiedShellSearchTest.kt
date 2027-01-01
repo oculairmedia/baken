@@ -14,7 +14,22 @@ import kotlin.test.assertTrue
 
 class UnifiedShellSearchTest {
     @Test
+    fun lateAnswerDropped() = kotlinx.coroutines.test.runTest {
+        val pages = SearchPages()
+        val old = pages.start()
+        val current = pages.start()
+        pages.publish(current, ca.oculair.baken.data.search.RecentResult(attemptedReads = 2))
+        pages.publish(old, ca.oculair.baken.data.search.RecentResult(attemptedReads = 1))
+        assertEquals(2, pages.answer?.attemptedReads)
+    }
+
+    @Test
     fun exactBeyondTwenty() {
+        val first = ca.oculair.baken.data.search.RecentResult()
+        assertTrue(first != first.copy(building = true))
+        val many = List(21) { MessageSearchHit("c", "a", "m-$it", "sample") }
+        val section = UnifiedShellSearch.sections(UnifiedSearchQuery("sample"), UnifiedSearchSources(), many)
+        assertEquals(21, section.single().rows.size)
         val titles = List(21) { "Rebuild $it" } + listOf("Build log", "Build")
         val sources = UnifiedSearchSources(settings = titles.map { UnifiedSettingsOption("group", "section", it) })
         val rows = UnifiedShellSearch.sections(UnifiedSearchQuery(" build "), sources).single().rows
@@ -83,7 +98,8 @@ class UnifiedShellSearchTest {
         val messages = wide.single { it.title == "Messages" }.rows
         assertEquals(listOf("Ask Emmanuel about it", "emmanuel said hi"), messages.map { it.label })
         assertEquals("Plan the release", messages.first().sublabel)
-        assertEquals(UnifiedSearchHit(UnifiedSearchKind.Messages, "c-1"), UnifiedShellSearch.hitOf(messages.first()))
+        assertEquals(UnifiedSearchHit(UnifiedSearchKind.Messages, "c-1", "m-1"), UnifiedShellSearch.hitOf(messages.first()))
+        assertEquals("m-1", UnifiedShellSearch.hitOf(messages.first())?.messageIdentity)
 
         val scoped = UnifiedShellSearch.sections(UnifiedSearchQuery("emmanuel", filterToAgent = true), sources, hits)
         assertEquals(1, scoped.single { it.title == "Messages" }.rows.size)

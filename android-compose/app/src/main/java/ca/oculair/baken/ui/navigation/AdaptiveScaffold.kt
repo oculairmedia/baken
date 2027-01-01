@@ -47,7 +47,7 @@ import ca.oculair.baken.ui.shell.shortcuts.ShortcutStepping
 import ca.oculair.baken.ui.shell.shortcuts.WorkspaceShortcuts
 import ca.oculair.baken.ui.shell.shortcuts.handleShortcut
 import ca.oculair.baken.ui.settings.rememberUnifiedSearchOptions
-import ca.oculair.baken.ui.shell.workspace.fleetSearchSources
+import ca.oculair.baken.ui.shell.workspace.search.sessionFleet
 import ca.oculair.baken.ui.shell.workspace.fleetTabFor
 import ca.oculair.baken.ui.shell.workspace.LettaShellWorkspace
 import ca.oculair.baken.ui.shell.workspace.LettaShellWorkspaceHost
@@ -147,17 +147,17 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     }
 }
 @Composable
-private fun androidState(shell: WorkspaceShell, agents: List<Agent>, fleet: List<Conversation>): LettaShellWorkspaceState {
+private fun androidState(shell: WorkspaceShell, agents: List<Agent>, fleet: List<Conversation>) = with(shell) {
     val header = rememberShellWorkspaceHeader(
         ShellWorkspaceHeaderBinding(
             navigator = shell.navigator,
             layout = shell.layout,
-            search = ShellWorkspaceSearch(shell.controllers.home, fleetSearchSources(agents, fleet, shell.workspace.focusedAgentId)
+            search = ShellWorkspaceSearch(controllers.home, sessionFleet(agents, fleet, workspace, drawerModel.sources.sessions)
                 .copy(settings = rememberUnifiedSearchOptions(shell.config, shell.exits.settings.onProviders))),
             tabFor = fleetTabFor(fleet),
         ),
     )
-    return LettaShellWorkspaceState(
+    LettaShellWorkspaceState(
         header = header,
         navigation = rememberAndroidNavigation(shell, agents),
         layout = ShellWorkspaceLayout(

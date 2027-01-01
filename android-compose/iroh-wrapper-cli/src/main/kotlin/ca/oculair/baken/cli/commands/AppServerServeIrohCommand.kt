@@ -1,5 +1,6 @@
 package ca.oculair.baken.cli.commands
 
+import ca.oculair.baken.wrapper.search.chatRoutes
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.parameters.groups.provideDelegate
 import com.github.ajalt.clikt.parameters.options.default
@@ -269,7 +270,8 @@ class AppServerServeIrohCommand : CliktCommand(
         "--runtime-patch-status-file",
         envvar = "LETTA_PATCH_STATUS_FILE",
         help = "Boot summary file the external App Server's patch loader writes (its LETTA_PATCH_STATUS_FILE); " +
-            "node.info reports the runtime patch set from it. Unset or unreadable means unknown. Ignored with --own-app-server unless --core-node is set.",
+            "node.info reports the runtime patch set from it. Unset or unreadable means unknown. " +
+                "Ignored with --own-app-server unless --core-node is set.",
     )
 
     private val subagentRegistryFile by option(
@@ -491,7 +493,7 @@ class AppServerServeIrohCommand : CliktCommand(
                 pluginRoutes = pluginHost?.let { ca.oculair.baken.data.controller.node.iroh.PluginAdminHandlers(it, pluginCanvas.assets) },
                 canvasMountRoutes = canvasMountRoutes,
                 voiceMemoryDir = voiceMemoryDir(backendDir),
-                hostRoutes = listOfNotNull(notebookGrantRoutes(notebookStore)),
+                hostRoutes = listOfNotNull(notebookGrantRoutes(notebookStore), backendDir?.let { chatRoutes(scope, it) }),
             ),
         )
 
@@ -835,8 +837,10 @@ class AppServerServeIrohCommand : CliktCommand(
      */
     private suspend fun startCanvasRelay(scope: CoroutineScope): ca.oculair.baken.data.transport.iroh.IrohCanvasRelay {
         val home = System.getProperty("user.home") ?: "."
-        val canvasOps = canvasOpsDir?.let { java.nio.file.Path.of(it) } ?: java.nio.file.Path.of(home, ca.oculair.baken.data.bakenhome.BakenHome.DIRECTORY, "canvas-relay", "topics")
-        val canvasAssets = canvasAssetsDir?.let { java.nio.file.Path.of(it) } ?: java.nio.file.Path.of(home, ca.oculair.baken.data.bakenhome.BakenHome.DIRECTORY, "canvas-relay", "assets")
+        val canvasOps = canvasOpsDir?.let { java.nio.file.Path.of(it) }
+            ?: java.nio.file.Path.of(home, ca.oculair.baken.data.bakenhome.BakenHome.DIRECTORY, "canvas-relay", "topics")
+        val canvasAssets = canvasAssetsDir?.let { java.nio.file.Path.of(it) }
+            ?: java.nio.file.Path.of(home, ca.oculair.baken.data.bakenhome.BakenHome.DIRECTORY, "canvas-relay", "assets")
         val canvasStore = ca.oculair.baken.data.canvas.FileCanvasRelayStore(canvasOps)
         val assetStore = ca.oculair.baken.data.storage.FileAssetStore(canvasAssets.toFile())
         val canvasRelay = ca.oculair.baken.data.transport.iroh.IrohCanvasRelay(scope = scope, store = canvasStore, assets = assetStore)
@@ -859,7 +863,8 @@ class AppServerServeIrohCommand : CliktCommand(
         )
         hostCanvasTools = ca.oculair.baken.data.canvas.HostCanvasTools.all(backend)
         pluginCanvas = PluginHostCanvas(backend, assetStore, pluginKinds)
-        println("[iroh-app-server] Canvas relay: ON (ops: $canvasOps, assets: $canvasAssets, agent tools: ${hostCanvasTools.size}, directory: $canvasDirectory)")
+        println("[iroh-app-server] Canvas relay: ON (ops: $canvasOps, assets: $canvasAssets, " +
+            "agent tools: ${hostCanvasTools.size}, directory: $canvasDirectory)")
         println("[iroh-app-server] Canvas mounts: ${if (canvasMounts != null) "ON (pending security review)" else "OFF"}")
         return canvasRelay
     }

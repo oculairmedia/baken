@@ -163,6 +163,7 @@ private fun WorkspaceSurface(
                             }
                             val sharedNotes = rememberSharedNoteBrowser()
                             CompositionLocalProvider(
+                                LocalSearchWindow provides state.header.search?.window,
                                 LocalConversationLanes provides host.conversationLanes,
                                 LocalConversationPurposes provides purposes,
                                 LocalHomeLane provides state.layout.lanes.homeLane().map { it.view },

@@ -127,10 +127,10 @@ private fun PagedTimelineBody(
     val anchoredTarget by presentation.target.collectAsState()
     // Hard cut S9: a route that targets a message (search hit, deep link) opens ON that row, as the
     // legacy Android list did; a saved reading position still wins on a later reopen.
-    val restoreAnchor = remember(presentation) {
+    val restoreAnchor = remember(presentation, anchoredTarget) {
         openingAnchor(presentation.viewport, presentation.target.value.takeIf { presentation.missingTarget == null })
     }
-    var anchorRestored by remember(presentation) { mutableStateOf(restoreAnchor == null) }
+    var anchorRestored by remember(presentation, anchoredTarget) { mutableStateOf(restoreAnchor == null) }
     val follow = rememberPagedListFollow(params, settled, rows, restoring = restoreAnchor != null)
     if (!anchorRestored) {
         RestoreReadingPosition(listState, rows, restoreAnchor) { anchorRestored = true }
@@ -175,7 +175,7 @@ private fun PagedTimelineBody(
         ) {
             pagedRows(PagedRowsScope(rows, settled, params, calendar, bindings, motion))
         }
-        presentation.missingTarget?.let { missing ->
+        ca.oculair.baken.ui.shell.workspace.searchNotice(params.state.conversationState, presentation)?.let { missing ->
             Text(
                 text = stringResource(Res.string.timeline_missing_target, missing),
                 style = MaterialTheme.typography.labelMedium,

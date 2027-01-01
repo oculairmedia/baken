@@ -26,6 +26,7 @@ import ca.oculair.baken.sharedui.resources.search_partial
 import ca.oculair.baken.sharedui.resources.search_offline
 import ca.oculair.baken.sharedui.resources.search_unavailable
 import ca.oculair.baken.sharedui.resources.search_incomplete
+import ca.oculair.baken.sharedui.resources.search_building
 import ca.oculair.baken.data.model.AgentId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -47,6 +48,7 @@ internal class UnifiedSearchResults(
     val searchingMessages: Boolean,
     val status: String?,
     val pending: PendingPick?,
+    val more: (() -> Unit)? = null,
 )
 
 /** Only Enter may wait for the current generation; clicks on retained rows never transfer. */
@@ -58,21 +60,17 @@ internal class PendingPick {
 @Composable
 internal fun rememberUnifiedSearch(query: UnifiedSearchQuery, sources: UnifiedSearchSources): UnifiedSearchResults {
     val incomplete = rememberConversationPreparation(query, sources) != null
-    val source = sources.messageSearch
+    val source = rememberBoundMessages(sources.messageSearch, sources.conversations)
     val asked = messageQueryFor(query, sources)
-    // Each generation owns its state cell. Even a non-cooperative old A cannot publish into a new A.
-    var answer by remember(query, source, asked) { mutableStateOf<RecentResult?>(null) }
-    LaunchedEffect(query, source, asked) {
-        if (source == null || asked == null) return@LaunchedEffect
-        delay(MESSAGE_SEARCH_DEBOUNCE_MILLIS)
-        answer = readMessages(source, asked)
-    }
+    val pages = remember(query, source, asked) { SearchPages() }
+    val answer = pages.answer
+    ReadPage(pages, source, asked)
     val pick = remember(query, source, asked) { PendingPick() }
     val metadata = rememberMetadata(query, sources)
-    val sections = remember(metadata, answer, sources, query) {
+    val sections = remember(metadata, pages.hits, sources, query) {
         val messages = query.copy(scopeId = UnifiedSearchKind.Messages.id)
         val rows = metadata.sections
-        rows + UnifiedShellSearch.sections(messages, sources, answer?.hits.orEmpty())
+        rows + UnifiedShellSearch.sections(messages, sources, pages.hits)
     }
     val pending = asked != null && source != null && answer == null
     LaunchedEffect(metadata, sections) {
@@ -87,7 +85,8 @@ internal fun rememberUnifiedSearch(query: UnifiedSearchQuery, sources: UnifiedSe
     } else {
         searchStatus(incomplete, asked != null, source, answer)
     }
-    return UnifiedSearchResults(sections, pending, status, pick.takeUnless { metadata.text == query.text })
+    val more = pages::requestMore.takeIf { answer?.hasMore() == true && !pages.loading }
+    return UnifiedSearchResults(sections, pending, status, pick.takeUnless { metadata.text == query.text }, more)
 }
 
 private const val SYNC_CATALOG_LIMIT = 1_000
@@ -123,6 +122,7 @@ private fun searchStatus(incomplete: Boolean, requested: Boolean, source: Messag
         !requested -> null
         source == null -> stringResource(Res.string.search_offline)
         answer == null -> stringResource(Res.string.search_pending)
+        answer.building -> stringResource(Res.string.search_building)
         answer.unavailable -> stringResource(Res.string.search_unavailable)
         answer.failedReads > 0 -> stringResource(Res.string.search_partial)
         else -> null
@@ -180,7 +180,7 @@ fun rememberConversationMessageIndex(
     return remember(reader) { ConversationMessageIndex(reader, conversations = { indexedNewestFirst(latest) }) }
 }
 
-private fun indexedNewestFirst(conversations: List<ChatConversationSummary>): List<IndexedConversation> =
+internal fun indexedNewestFirst(conversations: List<ChatConversationSummary>): List<IndexedConversation> =
     conversations
         .sortedByDescending { conversationRecency(it.updatedAtLabel) }
         .map { IndexedConversation(id = it.id, agentId = it.agentId, revision = it.updatedAtLabel) }
@@ -195,8 +195,8 @@ internal fun messageQueryFor(query: UnifiedSearchQuery, sources: UnifiedSearchSo
     )
 }
 
-private suspend fun readMessages(source: MessageSearchSource, query: MessageSearchQuery): RecentResult {
-    val result = runCatching { source.search(query) }
+private suspend fun readMessages(source: MessageSearchSource, query: MessageSearchQuery, previous: RecentResult?): RecentResult {
+    val result = runCatching { previous?.more() ?: source.search(query) }
     (result.exceptionOrNull() as? CancellationException)?.let { throw it }
     return result.getOrDefault(RecentResult(failedReads = 1, attemptedReads = 1))
 }
@@ -204,3 +204,47 @@ private suspend fun readMessages(source: MessageSearchSource, query: MessageSear
 private const val MESSAGE_SEARCH_DEBOUNCE_MILLIS = 200L
 private const val PREPARATION_RETRY_MILLIS = 1_000L
 private const val MAX_PREPARATION_RETRY_MILLIS = 30_000L
+
+internal class SearchPages {
+    var page by mutableStateOf(0)
+    var loading by mutableStateOf(false)
+    var answer by mutableStateOf<RecentResult?>(null)
+    var hits by mutableStateOf(emptyList<ca.oculair.baken.data.search.MessageSearchHit>())
+    private var generation = 0
+
+    fun start(): Int = ++generation
+
+    fun requestMore() {
+        if (loading) return
+        loading = true
+        page++
+    }
+
+    fun publish(ticket: Int, result: RecentResult) {
+        if (ticket != generation) return
+        hits = hits + result.hits
+        answer = result
+        loading = false
+    }
+}
+
+@Composable
+private fun ReadPage(pages: SearchPages, source: MessageSearchSource?, asked: MessageSearchQuery?) {
+    val answer = pages.answer
+    LaunchedEffect(pages, pages.page) {
+        if (source == null || asked == null) return@LaunchedEffect
+        val generation = pages.start()
+        if (answer == null) delay(MESSAGE_SEARCH_DEBOUNCE_MILLIS)
+        pages.publish(generation, readMessages(source, asked, answer))
+    }
+}
+
+/** Non-composable hosts pass a connection descriptor; bind its reader only when the search surface mounts. */
+internal interface CatalogMessages : MessageSearchSource {
+    @Composable
+    fun bind(conversations: List<ChatConversationSummary>): MessageSearchSource
+}
+
+@Composable
+private fun rememberBoundMessages(source: MessageSearchSource?, conversations: List<ChatConversationSummary>): MessageSearchSource? =
+    if (source is CatalogMessages) source.bind(conversations) else source

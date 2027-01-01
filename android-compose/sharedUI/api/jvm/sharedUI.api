@@ -4515,14 +4515,17 @@ public final class ca/oculair/baken/ui/shell/header/UnifiedSearchDestination {
 
 public final class ca/oculair/baken/ui/shell/header/UnifiedSearchHit {
 	public static final field $stable I
-	public fun <init> (Lca/oculair/baken/ui/shell/header/UnifiedSearchKind;Ljava/lang/String;)V
+	public fun <init> (Lca/oculair/baken/ui/shell/header/UnifiedSearchKind;Ljava/lang/String;Ljava/lang/String;)V
+	public synthetic fun <init> (Lca/oculair/baken/ui/shell/header/UnifiedSearchKind;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lca/oculair/baken/ui/shell/header/UnifiedSearchKind;
 	public final fun component2 ()Ljava/lang/String;
-	public final fun copy (Lca/oculair/baken/ui/shell/header/UnifiedSearchKind;Ljava/lang/String;)Lca/oculair/baken/ui/shell/header/UnifiedSearchHit;
-	public static synthetic fun copy$default (Lca/oculair/baken/ui/shell/header/UnifiedSearchHit;Lca/oculair/baken/ui/shell/header/UnifiedSearchKind;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/ui/shell/header/UnifiedSearchHit;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun copy (Lca/oculair/baken/ui/shell/header/UnifiedSearchKind;Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/ui/shell/header/UnifiedSearchHit;
+	public static synthetic fun copy$default (Lca/oculair/baken/ui/shell/header/UnifiedSearchHit;Lca/oculair/baken/ui/shell/header/UnifiedSearchKind;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/ui/shell/header/UnifiedSearchHit;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getId ()Ljava/lang/String;
 	public final fun getKind ()Lca/oculair/baken/ui/shell/header/UnifiedSearchKind;
+	public final fun getMessageIdentity ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -6249,6 +6252,10 @@ public final class ca/oculair/baken/ui/shell/workspace/ShellWorkspaceHeaderBindi
 	public final fun getTabFor ()Lkotlin/jvm/functions/Function1;
 }
 
+public final class ca/oculair/baken/ui/shell/workspace/SearchWindowKt {
+	public static final fun bindWindowSearch (Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;Lca/oculair/baken/data/shell/ShellWorkspaceNavigator;Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;
+}
+
 public final class ca/oculair/baken/ui/shell/workspace/ShellWorkspaceHeaderBindingKt {
 	public static final fun rememberShellWorkspaceHeader (Lca/oculair/baken/ui/shell/workspace/ShellWorkspaceHeaderBinding;Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/ui/shell/workspace/ShellWorkspaceHeaderState;
 	public static final fun tabStripActions (Lca/oculair/baken/data/shell/ShellWorkspaceNavigator;)Lca/oculair/baken/ui/components/tabs/LettaTabStripActions;
@@ -6421,6 +6428,12 @@ public final class ca/oculair/baken/ui/shell/workspace/ShellWorkspaceSearch {
 	public fun <init> (Lca/oculair/baken/data/home/HomePageActions;Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;)V
 	public final fun getHome ()Lca/oculair/baken/data/home/HomePageActions;
 	public final fun getSources ()Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;
+}
+
+public final class ca/oculair/baken/ui/shell/workspace/search/ConnectionSearchKt {
+	public static final fun connected (Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;Lca/oculair/baken/data/transport/api/IChannelTransport;Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;
+	public static final fun connectedCatalog (Lca/oculair/baken/data/transport/api/IChannelTransport;Ljava/util/List;Ljava/util/Map;)Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;
+	public static final fun sessionFleet (Ljava/util/List;Ljava/util/List;Lca/oculair/baken/data/shell/ShellWorkspaceState;Lca/oculair/baken/data/session/SessionRepositoryGraphProvider;Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;
 }
 
 public final class ca/oculair/baken/ui/text/DesktopSpellcheckKt {

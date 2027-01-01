@@ -36,7 +36,7 @@ import ca.oculair.baken.ui.shell.pages.rememberShellPageDeps
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceOverlayActions
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceOverlayData
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceOverlays
-import ca.oculair.baken.ui.shell.workspace.fleetSearchSources
+import ca.oculair.baken.ui.shell.workspace.search.sessionFleet
 import ca.oculair.baken.ui.shell.workspace.openSearchHit
 
 /** The page beside the workspace's navigation: the shared page for its destination, over the session graph. */
@@ -141,7 +141,7 @@ internal fun AndroidShellOverlays(shell: WorkspaceShell, agents: List<ca.oculair
     ShellWorkspaceOverlays(
         visibility = workspace.overlays,
         data = ShellWorkspaceOverlayData(
-            searchSources = fleetSearchSources(agents, fleet, workspace.focusedAgentId)
+            searchSources = sessionFleet(agents, fleet, workspace, shell.drawerModel.sources.sessions)
                 .copy(canvases = canvases, settings = rememberUnifiedSearchOptions(shell.config, shell.exits.settings.onProviders)),
             railAgents = agents.map { it.id.value to it.name },
             rosterAgents = agents,

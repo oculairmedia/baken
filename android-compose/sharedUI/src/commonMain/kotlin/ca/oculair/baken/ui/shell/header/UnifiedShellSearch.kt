@@ -53,6 +53,7 @@ data class UnifiedSearchSources(
     /** Preparation may publish partial rows; keep its warning visible until a successful retry. */
     val conversationPreparationError: String? = null,
 ) {
+    internal var window: ca.oculair.baken.ui.shell.header.SearchWindow? = null
     val messageCapabilities: MessageSearchCapabilities
         get() = messageSearch?.capabilities ?: MessageSearchCapabilities.NONE
 }
@@ -113,7 +114,7 @@ data class UnifiedSearchQuery(
 }
 
 /** A picked row: what kind it is and the id of the thing to open (for a message, its conversation). */
-data class UnifiedSearchHit(val kind: UnifiedSearchKind, val id: String)
+data class UnifiedSearchHit(val kind: UnifiedSearchKind, val id: String, val messageIdentity: String? = null)
 
 /**
  * The one search model behind the shell header's search and the command palette (was desktop's
@@ -146,7 +147,9 @@ object UnifiedShellSearch {
         // A message row opens its conversation; its own id only keeps rows apart.
         return when {
             // A settings row opens its group; its own id (the row's title) only keeps rows apart.
-            kind == UnifiedSearchKind.Messages -> UnifiedSearchHit(kind, id.substringBefore(ROW_ID_SEPARATOR))
+            kind == UnifiedSearchKind.Messages -> UnifiedSearchHit(
+                kind, id.substringBefore(ROW_ID_SEPARATOR), id.substringAfter(ROW_ID_SEPARATOR, "").ifBlank { null },
+            )
             kind == UnifiedSearchKind.Settings -> UnifiedSearchHit(kind, id.substringBefore(ROW_ID_SEPARATOR))
             else -> UnifiedSearchHit(kind, id)
         }
@@ -162,7 +165,7 @@ object UnifiedShellSearch {
         query: UnifiedSearchQuery,
         sources: UnifiedSearchSources,
         messages: List<MessageSearchHit> = emptyList(),
-        limitPerSection: Int = DEFAULT_LIMIT,
+        limitPerSection: Int = maxOf(DEFAULT_LIMIT, messages.size),
     ): List<LettaSearchSection> = collectSections(query, SearchedSources(sources, messages), limitPerSection) {}
 
     internal suspend fun metadata(query: UnifiedSearchQuery, sources: UnifiedSearchSources): List<LettaSearchSection> {
