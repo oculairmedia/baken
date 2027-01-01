@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.core.device
 
+import ca.oculair.baken.data.controller.node.iroh.assertOnlyCurrentUserAllowed
 import ca.oculair.baken.core.ffi.AddMemberRequest
 import ca.oculair.baken.core.ffi.GenesisRequest
 import ca.oculair.baken.core.ffi.MemberPreset
@@ -16,7 +17,6 @@ import org.junit.jupiter.api.Assumptions.assumeTrue
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
-import kotlin.test.assertTrue
 
 internal class ReplacementTest {
     @BeforeTest
@@ -98,7 +98,7 @@ internal class ReplacementTest {
         if (acl == null) {
             assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(path)))
         } else {
-            assertTrue(acl.acl.isNotEmpty() && acl.acl.all { it.principal() == acl.owner })
+            assertOnlyCurrentUserAllowed(path)
         }
         val h = host(root)
         val g = h.offer(d.pins, true, deviceRights)
