@@ -1,3 +1,5 @@
+import base64
+import json
 import os
 import shutil
 import subprocess
@@ -13,6 +15,26 @@ from click_menu import read_text, verdict
 
 
 class ClickMenuTest(unittest.TestCase):
+    def test_local_chat_fixture(self):
+        from click_menu import seed_chat
+        with tempfile.TemporaryDirectory() as home:
+            root = Path(home) / '.baken'
+            seed_chat(Path(home))
+            self.assertIn('letta.config.mode=LOCAL', (root / 'desktop-settings.properties').read_text())
+            backend = root / 'local-backend'
+            chat, = backend.glob('conversations/*/conversation.json')
+            record = json.loads(chat.read_text())
+            self.assertEqual('Lighthouse', record['summary'])
+            def key(value):
+                return base64.urlsafe_b64encode(value.encode()).decode().rstrip('=')
+            self.assertEqual(key('conversation:' + record['id']), chat.parent.name)
+            agent = backend / 'agents' / (key(record['agent_id']) + '.json')
+            self.assertEqual(record['agent_id'], json.loads(agent.read_text())['id'])
+
+    def test_provider_setup_is_not_a_composer(self):
+        screen = 'How should your agent think? Connect a provider Back'
+        self.assertEqual('environment: composer not established', verdict(screen, 'attach image', screen))
+
     def test_no_composer_is_environment(self):
         self.assertTrue(verdict('', '', '').startswith('environment:'))
 
@@ -66,7 +88,7 @@ class LauncherTest(unittest.TestCase):
                 'sway': '#!' + sys.executable + "\nimport os, socket, time\ns = socket.socket(socket.AF_UNIX)\n"
                         "s.bind(os.environ['XDG_RUNTIME_DIR'] + '/wayland-1')\ntime.sleep(60)\n",
                 'app': '#!/bin/bash\n' + app + '\n',
-                'python3': '#!/bin/bash\nsleep 1\nexit ' + str(clicks) + '\n',
+                'python3': '#!/bin/bash\nif [[ $2 == --seed ]]; then exit 0; fi\nsleep 1\nexit ' + str(clicks) + '\n',
             }
             for name, text in stubs.items():
                 Path(tmp, name).write_text(text)
