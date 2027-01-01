@@ -57463,6 +57463,7 @@ final class ca.oculair.baken.data.shell/ShellWorkspaceNavigator { // ca.oculair.
     final fun navigate(ca.oculair.baken.data.shell/ShellDestination) // ca.oculair.baken.data.shell/ShellWorkspaceNavigator.navigate|navigate(ca.oculair.baken.data.shell.ShellDestination){}[0]
     final fun openAgent(ca.oculair.baken.data.model/AgentId) // ca.oculair.baken.data.shell/ShellWorkspaceNavigator.openAgent|openAgent(ca.oculair.baken.data.model.AgentId){}[0]
     final fun openConversation(ca.oculair.baken.data.model/ConversationId) // ca.oculair.baken.data.shell/ShellWorkspaceNavigator.openConversation|openConversation(ca.oculair.baken.data.model.ConversationId){}[0]
+    final fun openConversation(ca.oculair.baken.data.model/ConversationId, ca.oculair.baken.data.model/AgentId) // ca.oculair.baken.data.shell/ShellWorkspaceNavigator.openConversation|openConversation(ca.oculair.baken.data.model.ConversationId;ca.oculair.baken.data.model.AgentId){}[0]
     final fun openNewChat(ca.oculair.baken.data.model/AgentId?) // ca.oculair.baken.data.shell/ShellWorkspaceNavigator.openNewChat|openNewChat(ca.oculair.baken.data.model.AgentId?){}[0]
     final fun sendToSelectedConversation(kotlin/String) // ca.oculair.baken.data.shell/ShellWorkspaceNavigator.sendToSelectedConversation|sendToSelectedConversation(kotlin.String){}[0]
     final fun submitHomePrompt(ca.oculair.baken.data.shell/ShellHomePrompt) // ca.oculair.baken.data.shell/ShellWorkspaceNavigator.submitHomePrompt|submitHomePrompt(ca.oculair.baken.data.shell.ShellHomePrompt){}[0]

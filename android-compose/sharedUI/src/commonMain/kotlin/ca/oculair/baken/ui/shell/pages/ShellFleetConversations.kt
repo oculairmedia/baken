@@ -27,8 +27,9 @@ internal fun ShellFleetConversations(home: HomePageController, navigator: ShellW
         }
         ConversationsPageMapping.state(ConversationsPageInput(conversations = summaries), Clock.System.now())
     }
+    val owners = remember(recent) { recent.associate { it.conversationId to it.agentId } }
     val actions = ConversationsPageActions(
-        conversations = ShellAgentPanelActions(onConversationSelected = navigator::openFleetConversation),
+        conversations = ShellAgentPanelActions(onConversationSelected = { navigator.openFleetConversation(it, owners[it]) }),
         browseOnly = true,
     )
     shellConversationsPage(state, actions).Content(ShellDestination.Chat(), modifier)

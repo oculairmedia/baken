@@ -600,6 +600,8 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
     private fun tabFor(conversation: ConversationId): ConversationTabsState =
         if (page.isChatPage) ConversationTabsReducer.select(tabs, conversation.value) else tabs
 
+    internal fun knownOwner(id: ConversationId): AgentId? = value.owners[id]
+
     private fun catalogOwnerMatches(id: ConversationId, agent: AgentId): Boolean {
         val validIds = id.value.isNotBlank() && agent.value.isNotBlank()
         val matchingOwner = value.owners[id]?.let { it == agent } != false

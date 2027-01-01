@@ -44,26 +44,26 @@ import ca.oculair.baken.ui.shell.workspace.openSearchHit
 internal fun AndroidShellPage(shell: WorkspaceShell, modifier: Modifier) {
     if (!shell.sourceReady && shell.workspace.destination !is ShellDestination.Settings) {
         val connection = rememberAndroidConnection(shell)
-        androidWaitingPage(
-            shell, if (connection is BackendConnectionStatus.Connected) BackendConnectionStatus.Connecting else connection,
-        ).Content(shell.workspace.destination, modifier)
-        return
+        val status = if (connection is BackendConnectionStatus.Connected) BackendConnectionStatus.Connecting else connection
+        return androidWaitingPage(shell, status).Content(shell.workspace.destination, modifier)
     }
     val graph by shell.drawerModel.sources.sessions.currentGraph.collectAsStateWithLifecycle()
+    val workspace = shell.workspace
+    if (shell.port.needsChatOwner) {
+        val status by androidx.compose.runtime.produceState<BackendConnectionStatus>(
+            BackendConnectionStatus.Connecting, graph, workspace.focusRevision,
+        ) { value = shell.port.resolveExactChat { shell.drawerModel.sources.conversations.getConversation(it) } }
+        return androidWaitingPage(shell, status).Content(workspace.destination, modifier)
+    }
     val deps = rememberShellPageDeps(graph, shell.controllers, androidPageHost(shell))
-    ShellPage(destination = shell.workspace.destination, deps = deps, modifier = modifier)
+    ShellPage(destination = workspace.destination, deps = deps, modifier = modifier)
 }
 
-/** Android's chat page (letta-mobile-ckmub.2): the focused agent's chat; with no agent yet, the fallback page. */
 internal fun androidChatPage(shell: WorkspaceShell): ShellPageContent<ShellDestination.Chat>? {
     val agent = shell.workspace.focusedAgentId ?: return null
     return ShellPageContent { _, modifier -> AndroidChatPage(shell, agent, modifier) }
 }
 
-/**
- * The chat the shell's verbs chose ([AndroidShellChatPort.opening]), else the workspace's selection
- * (a reload, a link): its route picks the chat's view model, so a new chat keeps its page once it exists.
- */
 @Composable
 private fun AndroidChatPage(shell: WorkspaceShell, agent: AgentId, modifier: Modifier) {
     val port = shell.port
