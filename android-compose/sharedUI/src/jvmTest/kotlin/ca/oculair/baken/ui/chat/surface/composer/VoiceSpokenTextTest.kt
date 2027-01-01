@@ -1,5 +1,9 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import ca.oculair.baken.ui.chat.voice.spokenReply
+import ca.oculair.baken.ui.chat.voice.speakableReply
+import ca.oculair.baken.ui.chat.voice.spokenAnnotated
+import ca.oculair.baken.ui.chat.voice.spokenCharacters
 import ca.oculair.baken.ui.markdown.blockEdges
 import androidx.compose.ui.graphics.Color
 import ca.oculair.baken.data.voice.VoiceText

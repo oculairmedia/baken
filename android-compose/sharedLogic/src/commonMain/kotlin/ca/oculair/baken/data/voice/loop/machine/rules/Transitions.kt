@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.loop.machine.rules
 
+import ca.oculair.baken.data.voice.responder.VoiceRowKey
 import ca.oculair.baken.data.voice.AudioLevel
 import ca.oculair.baken.data.voice.FollowUp
 import ca.oculair.baken.data.voice.SpeechSkipReason
@@ -17,7 +18,6 @@ import ca.oculair.baken.data.voice.loop.machine.LoopView
 import ca.oculair.baken.data.voice.loop.machine.PendingReply
 import ca.oculair.baken.data.voice.loop.machine.SpeechQueue
 import ca.oculair.baken.data.voice.loop.machine.Step
-import ca.oculair.baken.data.voice.loop.machine.TurnKey
 import ca.oculair.baken.data.voice.loop.machine.TurnState
 import ca.oculair.baken.data.voice.tone.ToneCues
 
@@ -80,12 +80,12 @@ internal object Transitions {
      * tone cue the text starts with ([ToneCues.tag]) becomes the segment's tone, not its words: only
      * the words are kept as outstanding, so the speaking view never shows a cue.
      */
-    fun speak(model: LoopModel, text: VoiceText, messageId: String? = null): Step {
+    fun speak(model: LoopModel, text: VoiceText, source: VoiceRowKey? = null): Step {
         val id = SpeechSegmentId(model.speech.nextId)
         val (tone, untagged) = ToneCues.untag(text.value)
         val words = VoiceText(untagged)
         val speech = model.speech.copy(outstanding = model.speech.outstanding + (id to words), nextId = model.speech.nextId + 1)
-        val piece = SpeechSegment(id, words, tone, speech.ownerTurn).also { it.messageId = messageId }
+        val piece = SpeechSegment(id, words, tone, speech.ownerTurn).also { it.messageId = source?.value }
         return Step(model.copy(speech = speech), listOf(LoopEffect.Speak(piece)))
     }
 

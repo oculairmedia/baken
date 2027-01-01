@@ -1,4 +1,4 @@
-package ca.oculair.baken.ui.chat.surface.composer
+package ca.oculair.baken.ui.chat.voice
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
