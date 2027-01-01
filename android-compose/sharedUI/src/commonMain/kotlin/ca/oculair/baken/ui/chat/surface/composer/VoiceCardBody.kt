@@ -65,7 +65,7 @@ import kotlin.math.roundToInt
 
 /**
  * The card's body for [state], in large type: the person's words live as they are heard (one quiet
- * caption line until there are any); while the reply is awaited, their last words dimmed; while it is
+ * caption line until there are any); while the reply is awaited, only the status; while it is
  * spoken, the reply with its spoken words lit and the rest dimmed; after a failed utterance, what went
  * wrong and what helps. [reply] is the chat's newest reply text; [now] is the card's clock.
  */
@@ -74,8 +74,6 @@ internal fun VoiceCardBody(handle: VoiceModeHandle, state: VoiceModeState, reply
     LocalRecompositionProbe.current?.invoke(PROBE_BODY)
     val words by handle.partialTranscript.collectAsState()
     val live by handle.liveWords.collectAsState()
-    var lastHeard by remember { mutableStateOf("") }
-    LaunchedEffect(words) { words?.value?.takeIf { it.isNotBlank() }?.let { lastHeard = it } }
     val ink = MaterialTheme.colorScheme.onSurface
     val dim = MaterialTheme.customColors.onSurfaceMutedColor
     when (state) {
@@ -95,7 +93,7 @@ internal fun VoiceCardBody(handle: VoiceModeHandle, state: VoiceModeState, reply
             val text = live?.caption?.value.orEmpty()
             if (text.isNotEmpty()) return FollowingText(spokenAnnotated(text, text.length, ink, dim), follow = text.length)
             if (live?.awaitingTranscript == true) return Caption(Res.string.voice_status_transcribing)
-            val heard = if (live != null) words?.value.orEmpty() else lastHeard
+            val heard = if (live != null) words?.value.orEmpty() else ""
             if (heard.isEmpty()) return Caption(Res.string.voice_status_thinking)
             FollowingText(spokenAnnotated(heard, 0, ink, dim), follow = heard.length)
         }
