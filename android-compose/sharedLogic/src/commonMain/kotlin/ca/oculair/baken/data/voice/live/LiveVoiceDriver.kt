@@ -249,12 +249,13 @@ class LiveVoiceDriver(
 
     private fun publish(phase: LiveVoicePhase) = mutableState.update { it.copy(phase = phase) }
 
-    /** A session failure keeps a typed voice code when it carries one; anything else means the link is gone. */
+    /** Traces where a local step failed and the exception class, never its message. */
     private fun localFailure(stage: String, failure: Exception) {
         val kind = failure::class.simpleName ?: "anonymous"
         runCatching { trace(LiveVoiceTiming(LiveVoiceMark.LOCAL_FAILURE, null, 0L, code = "$stage:$kind")) }
     }
 
+    /** A session failure keeps a typed voice code when it carries one; anything else means the link is gone. */
     private fun transportCode(failure: Exception): VoiceErrorCode =
         (failure as? VoiceAudioException)?.code ?: VoiceErrorCode.UNREACHABLE
 
