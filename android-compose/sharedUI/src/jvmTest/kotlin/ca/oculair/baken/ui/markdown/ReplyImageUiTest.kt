@@ -38,14 +38,14 @@ class ReplyImageUiTest {
             }
         }
         val slot = onNodeWithTag("slot")
-        assertEquals(88.dp, slot.getUnclippedBoundsInRoot().height)
+        assertEquals(96.dp, slot.getUnclippedBoundsInRoot().height)
         result.complete(Unit)
         waitForIdle()
-        assertEquals(88.dp, slot.getUnclippedBoundsInRoot().height)
+        assertEquals(96.dp, slot.getUnclippedBoundsInRoot().height)
         assertEquals(1, requests)
         onNodeWithText("Retry").performClick()
         onNodeWithContentDescription("neutral").assertExists()
         assertEquals(2, requests)
-        assertEquals(88.dp, slot.getUnclippedBoundsInRoot().height)
+        assertEquals(96.dp, slot.getUnclippedBoundsInRoot().height)
     }
 }

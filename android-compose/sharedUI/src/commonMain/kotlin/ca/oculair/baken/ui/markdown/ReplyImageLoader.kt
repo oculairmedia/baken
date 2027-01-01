@@ -23,7 +23,8 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.semantics.Role
+import ca.oculair.baken.ui.theme.ChatComposerDimens
 import androidx.compose.ui.window.Dialog
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.reply_image_failed
@@ -70,7 +71,7 @@ internal suspend fun ReplyPart.Picture.preview(loader: ReplyImageLoader?): Previ
     return loader.load(address)?.let { Preview.Shown(it) } ?: Preview.Failed
 }
 
-private val slot = Modifier.fillMaxWidth().height(88.dp)
+private val slot = Modifier.fillMaxWidth().height(ChatComposerDimens.attachmentItemHeight)
 
 /** One effect per attempt. Keep both the inline preview and its error in the same slot. */
 @Composable
@@ -93,10 +94,10 @@ internal fun ReplyImage(picture: ReplyPart.Picture, loader: ReplyImageLoader?) {
 @Composable
 private fun ImagePreview(painter: Painter, alt: String) {
     var enlarged by remember { mutableStateOf(false) }
-    Image(painter, alt, slot.clickable { enlarged = true }, contentScale = ContentScale.Fit)
+    Image(painter, alt, slot.clickable(role = Role.Button) { enlarged = true }, contentScale = ContentScale.Fit)
     if (enlarged) {
         Dialog(onDismissRequest = { enlarged = false }) {
-            Image(painter, alt, Modifier.fillMaxWidth().clickable { enlarged = false })
+            Image(painter, alt, Modifier.fillMaxWidth().clickable(role = Role.Button) { enlarged = false })
         }
     }
 }
