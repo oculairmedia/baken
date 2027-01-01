@@ -82,7 +82,7 @@ class ListeningSelectionTest {
     }
 
     @Test
-    fun automaticListensLocallyAndLeavesTheMicrophoneClosed() = runTest {
+    fun androidAutomaticListensLocallyAndLeavesTheMicrophoneClosed() = runTest {
         val recognizer = FakeLocalRecognizer()
         val set = listenWith(VoiceListening.AUTOMATIC, recognizer)
 
@@ -108,7 +108,7 @@ class ListeningSelectionTest {
     }
 
     @Test
-    fun automaticWithoutARecogniserUsesTheServerEar() = runTest {
+    fun webAutomaticWithoutARecogniserUsesTheServerEar() = runTest {
         listenWith(VoiceListening.AUTOMATIC, null)
 
         assertEquals(1, microphone.opens)

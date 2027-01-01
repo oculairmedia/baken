@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.session
 
+import ca.oculair.baken.data.voice.session.listening.ServerFirstRecognizer
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
 import ca.oculair.baken.data.voice.AudioLevel
 import ca.oculair.baken.data.voice.SpeechEndpointUrl
@@ -37,6 +38,16 @@ import ca.oculair.baken.data.voice.vad.Amplitude
 import ca.oculair.baken.data.voice.vad.VadSignals
 import ca.oculair.baken.data.voice.vad.ear.ScriptedSource
 import io.ktor.client.engine.mock.MockEngine
+import ca.oculair.baken.data.voice.host.HostVoiceReachability
+import ca.oculair.baken.data.voice.host.HostVoiceReachabilityState
+import ca.oculair.baken.data.voice.host.HostVoiceException
+import ca.oculair.baken.data.voice.host.HostVoiceErrorCode
+import ca.oculair.baken.data.voice.local.FakeLocalRecognizer
+import ca.oculair.baken.data.voice.local.LocalHandoverReason
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -55,6 +66,7 @@ import kotlin.time.Duration.Companion.seconds
  * reports partial transcripts when the shared speech server the host names is on the person's own
  * network, a Tailscale name included, and stays quiet for a server out on the internet.
  */
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
 class HostLivePartialsTest {
     private val signals = VadSignals()
 
@@ -95,6 +107,111 @@ class HostLivePartialsTest {
     }
 
     /** One spoken turn through a session routed to the host's shared server at [server]; every ear event up to its end. */
+    private val local = FakeLocalRecognizer()
+    private val endpoint = Endpoint()
+    private val origin = EndpointOrigin("https://speech.example.invalid")
+    private val status = HostVoiceSetupStatus(
+        contractVersion = HostVoiceWire.CONTRACT_VERSION,
+        configured = true,
+        baseUrl = "https://speech.example.invalid",
+        transcription = HostTranscriptionSetup(available = true),
+        speech = HostSpeechSetup(available = true),
+    )
+
+    private fun TestScope.windows(
+        host: HostVoiceSetupStatus = status,
+        setting: VoiceListening = VoiceListening.AUTOMATIC,
+        granted: Boolean = true,
+    ): VoiceEngineSet {
+        val audio = Audio(spokenTurn(), ServerFirstRecognizer(local))
+        val factory = EndpointVoiceEngineFactory(audio, { error("no direct request") })
+        val setup = VoiceSetup(listening = setting)
+        val route = VoiceRoute.Host(endpoint, host, origin)
+        val grant = VoiceEndpointGrant(origin, VoiceEndpointPayload.AUDIO_FOR_TRANSCRIPTION)
+        val grants = VoiceEndpointGrants(if (granted) setOf(grant) else emptySet())
+        val request = VoiceEngineRequest(Session, setup, null, { grants }, backgroundScope, VoiceSessionServices.standalone(setup), route)
+        assertEquals(setting != VoiceListening.LOCAL, factory.listensOnServer(setup))
+        val needsGrant = factory.listensOnServer(setup, route)
+        val expected = setting != VoiceListening.LOCAL && host == status
+        assertEquals(expected, needsGrant)
+        assertEquals(if (expected) VoiceSetupGap.NO_DEVICE_ACK else null, setup.gapFor(route, needsGrant))
+        assertEquals(null, setup.copy(hostAudioAck = origin).gapFor(route, needsGrant))
+        return factory.create(request)
+    }
+
+    @Test
+    fun windowsAutomaticUsesHealthyServer() = runTest {
+        val set = windows()
+        set.engines.ear.listen().first { it is VoiceEarEvent.EndOfTurn }
+        assertEquals(listOf(TranscriptionPurpose.TURN), endpoint.purposes)
+        assertTrue(local.sessions.isEmpty())
+        set.release()
+    }
+
+    @Test
+    fun windowsAutomaticRequiresAudioGrant() = runTest {
+        val set = windows(granted = false)
+        set.engines.ear.listen().first { it is VoiceEarEvent.Failed }
+        assertTrue(endpoint.purposes.isEmpty())
+        assertEquals(null, set.handover.value)
+        set.release()
+    }
+
+    @Test
+    fun windowsOfflineOrWithoutTranscriptionStartsLocal() = runTest {
+        val offline = HostVoiceReachability(state = HostVoiceReachabilityState.FAILED, error = HostVoiceErrorCode.UPSTREAM_UNREACHABLE)
+        val unavailable = listOf(status.copy(reachability = offline), status.copy(transcription = HostTranscriptionSetup()))
+        for (host in unavailable) {
+            val set = windows(host)
+            val job = backgroundScope.launch { set.engines.ear.listen().collect {} }
+            runCurrent()
+            assertEquals(LocalHandoverReason.SERVER_UNAVAILABLE, set.handover.value)
+            assertTrue(local.sessions.isNotEmpty())
+            assertTrue(endpoint.purposes.isEmpty())
+            job.cancel()
+            runCurrent()
+            set.release()
+        }
+    }
+
+    @Test
+    fun windowsExplicitChoiceWins() = runTest {
+        val set = windows(setting = VoiceListening.LOCAL)
+        val job = backgroundScope.launch { set.engines.ear.listen().collect {} }
+        runCurrent()
+        assertTrue(local.sessions.isNotEmpty())
+        assertTrue(endpoint.purposes.isEmpty())
+        job.cancel()
+        runCurrent()
+        set.release()
+        endpoint.offline = true
+        val forced = windows(setting = VoiceListening.SERVER)
+        forced.engines.ear.listen().first { it is VoiceEarEvent.Failed }
+        assertEquals(null, forced.handover.value)
+        forced.release()
+    }
+
+    @Test
+    fun windowsFailedTurnRetainsOneRetryWithLocalListening() = runTest {
+        val set = windows()
+        val ear = set.engines.ear
+        endpoint.offline = true
+        val failed = ear.listen().first { it is VoiceEarEvent.Failed } as VoiceEarEvent.Failed
+        val handle = checkNotNull(failed.retry)
+        assertEquals(LocalHandoverReason.SERVER_UNAVAILABLE, set.handover.value)
+        endpoint.offline = false
+        val events = mutableListOf<VoiceEarEvent>()
+        backgroundScope.launch { ear.listen().collect { events += it } }
+        runCurrent()
+        assertTrue(local.sessions.isNotEmpty())
+        assertTrue(ear.retry(handle))
+        assertTrue(!ear.retry(handle))
+        runCurrent()
+        assertEquals(1, events.filterIsInstance<VoiceEarEvent.EndOfTurn>().size)
+        assertEquals(2, endpoint.purposes.size)
+        set.release()
+    }
+
     private suspend fun kotlinx.coroutines.test.TestScope.listenOnce(server: String, endpoint: Endpoint): List<VoiceEarEvent> {
         val origin = EndpointOrigin(server)
         val status = HostVoiceSetupStatus(
@@ -126,7 +243,7 @@ class HostLivePartialsTest {
         return audio.toList().chunked(FRAME).map { it.toShortArray() }
     }
 
-    private class Audio(private val script: List<ShortArray>) : VoiceAudio {
+    private class Audio(private val script: List<ShortArray>, val local: LocalSpeechRecognizer? = null) : VoiceAudio {
         override fun microphone(format: AudioFrameFormat): AudioFrameSource = ScriptedSource(script)
 
         override fun deviceChanges(): Flow<Unit> = emptyFlow()
@@ -135,7 +252,7 @@ class HostLivePartialsTest {
             override suspend fun play(chunks: Flow<PcmChunk>, onLevel: (AudioLevel) -> Unit) = chunks.collect { }
         }
 
-        override fun localRecognizer(): LocalSpeechRecognizer? = null
+        override fun localRecognizer(): LocalSpeechRecognizer? = local
     }
 
     private object Session : VoiceChatSession {
@@ -148,6 +265,7 @@ class HostLivePartialsTest {
 
     /** The host: every transcription, partial or final, hears the same words; each request's purpose is recorded. */
     private class Endpoint : HostVoiceEndpoint {
+        var offline = false
         val purposes = mutableListOf<TranscriptionPurpose>()
 
         override suspend fun status(): HostVoiceSetupStatus = error("unused")
@@ -162,6 +280,7 @@ class HostLivePartialsTest {
 
         override suspend fun transcribe(audio: AudioClip, language: SpeechLanguage?, purpose: TranscriptionPurpose): SpeechTranscript {
             purposes += purpose
+            if (offline) throw HostVoiceException(HostVoiceErrorCode.UPSTREAM_UNREACHABLE)
             return SpeechTranscript(VoiceText("hello there"))
         }
 

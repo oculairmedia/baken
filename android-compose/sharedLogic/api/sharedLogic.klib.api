@@ -4630,6 +4630,7 @@ final enum class ca.oculair.baken.data.voice.live/LiveVoicePhase : kotlin/Enum<c
 final enum class ca.oculair.baken.data.voice.local/LocalHandoverReason : kotlin/Enum<ca.oculair.baken.data.voice.local/LocalHandoverReason> { // ca.oculair.baken.data.voice.local/LocalHandoverReason|null[0]
     enum entry KEEPS_FAILING // ca.oculair.baken.data.voice.local/LocalHandoverReason.KEEPS_FAILING|null[0]
     enum entry LANGUAGE // ca.oculair.baken.data.voice.local/LocalHandoverReason.LANGUAGE|null[0]
+    enum entry SERVER_UNAVAILABLE // ca.oculair.baken.data.voice.local/LocalHandoverReason.SERVER_UNAVAILABLE|null[0]
     enum entry UNAVAILABLE // ca.oculair.baken.data.voice.local/LocalHandoverReason.UNAVAILABLE|null[0]
 
     final val entries // ca.oculair.baken.data.voice.local/LocalHandoverReason.entries|#static{}entries[0]
@@ -5723,6 +5724,7 @@ abstract fun interface ca.oculair.baken.data.voice.session/VoiceEngineFactory { 
 
     abstract fun create(ca.oculair.baken.data.voice.session/VoiceEngineRequest): ca.oculair.baken.data.voice.session/VoiceEngineSet // ca.oculair.baken.data.voice.session/VoiceEngineFactory.create|create(ca.oculair.baken.data.voice.session.VoiceEngineRequest){}[0]
     open fun listensOnServer(ca.oculair.baken.data.voice.session/VoiceSetup): kotlin/Boolean // ca.oculair.baken.data.voice.session/VoiceEngineFactory.listensOnServer|listensOnServer(ca.oculair.baken.data.voice.session.VoiceSetup){}[0]
+    open fun listensOnServer(ca.oculair.baken.data.voice.session/VoiceSetup, ca.oculair.baken.data.voice.host.client/VoiceRoute): kotlin/Boolean // ca.oculair.baken.data.voice.session/VoiceEngineFactory.listensOnServer|listensOnServer(ca.oculair.baken.data.voice.session.VoiceSetup;ca.oculair.baken.data.voice.host.client.VoiceRoute){}[0]
 }
 
 abstract fun interface ca.oculair.baken.data.voice.speaker/BargeInGate { // ca.oculair.baken.data.voice.speaker/BargeInGate|null[0]
@@ -65215,6 +65217,7 @@ final class ca.oculair.baken.data.voice.pipeline.factory/HostTriageEngineFactory
 
     final fun create(ca.oculair.baken.data.voice.session/VoiceEngineRequest): ca.oculair.baken.data.voice.session/VoiceEngineSet // ca.oculair.baken.data.voice.pipeline.factory/HostTriageEngineFactory.create|create(ca.oculair.baken.data.voice.session.VoiceEngineRequest){}[0]
     final fun listensOnServer(ca.oculair.baken.data.voice.session/VoiceSetup): kotlin/Boolean // ca.oculair.baken.data.voice.pipeline.factory/HostTriageEngineFactory.listensOnServer|listensOnServer(ca.oculair.baken.data.voice.session.VoiceSetup){}[0]
+    final fun listensOnServer(ca.oculair.baken.data.voice.session/VoiceSetup, ca.oculair.baken.data.voice.host.client/VoiceRoute): kotlin/Boolean // ca.oculair.baken.data.voice.pipeline.factory/HostTriageEngineFactory.listensOnServer|listensOnServer(ca.oculair.baken.data.voice.session.VoiceSetup;ca.oculair.baken.data.voice.host.client.VoiceRoute){}[0]
 }
 
 final class ca.oculair.baken.data.voice.pipeline.wake/HostSpeakerModel : ca.oculair.baken.data.voice.speaker/SpeakerVerifierSource { // ca.oculair.baken.data.voice.pipeline.wake/HostSpeakerModel|null[0]
@@ -65545,6 +65548,7 @@ final class ca.oculair.baken.data.voice.session/EndpointVoiceEngineFactory : ca.
 
     final fun create(ca.oculair.baken.data.voice.session/VoiceEngineRequest): ca.oculair.baken.data.voice.session/VoiceEngineSet // ca.oculair.baken.data.voice.session/EndpointVoiceEngineFactory.create|create(ca.oculair.baken.data.voice.session.VoiceEngineRequest){}[0]
     final fun listensOnServer(ca.oculair.baken.data.voice.session/VoiceSetup): kotlin/Boolean // ca.oculair.baken.data.voice.session/EndpointVoiceEngineFactory.listensOnServer|listensOnServer(ca.oculair.baken.data.voice.session.VoiceSetup){}[0]
+    final fun listensOnServer(ca.oculair.baken.data.voice.session/VoiceSetup, ca.oculair.baken.data.voice.host.client/VoiceRoute): kotlin/Boolean // ca.oculair.baken.data.voice.session/EndpointVoiceEngineFactory.listensOnServer|listensOnServer(ca.oculair.baken.data.voice.session.VoiceSetup;ca.oculair.baken.data.voice.host.client.VoiceRoute){}[0]
 }
 
 final class ca.oculair.baken.data.voice.session/VoiceEngineRequest { // ca.oculair.baken.data.voice.session/VoiceEngineRequest|null[0]

@@ -4,7 +4,7 @@ import ca.oculair.baken.data.voice.local.LocalSpeechAvailability
 
 /** Which ear voice mode listens with: the person's setting, the same on every client. */
 enum class VoiceListening {
-    /** The device's own recogniser when it has one, else the speech server; the server also takes over when the recogniser cannot go on. */
+    /** Windows prefers the speech server. Other devices prefer their own recogniser when available. */
     AUTOMATIC,
 
     /** Only the device's own recogniser; voice mode reports it unavailable where there is none. */

@@ -34,6 +34,9 @@ enum class LocalHandoverReason {
 
     /** The recogniser kept failing past its retries. */
     KEEPS_FAILING,
+
+    /** The server could not listen; the device now recognizes new turns. */
+    SERVER_UNAVAILABLE,
 }
 
 /**

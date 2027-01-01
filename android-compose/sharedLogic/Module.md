@@ -1207,6 +1207,10 @@ Ending a call when the person clearly says goodbye: `GoodbyeIntent` judges a fin
 
 Moving this device's own speech server to the host so every device shares it: `VoiceSetupMigration` writes the address, names and this device's grants in one `voice.setup.set`, sends the key only when the person explicitly asks (write-only, once) and deletes it here after the host reports holding it; `shareOfferFor` says what the Voice settings may offer (share, ask an admin device, or remove this device's own server once the host's is in force).
 
+# Package ca.oculair.baken.data.voice.session.listening
+
+Selects the speech server for automatic listening on platforms that prefer it, and hands new turns to the device recognizer when the server cannot transcribe. A retained capture remains eligible for the existing explicit retry.
+
 # Package ca.oculair.baken.data.voice.session.telemetry
 
 Voice mode's diagnostics, as `VoiceMode` events timed from the session's start: loop states, ear decisions with voiced time and levels, sends and attributions by client message id, speech requests, stops and failures by reason. They carry states, reasons, ids, counts, levels and timings only, never audio, transcript or reply text, an API key or a server address, and go to a [VoiceTelemetrySink](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.voice.session.telemetry/-voice-telemetry-sink/index.html) the chat page hands voice mode (the app's telemetry); with none, nothing is reported.

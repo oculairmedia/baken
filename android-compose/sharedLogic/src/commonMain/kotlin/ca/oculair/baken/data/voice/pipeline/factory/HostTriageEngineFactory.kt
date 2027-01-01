@@ -17,6 +17,10 @@ import ca.oculair.baken.data.voice.pipeline.TriageContext
 import ca.oculair.baken.data.voice.pipeline.TriageResponder
 import ca.oculair.baken.data.voice.pipeline.VoiceHostMouth
 import ca.oculair.baken.data.voice.session.choice.SharedEarMicrophone
+import ca.oculair.baken.data.voice.host.client.VoiceRoute
+import ca.oculair.baken.data.voice.local.LocalSpeechRecognizer
+import ca.oculair.baken.data.voice.session.listening.ServerFirstRecognizer
+import ca.oculair.baken.data.voice.session.VoiceListening
 import ca.oculair.baken.data.voice.session.EndpointVoiceEngineFactory
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
 import ca.oculair.baken.data.voice.session.VoiceEngineFactory
@@ -82,11 +86,9 @@ class HostTriageEngineFactory(
         telemetry.event("pipeline.chosen", "pipeline" attr VoicePipeline.HOST_TRIAGE.name)
         val turns = HostTurns(link, request.scope)
         val context = contextOf(request, wakeModel)
-        val localEar = LocalVoiceEar(
-            local, null, LocalEarConfig(pauseDuringOutput = !local.echoCancelled, observer = LocalEarTelemetry(telemetry)),
-        )
+        val hearing = hearing(request, local)
         val ear = ServerTriageEar(
-            localEar, turns, context, afterAnswer = { if (wakeModel() != null) FollowUp.WINDOW else FollowUp.LOOP_MODE },
+            hearing.ear, turns, context, afterAnswer = { if (wakeModel() != null) FollowUp.WINDOW else FollowUp.LOOP_MODE },
         )
         val speaker = request.controls.speaker(TelemetryPlayer(audio.speaker(request.scope), telemetry))
         // The device's voice, for a host that sends its replies as words only; null where the platform has none.
@@ -94,15 +96,27 @@ class HostTriageEngineFactory(
         val options = MouthOptions(maxInFlight = 1, prefetch = 1, speed = request.controls::speed)
         val mouth = TelemetryMouth(VoiceHostMouth(turns, speaker, request.scope, options, deviceSpeech), telemetry)
         val engines = VoiceEngines(ear, TriageResponder(turns, context), mouth, standby() ?: MicrophoneHandoff.None)
-        val echoCancelled = local.echoCancelled
-        return VoiceEngineSet(engines, echoCancelled, echoCancelled, localEar.handover, usesHostDevice = true) {
-            localEar.close()
+        return VoiceEngineSet(engines, hearing.echoCancelled, hearing.bargeInByVoice, hearing.handover, usesHostDevice = true) {
+            hearing.close()
             deviceSpeech?.close()
         }
     }
 
-    override fun listensOnServer(setup: VoiceSetup): Boolean =
-        if (setup.pipeline == VoicePipeline.HOST_TRIAGE && host.link() != null) false else cascade.listensOnServer(setup)
+    private fun hearing(request: VoiceEngineRequest, local: LocalSpeechRecognizer): EndpointVoiceEngineFactory.Hearing {
+        if (local is ServerFirstRecognizer && request.setup.listening != VoiceListening.LOCAL) return cascade.triageHearing(request)
+        val observer = LocalEarTelemetry(request.telemetry)
+        val ear = LocalVoiceEar(local, null, LocalEarConfig(pauseDuringOutput = !local.echoCancelled, observer = observer))
+        request.telemetry.event("ear.chosen", "route" attr "LOCAL_ONLY", "reason" attr "triage")
+        return EndpointVoiceEngineFactory.Hearing(ear, local.echoCancelled, local.echoCancelled, ear.handover)
+    }
+
+    private fun localTriage(setup: VoiceSetup): Boolean =
+        setup.pipeline == VoicePipeline.HOST_TRIAGE && host.link() != null && audio.localRecognizer() !is ServerFirstRecognizer
+
+    override fun listensOnServer(setup: VoiceSetup): Boolean = !localTriage(setup) && cascade.listensOnServer(setup)
+
+    override fun listensOnServer(setup: VoiceSetup, route: VoiceRoute): Boolean =
+        !localTriage(setup) && cascade.listensOnServer(setup, route)
 
     /** Target the wake phrase model, then the focused agent, then the primary agent. */
     private fun contextOf(

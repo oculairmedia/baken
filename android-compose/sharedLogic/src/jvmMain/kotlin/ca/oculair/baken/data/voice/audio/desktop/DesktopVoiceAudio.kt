@@ -5,6 +5,7 @@ import ca.oculair.baken.data.voice.audio.AudioFrameSource
 import ca.oculair.baken.data.voice.audio.AudioPlayer
 import ca.oculair.baken.data.voice.local.LocalSpeechRecognizer
 import ca.oculair.baken.data.voice.local.nucleus.desktopLocalSpeechRecognizer
+import ca.oculair.baken.data.voice.session.listening.ServerFirstRecognizer
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
@@ -24,5 +25,10 @@ object DesktopVoiceAudio : VoiceAudio {
 
     override fun speaker(owner: CoroutineScope): AudioPlayer = DesktopAudio.heldPlayer(owner)
 
-    override fun localRecognizer(): LocalSpeechRecognizer = desktopLocalSpeechRecognizer
+    private val recognition by lazy { desktopRecognition(System.getProperty("os.name"), desktopLocalSpeechRecognizer) }
+
+    override fun localRecognizer(): LocalSpeechRecognizer = recognition
 }
+
+internal fun desktopRecognition(os: String, local: LocalSpeechRecognizer): LocalSpeechRecognizer =
+    if (os.startsWith("Windows")) ServerFirstRecognizer(local) else local

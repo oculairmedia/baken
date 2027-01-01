@@ -526,7 +526,7 @@ internal class OutputGate(private val tail: Long, private val keep: Long) {
 }
 
 /** Transcribes finished turns and retries in order, one at a time, and reports the outcome. */
-private class TranscriptionWorker(
+internal class TranscriptionWorker(
     private val parts: EarParts,
     private val out: ProducerScope<VoiceEarEvent>,
     private val turns: ReceiveChannel<CapturedTurn>,

@@ -1,5 +1,8 @@
 package ca.oculair.baken.data.voice.session
 
+import ca.oculair.baken.data.voice.session.listening.ServerFirstEar
+import ca.oculair.baken.data.voice.session.listening.localReason
+import ca.oculair.baken.data.voice.session.listening.ServerFirstRecognizer
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
 import ca.oculair.baken.data.voice.audio.AudioEncoding
 import ca.oculair.baken.data.voice.audio.AudioFrameFormat
@@ -181,6 +184,9 @@ fun interface VoiceEngineFactory {
      */
     fun listensOnServer(setup: VoiceSetup): Boolean = true
 
+    /** Account for a route that reports no transcription before requesting its audio grant. */
+    fun listensOnServer(setup: VoiceSetup, route: VoiceRoute): Boolean = listensOnServer(setup)
+
     /** The optional foreground wake listener associated with this factory. */
     val wakeActivations: ca.oculair.baken.data.voice.session.choice.WakeActivations? get() = null
 }
@@ -277,8 +283,16 @@ class EndpointVoiceEngineFactory(
     }
 
     override fun listensOnServer(setup: VoiceSetup): Boolean {
-        val availability = audio.localRecognizer()?.availability(null) ?: LocalSpeechAvailability.UNAVAILABLE
+        val local = audio.localRecognizer()
+        if (local is ServerFirstRecognizer) return setup.listening != VoiceListening.LOCAL
+        val availability = local?.availability(null) ?: LocalSpeechAvailability.UNAVAILABLE
         return ListeningChoice.resolve(setup.listening, availability) == ListeningRoute.SERVER
+    }
+
+    override fun listensOnServer(setup: VoiceSetup, route: VoiceRoute): Boolean {
+        val local = audio.localRecognizer()
+        if (setup.listening != VoiceListening.AUTOMATIC || local !is ServerFirstRecognizer) return listensOnServer(setup)
+        return !local.availability(null).available || route.localReason() == null
     }
 
     /** The transcriber and synthesizer of the request's route. */
@@ -314,23 +328,45 @@ class EndpointVoiceEngineFactory(
     private fun hearing(request: VoiceEngineRequest, speech: Speech): Hearing {
         val local = audio.localRecognizer()
         val availability = local?.availability(null) ?: LocalSpeechAvailability.UNAVAILABLE
-        val route = ListeningChoice.resolve(request.setup.listening, availability)
-        request.telemetry.event(
-            "ear.chosen",
-            "route" attr route.name,
-            "setting" attr request.setup.listening.name,
-            "availability" attr availability.name,
-        )
-        if (route == ListeningRoute.SERVER) return serverHearing(request, speech)
+        val automatic = request.setup.listening == VoiceListening.AUTOMATIC && local is ServerFirstRecognizer
+        val route = if (automatic) ListeningRoute.SERVER else ListeningChoice.resolve(request.setup.listening, availability)
+        val fallback = local?.takeIf { automatic && availability.available }
+        traceChoice(request, route, availability, fallback)
+        if (route == ListeningRoute.SERVER) return serverHearing(request, speech, fallback)
         return localHearing(request, speech, local ?: UnavailableRecognizer, route)
     }
 
-    private fun serverHearing(request: VoiceEngineRequest, speech: Speech): Hearing {
+    private fun traceChoice(
+        request: VoiceEngineRequest,
+        route: ListeningRoute,
+        availability: LocalSpeechAvailability,
+        fallback: LocalSpeechRecognizer?,
+    ) {
+        val reason = fallback?.let { request.route.localReason() }
+        request.telemetry.event(
+            "ear.chosen",
+            "route" attr if (reason == null) route.name else ListeningRoute.LOCAL_ONLY.name,
+            "reason" attr (reason ?: if (fallback != null) "server_first" else "setting"),
+            "setting" attr request.setup.listening.name,
+            "availability" attr availability.name,
+        )
+    }
+
+    internal fun triageHearing(request: VoiceEngineRequest): Hearing {
+        val speech = speechFor(request)
+        return hearing(request, speech).also { it.releaseSpeech = speech.close }
+    }
+
+    private fun serverHearing(request: VoiceEngineRequest, speech: Speech, fallback: LocalSpeechRecognizer?): Hearing {
         val microphone = microphone(request)
         val echoCancelled = microphone.echoCancelled
         val bargeInByVoice = request.setup.bargeInByVoice(echoCancelled)
         val ear = serverEar(request, speech, microphone, halfDuplex = !bargeInByVoice)
-        return Hearing(ear, echoCancelled, bargeInByVoice, null)
+        if (fallback == null) return Hearing(ear, echoCancelled, bargeInByVoice, null)
+        val config = LocalEarConfig(pauseDuringOutput = true, observer = LocalEarTelemetry(request.telemetry))
+        val local = LocalVoiceEar(fallback, config = config)
+        val switched = ServerFirstEar(ear, local, request.telemetry, request.route.localReason())
+        return Hearing(switched, false, bargeInByVoice, switched.handover)
     }
 
     /**
@@ -398,7 +434,7 @@ class EndpointVoiceEngineFactory(
     )
 
     /** One session's ear and what it means for interrupting. */
-    private class Hearing(
+    internal class Hearing(
         val ear: VoiceEar,
         val echoCancelled: Boolean,
         val bargeInByVoice: Boolean,
@@ -406,9 +442,12 @@ class EndpointVoiceEngineFactory(
     ) {
         val handover: StateFlow<LocalHandoverReason?> = handover ?: MutableStateFlow(null)
 
+        var releaseSpeech: () -> Unit = {}
+
         /** Releases what the ear holds (a retained capture, a fallback ear). */
         fun close() {
             (ear as? AutoCloseable)?.close()
+            releaseSpeech()
         }
     }
 

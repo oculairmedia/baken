@@ -15,6 +15,8 @@ import ca.oculair.baken.data.voice.vad.EnergyDetectorConfig
 import ca.oculair.baken.data.voice.vad.EnergySpeechDetector
 import ca.oculair.baken.data.voice.vad.SpeechDetectorFactory
 import ca.oculair.baken.data.voice.vad.VadSensitivity
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlin.time.Duration
@@ -156,6 +158,20 @@ internal class VadVoiceEar(
     private val memory = EarMemory()
 
     override fun listen(): Flow<VoiceEarEvent> = channelFlow { EarSession(EarParts(source, transcriber, config, memory), this).run() }
+
+    /** The local recognizer owns the microphone; only an explicit retry may submit retained audio. */
+    fun withLocalRetry(local: VoiceEar): Flow<VoiceEarEvent> = channelFlow {
+        val parts = EarParts(source, transcriber, config, memory)
+        val worker = launch { TranscriptionWorker(parts, this@channelFlow, Channel()).run() }
+        try {
+            local.listen().collect { event ->
+                if (event === VoiceEarEvent.SpeechStarted) memory.speechStarted()
+                send(event)
+            }
+        } finally {
+            worker.cancel()
+        }
+    }
 
     override fun commitTurn() {
         memory.commits.trySend(Unit)
