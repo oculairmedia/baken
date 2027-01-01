@@ -27,9 +27,7 @@ data class AppServerTurnStackSpec(
 ) {
     /** Iroh starts inherit the host policy until the relay reports it. Never echo a guessed mode back. */
     fun forIroh(modes: PermissionModeRegistry?): AppServerTurnStackSpec = copy(
-        permissionModeProvider = { command ->
-            modes?.confirmedMode(AppServerRuntimeScope(command.agentId.value, command.conversationId.value))
-        },
+        permissionModeProvider = IrohTurnModes(modes),
         onPermissionModeInForce = { _, _ -> null },
     )
 }
