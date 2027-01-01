@@ -1,0 +1,69 @@
+package ca.oculair.baken.data.voice.plugin
+
+import ca.oculair.baken.data.voice.VoiceText
+import java.io.File
+import java.util.concurrent.Executors
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
+
+internal interface MiskalPort {
+    fun load(weights: String, vocab: String): Long
+    fun decode(handle: Long, samples: ShortArray): String?
+    fun release(handle: Long)
+}
+
+internal object MiskalJni : MiskalPort {
+    external override fun load(weights: String, vocab: String): Long
+    external override fun decode(handle: Long, samples: ShortArray): String?
+    external override fun release(handle: Long)
+}
+
+/** Only the worker touches the handle. Cancellation detaches the waiter, never frees a busy handle. */
+internal class MiskalDecoder(private val directory: File, private val port: MiskalPort) : BatchDecoder {
+    private val worker = Executors.newSingleThreadExecutor()
+    private val pending = mutableSetOf<CompletableDeferred<VoiceText?>>()
+    private var handle = 0L
+
+    @Synchronized
+    override fun submit(samples: ShortArray): Deferred<VoiceText?> {
+        val result = CompletableDeferred<VoiceText?>()
+        if (worker.isShutdown) {
+            samples.fill(0)
+            result.cancel()
+            return result
+        }
+        pending.add(result)
+        worker.execute {
+            try {
+                if (result.isActive) result.complete(transcribe(samples))
+            } catch (failure: Exception) {
+                result.completeExceptionally(failure)
+            } catch (failure: LinkageError) {
+                result.completeExceptionally(IllegalStateException(failure))
+            } finally {
+                samples.fill(0)
+                synchronized(this) { pending.remove(result) }
+            }
+        }
+        return result
+    }
+
+    private fun transcribe(samples: ShortArray): VoiceText? {
+        if (handle == 0L) {
+            val weights = directory.resolve("miskal-en.fry")
+            val vocab = directory.resolve("spm-en-1024-v1.model")
+            check(weights.isFile && vocab.isFile)
+            handle = port.load(weights.path, vocab.path)
+            check(handle != 0L)
+        }
+        return checkNotNull(port.decode(handle, samples)).takeUnless { it.isBlank() }?.let(::VoiceText)
+    }
+
+    @Synchronized
+    override fun close() {
+        if (worker.isShutdown) return
+        pending.toList().forEach { it.cancel() }
+        worker.execute { if (handle != 0L) port.release(handle) }
+        worker.shutdown()
+    }
+}
