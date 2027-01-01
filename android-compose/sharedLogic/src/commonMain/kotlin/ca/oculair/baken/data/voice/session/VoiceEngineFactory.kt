@@ -8,6 +8,9 @@ import ca.oculair.baken.data.voice.local.PreparedRecognizer
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
 import ca.oculair.baken.data.voice.audio.AudioEncoding
 import ca.oculair.baken.data.voice.audio.AudioFrameFormat
+import ca.oculair.baken.data.voice.audio.AudioFrameSource
+import ca.oculair.baken.data.voice.audio.CaptureSession
+import ca.oculair.baken.data.voice.audio.CapturingEar
 import ca.oculair.baken.data.voice.audio.device.RecoveringFrameSource
 import ca.oculair.baken.data.voice.consent.VoiceEndpointGrantSource
 import ca.oculair.baken.data.voice.endpoint.EndpointSpeechSynthesizer
@@ -273,8 +276,9 @@ class EndpointVoiceEngineFactory(
 
     private fun deviceEngines(request: VoiceEngineRequest): VoiceEngineSet {
         val local = audio.localRecognizer() ?: UnavailableRecognizer
-        (local as? PreparedRecognizer)?.attach(microphone(request))
-        val ear = LocalVoiceEar(local, config = LocalEarConfig(pauseDuringOutput = true))
+        val capture = (local as? PreparedRecognizer)?.let { capture(request).also(it::attach) }
+        val device = LocalVoiceEar(local, config = LocalEarConfig(pauseDuringOutput = true))
+        val ear = capture?.let { CapturingEar(device, it) } ?: device
         val controls = request.controls
         val speaker = controls.speaker(audio.speaker(request.scope))
         // One engine write at a time; the player consumes independently of the synthesis slot.
@@ -283,7 +287,8 @@ class EndpointVoiceEngineFactory(
         val mouth = EndpointVoiceMouth(speech, speaker, request.scope, options)
         val engines = VoiceEngines(ear, VoiceChatResponder(request.session), mouth, wake() ?: MicrophoneHandoff.None)
         return VoiceEngineSet(engines, bargeInByVoice = false) {
-            ear.close()
+            capture?.stop()
+            device.close()
             speech.close()
         }
     }
@@ -371,11 +376,11 @@ class EndpointVoiceEngineFactory(
         fallback: LocalSpeechRecognizer?,
         selected: PreparedRecognizer? = null,
     ): Hearing {
-        val microphone = microphone(request)
+        val microphone = capture(request)
         val echoCancelled = microphone.echoCancelled
         val bargeInByVoice = request.setup.bargeInByVoice(echoCancelled)
         val ear = serverEar(request, speech, microphone, halfDuplex = !bargeInByVoice)
-        if (fallback == null) return Hearing(ear, echoCancelled, bargeInByVoice, null)
+        if (fallback == null) return Hearing(CapturingEar(ear, microphone), echoCancelled, bargeInByVoice, null)
         val config = LocalEarConfig(pauseDuringOutput = true, observer = LocalEarTelemetry(request.telemetry))
         (fallback as? PreparedRecognizer)?.attach(microphone)
         val local = LocalVoiceEar(fallback, config = config)
@@ -384,7 +389,7 @@ class EndpointVoiceEngineFactory(
             ServerFirstEar.Preferred(it, config, request::audioGranted)
         }
         val switched = ServerFirstEar(ear, local, request.telemetry, request.route.localReason(), preferred)
-        return Hearing(switched, false, bargeInByVoice, switched.handover)
+        return Hearing(CapturingEar(switched, microphone), false, bargeInByVoice, switched.handover)
     }
 
     /**
@@ -398,16 +403,16 @@ class EndpointVoiceEngineFactory(
         local: LocalSpeechRecognizer,
         route: ListeningRoute,
     ): Hearing {
-        (local as? PreparedRecognizer)?.attach(microphone(request))
+        val capture = (local as? PreparedRecognizer)?.let { capture(request).also(it::attach) }
         val echoCancelled = local.echoCancelled
         val fallback = if (route == ListeningRoute.LOCAL_WITH_FALLBACK) {
-            VoiceEarFallback { serverEar(request, speech, microphone(request), halfDuplex = !echoCancelled) }
+            VoiceEarFallback { serverEar(request, speech, capture ?: microphone(request), halfDuplex = !echoCancelled) }
         } else {
             null
         }
         val config = LocalEarConfig(pauseDuringOutput = !echoCancelled, observer = LocalEarTelemetry(request.telemetry))
         val ear = LocalVoiceEar(local, fallback, config)
-        return Hearing(ear, echoCancelled, echoCancelled, ear.handover)
+        return Hearing(capture?.let { CapturingEar(ear, it) } ?: ear, echoCancelled, echoCancelled, ear.handover)
     }
 
     /**
@@ -422,10 +427,14 @@ class EndpointVoiceEngineFactory(
         return RecoveringFrameSource(request.controls.microphone(source), deviceChanges = audio.deviceChanges())
     }
 
+    private fun capture(request: VoiceEngineRequest) = CaptureSession(microphone(request), request.controls.microphoneMuted) {
+        request.telemetry.event("capture.overflow")
+    }
+
     private fun serverEar(
         request: VoiceEngineRequest,
         speech: Speech,
-        microphone: RecoveringFrameSource,
+        microphone: AudioFrameSource,
         halfDuplex: Boolean,
     ): VadVoiceEar {
         val telemetry = request.telemetry

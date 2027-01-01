@@ -45,6 +45,9 @@ class AudioFrame(
     /** Playback at acquisition, null for sources without capture-time information. */
     internal var outputAtCapture: Boolean? = null
 
+    /** Preserve capture metadata when detaching from a reusable microphone array. */
+    internal fun snapshot() = AudioFrame(samples.copyOf(), start).also { it.outputAtCapture = outputAtCapture }
+
     override fun toString(): String = "AudioFrame(samples=${samples.size}, start=${start.value})"
 }
 

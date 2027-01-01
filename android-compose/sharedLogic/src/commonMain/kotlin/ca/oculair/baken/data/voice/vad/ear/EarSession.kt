@@ -216,7 +216,7 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
         out.launch { TranscriptionWorker(parts, out, pending.turns).run() }
         val frames = parts.source.frames()
             // The source may reuse a frame's array once emit returns, and produceIn buffers: copy first.
-            .map<AudioFrame, FrameItem> { FrameItem.Frame(AudioFrame(it.samples.copyOf(), it.start)) }
+            .map<AudioFrame, FrameItem> { FrameItem.Frame(it.snapshot()) }
             .catch { emit(FrameItem.Failed(it)) }
             .produceIn(out)
         try {
@@ -255,7 +255,7 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
         }
         val ignored = halfDuplex && gate.closed(memory.outputActive.value)
         out.send(VoiceEarEvent.InputLevel(if (ignored) AudioLevel.Silent else PcmLevels.level(frame.samples)))
-        capture.accept(frame, { memory.outputActive.value }, { muteForOutput() }) { signal, hop, guarded ->
+        capture.accept(frame, { frame.outputAtCapture ?: memory.outputActive.value }, { muteForOutput() }) { signal, hop, guarded ->
             onHop(signal, hop, guarded)
         }
     }
