@@ -36,7 +36,7 @@ internal fun replyParts(source: String, streaming: Boolean): List<ReplyPart> {
     return buildList {
         var offset = 0
         for (block in root.children) {
-            val images = block.images().toList()
+            val images = block.images().filter { it.destination() != null }.toList()
             if (images.isEmpty()) continue
             val pictures = images.map { it.picture(text) }
             var body = text.substring(offset, block.endOffset)
@@ -62,11 +62,14 @@ private fun ASTNode.images(): Sequence<ASTNode> = when (type) {
     else -> children.asSequence().flatMap { it.images() }
 }
 
+/** Null for `![x]` alone: the grammar calls it a reference image, but without an address it is text. */
+private fun ASTNode.destination(): ASTNode? =
+    children.flatMap { it.children }.firstOrNull { it.type == MarkdownElementTypes.LINK_DESTINATION }
+
 private fun ASTNode.picture(text: String): ReplyPart.Picture {
     val content = text.substring(startOffset, endOffset)
     val alt = content.substringAfter("![").substringBefore(']')
-    val destination = children.flatMap { it.children }.firstOrNull { it.type == MarkdownElementTypes.LINK_DESTINATION }
-    return ReplyPart.Picture(alt, destination?.let { text.substring(it.startOffset, it.endOffset).removeSurrounding("<", ">") }.orEmpty())
+    return ReplyPart.Picture(alt, destination()?.let { text.substring(it.startOffset, it.endOffset).removeSurrounding("<", ">") }.orEmpty())
 }
 
 private fun ReplyPart.Picture.inlineText(text: String, node: ASTNode, block: ASTNode): String {
