@@ -4598,6 +4598,7 @@ final enum class ca.oculair.baken.data.voice.live/LiveVoiceMark : kotlin/Enum<ca
     enum entry FIRST_RESPONSE // ca.oculair.baken.data.voice.live/LiveVoiceMark.FIRST_RESPONSE|null[0]
     enum entry HELPER // ca.oculair.baken.data.voice.live/LiveVoiceMark.HELPER|null[0]
     enum entry INTERRUPTED // ca.oculair.baken.data.voice.live/LiveVoiceMark.INTERRUPTED|null[0]
+    enum entry LOCAL_FAILURE // ca.oculair.baken.data.voice.live/LiveVoiceMark.LOCAL_FAILURE|null[0]
     enum entry SESSION_READY // ca.oculair.baken.data.voice.live/LiveVoiceMark.SESSION_READY|null[0]
     enum entry SPEAKER_SILENT // ca.oculair.baken.data.voice.live/LiveVoiceMark.SPEAKER_SILENT|null[0]
     enum entry SPEECH_STOPPED // ca.oculair.baken.data.voice.live/LiveVoiceMark.SPEECH_STOPPED|null[0]

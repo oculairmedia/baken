@@ -66,7 +66,7 @@ data class LiveVoiceTiming(
 /**
  * The call's timing marks, each reported once where it is a "first": the first delta and first
  * rendered sample of each item, every cut, and the speaker going quiet after it played something.
- * Used from the driver's one coroutine only.
+ * Only the driver mutates playback state. Capture failures read the same immutable start mark.
  */
 internal class LiveVoiceTimings(clock: TimeSource, private val sink: (LiveVoiceTiming) -> Unit) {
     private val start = clock.markNow()
@@ -76,6 +76,14 @@ internal class LiveVoiceTimings(clock: TimeSource, private val sink: (LiveVoiceT
 
     private fun emit(mark: LiveVoiceMark, item: LiveVoiceItemId?, samples: Long = 0, dropped: Long = 0) =
         sink(LiveVoiceTiming(mark, item, start.elapsedNow().inWholeMilliseconds, samples, dropped))
+
+    /** Report only the stage and exception class. A broken trace sink cannot prevent cleanup. */
+    fun localFailure(stage: String, failure: Exception) {
+        val kind = failure::class.simpleName ?: "anonymous"
+        runCatching {
+            sink(LiveVoiceTiming(LiveVoiceMark.LOCAL_FAILURE, null, start.elapsedNow().inWholeMilliseconds, code = "$stage:$kind"))
+        }
+    }
 
     /** The host heard the person stop. */
     fun speechStopped() = emit(LiveVoiceMark.SPEECH_STOPPED, null)

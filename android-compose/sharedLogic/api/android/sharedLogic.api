@@ -69599,6 +69599,7 @@ public final class ca/oculair/baken/data/voice/live/LiveVoiceMark : java/lang/En
 	public static final field FIRST_RESPONSE Lca/oculair/baken/data/voice/live/LiveVoiceMark;
 	public static final field HELPER Lca/oculair/baken/data/voice/live/LiveVoiceMark;
 	public static final field INTERRUPTED Lca/oculair/baken/data/voice/live/LiveVoiceMark;
+	public static final field LOCAL_FAILURE Lca/oculair/baken/data/voice/live/LiveVoiceMark;
 	public static final field SESSION_READY Lca/oculair/baken/data/voice/live/LiveVoiceMark;
 	public static final field SPEAKER_SILENT Lca/oculair/baken/data/voice/live/LiveVoiceMark;
 	public static final field SPEECH_STOPPED Lca/oculair/baken/data/voice/live/LiveVoiceMark;
