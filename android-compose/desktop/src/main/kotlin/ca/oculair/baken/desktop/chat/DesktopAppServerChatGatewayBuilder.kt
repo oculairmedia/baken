@@ -114,13 +114,7 @@ class DesktopAppServerChatGatewayBuilder(
     private fun childScope(): CoroutineScope =
         CoroutineScope(controllerScope.coroutineContext + SupervisorJob(controllerScope.coroutineContext[Job]))
 
-    /**
-     * iroh:// — the shared reconnect owner mints one QUIC connection per generation
-     * (letta-mobile-by4vm.56), exactly as it mints sockets for ws://, so a dropped connection is
-     * redialled behind the same client and a turn in flight survives it. Over Iroh the node sets
-     * its own mode and the chip is not offered: only a confirmed mode may govern approvals; the persisted
-     * default does not reach it.
-     */
+    /** Redial QUIC behind the same client; only a confirmed host mode governs Iroh approvals. */
     private suspend fun createIrohGateway(serverUrl: String, lettaConfig: LettaConfig): DesktopAppServerChatGateway {
         return createSessionGateway(
             SessionGatewaySpec(
