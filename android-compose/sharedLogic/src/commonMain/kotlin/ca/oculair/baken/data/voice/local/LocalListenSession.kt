@@ -101,7 +101,7 @@ internal class LocalListenSession(private val parts: LocalListenParts, private v
         }
         if (prepared.fellBack) {
             config = config.copy(pauseDuringOutput = true)
-            memory.handover.value = LocalHandoverReason.SERVER_UNAVAILABLE
+            memory.handover.value = LocalHandoverReason.ENGINE_UNAVAILABLE
         }
         return session
     }

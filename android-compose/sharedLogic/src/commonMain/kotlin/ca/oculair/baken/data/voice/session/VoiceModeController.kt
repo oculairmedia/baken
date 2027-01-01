@@ -848,7 +848,7 @@ private class SessionRouting(
      */
     fun failureGap(setup: VoiceSetup, route: VoiceRoute, set: VoiceEngineSet): VoiceSetupGap? {
         val serverEar = engines.listensOnServer(setup, route) ||
-            set.handover.value?.let { it != LocalHandoverReason.SERVER_UNAVAILABLE } == true
+            set.handover.value?.let { it != LocalHandoverReason.SERVER_UNAVAILABLE && it != LocalHandoverReason.ENGINE_UNAVAILABLE } == true
         return store.setup.value.gapFor(route, serverEar)
     }
 }

@@ -71875,6 +71875,7 @@ public final class ca/oculair/baken/data/voice/local/LocalEarObserver$DefaultImp
 }
 
 public final class ca/oculair/baken/data/voice/local/LocalHandoverReason : java/lang/Enum {
+	public static final field ENGINE_UNAVAILABLE Lca/oculair/baken/data/voice/local/LocalHandoverReason;
 	public static final field KEEPS_FAILING Lca/oculair/baken/data/voice/local/LocalHandoverReason;
 	public static final field LANGUAGE Lca/oculair/baken/data/voice/local/LocalHandoverReason;
 	public static final field SERVER_UNAVAILABLE Lca/oculair/baken/data/voice/local/LocalHandoverReason;

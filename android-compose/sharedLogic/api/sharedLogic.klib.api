@@ -4628,6 +4628,7 @@ final enum class ca.oculair.baken.data.voice.live/LiveVoicePhase : kotlin/Enum<c
 }
 
 final enum class ca.oculair.baken.data.voice.local/LocalHandoverReason : kotlin/Enum<ca.oculair.baken.data.voice.local/LocalHandoverReason> { // ca.oculair.baken.data.voice.local/LocalHandoverReason|null[0]
+    enum entry ENGINE_UNAVAILABLE // ca.oculair.baken.data.voice.local/LocalHandoverReason.ENGINE_UNAVAILABLE|null[0]
     enum entry KEEPS_FAILING // ca.oculair.baken.data.voice.local/LocalHandoverReason.KEEPS_FAILING|null[0]
     enum entry LANGUAGE // ca.oculair.baken.data.voice.local/LocalHandoverReason.LANGUAGE|null[0]
     enum entry SERVER_UNAVAILABLE // ca.oculair.baken.data.voice.local/LocalHandoverReason.SERVER_UNAVAILABLE|null[0]
