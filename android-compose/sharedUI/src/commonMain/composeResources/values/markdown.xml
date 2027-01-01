@@ -5,4 +5,5 @@
     <string name="reply_image_failed">Could not load the image</string>
     <string name="reply_image_open">Open</string>
     <string name="reply_image_retry">Retry</string>
+    <string name="reply_image_label">Image</string>
 </resources>

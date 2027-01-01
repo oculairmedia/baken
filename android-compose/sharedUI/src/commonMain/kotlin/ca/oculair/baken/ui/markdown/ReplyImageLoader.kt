@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.geometry.isSpecified
+import ca.oculair.baken.sharedui.resources.reply_image_label
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -70,9 +73,7 @@ internal suspend fun ReplyPart.Picture.preview(loader: ReplyImageLoader?): Previ
     return loader.load(address)?.let { Preview.Shown(it) } ?: Preview.Failed
 }
 
-private val slot = Modifier.fillMaxWidth().height(ReplyImageDimens.previewHeight)
-
-/** One effect per attempt. Keep both the inline preview and its error in the same slot. */
+/** One effect per attempt. Only the loaded image reserves preview space. */
 @Composable
 internal fun ReplyImage(picture: ReplyPart.Picture, loader: ReplyImageLoader?) {
     var attempt by remember(picture) { mutableIntStateOf(0) }
@@ -80,20 +81,27 @@ internal fun ReplyImage(picture: ReplyPart.Picture, loader: ReplyImageLoader?) {
         value = Preview.Loading
         value = picture.preview(loader)
     }
+    val label = picture.alt.takeIf { it.isNotBlank() } ?: stringResource(Res.string.reply_image_label)
     when (val preview = state) {
-        Preview.Loading -> Column(slot) {
-            Text(picture.alt, maxLines = 1)
+        Preview.Loading -> Column(Modifier.fillMaxWidth()) {
+            Text(label, maxLines = 1)
             LinearProgressIndicator()
         }
-        is Preview.Shown -> ImagePreview(preview.painter, picture.alt)
-        else -> ImageNotice(picture, preview == Preview.Failed) { attempt++ }
+        is Preview.Shown -> ImagePreview(preview.painter, label)
+        else -> ImageNotice(picture.copy(alt = label), preview == Preview.Failed) { attempt++ }
     }
 }
 
 @Composable
 private fun ImagePreview(painter: Painter, alt: String) {
     var enlarged by remember { mutableStateOf(false) }
-    Image(painter, alt, slot.clickable(role = Role.Button) { enlarged = true }, contentScale = ContentScale.Fit)
+    val size = painter.intrinsicSize
+    val bounds = if (size.isSpecified && size.width > 0 && size.height > 0) {
+        Modifier.heightIn(max = ReplyImageDimens.maximumHeight)
+    } else {
+        Modifier.fillMaxWidth().height(ReplyImageDimens.unknownHeight)
+    }
+    Image(painter, alt, bounds.clickable(role = Role.Button) { enlarged = true }, contentScale = ContentScale.Inside)
     if (enlarged) {
         Dialog(onDismissRequest = { enlarged = false }) {
             Image(painter, alt, Modifier.fillMaxWidth().clickable(role = Role.Button) { enlarged = false })
@@ -105,7 +113,7 @@ private fun ImagePreview(painter: Painter, alt: String) {
 private fun ImageNotice(picture: ReplyPart.Picture, failed: Boolean, retry: () -> Unit) {
     val handler = LocalUriHandler.current
     val reason = if (failed) Res.string.reply_image_failed else Res.string.reply_image_missing
-    Row(slot, verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(picture.alt, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(stringResource(reason), maxLines = 2, overflow = TextOverflow.Ellipsis)

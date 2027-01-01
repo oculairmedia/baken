@@ -17,12 +17,27 @@ import androidx.compose.ui.test.runComposeUiTest
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CompletableDeferred
 import kotlin.test.Test
+import kotlin.test.assertTrue
 import kotlin.test.assertEquals
 
 /** Exercise the actual loading slot and semantics without a network or an Android device. */
 class ReplyImageUiTest {
     @Test
-    fun retryKeepsHeightAndAnnouncesAlt() = runComposeUiTest {
+    fun blankAltHasLabelAndNaturalSize() = runComposeUiTest {
+        val painter = object : androidx.compose.ui.graphics.painter.Painter() {
+            override val intrinsicSize = androidx.compose.ui.geometry.Size(42f, 21f)
+            override fun androidx.compose.ui.graphics.drawscope.DrawScope.onDraw() = Unit
+        }
+        setContent {
+            ReplyImage(ReplyPart.Picture("", "https://example.org/image"), ReplyImageLoader { painter })
+        }
+        val bounds = onNodeWithContentDescription("Image").getUnclippedBoundsInRoot()
+        assertEquals(42.dp, bounds.width)
+        assertEquals(21.dp, bounds.height)
+    }
+
+    @Test
+    fun retryExpandsOnlyOnSuccessAndAnnouncesAlt() = runComposeUiTest {
         val result = CompletableDeferred<Unit>()
         var requests = 0
         val loader = ReplyImageLoader {
@@ -38,14 +53,14 @@ class ReplyImageUiTest {
             }
         }
         val slot = onNodeWithTag("slot")
-        assertEquals(96.dp, slot.getUnclippedBoundsInRoot().height)
+        assertTrue(slot.getUnclippedBoundsInRoot().height <= 80.dp)
         result.complete(Unit)
         waitForIdle()
-        assertEquals(96.dp, slot.getUnclippedBoundsInRoot().height)
+        assertTrue(slot.getUnclippedBoundsInRoot().height <= 80.dp)
         assertEquals(1, requests)
         onNodeWithText("Retry").performClick()
         onNodeWithContentDescription("neutral").assertExists()
         assertEquals(2, requests)
-        assertEquals(96.dp, slot.getUnclippedBoundsInRoot().height)
+        assertEquals(160.dp, slot.getUnclippedBoundsInRoot().height)
     }
 }

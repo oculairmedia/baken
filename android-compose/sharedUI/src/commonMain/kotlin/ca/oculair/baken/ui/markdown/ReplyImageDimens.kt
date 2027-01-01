@@ -2,7 +2,8 @@ package ca.oculair.baken.ui.markdown
 
 import androidx.compose.ui.unit.dp
 
-/** Reserve the same compact preview height for every reply image state. */
+/** Limit tall screenshots while leaving small images at their natural size. */
 internal object ReplyImageDimens {
-    val previewHeight = 96.dp
+    val maximumHeight = 320.dp
+    val unknownHeight = 160.dp
 }
