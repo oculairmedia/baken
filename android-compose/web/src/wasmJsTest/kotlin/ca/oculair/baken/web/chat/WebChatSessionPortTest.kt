@@ -381,7 +381,7 @@ class WebWrapperControlsTest {
         val key = server.followUps.single().first
         server.loseAck = false
         val presentation = checkNotNull(port.presentation.value)
-        assertEquals(false, presentation.retry(ca.oculair.baken.data.model.MessageId(key)))
+        repeat(2) { assertEquals(false, presentation.retry(ca.oculair.baken.data.model.MessageId(key))) }
         assertEquals(listOf(key), server.followUps.map { it.first })
         val shown = awaitState(port) { ui -> ui.messages.any { it.content == "beta" } }
         assertEquals(1, shown.messages.count { it.content == "beta" })

@@ -166,7 +166,7 @@ internal class CanonicalTimelineChatSession(
 
     /** Only an explicit retry may resubmit. Check the host echo first and reuse the same identity. */
     internal suspend fun retryInPlace(identity: MessageId): Boolean {
-        if (!coordinator.retryPending(owner, identity)) return false
+        if (!coordinator.retryPending(owner, identity, immediate = true)) return false
         val pending = owner.session.pending.value.singleOrNull { it.otid == identity.value } ?: return true
         val failure = deliver(pending.otid, TimelineSend(pending.content, pending.attachments), pending.attempt)
         return failure == null

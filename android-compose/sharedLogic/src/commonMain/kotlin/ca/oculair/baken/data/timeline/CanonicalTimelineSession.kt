@@ -49,9 +49,12 @@ class CanonicalTimelineCoordinator(
         }.distinctUntilChanged()
 
     // A failed prompt is never abandoned; its retry waits in the outbox as this process's own attempt.
-    internal suspend fun retryPending(owner: Owner, identity: MessageId): Boolean {
+    internal suspend fun retryPending(owner: Owner, identity: MessageId, immediate: Boolean = false): Boolean {
         if (!isFailed(owner, identity)) return false
-        if (reconcileRecent(owner) != TimelineEnginePageOutcome.Applied) return false
+        // Native coordinators queue behind the active turn and recheck the attempt at dispatch.
+        // Web dispatches immediately, so a deferred echo check cannot authorize a send.
+        val outcome = reconcileRecent(owner)
+        if (immediate && outcome != TimelineEnginePageOutcome.Applied) return false
         return owner.session.pending.value.none { it.otid == identity.value } || queueRetry(owner, identity)
     }
 
