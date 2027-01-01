@@ -473,7 +473,7 @@ class CanonicalTimelineEngine(
         maxRows: Int,
         ownAgentId: String?,
         adapter: TimelineSettledProjectionAdapter = DefaultTimelineSettledProjectionAdapter,
-    ): TimelinePreparedPage = mutex.withLock {
+    ): TimelinePreparedPage = mutex.withPageSnapshotTiming {
         check(selection === mutablePublication.value.selection) { "Stale selection" }
         require(maxRows > 0)
         store.read(selection.scope) {

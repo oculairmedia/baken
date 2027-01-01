@@ -16,6 +16,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -63,6 +64,9 @@ class TimelineOpenTraceStagesTest : TelemetryRecordingTest() {
     private fun stages(): List<Telemetry.Event> =
         Telemetry.snapshot().asReversed().filter { it.tag == TimelineOpenTrace.TAG }
 
+    private fun snapshotTimings(): List<Telemetry.Event> =
+        Telemetry.snapshot().filter { it.tag == "TimelineSnapshotTiming" }
+
     @Test
     fun cacheReadNetworkPageAndReconcileFireOnceInOrderFromTheRealPath() = runTest {
         val transport = HostTransport(records = 3)
@@ -101,6 +105,13 @@ class TimelineOpenTraceStagesTest : TelemetryRecordingTest() {
         assertEquals(300L, network.attrs["bytes"]?.numberOrNull?.toLong())
         assertEquals(3, trace.single { it.name == Stage.ReconcileEnd.eventName }.attrs["count"]?.numberOrNull)
         assertTrue(trace.map { it.timestampMs }.zipWithNext().all { (a, b) -> a <= b })
+
+        val timings = snapshotTimings()
+        assertEquals(listOf("snapshot.lock", "snapshot.lock"), timings.map { it.name })
+        timings.forEach { sample ->
+            assertTrue(assertNotNull(sample.attrs["wait_ns"]?.numberOrNull).toLong() >= 0L)
+            assertTrue(assertNotNull(sample.attrs["hold_ns"]?.numberOrNull).toLong() >= 0L)
+        }
     }
 
     @Test
@@ -118,5 +129,6 @@ class TimelineOpenTraceStagesTest : TelemetryRecordingTest() {
 
         assertEquals(1, transport.calls)
         assertTrue(stages().isEmpty())
+        assertTrue(snapshotTimings().isEmpty())
     }
 }
