@@ -15,6 +15,10 @@ import ca.oculair.baken.data.voice.vad.EndOfTurnPolicy
 import ca.oculair.baken.data.voice.local.LanguageSupport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -56,7 +60,7 @@ internal class PluginRecognizer(
         }
     }
 
-    private fun newGate() = SpeechGate(policy, if (claims.externalVad) detector() else null, echoCancelled)
+    private fun newGate() = SpeechGate(policy, if (claims.externalVad || !claims.endOfTurn) detector() else null, echoCancelled)
 }
 
 private class Recognition(
@@ -87,9 +91,21 @@ private class Recognition(
 
     private fun accepting() = !closed.value && !stopping.value
 
+    private fun input(): Flow<Frame> = channelFlow<Frame> {
+        val source = launch { frames().collect { send(it) } }
+        val cancel = launch { closed.first { it }; source.cancel() }
+        val flush = launch { stopping.first { it }; source.cancel() }
+        try {
+            source.join()
+        } finally {
+            cancel.cancel()
+            flush.cancel()
+        }
+    }.buffer(0)
+
     private suspend fun decode(turn: NativeTurn, gate: SpeechGate, partial: suspend (VoiceText) -> Unit): VoiceText? {
         var result: VoiceText? = null
-        frames().takeWhile { accepting() && gate.accept(it, turn) }
+        input().takeWhile { accepting() && gate.accept(it, turn) }
             .takeWhile {
                 if (gate.started) result = turn.finalText()
                 result == null

@@ -38,7 +38,7 @@ internal class SpeechGate(
         if (external != null && (duplex || !muted)) {
             return external.accept(audio, muted) { push(turn, it) }
         }
-        if (muted) external?.reset() else push(turn, frame.samples)
+        if (muted && !duplex) external?.reset() else push(turn, frame.samples)
         return true
     }
 
