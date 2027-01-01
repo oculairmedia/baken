@@ -1,0 +1,68 @@
+package ca.oculair.baken.data.voice.plugin
+
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+
+@Serializable
+internal enum class Role { listening, speaking }
+
+private val safe = Regex("[A-Za-z0-9][A-Za-z0-9._-]*")
+private val decoder = Json { ignoreUnknownKeys = true }
+
+@Serializable
+internal data class SpeechManifest(
+    val id: String,
+    val version: String,
+    val kind: Role,
+    val license: String,
+    val credits: String,
+    val languages: List<String>,
+    val files: List<Weight>,
+    val capabilities: Claims = Claims(),
+) {
+    init {
+        require(id.matches(safe) && version.matches(safe))
+        require(files.isNotEmpty())
+        require(files.distinctBy { it.name.lowercase() }.size == files.size)
+    }
+
+    companion object {
+        fun decode(text: String) = decoder.decodeFromString<SpeechManifest>(text)
+    }
+}
+
+@Serializable
+internal data class Weight(val name: String, val size: Long, val sha256: String) {
+    init {
+        require(name.matches(safe) && size > 0)
+        require(sha256.matches(Regex("[0-9a-f]{64}")))
+    }
+}
+
+@Serializable
+internal data class Claims(
+    val partials: Boolean = false,
+    val punctuation: Boolean = false,
+    val endOfTurn: Boolean = false,
+    val contextWords: Boolean = false,
+    val externalVad: Boolean = false,
+    val streaming: Boolean = false,
+    val presets: List<String> = emptyList(),
+    val clone: SampleRules? = null,
+    val described: Boolean = false,
+    val wordTimes: Boolean = false,
+) {
+    val record get() = clone != null
+}
+
+@Serializable
+internal data class SampleRules(
+    val minSeconds: Int,
+    val maxSeconds: Int,
+    val formats: List<String>,
+    val transcript: Boolean = false,
+) {
+    init {
+        require(minSeconds in 1..maxSeconds && formats.isNotEmpty())
+    }
+}

@@ -71077,10 +71077,12 @@ public final class ca/oculair/baken/data/voice/session/VoiceSetupStore {
 	public final fun clearEndpoint (Z)V
 	public static synthetic fun clearEndpoint$default (Lca/oculair/baken/data/voice/session/VoiceSetupStore;ZILjava/lang/Object;)V
 	public final fun getKeepsApiKey ()Z
+	public final fun getListeningEngineId ()Ljava/lang/String;
 	public final fun getLivePartials ()Z
 	public final fun getPhoneSelected ()Z
 	public final fun getPhoneSpeech ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getSetup ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getSpeakingEngineId ()Ljava/lang/String;
 	public final fun keyAfter (Lca/oculair/baken/data/voice/session/VoiceSetupDraft;)Ljava/lang/String;
 	public final fun save (Lca/oculair/baken/data/voice/session/VoiceSetupDraft;)Lca/oculair/baken/data/voice/VoiceErrorCode;
 	public final fun setDeviceOnly (Z)V
@@ -71088,9 +71090,11 @@ public final class ca/oculair/baken/data/voice/session/VoiceSetupStore {
 	public final fun setEndOfTurnSilence-LRDsOJo (J)V
 	public final fun setInterruptBySpeaking (Z)V
 	public final fun setListening (Lca/oculair/baken/data/voice/session/VoiceListening;)V
+	public final fun setListeningEngineId (Ljava/lang/String;)V
 	public final fun setLivePartials (Ljava/lang/Boolean;)V
 	public final fun setPhoneSelected (Z)V
 	public final fun setPipelineAndWakeWord (Lca/oculair/baken/data/voice/session/choice/VoicePipeline;Z)V
+	public final fun setSpeakingEngineId (Ljava/lang/String;)V
 	public final fun setSpeechSpeed-o4rb3l8 (F)V
 }
 
