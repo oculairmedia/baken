@@ -497,6 +497,7 @@ private fun MarkdownTextRaw(
 
     val components = remember(highlightsBuilder) {
         markdownComponents(
+            paragraph = { ca.oculair.baken.ui.markdown.SpeechParagraph(it) },
             codeBlock = {
                 MarkdownHighlightedCodeBlock(
                     content = it.content,
