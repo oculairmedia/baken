@@ -25,7 +25,8 @@ elif [[ $1 == android ]]; then
 fi
 curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 https://codeload.github.com/k2-fsa/sherpa-onnx/tar.gz/refs/tags/v2.0.4 -o src.tar.gz
 printf '%s  src.tar.gz\n' f3688e5c97c6f2bf8cfd2bcfb4740005373a281054663162c52b026eebca2de1 | sha256sum -c -
-tar xf src.tar.gz
+# Only what is compiled: the example apps hold symlinks that tar cannot create on Windows.
+tar xf src.tar.gz sherpa-onnx-2.0.4/{CMakeLists.txt,cmake,sherpa-onnx}
 cp sherpa-onnx-2.0.4/sherpa-onnx/c-api/c-api.h .
 cmake -S sherpa-onnx-2.0.4 -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=ON \
     "${options[@]}" -DSHERPA_ONNX_USE_STATIC_CRT=OFF \
