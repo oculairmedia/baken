@@ -25,11 +25,15 @@ private class ModelRoots {
 
 private val roots = ModelRoots()
 
-/** At open, allow 1128 MiB measured peak plus 920 MiB for allocation variance and concurrent activity.
- * Android already subtracts the system low-memory threshold. A transient shortage must not change selection. */
+/**
+ * Budget the highest measured peak (Linux x64, ORT 1.22, four threads: 1,469,420 KiB rounded
+ * up to 1,435 MiB) plus 613 MiB for concurrent audio, heap growth and allocator variation.
+ * Use the same conservative estimate on Android and Windows pending measurements with that runtime.
+ * Android already subtracts its low-memory threshold. Check only when opening the model.
+ */
 internal class SpeechMemory(val total: Long, val available: Long) {
     val supported get() = total >= 6_000_000_000L
-    fun requireRoom() = check(supported && available >= 2L * 1024 * 1024 * 1024) { "speech.memory" }
+    fun requireRoom() = check(supported && available >= (1435L + 613L) * 1024 * 1024) { "speech.memory" }
 }
 
 internal class SpeechHost(val root: File, val supported: Boolean, val memory: () -> SpeechMemory)
