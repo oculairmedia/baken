@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.paging.Pager
 import androidx.paging.PagingConfig
+import androidx.paging.PagingData
 import androidx.paging.PagingSource
 import androidx.paging.PagingState
 import ca.oculair.baken.data.chat.projection.ChatRenderItem
@@ -42,6 +43,18 @@ import kotlin.test.assertTrue
 /** Real compositions mount production slots and their effects; no test sends a viewport hint. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PagedTimelineSlotEffectsTest {
+    @Test
+    fun equalPresenterCountersCannotHideNewlyLoadedRows() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val timeline = MountedTimeline(this, initiallyMounted = false)
+        try {
+            timeline.checkPresenterSwap()
+        } finally {
+            timeline.close()
+            Dispatchers.resetMain()
+        }
+    }
+
     @Test
     fun visibleLiveRowsPrimeHistoryBeforeAnyArchiveSlotMounts() = runTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
@@ -214,6 +227,29 @@ class PagedTimelineSlotEffectsTest {
                         }
                     }
                 }
+            }
+        }
+
+        suspend fun checkPresenterSwap() {
+            val ids = listOf("gamma", "beta", "reply", "alpha")
+            val loaded = ids.map { id -> data.first().copy(identity = TimelineMessageId(id)) }
+            val slot = newComposition()
+            var current by mutableStateOf(PagedTimelineItems<CanonicalTimelinePresentation.Row>())
+            var shown = emptyList<String>()
+            try {
+                slot.setContent {
+                    val rows = rememberPagedRows(emptyList(), current, leading = 0)
+                    SideEffect { shown = rows.identity.second.items.map { it.identity.value } }
+                }
+                for (page in listOf(loaded.takeLast(1), loaded, loaded.take(1), loaded)) {
+                    val replacement = PagedTimelineItems<CanonicalTimelinePresentation.Row>()
+                    replacement.collectFrom(PagingData.from(page))
+                    current = replacement
+                    pump()
+                    assertEquals(page.map { it.identity.value }, shown)
+                }
+            } finally {
+                slot.dispose()
             }
         }
 
