@@ -2,6 +2,7 @@
 # Linux; nightly-2026-04-22 and the NDK in ANDROID_NDK_HOME (27 or newer). Pass android or host and an output directory.
 set -euo pipefail
 here=$(dirname "$(realpath "$0")")
+source "$here/../speech/native.sh"
 mkdir -p "$2"
 cd "$2"
 rev=8bd09632c250f84f52153f9a3393c2b67b28cbce
@@ -31,9 +32,7 @@ else
     # Override upstream x86-64-v3; kernels.rs dispatches accelerated kernels at runtime.
     export RUSTFLAGS='-C target-cpu=x86-64'
     if [[ ${RUNNER_OS:-} == Windows ]]; then
-        # Git Bash finds coreutils' /usr/bin/link before MSVC's link.exe. MSVC first, as for baken_core.
-        PATH="$(dirname "$(command -v cl.exe)"):$PATH"
-        export PATH
+        speech_msvc
     fi
     if [[ -n ${CI:-} ]]; then cargo build --release --locked --lib; else cargo-slot build --release --locked --lib; fi
     if [[ $1 == desktop ]]; then

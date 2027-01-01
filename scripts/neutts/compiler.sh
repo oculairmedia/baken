@@ -2,8 +2,8 @@
 # Sourced by staging and by the cache-key step. The pinned runtime rejects cl.exe.
 set -euo pipefail
 if [[ $RUNNER_OS == Windows ]]; then
-    msvc=$(dirname "$(command -v cl.exe)")
-    export PATH="$msvc:$PATH"
+    source scripts/speech/native.sh
+    speech_msvc
     printf 'MSVC tools %s: %s, %s\n' "$VCToolsVersion" "$(command -v cl.exe)" "$(command -v link.exe)"
     vsbin="$(cygpath -u "$VSINSTALLDIR")/VC/Tools/Llvm/x64/bin"
     compiler=

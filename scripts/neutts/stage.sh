@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 platform=$1
+source scripts/speech/native.sh
 source scripts/neutts/compiler.sh
 dest=$2
 root=$RUNNER_TEMP/neutts-$platform
@@ -18,7 +19,7 @@ if [[ $RUNNER_OS == Windows ]]; then
     name=neutts
     suffix=dll
 fi
-cache="$RUNNER_TEMP/neutts-lib"
+cache="${SPEECH_CACHE:-$RUNNER_TEMP/neutts-lib}"
 libs=("$name.$suffix" "${name}_bridge.$suffix")
 if [[ $platform == desktop ]]; then libs+=("${name}_cpu.$suffix"); fi
 build_native() {
@@ -44,11 +45,8 @@ build_native() {
     cp "$bin/runtime/${libs[0]}" "$bin/${libs[1]}" "$cache/"
     if [[ $platform == desktop ]]; then cp "$bin/${libs[2]}" "$cache/"; fi
     # Debug data is ten times the size of the code. The exported symbols stay.
-    if [[ $platform == android ]]; then
-        "$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded "$cache"/*.so
-    elif [[ $RUNNER_OS == Linux ]]; then
-        strip --strip-unneeded "$cache"/*.so
-    fi
+    if [[ $platform == android ]]; then speech_strip android --strip-unneeded "$cache"/*.so
+    elif [[ $RUNNER_OS == Linux ]]; then speech_strip Linux --strip-unneeded "$cache"/*.so; fi
 }
 for lib in "${libs[@]}"; do
     if [[ ! -s $cache/$lib ]]; then build_native; break; fi

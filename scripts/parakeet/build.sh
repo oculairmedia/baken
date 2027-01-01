@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 src=$(dirname "$(realpath "$0")")
+source "$src/../speech/native.sh"
 mkdir -p "$2"
 out=$(realpath "$2")
 work=$(mktemp -d)
@@ -9,7 +10,7 @@ cd "$work"
 options=(-DSHERPA_ONNX_USE_PRE_INSTALLED_ONNXRUNTIME_IF_AVAILABLE=OFF)
 if [[ $1 == Windows ]]; then
     # Git Bash also ships a link.exe. Select MSVC for Ninja and the JNI link.
-    export PATH="$(dirname "$(command -v cl.exe)"):$PATH"
+    speech_msvc
     options+=(-DCMAKE_C_COMPILER=cl.exe -DCMAKE_CXX_COMPILER=cl.exe
         -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL)
 elif [[ $1 == android ]]; then
@@ -44,14 +45,14 @@ if [[ $1 == Windows ]]; then
         MSYS2_ARG_CONV_EXCL='*' dumpbin.exe /dependents "$(cygpath -w "$dll")"
     done
 elif [[ $1 == android ]]; then
-    "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" \
+    speech_strip android \
         -o "$out/libsherpa-onnx-c-api.so" build/lib/libsherpa-onnx-c-api.so
     "${ANDROID_NDK_HOME:?}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang" \
         -I. -shared -fPIC -Os -s "$src/bridge.c" -L"$out" -lsherpa-onnx-c-api -Wl,-z,max-page-size=16384 -o "$out/libparakeet.so"
     bash "$src/verify-android.sh" "$out"
 else
     cp build/_deps/onnxruntime-src/lib/libonnxruntime.so "$out/"
-    strip -o "$out/libsherpa-onnx-c-api.so" build/lib/libsherpa-onnx-c-api.so
+    speech_strip Linux -o "$out/libsherpa-onnx-c-api.so" build/lib/libsherpa-onnx-c-api.so
     cc -I. -I"$jdk/include" -I"$jdk/include/linux" -shared -fPIC -Os -s "$src/bridge.c" \
         -L"$out" -lsherpa-onnx-c-api -Wl,-rpath,'$ORIGIN' -o "$out/libparakeet.so"
 fi

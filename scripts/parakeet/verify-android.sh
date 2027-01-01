@@ -2,25 +2,9 @@
 # Verify actual ELF dependencies and exported methods, even on cache hits.
 set -euo pipefail
 bin=${ANDROID_NDK_HOME:?}/toolchains/llvm/prebuilt/linux-x86_64/bin
-for lib in "$1/libparakeet.so" "$1/libsherpa-onnx-c-api.so"; do
-    headers=$("$bin/llvm-readelf" -hlWd "$lib")
-    grep -q 'Machine:.*AArch64' <<< "$headers"
-    loads=0
-    while read -r kind rest; do
-        if [[ $kind == LOAD ]]; then
-            alignment=${rest##* }
-            ((alignment >= 16384))
-            ((++loads))
-        elif [[ $rest == *'(NEEDED)'* ]]; then
-            dep=${rest##*\[}
-            case ${dep%\]} in
-                libc.so|libm.so|libdl.so|liblog.so|libandroid.so|libonnxruntime.so|libsherpa-onnx-c-api.so) ;;
-                *) printf 'Unexpected dependency: %s\n' "$rest" >&2; exit 1 ;;
-            esac
-        fi
-    done <<< "$headers"
-    ((loads > 0))
-done
+source "$(dirname "$0")/../speech/native.sh"
+speech_elf "$1/libparakeet.so" libsherpa-onnx-c-api.so
+speech_elf "$1/libsherpa-onnx-c-api.so" libonnxruntime.so
 exports=$("$bin/llvm-nm" -D --defined-only "$1/libparakeet.so")
 for method in load decode release; do
     grep -q " T Java_ca_oculair_baken_data_voice_plugin_ParakeetJni_${method}$" <<< "$exports"
