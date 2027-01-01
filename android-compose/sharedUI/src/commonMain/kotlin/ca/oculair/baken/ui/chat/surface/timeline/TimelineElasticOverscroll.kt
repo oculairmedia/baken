@@ -107,7 +107,7 @@ internal class TimelineElasticOverscroll(
             if (!enabled || epoch != animationEpoch) return
             val bounce = elasticBounceVelocity(
                 fling = ElasticFling(velocity, consumed, maxOffsetPx),
-                canBouncePast = { towardPositive -> if (towardPositive) canBouncePastPositiveEdge() else canBouncePastNegativeEdge() },
+                canBouncePast = ::edgeComplete,
             )
             if (bounce == 0f) return
             animate(
@@ -120,7 +120,7 @@ internal class TimelineElasticOverscroll(
                     visibilityThreshold = VISIBILITY_THRESHOLD_PX,
                 ),
             ) { value, _ ->
-                if (enabled && epoch == animationEpoch) offsetPx = value.coerceIn(-maxOffsetPx, maxOffsetPx)
+                if (enabled && epoch == animationEpoch) applyBounceFrame(value, bounce > 0f)
             }
         } finally {
             if (epoch == animationEpoch) {
@@ -128,6 +128,14 @@ internal class TimelineElasticOverscroll(
                 offsetPx = 0f
             }
         }
+    }
+
+    private fun edgeComplete(positive: Boolean): Boolean =
+        if (positive) canBouncePastPositiveEdge() else canBouncePastNegativeEdge()
+
+    // Paging can reveal more history without recomposing the list. Check the launch edge on each tick.
+    private fun applyBounceFrame(value: Float, positive: Boolean) {
+        if (edgeComplete(positive)) offsetPx = value.coerceIn(-maxOffsetPx, maxOffsetPx) else cancelAndClear()
     }
 
     companion object {
