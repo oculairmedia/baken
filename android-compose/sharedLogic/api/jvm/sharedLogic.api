@@ -50950,7 +50950,7 @@ public final class ca/oculair/baken/data/shell/ShellWorkspaceNavigator {
 }
 
 public final class ca/oculair/baken/data/shell/ShellWorkspaceNavigatorKt {
-	public static final fun backFromProvidersOrHome (Lca/oculair/baken/data/shell/ShellWorkspaceNavigator;)V
+	public static final fun backOrHome (Lca/oculair/baken/data/shell/ShellWorkspaceNavigator;)V
 }
 
 public final class ca/oculair/baken/data/shell/ShellWorkspaceState {

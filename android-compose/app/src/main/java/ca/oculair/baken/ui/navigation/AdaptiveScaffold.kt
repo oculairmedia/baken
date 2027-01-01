@@ -23,7 +23,7 @@ import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.shell.ShellDestination
 import ca.oculair.baken.data.shell.ShellWorkspaceNavigator
-import ca.oculair.baken.data.shell.backFromProvidersOrHome
+import ca.oculair.baken.data.shell.backOrHome
 import ca.oculair.baken.data.shell.ShellWorkspaceState
 import ca.oculair.baken.feature.chat.screen.SharedNavDrawerViewModel
 import ca.oculair.baken.feature.chat.screen.WorkspaceChatStoreOwner
@@ -131,7 +131,7 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     val context = LocalContext.current
     LaunchedEffect(drawerModel) { drawerModel.failures.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
     BackHandler(enabled = shell.drawer.open || workspace.page != ShellDestination.Home) {
-        if (shell.drawer.open) shell.drawer.open = false else shell.navigator.backFromProvidersOrHome()
+        if (shell.drawer.open) shell.drawer.open = false else shell.navigator.backOrHome()
     }
     val pairing: PairingViewModel = hiltViewModel()
     val choices by pairing.agents.collectAsStateWithLifecycle()

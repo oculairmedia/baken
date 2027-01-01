@@ -219,8 +219,7 @@ private fun newest(conversations: List<ShellConversationRef>): ConversationId? =
     (conversations.filter { it.lane.purpose == ConversationPurpose.HOME }
         .ifEmpty { conversations }).maxByOrNull { conversationRecency(it.updatedAtLabel) }?.id
 
-/** Preserve Android's Home fallback, but return from provider settings to the triggering chat. */
-fun ShellWorkspaceNavigator.backFromProvidersOrHome() {
-    if (state.page is ShellDestination.Providers && back()) return
-    navigate(ShellDestination.Home)
+/** The system Back: the place shown before this one, and Home only when there is none. */
+fun ShellWorkspaceNavigator.backOrHome() {
+    if (!back()) navigate(ShellDestination.Home)
 }
