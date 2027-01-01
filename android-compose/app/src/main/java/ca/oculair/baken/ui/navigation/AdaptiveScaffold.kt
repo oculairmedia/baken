@@ -127,7 +127,7 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     LaunchedEffect(graph.id) { drawerModel.refresh(workspace.focusedAgentId) }
     LaunchedEffect(shell.drawer.open, workspace.focusedAgentId) { if (shell.drawer.open) drawerModel.refresh(workspace.focusedAgentId) }
     AndroidShellLaunchEffect(shell, launch)
-    HomeFleet(shell.controllers.home.apply { bindRecentPage(graph.allConversationsRepository::loadNextPage) }, fleet, agents)
+    HomeFleet(shell.controllers.home.apply { bindRecentPage(graph.allConversationsRepository::advanceRecent) }, fleet, agents)
     val context = LocalContext.current
     LaunchedEffect(drawerModel) { drawerModel.failures.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
     BackHandler(enabled = shell.drawer.open || workspace.page != ShellDestination.Home) {

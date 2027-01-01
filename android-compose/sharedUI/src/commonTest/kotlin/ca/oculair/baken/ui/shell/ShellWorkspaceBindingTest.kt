@@ -14,6 +14,7 @@ import ca.oculair.baken.data.model.Conversation
 import ca.oculair.baken.ui.shell.workspace.lookup.ChatLookup
 import ca.oculair.baken.ui.shell.workspace.lookup.resolveExactChat
 import kotlinx.coroutines.test.runTest
+import ca.oculair.baken.ui.shell.pages.home.readRecentStep
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -24,6 +25,17 @@ import kotlin.time.Instant
 class ShellWorkspaceBindingTest {
     private val now = Instant.parse("2026-10-11T12:00:00Z")
     private val roster = listOf("agent-1" to "Nora", "agent-2" to "Ada", "agent-3" to "Tom")
+
+    @Test
+    fun alreadyListedPagesContinueInBoundedSteps() = runTest {
+        var requests = 0
+        val read = suspend { ++requests < 8 }
+        assertTrue(readRecentStep(read))
+        assertEquals(3, requests)
+        assertTrue(readRecentStep(read))
+        assertFalse(readRecentStep(read))
+        assertEquals(8, requests)
+    }
 
     @Test
     fun drawerOutsideFleetSurvivesBack() {

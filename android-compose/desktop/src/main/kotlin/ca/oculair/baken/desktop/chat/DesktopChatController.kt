@@ -964,12 +964,12 @@ class DesktopChatController(
     }
 
     /** Refresh the catalog without selecting a chat or disturbing its active timeline: a push, a focus or an explicit re-list. */
-    internal val nextRecent: suspend () -> Unit = {
+    internal val nextRecent: suspend () -> Boolean = {
         gateway?.let { source ->
             conversationList.nextRecent(source)?.let { rows ->
-                if (source === gateway) refreshConversationRoster { rows }
+                source === gateway && refreshConversationRoster { rows }
             }
-        }
+        } ?: false
     }
 
     private suspend fun refreshConversationRoster(read: suspend (DesktopChatGateway) -> ListedConversations): Boolean {

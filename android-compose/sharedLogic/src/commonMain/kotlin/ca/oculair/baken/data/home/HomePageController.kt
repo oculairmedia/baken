@@ -186,14 +186,14 @@ class HomePageController(
     private val scope: CoroutineScope,
     config: HomePageConfig = HomePageConfig(),
 ) : HomePageActions, AutoCloseable {
-    private var nextPage: suspend () -> Unit = {}
+    private var nextPage: suspend () -> Boolean = { false }
 
     /** Bind the current session's visible conversation continuation. */
-    fun bindRecentPage(read: suspend () -> Unit) {
+    fun bindRecentPage(read: suspend () -> Boolean) {
         nextPage = read
     }
 
-    /** Read one older page unless the listing is exhausted. */
+    /** Read one older page and return whether a continuation remains. */
     suspend fun nextRecent() = nextPage()
 
     /** The hosted shell's binding; fake/custom Home stores may have no object-verb provider. */

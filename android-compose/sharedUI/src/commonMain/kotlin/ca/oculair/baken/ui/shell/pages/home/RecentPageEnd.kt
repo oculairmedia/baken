@@ -20,11 +20,15 @@ import org.jetbrains.compose.resources.stringResource
 internal fun RecentPageEnd(home: HomePageController, count: Int) {
     var failed by remember(home, count) { mutableStateOf(false) }
     var loading by remember(home, count) { mutableStateOf(true) }
-    LaunchedEffect(home, count, failed) {
+    var step by remember(home, count) { mutableStateOf(0) }
+    LaunchedEffect(home, count, failed, step) {
         if (failed) return@LaunchedEffect
         loading = true
         try {
-            home.nextRecent()
+            if (readRecentStep { home.advancePastDuplicates(count) }) {
+                step++
+                return@LaunchedEffect
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -36,4 +40,16 @@ internal fun RecentPageEnd(home: HomePageController, count: Int) {
     if (failed) TextButton(onClick = { failed = false }) {
         Text(stringResource(Res.string.retry_older_chats))
     }
+}
+
+/** The host cursor, not a changed row count, permits the next step through duplicate-only pages. */
+internal suspend fun readRecentStep(advance: suspend () -> Boolean): Boolean {
+    repeat(3) { if (!advance()) return false }
+    return true
+}
+
+private suspend fun HomePageController.advancePastDuplicates(count: Int): Boolean {
+    if (!nextRecent()) return false
+    androidx.compose.runtime.withFrameNanos { }
+    return state.value.fleet.recent.size == count
 }

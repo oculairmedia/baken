@@ -218,6 +218,12 @@ open class CachedAllConversationsRepository(
         publish(listing.reconnect())
     }
 
+    /** Load an older window and report continuation even if the visible rows did not change. */
+    suspend fun advanceRecent(): Boolean {
+        loadNextPage()
+        return hasMore.value
+    }
+
     override suspend fun loadNextPage() = refreshMutex.withLock {
         if (!_hasMore.value) return@withLock
         if (!hasLoadedAtLeastOnce) return@withLock refreshLocked()

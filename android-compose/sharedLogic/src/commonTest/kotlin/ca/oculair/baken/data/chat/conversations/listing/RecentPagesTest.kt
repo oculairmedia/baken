@@ -35,6 +35,22 @@ class RecentPagesTest {
     }
 
     @Test
+    fun movingOrLosingTheCursorStillReachesTheEnd() = runTest {
+        for (removed in listOf(true, false)) {
+            val host = Host()
+            val list = RecentConversationListing(host)
+            list.refresh(emptyList(), emptySet()) {}
+            list.loadMore(null)
+            val cursor = host.rows.removeAt(59)
+            if (!removed) host.rows.add(0, cursor)
+            repeat(6) { list.loadMore(null) }
+            assertFalse(list.hasMore)
+            assertTrue(list.conversations.containsAll(host.rows))
+            assertEquals(list.conversations.size, list.conversations.distinctBy { it.id }.size)
+        }
+    }
+
+    @Test
     fun oldestOpensAcrossAgents() = runTest { browse(Host()) }
 
     @Test
