@@ -118,6 +118,13 @@ class TimelineConversationLists internal constructor(
     }
 
     /** Publishes [rows]; a bounded visible recents page among them ends any earlier whole-set claim. */
+    /** Continue the visible index; let the requesting footer handle a failed read. */
+    suspend fun nextRecent(): Boolean = operations.withLock {
+        if (listing.legacyMode || !listing.hasMore) return@withLock false
+        publishRows(listing.loadMore())
+        listing.hasMore
+    }
+
     private fun publishRows(rows: List<Conversation>) {
         // Read before the update: a page holds one bounded window of the host's rows, so a consumer must not prune
         // conversations outside it — not even after the reads that follow it fail and this becomes the last word.

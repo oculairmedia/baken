@@ -104,6 +104,7 @@ fun ShellHomeFleetEffect(controller: HomePageController, fleet: ShellHomeFleet) 
     val overview = remember(fleet.conversations, fleet.roster, fleet.runningAgentIds, fleet.rosterTruncated, now) {
         buildFleetOverview(
             FleetOverviewParams(
+                recentLimit = fleet.conversations.size,
                 conversations = fleet.conversations,
                 rosterAgents = fleet.roster,
                 runningAgentIds = fleet.runningAgentIds,

@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.shell.pages
 
+import ca.oculair.baken.ui.shell.pages.home.RecentPageEnd
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -31,6 +32,7 @@ internal fun ShellFleetConversations(home: HomePageController, navigator: ShellW
     val actions = ConversationsPageActions(
         conversations = ShellAgentPanelActions(onConversationSelected = { navigator.openFleetConversation(it, owners[it]) }),
         browseOnly = true,
+        pageEnd = { RecentPageEnd(home, recent.size) },
     )
     shellConversationsPage(state, actions).Content(ShellDestination.Chat(), modifier)
 }

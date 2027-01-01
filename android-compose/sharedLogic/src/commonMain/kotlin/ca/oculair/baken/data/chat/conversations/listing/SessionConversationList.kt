@@ -103,6 +103,14 @@ class SessionConversationList<S : ChatConversationStore>(
         pinnedRows = pinnedRows.filterNot { it.id == id }
     }
 
+    /** Continue the visible index without advancing any agent-specific cursor. */
+    suspend fun nextRecent(source: S): ListedConversations? {
+        val listing = listingFor(source)
+        if (!opened) return null
+        if (listing.legacyMode || !listing.hasMore) return null
+        return listed(listing.loadMore())
+    }
+
     private fun listed(rows: List<Conversation>): ListedConversations {
         val ids = rows.mapTo(mutableSetOf()) { it.id }
         val extra = (heldRows + pinnedRows).distinctBy { it.id }.filterNot { it.id in ids }

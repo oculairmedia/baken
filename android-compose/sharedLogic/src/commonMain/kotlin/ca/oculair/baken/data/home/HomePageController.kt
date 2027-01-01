@@ -186,6 +186,16 @@ class HomePageController(
     private val scope: CoroutineScope,
     config: HomePageConfig = HomePageConfig(),
 ) : HomePageActions, AutoCloseable {
+    private var nextPage: suspend () -> Unit = {}
+
+    /** Bind the current session's visible conversation continuation. */
+    fun bindRecentPage(read: suspend () -> Unit) {
+        nextPage = read
+    }
+
+    /** Read one older page unless the listing is exhausted. */
+    suspend fun nextRecent() = nextPage()
+
     /** The hosted shell's binding; fake/custom Home stores may have no object-verb provider. */
     val objectPins: ca.oculair.baken.data.objectverbs.binding.PinBinding?
         get() = (pins as? SettingsStoreHomePinStore)?.binding

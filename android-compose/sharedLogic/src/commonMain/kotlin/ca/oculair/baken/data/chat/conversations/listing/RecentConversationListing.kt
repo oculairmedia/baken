@@ -94,6 +94,8 @@ internal class RecentConversationListing(
     private val mutex = Mutex()
     private val fleet = AgentConversationFleet(gateway.agentConversationReader())
     private val legacy = AgentConversationFleet(gateway.agentConversationReader(), legacyPaging)
+    private var after: ConversationId? = null
+    private var extended = false
     private var recents: List<Conversation> = emptyList()
     private var knownHiddenAgents: Set<AgentId> = emptySet()
     private var knownVisibleAgents: Set<AgentId> = emptySet()
@@ -114,8 +116,8 @@ internal class RecentConversationListing(
 
     fun hasMore(agent: AgentId): Boolean = !legacyMode && fleet.hasMore(agent)
 
-    /** Some listed agent (any agent on a legacy host) has pages not read yet; recents alone never page. */
-    override val hasMore: Boolean get() = if (legacyMode) legacy.hasMore else fleet.hasMore
+    /** Only an empty visible page proves exhaustion. */
+    override val hasMore: Boolean get() = if (legacyMode) legacy.hasMore else after != null
 
     /**
      * Rows already re-read one by one (a push's `conversation.get`), folded in without listing any
@@ -168,14 +170,19 @@ internal class RecentConversationListing(
     }
 
     /** The host answered with a page: it replaces the recents, and a loaded agent's own pages stay authoritative. */
-    private suspend fun takeRecents(rows: List<Conversation>) {
+    private suspend fun takeRecents(rows: List<Conversation>, append: Boolean = false) {
+        if (append) extended = true
+        if (append || !extended) after = rows.lastOrNull()?.id
+        val retained = if (extended) recents else emptyList()
         legacyMode = false
-        knownVisibleAgents = rows
+        knownVisibleAgents = (rows + retained)
             .filterNot { HiddenListFilter.isHidden(it) || it.archived == true }
             .mapTo(mutableSetOf()) { it.agentId }
         val (owned, others) = rows.partition { it.agentId in fleet.loadedAgents }
         owned.forEach { fleet.record(it) }
-        recents = others
+        recents = (others + retained).distinctBy { it.id }
+            .filterNot { it.archived == true || it.agentId in knownHiddenAgents }
+            .visibleConversationsInLists(knownVisibleAgents)
     }
 
     /**
@@ -220,7 +227,11 @@ internal class RecentConversationListing(
         when {
             agent != null -> if (!legacyMode) fleet.loadMore(agent)
             legacyMode -> legacy.loadMore()
-            else -> fleet.loadMore()
+            else -> after?.let { cursor ->
+                val page = gateway.listRecentConversations(after = cursor)
+                takeRecents(page, append = true)
+                if (after == cursor) after = null
+            }
         }
         conversations
     }
@@ -297,11 +308,7 @@ internal class RecentConversationListing(
         recents = (candidate + otherRecents)
             .sortedWith(ConversationRecency.newestFirst)
             .visibleConversationsInLists(knownVisibleAgents)
-            .take(RECENTS_LIMIT)
-    }
 
-    private companion object {
-        const val RECENTS_LIMIT = 30
     }
 }
 

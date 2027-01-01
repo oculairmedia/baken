@@ -95,7 +95,8 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     val drawerModel: SharedNavDrawerViewModel = hiltViewModel()
     val observedAgents by drawerModel.agents.collectAsStateWithLifecycle()
     val observedFleet by drawerModel.fleet.collectAsStateWithLifecycle()
-    val graph by drawerModel.sources.sessions.currentGraph.collectAsStateWithLifecycle()
+    val sources = drawerModel.sources
+    val graph by sources.sessions.currentGraph.collectAsStateWithLifecycle()
     val source = remember(graph, config) { AndroidShellChatPort.sourceKey(graph, config) }
     val bound = source == AndroidShellChatPort.sourceKey(graph)
     val agents = observedAgents.takeIf { bound }.orEmpty()
@@ -110,7 +111,6 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
             onOpening = { WorkspaceChatStoreOwner.retain(workspace, it.toRoute(), drawerModel) })
     }
     launch.BindFocus(workspace, graph, source) { bindAndroidFocus(workspace, graph, source, port, drawerModel, config, it) }
-    val sources = drawerModel.sources
     val shell = WorkspaceShell(
         config = config, workspace = workspace, port = port, drawerModel = drawerModel,
         layout = rememberShellLayoutController(config, sources.library.settings),
@@ -127,7 +127,7 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     LaunchedEffect(graph.id) { drawerModel.refresh(workspace.focusedAgentId) }
     LaunchedEffect(shell.drawer.open, workspace.focusedAgentId) { if (shell.drawer.open) drawerModel.refresh(workspace.focusedAgentId) }
     AndroidShellLaunchEffect(shell, launch)
-    ShellHomeBackendFleetEffect(shell.controllers.home, fleet, agents)
+    ShellHomeBackendFleetEffect(shell.controllers.home.apply { bindRecentPage(graph.allConversationsRepository::loadNextPage) }, fleet, agents)
     val context = LocalContext.current
     LaunchedEffect(drawerModel) { drawerModel.failures.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
     BackHandler(enabled = shell.drawer.open || workspace.page != ShellDestination.Home) {
