@@ -1,7 +1,6 @@
 package ca.oculair.baken.ui.schedules
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +25,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
+import ca.oculair.baken.ui.components.foundation.lettaClickable
+import ca.oculair.baken.ui.components.foundation.lettaRowTarget
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.customColors
 import ca.oculair.baken.ui.theme.tokens.LettaTextAccents
@@ -132,6 +133,11 @@ internal data class CalendarStripDay(
     val description: String,
 )
 
+/** Week and month cells share a clipped day target without changing the grid's measured cell size. */
+@Composable
+internal fun Modifier.calendarDayTarget(onSelect: () -> Unit): Modifier =
+    lettaClickable(role = Role.Tab, target = lettaRowTarget(), onClick = onSelect)
+
 /**
  * A phone's week at a glance: seven finger-sized days, each with dots for what it holds; tapping one
  * selects it. Used above a one-day time grid where seven grid columns would not fit.
@@ -144,8 +150,7 @@ internal fun CalendarWeekStrip(days: List<CalendarStripDay>, onSelect: (Calendar
                 Modifier
                     .weight(1f)
                     .heightIn(min = LettaDimens.Control.minTouchTarget)
-                    .clip(MaterialTheme.shapes.small)
-                    .clickable(role = Role.Tab) { onSelect(day) }
+                    .calendarDayTarget { onSelect(day) }
                     .clearAndSetSemantics {
                         contentDescription = day.description
                         selected = day.selected

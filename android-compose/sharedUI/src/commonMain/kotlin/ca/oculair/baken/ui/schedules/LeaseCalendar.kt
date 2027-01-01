@@ -1,7 +1,6 @@
 package ca.oculair.baken.ui.schedules
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -13,6 +12,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import ca.oculair.baken.data.schedules.ScheduleFormat
 import ca.oculair.baken.data.schedules.leases.Lease
 import ca.oculair.baken.data.schedules.leases.LeaseState
+import ca.oculair.baken.ui.components.foundation.lettaClickable
+import ca.oculair.baken.ui.components.foundation.lettaInlineTarget
 import ca.oculair.baken.ui.components.row.LettaListRow
 import ca.oculair.baken.ui.components.row.LettaListRowSpec
 import ca.oculair.baken.ui.theme.LettaDimens
@@ -52,9 +53,12 @@ internal fun LeaseCalendarBlock(lease: Lease, onClick: () -> Unit, modifier: Mod
         LeaseState.RECOVERED -> MaterialTheme.colorScheme.onTertiaryContainer
         LeaseState.UNKNOWN -> MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val shape = MaterialTheme.shapes.small
     Column(
         modifier.testTag("lease-${lease.state.badgeLabel.lowercase()}-${lease.id}")
-            .background(color, MaterialTheme.shapes.small).clickable(role = Role.Button, onClick = onClick).padding(LettaDimens.Space.xs),
+            .background(color, shape)
+            .lettaClickable(role = Role.Button, target = lettaInlineTarget(shape), onClick = onClick)
+            .padding(LettaDimens.Space.xs),
     ) {
         Text(
             lease.label,

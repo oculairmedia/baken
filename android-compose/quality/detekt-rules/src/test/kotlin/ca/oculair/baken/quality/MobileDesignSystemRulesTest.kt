@@ -14,6 +14,48 @@ private const val FOUNDATION = "sharedUI/src/commonMain/kotlin/ca/oculair/baken/
 private const val PREVIEW = "sharedUI/src/commonMain/kotlin/ca/oculair/baken/ui/chat/RowPreview.kt"
 private const val NOT_UI = "sharedLogic/src/commonMain/kotlin/ca/oculair/baken/data/Model.kt"
 
+class MobileInteractionRulesTest {
+    @Test
+    fun `ad hoc page tabs fail regardless of the enclosing layout`(@TempDir root: File) {
+        val code = """
+            fun a() = Row(Modifier.clip(shape).selectable(selected, true, Role.Tab) { open() }) {}
+            fun b() = Surface(modifier = Modifier.selectable(selected = active, role = Role.Tab, onClick = open)) {}
+            fun c() = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Tab) {}
+            fun d() = Modifier.selectable(selected = active, role = Role.RadioButton) {}
+            fun e() = LettaSectionTab(LettaSectionLabel("Section"), true, open)
+            fun f() = Tab(selected = true, onClick = open)
+        """.trimIndent()
+        assertEquals(3, RawSectionTab().lintAt(root, FEATURE, code).size)
+        assertEquals(3, RawSectionTab().lintAt(root, COMPONENT, code).size)
+        assertEquals(0, RawSectionTab().lintAt(root, FOUNDATION, code).size)
+        assertEquals(0, RawSectionTab().lintAt(root, TEST, code).size)
+    }
+
+    @Test
+    fun `shaped surface requires a clip before its outer interaction`(@TempDir root: File) {
+        val bad = """
+            fun a() = Surface(shape = shape, modifier = Modifier.fillMaxWidth()
+                .selectable(selected = active, role = Role.Tab, onClick = open).testTag(tag)) {}
+            fun b() = Surface(Modifier.clickable { open() }.clip(shape), shape = shape) {}
+            fun c() = Surface(modifier = Modifier.clickable(onClick = open), shape = shape) { Box(Modifier.clip(shape)) }
+            fun d() = Modifier.background(color, shape).clickable(onClick = open)
+        """.trimIndent()
+        val good = """
+            fun a() = Surface(shape = shape, modifier = Modifier.clip(shape).combinedClickable(onClick = open)) {}
+            fun b() = Surface(shape = shape, onClick = open) {}
+            fun c() = Surface(modifier = Modifier.clickable(onClick = open)) {}
+            fun d() = Surface(shape = shape) { Box(Modifier.clickable(onClick = open)) }
+            fun e() = Surface(shape = shape, modifier = Modifier.lettaClickable(target = lettaInlineTarget(shape))) {}
+            fun f() = Modifier.background(color, shape).clip(shape).clickable(onClick = open)
+            fun g() = Modifier.background(color).clickable(onClick = open)
+            fun h() = Modifier.background(color, RectangleShape).clickable(onClick = open)
+        """.trimIndent()
+        assertEquals(4, UnclippedSurfaceInteraction().lintAt(root, FEATURE, bad).size)
+        assertEquals(0, UnclippedSurfaceInteraction().lintAt(root, FEATURE, good).size)
+        assertEquals(0, UnclippedSurfaceInteraction().lintAt(root, TEST, bad).size)
+    }
+}
+
 class MobileDesignSystemRulesTest {
     @Test
     fun `raw dimensions fail except zero and hairline`(@TempDir root: File) {

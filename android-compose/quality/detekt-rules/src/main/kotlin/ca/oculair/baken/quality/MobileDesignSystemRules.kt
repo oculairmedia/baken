@@ -208,6 +208,8 @@ class MobileDesignSystemProvider : RuleSetProvider {
             BareClickable(config),
             ComponentInExemptPath(config),
             RawMaterialCard(config),
+            RawSectionTab(config),
+            UnclippedSurfaceInteraction(config),
         ),
     )
 }
