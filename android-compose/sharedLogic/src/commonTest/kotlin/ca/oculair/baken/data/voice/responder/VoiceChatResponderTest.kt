@@ -112,6 +112,20 @@ class VoiceChatResponderTest {
     private val session = FakeVoiceChatSession()
     private val responder = VoiceChatResponder(session)
 
+    @Test
+    fun identicalRepliesKeepOnlyTheOwnedRowsInOrder() {
+        val sent = ClientMessageId("sent")
+        val run = VoiceRunId("owned")
+        val rows = listOf(
+            reply(VoiceRowKey("row:old"), Say.ASK, VoiceRunId("old")),
+            reply(VoiceRowKey("row:first"), Say.ASK, run),
+            reply(VoiceRowKey("row:second"), Say.ASK, run),
+        )
+        val state = VoiceChatState(rows = rows, startedRuns = mapOf(sent to setOf(run)))
+        val events = ChatReplyTracker(VoiceChatState(), sent).deltas(state)
+        assertEquals(listOf("first", "second"), events.map { it.messageId })
+    }
+
     private fun ask(words: VoiceText = Say.ASK): VoiceReply = responder.respond(VoiceUtterance(words))
 
     private fun TestScope.collect(reply: VoiceReply): MutableList<VoiceReplyEvent> {
