@@ -37,10 +37,12 @@ internal class SpeechGate(
         val audio = AudioFrame(frame.samples, SamplePosition(position))
         position += frame.samples.size
         val muted = output.judge(position, frame.samples.size, frame.outputActive) != GateVerdict.OPEN
-        if (external != null && (duplex || !muted)) {
-            return external.accept(audio, muted) { push(turn, it) }
+        if (muted && !duplex) {
+            external?.reset()
+            return true
         }
-        if (muted && !duplex) external?.reset() else push(turn, frame.samples)
+        if (external != null) return external.accept(audio, muted) { push(turn, it) }
+        push(turn, frame.samples)
         return true
     }
 

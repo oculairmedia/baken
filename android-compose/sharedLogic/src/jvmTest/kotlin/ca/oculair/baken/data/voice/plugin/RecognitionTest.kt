@@ -117,6 +117,18 @@ class RecognitionTest {
     }
 
     @Test
+    fun closingOneSessionLeavesAnotherSessionOnTheSameEngineActive() = runTest {
+        val plugin = recognizer(Probe(), hops(2, 2), Claims(endOfTurn = true))
+        val first = plugin.open(request)
+        val second = plugin.open(request)
+        val pending = first.recognize()
+        first.close()
+        assertTrue(pending.events.toList().isEmpty())
+        assertTrue(second.recognize().events.toList().last() is Event.Final)
+        second.close()
+    }
+
+    @Test
     fun suspendedInput() = runTest {
         for (finish in listOf(true, false)) {
             val probe = Probe()

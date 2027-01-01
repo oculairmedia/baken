@@ -21,7 +21,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.takeWhile
 
@@ -54,19 +56,28 @@ internal class PluginRecognizer(
     override fun availability(language: String?) =
         if (supports(language)) LocalSpeechAvailability.ON_DEVICE else LocalSpeechAvailability.UNAVAILABLE
 
-    override fun open(request: LocalRecognitionRequest) = object : LocalRecognizerSession {
-        private val closed = MutableStateFlow(false)
-        override fun close() { closed.value = true }
-        override fun recognize(): LocalRecognition = Recognition(closed, claims, frames, clock, ::newGate) {
+    override fun open(request: LocalRecognitionRequest): LocalRecognizerSession = PluginSession { closed ->
+        Recognition(closed, claims, frames, clock, ::newGate) {
             create(request, if (claims.contextWords) context() else emptyList())
         }
     }
 
-    private fun newGate() = SpeechGate(policy, if (claims.externalVad || !claims.endOfTurn) detector() else null, echoCancelled)
+    private fun newGate(): SpeechGate {
+        val needsDetector = claims.externalVad || !claims.endOfTurn
+        return SpeechGate(policy, if (needsDetector) detector() else null, echoCancelled)
+    }
+}
+
+/** Closing one session interrupts its turns without affecting other sessions on the same engine. */
+private class PluginSession(private val newTurn: (StateFlow<Boolean>) -> LocalRecognition) : LocalRecognizerSession {
+    private val closed = MutableStateFlow(false)
+
+    override fun close() { closed.value = true }
+    override fun recognize(): LocalRecognition = newTurn(closed)
 }
 
 private class Recognition(
-    private val closed: MutableStateFlow<Boolean>,
+    private val closed: StateFlow<Boolean>,
     private val claims: Claims,
     private val frames: () -> Flow<Frame>,
     private val clock: TimeSource,
@@ -76,17 +87,22 @@ private class Recognition(
     private val stopping = MutableStateFlow(false)
     override fun finish() { stopping.value = true }
 
-    override val events = flow<Event> {
-        if (closed.value) return@flow
+    override val events = flow<Event> { collectTurn() }.catch { error ->
+        if (error is CancellationException || error !is Exception) throw error
+        if (!closed.value) emit(Event.Failed(LocalRecognitionError.SERVICE))
+    }
+
+    private suspend fun FlowCollector<Event>.collectTurn() {
+        if (closed.value) return
         val result = create().use { turn ->
             emit(Event.Ready)
             newGate().use { gate ->
                 val ready = decode(turn, gate) { emit(Event.Partial(it)) }
-                if (closed.value) return@flow
+                if (closed.value) return
                 val mark = clock.markNow()
                 emit(Event.EndOfSpeech)
-                if (closed.value) return@flow
-                val text = ready ?: if (gate.started) turn.run { finish(); finalText() } else null
+                if (closed.value) return
+                val text = ready ?: flushTurn(turn, gate)
                 text?.let { Event.Final(it) }?.apply {
                     flush = mark.elapsedNow()
                     decision = gate.decision
@@ -94,9 +110,12 @@ private class Recognition(
             }
         }
         if (!closed.value) emit(result ?: Event.Failed(LocalRecognitionError.NO_MATCH))
-    }.catch { error ->
-        if (error is CancellationException || error !is Exception) throw error
-        if (!closed.value) emit(Event.Failed(LocalRecognitionError.SERVICE))
+    }
+
+    private fun flushTurn(turn: NativeTurn, gate: SpeechGate): VoiceText? {
+        if (!gate.started) return null
+        turn.finish()
+        return turn.finalText()
     }
 
     private fun accepting() = !closed.value && !stopping.value
