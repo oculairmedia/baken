@@ -480,13 +480,13 @@ class CanonicalTimelineSession(
     suspend fun close(selection: TimelineEngineSelection) = engine.release(selection)
 }
 
-/** Whether a live frame accepted at [lastFrameMillis] (0: none) still marks its turn as streaming. */
 private fun historyCovers(oldest: TimelineInstant?, sentAt: String): Boolean {
     if (oldest == null) return false
     val sent = parseTimelineInstantOrNull(sentAt) ?: return false
     return compareTimelineInstants(sent, oldest) >= 0
 }
 
+/** Whether a live frame accepted at [lastFrameMillis] (0: none) still marks its turn as streaming. */
 private fun streamingSince(lastFrameMillis: Long): Boolean =
     lastFrameMillis > 0 &&
         timelineCurrentTimeMillis() - lastFrameMillis < CanonicalPendingLocalStore.LOST_ECHO_HORIZON_MILLIS

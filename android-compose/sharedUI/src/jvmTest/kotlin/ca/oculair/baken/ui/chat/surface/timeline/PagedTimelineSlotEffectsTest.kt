@@ -48,7 +48,7 @@ class PagedTimelineSlotEffectsTest {
         Dispatchers.setMain(StandardTestDispatcher(testScheduler))
         val timeline = MountedTimeline(this, initiallyMounted = false)
         try {
-            timeline.checkPresenterSwap()
+            timeline.checkPresenterSwap { expected, shown -> assertEquals(expected, shown) }
         } finally {
             timeline.close()
             Dispatchers.resetMain()
@@ -230,7 +230,7 @@ class PagedTimelineSlotEffectsTest {
             }
         }
 
-        suspend fun checkPresenterSwap() {
+        suspend fun checkPresenterSwap(check: (expected: List<String>, shown: List<String>) -> Unit) {
             val ids = listOf("gamma", "beta", "reply", "alpha")
             val loaded = ids.map { id -> data.first().copy(identity = TimelineMessageId(id)) }
             val slot = newComposition()
@@ -246,7 +246,7 @@ class PagedTimelineSlotEffectsTest {
                     replacement.collectFrom(PagingData.from(page))
                     current = replacement
                     pump()
-                    assertEquals(page.map { it.identity.value }, shown)
+                    check(page.map { it.identity.value }, shown)
                 }
             } finally {
                 slot.dispose()
