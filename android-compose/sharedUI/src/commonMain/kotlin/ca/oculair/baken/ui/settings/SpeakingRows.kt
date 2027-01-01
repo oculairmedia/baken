@@ -59,7 +59,7 @@ private fun SettingsScope.DownloadAccess(store: VoiceSetupStore) {
     ))
     if (!saved) TextFieldRow(SettingsRow.Text("hf", "Hugging Face token", secret = true), value) { value = it }
     val save = {
-        store.downloadAccess.save(value)
+        store.saveDownloadToken(value)
         value = ""
         saved = store.hasDownloadToken
     }
