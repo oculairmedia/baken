@@ -3,6 +3,7 @@ package ca.oculair.baken.data.timeline
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.timeline.snapshot.TimelineScope
 import ca.oculair.baken.util.Telemetry
+import ca.oculair.baken.util.TimelineOpenTrace
 import ca.oculair.baken.data.timeline.snapshot.TimelineSnapshotCodec
 import ca.oculair.baken.data.timeline.snapshot.StoredTimelineEvent
 import ca.oculair.baken.data.timeline.snapshot.toStoredTimelineEvent
@@ -14,6 +15,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlin.time.TimeSource
 
 /** A shared semantic writer, never implemented by the platform persistence backend. */
 fun interface TimelineCanonicalWriter {
@@ -473,7 +475,7 @@ class CanonicalTimelineEngine(
         maxRows: Int,
         ownAgentId: String?,
         adapter: TimelineSettledProjectionAdapter = DefaultTimelineSettledProjectionAdapter,
-    ): TimelinePreparedPage = mutex.withLock {
+    ): TimelinePreparedPage = mutex.withPageSnapshotTiming {
         check(selection === mutablePublication.value.selection) { "Stale selection" }
         require(maxRows > 0)
         store.read(selection.scope) {
@@ -712,5 +714,31 @@ class CanonicalTimelineEngine(
             remaining -= record.encodedBodyBytes
         }
         require(page.decodedBodyBytes == budget.maxDecodedBodyBytes - remaining)
+    }
+}
+
+/** Emits only after unlocking. A cancelled waiter never acquired the snapshot lock. */
+private suspend inline fun <T> Mutex.withPageSnapshotTiming(action: () -> T): T {
+    if (!TimelineOpenTrace.enabled()) return withLock(action = action)
+    val queuedAt = TimeSource.Monotonic.markNow()
+    var waitNanos: Long? = null
+    var holdNanos = 0L
+    try {
+        return withLock {
+            val acquiredAt = TimeSource.Monotonic.markNow()
+            waitNanos = (acquiredAt - queuedAt).inWholeNanoseconds
+            try {
+                action()
+            } finally {
+                holdNanos = acquiredAt.elapsedNow().inWholeNanoseconds
+            }
+        }
+    } finally {
+        waitNanos?.let { wait ->
+            Telemetry.event(
+                "TimelineOpen", "snapshot.lock",
+                "wait_ns" attr wait, "hold_ns" attr holdNanos,
+            )
+        }
     }
 }
