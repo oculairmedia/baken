@@ -66,9 +66,9 @@ private fun SqlChatStore.refreshRecovering(chats: File) {
     try {
         refresh(chats)
     } catch (failure: androidx.sqlite.SQLiteException) {
-        discard()
+        if (failure.message.orEmpty().contains(Regex("(?i)malformed|not a database|SQLITE_CORRUPT"))) discard()
         throw failure
-    } catch (failure: IllegalStateException) {
+    } catch (failure: UnknownSchema) {
         discard()
         throw failure
     }

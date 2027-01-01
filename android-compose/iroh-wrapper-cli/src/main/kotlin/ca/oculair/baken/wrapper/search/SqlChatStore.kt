@@ -20,6 +20,7 @@ internal class SqlChatStore(private val directory: File) : ChatStore {
     @Volatile private var ready = false
     @Volatile private var complete = false
 
+    var afterCommit: () -> Unit = {}
     var linesRead = 0L
     var longestWrite = 0L
 
@@ -32,11 +33,23 @@ internal class SqlChatStore(private val directory: File) : ChatStore {
             val old = db.revisions().toMutableMap()
             chats.listFiles().orEmpty().forEach { folder ->
                 if (Thread.interrupted()) throw InterruptedException()
-                val revision = revision(folder) ?: return@forEach
-                if (old.remove(folder.name) != revision) update(db, folder, revision)
+                reconcile(db, folder, old.remove(folder.name))
             }
             old.keys.forEach { db.remove(it) }
             complete = true
+        }
+    }
+
+    private fun reconcile(db: SQLiteConnection, folder: File, previous: String?) {
+        try {
+            val stamp = revision(folder) ?: return db.remove(folder.name)
+            if (stamp != previous) update(db, folder, stamp)
+        } catch (_: java.io.IOException) {
+            db.remove(folder.name)
+        } catch (_: kotlinx.serialization.SerializationException) {
+            db.remove(folder.name)
+        } catch (_: SecurityException) {
+            db.remove(folder.name)
         }
     }
 
@@ -54,7 +67,7 @@ internal class SqlChatStore(private val directory: File) : ChatStore {
             db.runSql("create virtual table if not exists hits using fts5(body, agent unindexed, chat unindexed," +
                 " mid unindexed, date unindexed, role unindexed, path unindexed)")
             db.runSql("create index if not exists paths on hits_content(c6)")
-            db.prepare("pragma user_version").use { check(it.step() && it.getLong(0) in listOf(0L, 2L)) }
+            db.prepare("pragma user_version").use { if (it.step() && it.getLong(0) !in listOf(0L, 2L)) throw UnknownSchema() }
             db.runSql("pragma user_version=2")
             db.runSql("insert into hits(hits) values('integrity-check')")
         }
@@ -127,3 +140,4 @@ internal fun SQLiteConnection.remove(path: String) {
     runSql("delete from files where path=?", path)
 }
 
+internal class UnknownSchema : Exception()

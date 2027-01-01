@@ -15,7 +15,7 @@ class ChatIndexTest {
         for (id in listOf("a", "b", "c")) {
             val dir = chats.resolve(id).apply { mkdirs() }
             dir.resolve("conversation.json").writeText("""{"agent_id":"$id","id":"$id"}""")
-            dir.resolve("messages.jsonl").writeText("""{"id":"$id","role":"user","content":"sample"}""")
+            dir.resolve("messages.jsonl").writeText("""{"id":"$id","role":"user","content":"sample"}""" + "\n")
         }
         val params = JsonObject(mapOf("query" to JsonPrimitive("sample"), "limit" to JsonPrimitive(1)))
         fun hits(offset: Int) = store.search(JsonObject(params + ("offset" to JsonPrimitive(offset))), setOf("b"), null)["hits"]!!.jsonArray
@@ -24,7 +24,7 @@ class ChatIndexTest {
         check(hits(1).isEmpty())
         check(store.search(params, null, setOf("c"))["hits"]!!.jsonArray.single().toString().contains("\"c\""))
         check(store.search(params, setOf("b"), setOf("a"))["hits"]!!.jsonArray.isEmpty())
-        chats.resolve("b/messages.jsonl").writeText("""{"role":"assistant","id":"b","content":"edited"}""")
+        chats.resolve("b/messages.jsonl").writeText("""{"role":"assistant","id":"b","content":"edited"}""" + "\n")
         store.refresh(chats)
         check(hits(0).isEmpty())
         chats.deleteRecursively()
@@ -72,5 +72,30 @@ class ChatIndexTest {
         }
         guard.attempt { Unit }
         check(guard.available)
+    }
+
+    @Test
+    fun resumeAfterCommit(@TempDir root: File) {
+        val dir = root.resolve("chats/c").apply { mkdirs() }
+        dir.resolve("conversation.json").writeText("""{"agent_id":"a","id":"c"}""")
+        val bad = root.resolve("chats/bad").apply { mkdirs() }
+        bad.resolve("messages.jsonl").writeText("\n")
+        bad.resolve("conversation.json").writeText("{")
+        val file = dir.resolve("messages.jsonl")
+        val line = """{"id":"x","role":"user","content":"sample"}"""
+        file.writeText("$line\n$line")
+        val data = root.resolve("data")
+        val store = SqlChatStore(data)
+        store.refresh(dir.parentFile)
+        val query = JsonObject(mapOf("query" to JsonPrimitive("sample")))
+        check(store.search(query, null, null)["hits"]!!.jsonArray.size == 1)
+        file.appendText("\n" + "${line.replace("x", "y")}\n".repeat(256))
+        store.afterCommit = { error("stop") }
+        check(runCatching { store.refresh(dir.parentFile) }.isFailure)
+        val resumed = SqlChatStore(data)
+        resumed.refresh(dir.parentFile)
+        check(resumed.linesRead == 1L)
+        val last = JsonObject(query + ("offset" to JsonPrimitive(257)))
+        check(resumed.search(last, null, null)["hits"]!!.jsonArray.size == 1)
     }
 }
