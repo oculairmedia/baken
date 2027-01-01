@@ -34,3 +34,12 @@ private fun Exception.lookupFailure(): ChatLookup {
     val missing = (this as? TimelineTransportHttpException)?.code == 404 || message.orEmpty().contains("not found", ignoreCase = true)
     return if (missing) ChatLookup.Missing else ChatLookup.Failed
 }
+
+/** Web's selected-row read already fetched the record. Complete its matching exact route without a second RPC. */
+internal fun completeListedFocus(workspace: ShellWorkspaceState, selected: ConversationId?, rows: List<Conversation>) {
+    val focus = workspace.currentFocus
+    val id = focus.conversationId ?: return
+    if (focus.agentId != null || selected != id) return
+    val row = rows.singleOrNull { it.id == id } ?: return
+    workspace.completeFocus(workspace.requestToken(), id, row.agentId)
+}

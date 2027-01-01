@@ -87,7 +87,7 @@ class ShellWorkspaceNavigator(
     /** Dispatch a destination to the workspace's atomic transition owner. */
     fun navigate(destination: ShellDestination) = state.navigate(destination)
 
-    /** Commit exact identity before asking a port to load it. An unknown owner stays unresolved. */
+    /** Commit exact identity before asking a port to load it. Ownerless exact focus triggers the session lookup on every host. */
     fun openConversation(conversation: ConversationId) {
         state.knownOwner(conversation)?.let { return openConversation(conversation, it) }
         val references = chat.conversations().filter { it.id == conversation }
@@ -122,9 +122,10 @@ class ShellWorkspaceNavigator(
     private fun loadChatOf(location: ShellLocation) {
         val focus = location.focus
         if (ShellRoute.decode(focus.pageRoute)?.isChatPage != true) return
-        val agent = focus.agentId ?: return
         val conversation = focus.conversationId
+        val agent = focus.agentId ?: conversation?.let(state::knownOwner)
         when {
+            agent == null -> Unit // Keep exact identity for the same lookup as a fresh link.
             conversation != null -> loadConversation(conversation, agent, emptyList())
             focus.chatMode == CurrentFocusChatMode.Resume -> resumeAgent(agent)
             else -> Unit
