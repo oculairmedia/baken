@@ -401,6 +401,10 @@ class VoiceModeController(
         callSupport.startLoop(session, kind, kind.deviceIntent())
     }
 
+    private suspend fun watchSpeaker() {
+        store.speakerFailed.collect { if (it) mutableHandover.value = LocalHandoverReason.SPEAKER_UNAVAILABLE }
+    }
+
     private fun launchLoop(
         session: BoundVoiceChatSession,
         setup: VoiceSetup,
@@ -453,9 +457,7 @@ class VoiceModeController(
         val words = scope.launch {
             loop.state.map { it.partialTranscript }.distinctUntilChanged().collect { mutablePartialTranscript.value = it }
         }
-        val speechNotice = scope.launch {
-            store.speakerFailed.collect { if (it) mutableHandover.value = LocalHandoverReason.SPEAKER_UNAVAILABLE }
-        }
+        val speechNotice = scope.launch { watchSpeaker() }
         val handedOver = scope.launch { set.handover.collect { reason -> if (reason != null) mutableHandover.value = reason } }
         val controlled = scope.launch { controls.follow(loop.state) }
         val called = scope.launch {
