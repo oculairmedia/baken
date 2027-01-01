@@ -24,8 +24,8 @@ import ca.oculair.baken.data.timeline.reduceLive
 import ca.oculair.baken.data.timeline.reduceProductionMutation
 import ca.oculair.baken.data.timeline.unresolvedToolCallIds
 import ca.oculair.baken.data.transport.WsFrameMapper
+import ca.oculair.baken.data.transport.iroh.IrohStreamDeltaServerFrameMapper
 import ca.oculair.baken.data.transport.iroh.RuntimeEventServerFrameMapper
-import ca.oculair.baken.runtime.RuntimeEventPayload
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
 import kotlinx.serialization.json.JsonObject
@@ -142,12 +142,12 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
         fun all(): Set<String> = plain + approvals
     }
 
-    private fun messagesOf(entry: FeedDelta, payload: JsonObject): List<LettaMessage> = RuntimeEventServerFrameMapper.map(
-        payload = RuntimeEventPayload.RemoteStreamFrame(
+    private fun messagesOf(entry: FeedDelta, payload: JsonObject): List<LettaMessage> = RuntimeEventServerFrameMapper.mapStreamObject(
+        envelope = payload,
+        fallbacks = IrohStreamDeltaServerFrameMapper.Fallbacks(
             frameId = "feed-${entry.epoch}-${entry.seq}",
             messageId = payload.text("id"),
             messageType = payload.text("message_type"),
-            body = payload.toString(),
         ),
         context = RuntimeEventServerFrameMapper.Context(
             agentId = agent.value, conversationId = conversationId, turnId = entry.turn, runId = "feed-run-${entry.turn}",

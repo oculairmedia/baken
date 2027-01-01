@@ -35,6 +35,8 @@ internal object IrohStreamDeltaServerFrameMapper {
         val timestamp: String,
     )
 
+    data class Fallbacks(val frameId: String, val messageId: String?, val messageType: String?)
+
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
@@ -46,10 +48,14 @@ internal object IrohStreamDeltaServerFrameMapper {
     ): List<ServerFrame> {
         val envelope = payload.body.parseObjectOrNull()
             ?: return mapPlainBody(payload)
+        return mapObject(envelope, Fallbacks(payload.frameId, payload.messageId, payload.messageType), context)
+    }
+
+    fun mapObject(envelope: JsonObject, fallbacks: Fallbacks, context: Context): List<ServerFrame> {
         val delta = envelope["delta"].objectOrNull() ?: envelope
-        val messageType = delta.string("message_type") ?: payload.messageType
+        val messageType = delta.string("message_type") ?: fallbacks.messageType
             ?: return emptyList()
-        val meta = Metadata.from(payload, envelope, delta, context)
+        val meta = Metadata.from(fallbacks, envelope, delta, context)
 
         return when (messageType) {
             // letta-mobile-r3i1z (observer ingestion): the fanned-out user echo
@@ -319,7 +325,7 @@ internal object IrohStreamDeltaServerFrameMapper {
 
         companion object {
             fun from(
-                payload: RuntimeEventPayload.RemoteStreamFrame,
+                fallbacks: Fallbacks,
                 envelope: JsonObject,
                 delta: JsonObject,
                 context: Context,
@@ -328,7 +334,7 @@ internal object IrohStreamDeltaServerFrameMapper {
                 val eventSeq = envelope.long("event_seq") ?: delta.long("event_seq")
                 val stamp = Stamp.from(envelope, delta)
                 return Metadata(
-                    frameId = envelope.string("idempotency_key") ?: payload.frameId,
+                    frameId = envelope.string("idempotency_key") ?: fallbacks.frameId,
                     eventSeq = eventSeq,
                     seqId = eventSeq?.takeIf { it in 0L..Int.MAX_VALUE.toLong() }?.toInt(),
                     timestamp = envelope.string("emitted_at")
@@ -344,7 +350,7 @@ internal object IrohStreamDeltaServerFrameMapper {
                     stamp = stamp,
                     turnId = stamp.turnId ?: context.turnId,
                     runId = streamDeltaRunId(envelope, delta) ?: context.runId,
-                    messageId = delta.string("id") ?: delta.string("message_id") ?: payload.messageId,
+                    messageId = delta.string("id") ?: delta.string("message_id") ?: fallbacks.messageId,
                 )
             }
         }

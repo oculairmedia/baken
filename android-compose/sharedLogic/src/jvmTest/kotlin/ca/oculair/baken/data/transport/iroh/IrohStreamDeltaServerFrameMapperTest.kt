@@ -2,8 +2,10 @@ package ca.oculair.baken.data.transport.iroh
 
 import ca.oculair.baken.data.transport.ServerFrame
 import ca.oculair.baken.runtime.RuntimeEventPayload
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -12,6 +14,25 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 class IrohStreamDeltaServerFrameMapperTest {
+    @Test
+    fun parsedFeedEntriesMatchStringFramesAcrossAWholeTurn() {
+        val stages = listOf(
+            """{"message_type":"user_message","client_message_id":"send","content":[{"type":"text","text":"View µ"},{"type":"image","base64":"aGVsbG8="}]}""",
+            """{"message_type":"assistant_message","logical_message_id":"reply","turn_id":"wire","text_seq":2,"content":"first\nsecond"}""",
+            """{"message_type":"approval_request_message","id":"approval","tool_call":{"tool_call_id":"call","name":"Bash","arguments":"{}"}}""",
+            """{"message_type":"stop_reason","stop_reason":"requires_approval"}""",
+            """{"message_type":"tool_return_message","tool_call_id":"call","tool_return":{"status":"success","result":"done"}}""",
+            """{"message_type":"stop_reason","stop_reason":"end_turn"}""",
+        )
+        val fallbacks = IrohStreamDeltaServerFrameMapper.Fallbacks("frame-fallback", null, null)
+        stages.forEach { raw ->
+            val parsed = Json.parseToJsonElement(raw).jsonObject
+            val fromWire = map(raw)
+            assertTrue(fromWire.isNotEmpty(), raw)
+            assertEquals(fromWire, IrohStreamDeltaServerFrameMapper.mapObject(parsed, fallbacks, context))
+        }
+    }
+
     @Test
     fun mapsAssistantStreamDeltaWithoutFlatteningEnvelopeMetadata() {
         val frames = map(
