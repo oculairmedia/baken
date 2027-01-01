@@ -1,6 +1,10 @@
 package ca.oculair.baken.ui.chat.surface.timeline
 
 import androidx.paging.ItemSnapshotList
+import ca.oculair.baken.data.model.UiToolCall
+import ca.oculair.baken.data.runtime.PendingApprovalDetails
+import ca.oculair.baken.ui.chat.session.TimelineHostApprovals
+import ca.oculair.baken.ui.chat.session.withHostApprovals
 import ca.oculair.baken.data.chat.send.ConversationSendQueue
 import ca.oculair.baken.data.chat.send.QueuedChatSend
 import ca.oculair.baken.data.chat.send.QueuedSendId
@@ -20,6 +24,26 @@ import kotlin.test.assertSame
 
 /** Cached lazy providers must keep count, key, type, content and neighbours in one generation. */
 class PagedTimelineRowsTest {
+    @Test
+    fun parkedBashFollowsLiveAndReloadedRowsUntilAnswered() {
+        val call = UiToolCall(name = "Bash", arguments = "{}", result = null, status = null, toolCallId = "call")
+        val message = UiMessage("tool", "assistant", "", "", toolCalls = listOf(call))
+        val single = ChatRenderItem.Single(message, GroupPosition.None)
+        val run = ChatRenderItem.RunBlock("r", listOf(message to GroupPosition.None))
+        val parked = PendingApprovalDetails("perm-call", "call", "Bash")
+        val state = ChatUiState().withHostApprovals(TimelineHostApprovals(details = mapOf("call" to parked)))
+        val stored = CanonicalTimelinePresentation.Row(TimelineMessageId("tool"), 1, single)
+        val live = PagedRowSources(listOf(run), ItemSnapshotList(0, 0, emptyList()))
+        val history = PagedRowSources(emptyList(), ItemSnapshotList(0, 0, listOf(stored)))
+        for (source in listOf(live, history)) {
+            val waiting = pagedRowsOf(source, 0, approvals = state)
+            val answered = pagedRowsOf(source, 0)
+            assertEquals(parked, waiting.itemAt(0)?.messagesInOrder()?.single()?.approvalRequest?.details)
+            assertEquals(waiting.key(0), answered.key(0))
+            assertNull(answered.itemAt(0)?.messagesInOrder()?.single()?.approvalRequest)
+        }
+    }
+
     @Test
     fun heldAndServerQueuedPromptsHaveOnlyTheirQueueRepresentation() {
         val send = QueuedChatSend(QueuedSendId("held-prompt"), QueueConversationId("conv-held"), "waiting input")

@@ -172,7 +172,7 @@ class CanonicalTimelineEngine(
         validate(TimelineRemotePageResult.Page(
             fence.requestId, fence.selection.generation, block.records, null, false,
             block.records.sumOf { it.encodedBodyBytes },
-        ))
+        ), budget)
         val revision = if (block.terminal) store.transaction(fence.selection.scope) {
             val before = checkpoint()
             val changed = mergeRecords(block.records)
@@ -325,7 +325,7 @@ class CanonicalTimelineEngine(
     suspend fun applyPage(request: TimelineEngineRequest, page: TimelineRemotePageResult.Page): TimelineEnginePageOutcome =
         mutex.withLock {
             if (!accepts(pending, request, page)) return@withLock TimelineEnginePageOutcome.Stale
-            validate(page)
+            validate(page, request.remote.budget)
             // Refuse an unadvanced cursor even for empty pages; never persist false exhaustion.
             if (page.hasMore && page.nextContinuation == request.remote.continuation) {
                 pending = null
@@ -352,11 +352,13 @@ class CanonicalTimelineEngine(
         }
     }
 
+    internal var recentBudget = budget
+
     suspend fun beginReconcile(selection: TimelineEngineSelection): TimelineEngineRequest = mutex.withLock {
         check(selection === mutablePublication.value.selection) { "Stale selection" }
         check(sequence < Long.MAX_VALUE)
         val remote = TimelineRemotePageRequest(selection.scope, TimelineRequestId((++sequence).toString()),
-            selection.generation, TimelineRemoteOrder.NewestFirst, TimelineContinuation.Initial, budget)
+            selection.generation, TimelineRemoteOrder.NewestFirst, TimelineContinuation.Initial, recentBudget)
         TimelineEngineRequest(selection, remote).also { pendingReconcile = it }
     }
 
@@ -381,7 +383,7 @@ class CanonicalTimelineEngine(
         if (shouldDeferLiveReconcile(catchUp)) {
             return@withLock TimelineEngineReconcileResult(TimelineEnginePageOutcome.NoProgress)
         }
-        validate(page)
+        validate(page, request.remote.budget)
         val committed = mutableListOf<CommittedRow>()
         val (revision, appended) = reconcileRecords(request, page, committed)
         mutablePublication.value = TimelineEnginePublication(request.selection, revision)
@@ -420,8 +422,17 @@ class CanonicalTimelineEngine(
                 }
             }
             currentCoroutineContext().ensureActive()
-            (if (changed) nextRevision() else checkpoint().revision) to appended
+            finishReconcile(page, changed) to appended
         }
+    }
+
+    private suspend fun TimelineStoreTransaction.finishReconcile(page: TimelineRemotePageResult.Page, changed: Boolean): Long {
+        // Only the first remote tail seeds the older cursor. Later catch-ups must not rewind it.
+        if (recentBudget != budget && checkpoint().continuation == TimelineContinuation.Initial) {
+            cursor(page.nextContinuation, page.hasMore)
+            return nextRevision()
+        }
+        return if (changed) nextRevision() else checkpoint().revision
     }
 
     private suspend fun TimelineStoreReader.canonicalRecordIdentity(
@@ -501,9 +512,7 @@ class CanonicalTimelineEngine(
                 TimelineProjectionContext(selection.scope, ownAgentId), records,
                 runEnvelope(page.metadata, records, remaining, adapter),
             )
-            val prepared = input.withoutVoiceCallAcknowledgements(input.project(adapter), complete = page.metadata.newer == null)
-            val runs = input.aggregatePreparedRuns(foldMonitorEventsOnPage(prepared))
-            TimelinePreparedPage(page.metadata, input.attachSkillInstructions(runs), input)
+            input.preparedPage(page.metadata, adapter)
         }
     }
 
@@ -692,7 +701,7 @@ class CanonicalTimelineEngine(
         return changed
     }
 
-    private fun validate(page: TimelineRemotePageResult.Page) {
+    private fun validate(page: TimelineRemotePageResult.Page, budget: TimelinePageBudget) {
         require(page.records.size <= budget.maxMetadataRows)
         require(page.hasMore == (page.nextContinuation != null))
         require(page.records.map { it.identity }.toSet().size == page.records.size)

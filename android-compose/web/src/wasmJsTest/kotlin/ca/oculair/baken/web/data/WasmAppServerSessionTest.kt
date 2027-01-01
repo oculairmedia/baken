@@ -165,7 +165,7 @@ class WasmAppServerSessionTest {
     @Test
     fun `iroh auth asks the server to split replies larger than one frame`() {
         assertEquals(
-            listOf("frame_part", "conversation_activity_v1"),
+            listOf("frame_part", "conversation_activity_v1", "queue_controls_v1"),
             authCapabilitiesFor("iroh://330415cc15c111596d0b18b730441be7717b92822b7517ccc09f92bb3946fa7f"),
         )
         assertNull(authCapabilitiesFor("http://localhost:4500"))
@@ -382,14 +382,6 @@ class WasmAppServerSessionTest {
         }
     }
 
-    private class FakeTransport : AppServerTransport {
-        override val controlFrames: Flow<AppServerReceivedFrame> = MutableSharedFlow()
-        override val streamFrames: Flow<AppServerReceivedFrame> = MutableSharedFlow()
-        override val isConnected: Flow<Boolean> = MutableStateFlow(true)
-
-        override suspend fun sendControl(command: AppServerCommand) = Unit
-    }
-
     private fun CoroutineScope.chatGateway(transport: ConversationListTransport): ChatGateway {
         var requestSequence = 0
         val client = DefaultAppServerClient(transport, parentScope = this)
@@ -499,4 +491,44 @@ private fun conversationRow(
     put("agent_id", agentId.value)
     put("archived", false)
     put("last_message_at", lastMessageAt.toString())
+}
+
+class WebTimelineLifetimeTest {
+    @Test
+    fun `one timeline coordinator per connection revoked on disconnect`() = runTest {
+        val transport = FakeTransport()
+        val client = DefaultAppServerClient(transport)
+        val router = AppServerRuntimeEventRouter()
+        val session = WasmAppServerSession(
+            link = WasmAppServerLink(client, transport.isConnected, failureReason = { null }, label = "test", close = {}),
+            services = WasmAppServerServices(
+                engine = AppServerTurnEngine(client = client, eventRouter = router),
+                router = router,
+                appServerAdmin = AppServerLocalAdminGateway(client) { operation -> "test-$operation" },
+            ),
+        )
+        val coordinator = session.timelines {
+            ca.oculair.baken.data.transport.appserver.AppServerTimelineTransport(
+                ca.oculair.baken.data.transport.appserver.AppServerTimelineConnection(
+                    turnEngine = session.engine, events = client.events, isConnected = transport.isConnected,
+                    admin = { _, _ -> error("no RPC during allocation") }, agentIdFor = { error("no send") },
+                ),
+            )
+        }
+        assertSame(coordinator, session.timelines { error("already open") })
+        val scope = ca.oculair.baken.data.timeline.snapshot.TimelineScope("web", "conv-1")
+        val owner = coordinator.acquire(scope)
+        assertSame(owner, coordinator.acquire(scope))
+        session.onTransportDisconnected()
+        assertFailsWith<IllegalStateException> { coordinator.acquire(scope) }
+        assertFailsWith<IllegalStateException> { session.timelines { kotlin.test.fail("already closed") } }
+    }
+}
+
+private class FakeTransport : AppServerTransport {
+    override val controlFrames: Flow<AppServerReceivedFrame> = MutableSharedFlow()
+    override val streamFrames: Flow<AppServerReceivedFrame> = MutableSharedFlow()
+    override val isConnected: Flow<Boolean> = MutableStateFlow(true)
+
+    override suspend fun sendControl(command: AppServerCommand) = Unit
 }

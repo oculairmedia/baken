@@ -1,9 +1,18 @@
 package ca.oculair.baken.web.chat
 
+import ca.oculair.baken.data.timeline.CanonicalTimelinePresentation
+import ca.oculair.baken.data.timeline.session.memoryChat
+import ca.oculair.baken.data.timeline.snapshot.TimelineScope
+import kotlinx.coroutines.plus
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import ca.oculair.baken.ui.chat.session.ChatSurfaceCapabilities
 import ca.oculair.baken.data.timeline.TimelineSyncEvent
-import ca.oculair.baken.data.timeline.TimelineSyncLoop
 import ca.oculair.baken.ui.chat.session.TimelineChatSession
-import ca.oculair.baken.ui.chat.session.TimelineSyncLoopSession
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
@@ -16,7 +25,6 @@ internal class OpeningHistory(
     private val history: TimelineChatSession,
     private val settled: () -> Unit,
 ) : TimelineChatSession by history {
-    constructor(loop: TimelineSyncLoop, settled: () -> Unit) : this(TimelineSyncLoopSession(loop), settled)
 
     override suspend fun hydrate() {
         try {
@@ -43,5 +51,21 @@ internal class OpeningHistory(
             val settle = { cleanup.dispose(); release() }
             return runCatching { construct(settle) }.onFailure { settle() }.getOrThrow()
         }
+    }
+
+    internal class WebChatHistory(binding: WebChatBinding, scope: CoroutineScope) {
+        val lifetime = SupervisorJob(scope.coroutineContext.job)
+        internal val presentation = MutableStateFlow<CanonicalTimelinePresentation?>(null)
+        val history = memoryChat(
+            binding.coordinator,
+            TimelineScope("web-app-server", binding.target.conversationId, binding.target.agentId),
+            scope + lifetime,
+            presentation,
+            receipts = TabSentReceipts,
+        )
+
+        fun withPaging(flow: StateFlow<ChatSurfaceCapabilities>, scope: CoroutineScope) =
+            flow.map { it.copy(pagedHistory = true) }
+                .stateIn(scope, SharingStarted.WhileSubscribed(5_000), flow.value.copy(pagedHistory = true))
     }
 }

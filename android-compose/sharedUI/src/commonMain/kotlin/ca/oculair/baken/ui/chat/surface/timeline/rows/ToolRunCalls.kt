@@ -4,8 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
-import ca.oculair.baken.data.chat.projection.ToolTimelineState
-import ca.oculair.baken.data.chat.projection.classifyToolCallState
 import ca.oculair.baken.data.model.UiApprovalRequest
 import ca.oculair.baken.data.model.UiToolCall
 import kotlinx.collections.immutable.ImmutableList
@@ -26,17 +24,6 @@ internal data class ToolRunCalls(
 /** The request (if any) that carries [call]. */
 internal fun List<UiApprovalRequest>.requestFor(call: UiToolCall): UiApprovalRequest? =
     firstOrNull { request -> request.toolCalls.any { it.toolCallId == call.toolCallId } }
-
-/**
- * A call a parked permission gate holds reads "awaiting approval", not
- * "running": the shared classifier only knows runtime questions, since a gate is only parked while
- * the request carries the host's control request ([isWaitingOn]).
- */
-internal fun UiToolCall.runState(request: UiApprovalRequest?, toolCalls: List<UiToolCall>): ToolTimelineState {
-    val state = classifyToolCallState(this, request)
-    val parked = request != null && result == null && approvalDecision == null && request.isWaitingOn(toolCalls)
-    return if (parked && state == ToolTimelineState.Running) ToolTimelineState.AwaitingApproval else state
-}
 
 /** Seconds since [startedAtEpochMs] (or since first shown), ticking once a second while [active]. */
 @Composable

@@ -51,7 +51,10 @@ import ca.oculair.baken.sharedui.resources.timeline_missing_target
 import ca.oculair.baken.sharedui.resources.timeline_retry_history
 import ca.oculair.baken.sharedui.resources.run_error_action_retry
 import ca.oculair.baken.sharedui.resources.rows_dismiss
+import ca.oculair.baken.sharedui.resources.rows_waiting_no_content
+import ca.oculair.baken.ui.chat.HostQueueActions
 import ca.oculair.baken.sharedui.resources.pending_retry_rejected
+import ca.oculair.baken.sharedui.resources.pending_retry_unconfirmed
 import ca.oculair.baken.sharedui.resources.pending_dismiss_rejected
 import ca.oculair.baken.ui.chat.ChatColumnMaxWidth
 import ca.oculair.baken.ui.chat.surface.timeline.rows.hasWaitingApproval
@@ -88,9 +91,7 @@ internal fun PagedTimelineFrame(
     settled: PagedTimelineItems<CanonicalTimelinePresentation.Row>,
 ) {
     val presentation = params.presentation
-    val queued = rememberUndrawnQueue(params, live)
-    val visibleLive = remember(live, queued) { live.filterNot(queued::containsQueuedPrompt) }
-    val rows = rememberPagedRows(visibleLive, settled, if (params.thinking) 1 else 0, queued)
+    val rows = rememberPagedRows(live, settled, if (params.thinking) 1 else 0, params)
     TimelineOpenSettleEffect(presentation, rows)
     ObserveResidentRows(presentation, settled) {
         residentReport(settled.itemSnapshotList.items, settled.loadState.refresh)
@@ -366,10 +367,20 @@ private fun PagedRow(item: ChatRenderItem, neighbours: Pair<ChatRenderItem?, Cha
         pagedBoundaryDate(item, older, days = scope.calendar.days)?.let { date ->
             DayDividerRow(date, scope.calendar.today)
         }
-        TimelineItemRow(item, scope.bindings, spacing = rememberRowSpacing(item, older, neighbours.second))
+        if (item.isEmptyQueuedPrompt() && scope.params.presentation.hostQueue != null) {
+            Text(stringResource(Res.string.rows_waiting_no_content), style = MaterialTheme.typography.bodySmall)
+        } else {
+            TimelineItemRow(item, scope.bindings, spacing = rememberRowSpacing(item, older, neighbours.second))
+        }
         PendingPromptActions(item, scope.params.presentation)
     }
 }
+
+/** A client that sends at once refuses while it cannot tell whether the host already has the prompt. */
+@Composable
+private fun retryRejectedText(presentation: CanonicalTimelinePresentation): String = stringResource(
+    if (presentation.retriesInPlace) Res.string.pending_retry_unconfirmed else Res.string.pending_retry_rejected,
+)
 
 /** The same failed-prompt controls for the full timeline and docked overlay. */
 @Composable
@@ -379,9 +390,10 @@ internal fun PendingPromptActions(item: ChatRenderItem, presentation: CanonicalT
     val actions = rememberCoroutineScope()
     val message = (item as? ChatRenderItem.Single)?.message ?: return
     val identity = message.clientMessageId ?: return
+    presentation.hostQueue?.let { HostQueueActions(it.queue, identity, it::sendNow, it::cancel) }
     var rejected by remember(identity) { mutableStateOf<String?>(null) }
     var busy by remember(identity) { mutableStateOf(false) }
-    val retryRejected = stringResource(Res.string.pending_retry_rejected)
+    val retryRejected = retryRejectedText(presentation)
     val dismissRejected = stringResource(Res.string.pending_dismiss_rejected)
     if (!message.isSendFailed) return
     fun perform(message: String, action: suspend () -> Boolean) {
@@ -507,4 +519,9 @@ private fun RecordReadingPosition(
                 presentation.viewport = row.identity.value to offset
             }
     }
+}
+
+private fun ChatRenderItem.isEmptyQueuedPrompt(): Boolean {
+    val row = (this as? ChatRenderItem.Single)?.message ?: return false
+    return row.role == "user" && row.clientMessageId != null && row.content.isBlank() && row.attachments.isEmpty()
 }

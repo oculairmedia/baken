@@ -34,8 +34,6 @@ import ca.oculair.baken.ui.shell.workspace.ProvideShellPairing
 import ca.oculair.baken.ui.shell.ShellDrawerConversations
 import ca.oculair.baken.ui.shell.ShellDrawerLibrary
 import ca.oculair.baken.ui.shell.ReportShellFirstUsable
-import ca.oculair.baken.util.Telemetry
-import ca.oculair.baken.util.attr
 import ca.oculair.baken.ui.shell.pages.ShellHomeBackendFleetEffect
 import ca.oculair.baken.ui.shell.pages.ShellLibraryControllers
 import ca.oculair.baken.ui.shell.pages.rememberShellLibraryControllers
@@ -69,6 +67,8 @@ import ca.oculair.baken.ui.shell.workspace.rememberShellWorkspaceHeader
 import ca.oculair.baken.ui.shell.workspace.workspaceNavigation
 import ca.oculair.baken.ui.shell.workspace.workspaceNavigationActions
 import ca.oculair.baken.ui.theme.rememberReducedMotionEnabled
+import ca.oculair.baken.util.Telemetry
+import ca.oculair.baken.util.firstUsable
 import kotlin.time.Clock
 internal class AndroidShellExits(
     val openCanvas: (agentId: String?, conversationId: String?, shareRecipient: String?) -> Unit,
@@ -120,7 +120,7 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     )
     shell.roster = if (bound) androidx.compose.runtime.key(graph) { graph.homeRoster().collectAsStateWithLifecycle().value } else null
     ReportShellFirstUsable(workspace.destination, rememberAndroidConnection(shell), shell.sourceReady) {
-        Telemetry.event("FirstUsable", "drawn", "reason" attr it.name)
+        Telemetry.firstUsable(it.name)
     }
     if (!shell.sourceReady) return AndroidShellPage(shell, androidx.compose.ui.Modifier)
     LaunchedEffect(agents) { workspace.rosterChanged(agents.map { it.id }) }

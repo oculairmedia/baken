@@ -12,7 +12,7 @@ import ca.oculair.baken.data.runtime.carryActiveLeasesInto
 import ca.oculair.baken.data.runtime.turnEngine
 import ca.oculair.baken.data.transport.appserver.AppServerClient
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
-import ca.oculair.baken.data.transport.appserver.AppServerPermissionMode
+import ca.oculair.baken.data.runtime.PermissionModeRegistry
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeStartClientInfo
 import kotlinx.coroutines.CoroutineScope
@@ -40,6 +40,8 @@ internal class IrohTransportEngine(
     private val externalToolRegistry: ExternalToolRegistry?,
     /** The saved default cwd a conversation with no working directory yet starts in. */
     internal val agentDefaults: AgentDefaultsRepository? = null,
+    private val modes: PermissionModeRegistry? = null,
+    private val direct: Boolean = false,
 ) {
     val client = IrohDialSwitchingClient(scope)
     val router = AppServerRuntimeEventRouter(connectionGenerationProvider = { client.generation })
@@ -125,7 +127,7 @@ internal class IrohTransportEngine(
         requestId = "iroh-reattach-${UUID.randomUUID()}",
         agentId = runtime.agentId,
         conversationId = runtime.conversationId,
-        mode = PERMISSION_MODE,
+        mode = modes?.confirmedMode(runtime),
         clientInfo = clientInfo,
         recoverApprovals = true,
         forceDeviceStatus = true,
@@ -137,15 +139,12 @@ internal class IrohTransportEngine(
         scope,
         AppServerTurnStackSpec(
             clientInfo = info.also { clientInfo = it },
-            permissionMode = PERMISSION_MODE,
             externalToolRegistry = externalToolRegistry,
             agentDefaults = agentDefaults,
-        ),
+        ).let { if (direct) it else it.forIroh(modes) },
     )
 
     private companion object {
-        val PERMISSION_MODE = AppServerPermissionMode.Unrestricted
-
         fun clientInfo(clientVersion: String) = AppServerRuntimeStartClientInfo(
             name = "letta-mobile-android-iroh",
             version = clientVersion,

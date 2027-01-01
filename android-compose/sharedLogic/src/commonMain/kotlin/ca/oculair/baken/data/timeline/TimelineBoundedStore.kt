@@ -2,10 +2,17 @@ package ca.oculair.baken.data.timeline
 
 import ca.oculair.baken.data.timeline.snapshot.TimelineScope
 
-/** Signed order with Kotlin String lexicographic identity ordering; never a floating point offset. */
+/** Signed timestamp, then optional in-memory host sequence, then identity. */
 data class TimelinePageKey(val order: Long, val identity: TimelineMessageId) : Comparable<TimelinePageKey> {
-    override fun compareTo(other: TimelinePageKey): Int =
-        order.compareTo(other.order).takeIf { it != 0 } ?: identity.value.compareTo(other.identity.value)
+    private var sequence = 0L
+
+    internal fun inSequence(index: Long) = copy().also { it.sequence = index }
+
+    override fun compareTo(other: TimelinePageKey): Int {
+        if (order != other.order) return order.compareTo(other.order)
+        if (identity == other.identity) return 0
+        return sequence.compareTo(other.sequence).takeIf { it != 0 } ?: identity.value.compareTo(other.identity.value)
+    }
 }
 
 data class TimelineBodyPointer(val value: String, val encodedBytes: Long) {

@@ -73,12 +73,23 @@ data class TimelineChatTarget(
  * [TimelineSyncLoopSession] is the production binding.
  */
 interface TimelineChatSession {
+    /** This host accepts further input while a reply is running. */
+    val acceptsFollowUps: Boolean get() = false
+    /** Active reply lifetime is independent of the most recent prompt’s delivery state. */
+    val replyStreaming: Flow<Boolean> get() = flowOf(false)
     val timeline: StateFlow<Timeline>
     val events: SharedFlow<TimelineSyncEvent>
 
     suspend fun hydrate()
 
     suspend fun send(text: String, attachments: List<MessageContentPart.Image>)
+
+    /** A draft may be cleared only on handover. The receipt tracks the end of delivery. */
+    suspend fun sendTracked(send: TimelineSend, receipt: CompletableDeferred<Unit>, handedOver: () -> Unit) {
+        (send.origin ?: this).send(send.text, send.attachments)
+        handedOver()
+        receipt.complete(Unit)
+    }
 }
 
 /**
@@ -234,8 +245,8 @@ class TimelineChatSessionPort(
     private val extensions = ChatSessionExtensions(options, scope)
 
     override val composer: StateFlow<ChatComposerUiState> = combine(draft, uiState, extensions.chrome) { current, ui, chrome ->
-        val gate = TimelineSendGate(ui.isRunInFlight, chrome.canQueueWhileStreaming)
-        timelineComposerUiState(current, gate, options).withChrome(chrome)
+        val gate = TimelineSendGate(ui.isRunInFlight, chrome.canQueueWhileStreaming || session.acceptsFollowUps)
+        timelineComposerUiState(current, gate, options).withChrome(chrome.copy(canQueueWhileStreaming = gate.canQueue))
     }.stateIn(
         scope,
         SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS),
@@ -312,8 +323,9 @@ class TimelineChatSessionPort(
     }
 
     private fun timelineInputs(): Flow<TimelineInputs> =
-        combine(session.timeline, run, local, options.approvals.hostApprovals()) { timeline, runState, localState, approvals ->
-            TimelineInputs(timeline, runState, localState, approvals)
+        combine(session.timeline, run, local, options.approvals.hostApprovals(), session.replyStreaming) {
+                timeline, runState, localState, approvals, streaming ->
+            TimelineInputs(timeline, runState, localState, approvals, streaming)
         }
 
     private fun present(inputs: TimelineInputs, previous: ChatUiState?): ChatUiState {
@@ -322,10 +334,10 @@ class TimelineChatSessionPort(
             timeline = inputs.timeline,
             prefix = emptyList(),
             previousState = prior,
-            isActiveRunStreaming = false,
+            isActiveRunStreaming = inputs.streaming,
             ownAgentId = target.agentId,
         )
-        val presentation = presenter.present(projection, IdlePresenceSignals)
+        val presentation = presenter.present(projection, IdlePresenceSignals.copy(replyStreaming = inputs.streaming))
         return timelineChatUiState(target, presentation, inputs.run, inputs.local)
             .withHostApprovals(inputs.approvals, inputs.run.submittingApprovals)
     }
@@ -397,7 +409,7 @@ class TimelineChatSessionPort(
     }
 
     private fun sendGate(runInFlight: Boolean = uiState.value.isRunInFlight) =
-        TimelineSendGate(runInFlight, extensions.canQueue.value)
+        TimelineSendGate(runInFlight, extensions.canQueue.value || session.acceptsFollowUps)
 
     private fun launchSend(send: TimelineSend, queued: Boolean, id: SendId? = null) {
         if (!queued) startCleanRun()
@@ -406,7 +418,7 @@ class TimelineChatSessionPort(
         if (id != null) receipt.invokeOnCompletion { cause ->
             finishDraft(id, cause?.takeUnless { it is CancellationException }?.message)
         }
-        val tracked = (session as? TimelineSyncLoopSession)?.takeIf { id != null }
+        val tracked = session.takeIf { id != null }
         val job = scope.launch {
             deliver(send, tracked, receipt) {
                 if (id != null) memory.update(id::handOver)
@@ -423,12 +435,12 @@ class TimelineChatSessionPort(
 
     private suspend fun deliver(
         send: TimelineSend,
-        tracked: TimelineSyncLoopSession?,
+        tracked: TimelineChatSession?,
         receipt: CompletableDeferred<Unit>,
         delivered: () -> Unit,
     ) {
         try {
-            if (tracked != null) return tracked.sendTracked(send, receipt, delivered)
+            if (tracked != null) return tracked.sendTracked(send.from(tracked), receipt, delivered)
             session.send(send.text, send.attachments)
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -626,6 +638,7 @@ class TimelineChatSessionPort(
         val run: TimelineRunState,
         val local: TimelineLocalState,
         val approvals: TimelineHostApprovals,
+        val streaming: Boolean,
     )
 
     private companion object {

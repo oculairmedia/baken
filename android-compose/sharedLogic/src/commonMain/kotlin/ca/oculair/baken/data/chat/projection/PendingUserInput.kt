@@ -4,6 +4,7 @@ import ca.oculair.baken.data.model.UiApprovalRequest
 import ca.oculair.baken.data.model.UiApprovalToolCall
 import ca.oculair.baken.ui.chat.render.ChatUiState
 import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toImmutableMap
 import kotlinx.collections.immutable.toImmutableSet
 import ca.oculair.baken.data.model.UiMessage
 import ca.oculair.baken.data.runtime.PendingApprovalDetails
@@ -76,8 +77,9 @@ fun withPendingApprovalDetails(
  */
 fun ChatUiState.withPendingApprovalDetails(details: Map<String, PendingApprovalDetails>): ChatUiState {
     val joined = withPendingApprovalDetails(messages, details)
-    if (joined === messages) return this
-    return copy(messages = joined.toImmutableList(), messageListChange = ChatMessageListChange.Full)
+    val state = if (details == parkedApprovals) this else copy(parkedApprovals = details.toImmutableMap())
+    if (joined === messages) return state
+    return state.copy(messages = joined.toImmutableList(), messageListChange = ChatMessageListChange.Full)
 }
 
 /** [this] marking [queued] approvals as waiting in the outbox; the same state when unchanged. */

@@ -14,7 +14,7 @@ import kotlinx.coroutines.launch
 data class AppServerTurnStackSpec(
     val clientInfo: AppServerRuntimeStartClientInfo = AppServerRuntimeStartClientInfo(name = "letta-mobile", version = "0.1"),
     val permissionMode: AppServerPermissionMode = RuntimePermissionDefaults.DEFAULT_MODE,
-    val permissionModeProvider: (TurnCommand) -> AppServerPermissionMode = { permissionMode },
+    val permissionModeProvider: (TurnCommand) -> AppServerPermissionMode? = { permissionMode },
     val onPermissionModeInForce: (AppServerRuntimeScope, AppServerPermissionMode) -> AppServerPermissionMode? = { _, _ -> null },
     val requestIdFactory: () -> String = AppServerTurnEngine.defaultRequestId,
     val externalToolRegistry: ExternalToolRegistry? = null,
@@ -24,7 +24,13 @@ data class AppServerTurnStackSpec(
     val durableDelivery: DurableTurnDelivery = DurableTurnDelivery.OFF,
     /** The saved default cwd a conversation with no working directory yet starts in. */
     val agentDefaults: AgentDefaultsRepository? = null,
-)
+) {
+    /** Iroh starts inherit the host policy until the relay reports it. Never echo a guessed mode back. */
+    fun forIroh(modes: PermissionModeRegistry?): AppServerTurnStackSpec = copy(
+        permissionModeProvider = IrohTurnModes(modes),
+        onPermissionModeInForce = { _, _ -> null },
+    )
+}
 
 /**
  *  (moved from desktop): a stack whose runtimes start in [modes]'

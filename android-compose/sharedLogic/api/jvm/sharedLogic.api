@@ -16599,6 +16599,7 @@ public final class ca/oculair/baken/data/compaction/CompactionController {
 	public fun <init> (Lca/oculair/baken/data/compaction/CompactionRepository;Lca/oculair/baken/data/context/ContextTokenReadings;)V
 	public synthetic fun <init> (Lca/oculair/baken/data/compaction/CompactionRepository;Lca/oculair/baken/data/context/ContextTokenReadings;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun compact (Lca/oculair/baken/data/compaction/CompactionRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getChecking ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getCompacting ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getSupported ()Lkotlinx/coroutines/flow/StateFlow;
 }
@@ -45988,6 +45989,7 @@ public final class ca/oculair/baken/data/runtime/AppServerTurnStackSpec {
 	public final fun copy (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeStartClientInfo;Lca/oculair/baken/data/transport/appserver/AppServerPermissionMode;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/controller/extras/ExternalToolRegistry;ZLca/oculair/baken/data/runtime/DurableTurnDelivery;Lca/oculair/baken/data/runtime/AgentDefaultsRepository;)Lca/oculair/baken/data/runtime/AppServerTurnStackSpec;
 	public static synthetic fun copy$default (Lca/oculair/baken/data/runtime/AppServerTurnStackSpec;Lca/oculair/baken/data/transport/appserver/AppServerRuntimeStartClientInfo;Lca/oculair/baken/data/transport/appserver/AppServerPermissionMode;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function2;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/controller/extras/ExternalToolRegistry;ZLca/oculair/baken/data/runtime/DurableTurnDelivery;Lca/oculair/baken/data/runtime/AgentDefaultsRepository;ILjava/lang/Object;)Lca/oculair/baken/data/runtime/AppServerTurnStackSpec;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun forIroh (Lca/oculair/baken/data/runtime/PermissionModeRegistry;)Lca/oculair/baken/data/runtime/AppServerTurnStackSpec;
 	public final fun getAgentDefaults ()Lca/oculair/baken/data/runtime/AgentDefaultsRepository;
 	public final fun getAutoAllowApprovals ()Z
 	public final fun getClientInfo ()Lca/oculair/baken/data/transport/appserver/AppServerRuntimeStartClientInfo;
@@ -46372,6 +46374,7 @@ public final class ca/oculair/baken/data/runtime/PermissionModeRegistry {
 	public fun <init> (Lkotlinx/coroutines/flow/StateFlow;Lca/oculair/baken/data/storage/SecureSettingsStore;)V
 	public synthetic fun <init> (Lkotlinx/coroutines/flow/StateFlow;Lca/oculair/baken/data/storage/SecureSettingsStore;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun change (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;Lca/oculair/baken/data/transport/appserver/AppServerPermissionMode;Lkotlin/jvm/functions/Function2;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun confirmedMode (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;)Lca/oculair/baken/data/transport/appserver/AppServerPermissionMode;
 	public final fun forget (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;)V
 	public final fun modeFor (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;)Lca/oculair/baken/data/transport/appserver/AppServerPermissionMode;
 	public final fun observe (Lca/oculair/baken/data/transport/appserver/AppServerRuntimeScope;)Lkotlinx/coroutines/flow/Flow;
@@ -54143,8 +54146,10 @@ public final class ca/oculair/baken/data/timeline/CanonicalTimelinePresentation 
 	public final fun close (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun dismiss-LWOZ0Wk (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun getFeedFrame ()Lkotlinx/coroutines/flow/StateFlow;
+	public final fun getHostQueue ()Lca/oculair/baken/ui/chat/session/ChatSendQueueSource;
 	public final fun getLive ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getMissingTarget ()Ljava/lang/String;
+	public final fun getRetriesInPlace ()Z
 	public final fun getSettled ()Lkotlinx/coroutines/flow/Flow;
 	public final fun getTarget ()Lkotlinx/coroutines/flow/MutableStateFlow;
 	public final fun getViewport ()Lkotlin/Pair;
@@ -57674,9 +57679,22 @@ public final class ca/oculair/baken/data/timeline/headless/TimelineAssertionRepo
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/data/timeline/memory/InMemoryTimelineStoreKt {
+	public static final fun memoryTimelineCoordinator (Lca/oculair/baken/data/timeline/TimelineTransport;)Lca/oculair/baken/data/timeline/CanonicalTimelineCoordinator;
+}
+
 public final class ca/oculair/baken/data/timeline/presentation/FeedFrame {
 	public final fun getLive ()Ljava/lang/Object;
 	public final fun getSettled ()Lkotlinx/coroutines/flow/Flow;
+}
+
+public final class ca/oculair/baken/data/timeline/session/MemoryChatKt {
+	public static final fun memoryChat (Lca/oculair/baken/data/timeline/CanonicalTimelineCoordinator;Lca/oculair/baken/data/timeline/snapshot/TimelineScope;Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/MutableStateFlow;Lca/oculair/baken/data/timeline/session/SentReceipts;)Lca/oculair/baken/ui/chat/session/TimelineChatSession;
+	public static synthetic fun memoryChat$default (Lca/oculair/baken/data/timeline/CanonicalTimelineCoordinator;Lca/oculair/baken/data/timeline/snapshot/TimelineScope;Lkotlinx/coroutines/CoroutineScope;Lkotlinx/coroutines/flow/MutableStateFlow;Lca/oculair/baken/data/timeline/session/SentReceipts;ILjava/lang/Object;)Lca/oculair/baken/ui/chat/session/TimelineChatSession;
+}
+
+public abstract interface class ca/oculair/baken/data/timeline/session/SentReceipts {
+	public abstract fun receipt (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
 }
 
 public abstract interface class ca/oculair/baken/data/timeline/snapshot/ConfirmedTimelineReadResult {
@@ -67447,6 +67465,8 @@ public final class ca/oculair/baken/data/transport/appserver/AppServerTimelineCo
 
 public final class ca/oculair/baken/data/transport/appserver/AppServerTimelineTransport : ca/oculair/baken/data/timeline/TimelineTransport {
 	public fun <init> (Lca/oculair/baken/data/transport/appserver/AppServerTimelineConnection;)V
+	public fun <init> (Lca/oculair/baken/data/transport/appserver/AppServerTimelineConnection;Lca/oculair/baken/data/transport/appserver/AppServerClient;)V
+	public fun <init> (Lca/oculair/baken/data/transport/appserver/AppServerTimelineConnection;Lkotlin/jvm/functions/Function2;)V
 	public fun getToolReturn-Lrn067E (Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun list-Y-TR5jE (Ljava/lang/String;Lca/oculair/baken/data/transport/appserver/AppServerMessagePage;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun listAgentMessages-37YKUg0 (Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -68249,6 +68269,7 @@ public final class ca/oculair/baken/data/transport/iroh/IrohChannelTransport : c
 	public synthetic fun <init> (Lkotlinx/coroutines/CoroutineScope;Lkotlin/jvm/functions/Function0;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lca/oculair/baken/data/controller/node/iroh/IrohSecretKeyStore;Lca/oculair/baken/data/controller/extras/ExternalToolRegistry;Lca/oculair/baken/data/runtime/AgentDefaultsRepository;Ljava/nio/file/Path;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;JJJIJJJJLca/oculair/baken/data/canvas/NotebookLocalStore;Lca/oculair/baken/data/controller/SyncBudgetPolicy;Lca/oculair/baken/data/transport/iroh/DirectAppServerDialer;Lca/oculair/baken/data/transport/iroh/RemoteNodeSessionOpener;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public fun adminRpc (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun adminRpcStream (Ljava/lang/String;Lkotlinx/serialization/json/JsonObject;)Lkotlinx/coroutines/flow/Flow;
+	public final fun bindPermissionModes (Lca/oculair/baken/data/runtime/PermissionModeRegistry;)V
 	public fun bye ()Z
 	public fun cancel (Ljava/lang/String;)Lkotlinx/coroutines/Deferred;
 	public final fun close (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -74806,8 +74827,8 @@ public final class ca/oculair/baken/ui/chat/render/ChatUiModelsKt {
 
 public final class ca/oculair/baken/ui/chat/render/ChatUiState {
 	public fun <init> ()V
-	public fun <init> (Lca/oculair/baken/ui/chat/render/ConversationState;Lkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/data/chat/projection/ChatMessageListChange;ZZZLca/oculair/baken/data/presence/RunPhase;ZZLkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lca/oculair/baken/ui/chat/render/ContextWindowUiState;Ljava/lang/String;ZZLkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/data/search/MessageSearchSelection;Lkotlinx/collections/immutable/ImmutableMap;Lkotlinx/collections/immutable/ImmutableMap;Lca/oculair/baken/ui/chat/render/A2uiActionSnackbarUi;Ljava/lang/String;Lca/oculair/baken/ui/chat/render/ChatTransport;Lca/oculair/baken/ui/chat/render/GoalStatusUi;ZZLca/oculair/baken/data/chat/send/ConversationSendQueue;Z)V
-	public synthetic fun <init> (Lca/oculair/baken/ui/chat/render/ConversationState;Lkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/data/chat/projection/ChatMessageListChange;ZZZLca/oculair/baken/data/presence/RunPhase;ZZLkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lca/oculair/baken/ui/chat/render/ContextWindowUiState;Ljava/lang/String;ZZLkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/data/search/MessageSearchSelection;Lkotlinx/collections/immutable/ImmutableMap;Lkotlinx/collections/immutable/ImmutableMap;Lca/oculair/baken/ui/chat/render/A2uiActionSnackbarUi;Ljava/lang/String;Lca/oculair/baken/ui/chat/render/ChatTransport;Lca/oculair/baken/ui/chat/render/GoalStatusUi;ZZLca/oculair/baken/data/chat/send/ConversationSendQueue;ZIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Lca/oculair/baken/ui/chat/render/ConversationState;Lkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/data/chat/projection/ChatMessageListChange;ZZZLca/oculair/baken/data/presence/RunPhase;ZZLkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lca/oculair/baken/ui/chat/render/ContextWindowUiState;Ljava/lang/String;ZZLkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/data/search/MessageSearchSelection;Lkotlinx/collections/immutable/ImmutableMap;Lkotlinx/collections/immutable/ImmutableMap;Lca/oculair/baken/ui/chat/render/A2uiActionSnackbarUi;Ljava/lang/String;Lca/oculair/baken/ui/chat/render/ChatTransport;Lca/oculair/baken/ui/chat/render/GoalStatusUi;ZZLca/oculair/baken/data/chat/send/ConversationSendQueue;ZLkotlinx/collections/immutable/ImmutableMap;)V
+	public synthetic fun <init> (Lca/oculair/baken/ui/chat/render/ConversationState;Lkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/data/chat/projection/ChatMessageListChange;ZZZLca/oculair/baken/data/presence/RunPhase;ZZLkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lca/oculair/baken/ui/chat/render/ContextWindowUiState;Ljava/lang/String;ZZLkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/data/search/MessageSearchSelection;Lkotlinx/collections/immutable/ImmutableMap;Lkotlinx/collections/immutable/ImmutableMap;Lca/oculair/baken/ui/chat/render/A2uiActionSnackbarUi;Ljava/lang/String;Lca/oculair/baken/ui/chat/render/ChatTransport;Lca/oculair/baken/ui/chat/render/GoalStatusUi;ZZLca/oculair/baken/data/chat/send/ConversationSendQueue;ZLkotlinx/collections/immutable/ImmutableMap;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lca/oculair/baken/ui/chat/render/ConversationState;
 	public final fun component10 ()Lkotlinx/collections/immutable/ImmutableList;
 	public final fun component11 ()Ljava/lang/String;
@@ -74838,14 +74859,15 @@ public final class ca/oculair/baken/ui/chat/render/ChatUiState {
 	public final fun component34 ()Z
 	public final fun component35 ()Lca/oculair/baken/data/chat/send/ConversationSendQueue;
 	public final fun component36 ()Z
+	public final fun component37 ()Lkotlinx/collections/immutable/ImmutableMap;
 	public final fun component4 ()Z
 	public final fun component5 ()Z
 	public final fun component6 ()Z
 	public final fun component7 ()Lca/oculair/baken/data/presence/RunPhase;
 	public final fun component8 ()Z
 	public final fun component9 ()Z
-	public final fun copy (Lca/oculair/baken/ui/chat/render/ConversationState;Lkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/data/chat/projection/ChatMessageListChange;ZZZLca/oculair/baken/data/presence/RunPhase;ZZLkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lca/oculair/baken/ui/chat/render/ContextWindowUiState;Ljava/lang/String;ZZLkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/data/search/MessageSearchSelection;Lkotlinx/collections/immutable/ImmutableMap;Lkotlinx/collections/immutable/ImmutableMap;Lca/oculair/baken/ui/chat/render/A2uiActionSnackbarUi;Ljava/lang/String;Lca/oculair/baken/ui/chat/render/ChatTransport;Lca/oculair/baken/ui/chat/render/GoalStatusUi;ZZLca/oculair/baken/data/chat/send/ConversationSendQueue;Z)Lca/oculair/baken/ui/chat/render/ChatUiState;
-	public static synthetic fun copy$default (Lca/oculair/baken/ui/chat/render/ChatUiState;Lca/oculair/baken/ui/chat/render/ConversationState;Lkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/data/chat/projection/ChatMessageListChange;ZZZLca/oculair/baken/data/presence/RunPhase;ZZLkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lca/oculair/baken/ui/chat/render/ContextWindowUiState;Ljava/lang/String;ZZLkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/data/search/MessageSearchSelection;Lkotlinx/collections/immutable/ImmutableMap;Lkotlinx/collections/immutable/ImmutableMap;Lca/oculair/baken/ui/chat/render/A2uiActionSnackbarUi;Ljava/lang/String;Lca/oculair/baken/ui/chat/render/ChatTransport;Lca/oculair/baken/ui/chat/render/GoalStatusUi;ZZLca/oculair/baken/data/chat/send/ConversationSendQueue;ZIILjava/lang/Object;)Lca/oculair/baken/ui/chat/render/ChatUiState;
+	public final fun copy (Lca/oculair/baken/ui/chat/render/ConversationState;Lkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/data/chat/projection/ChatMessageListChange;ZZZLca/oculair/baken/data/presence/RunPhase;ZZLkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lca/oculair/baken/ui/chat/render/ContextWindowUiState;Ljava/lang/String;ZZLkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/data/search/MessageSearchSelection;Lkotlinx/collections/immutable/ImmutableMap;Lkotlinx/collections/immutable/ImmutableMap;Lca/oculair/baken/ui/chat/render/A2uiActionSnackbarUi;Ljava/lang/String;Lca/oculair/baken/ui/chat/render/ChatTransport;Lca/oculair/baken/ui/chat/render/GoalStatusUi;ZZLca/oculair/baken/data/chat/send/ConversationSendQueue;ZLkotlinx/collections/immutable/ImmutableMap;)Lca/oculair/baken/ui/chat/render/ChatUiState;
+	public static synthetic fun copy$default (Lca/oculair/baken/ui/chat/render/ChatUiState;Lca/oculair/baken/ui/chat/render/ConversationState;Lkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/data/chat/projection/ChatMessageListChange;ZZZLca/oculair/baken/data/presence/RunPhase;ZZLkotlinx/collections/immutable/ImmutableList;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/Integer;Ljava/lang/String;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lkotlinx/collections/immutable/ImmutableSet;Lca/oculair/baken/ui/chat/render/ContextWindowUiState;Ljava/lang/String;ZZLkotlinx/collections/immutable/ImmutableList;Lca/oculair/baken/data/search/MessageSearchSelection;Lkotlinx/collections/immutable/ImmutableMap;Lkotlinx/collections/immutable/ImmutableMap;Lca/oculair/baken/ui/chat/render/A2uiActionSnackbarUi;Ljava/lang/String;Lca/oculair/baken/ui/chat/render/ChatTransport;Lca/oculair/baken/ui/chat/render/GoalStatusUi;ZZLca/oculair/baken/data/chat/send/ConversationSendQueue;ZLkotlinx/collections/immutable/ImmutableMap;IILjava/lang/Object;)Lca/oculair/baken/ui/chat/render/ChatUiState;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getA2uiActionSnackbar ()Lca/oculair/baken/ui/chat/render/A2uiActionSnackbarUi;
 	public final fun getA2uiResolvedActionCounters ()Lkotlinx/collections/immutable/ImmutableMap;
@@ -74864,6 +74886,7 @@ public final class ca/oculair/baken/ui/chat/render/ChatUiState {
 	public final fun getHasMoreOlderMessages ()Z
 	public final fun getMessageListChange ()Lca/oculair/baken/data/chat/projection/ChatMessageListChange;
 	public final fun getMessages ()Lkotlinx/collections/immutable/ImmutableList;
+	public final fun getParkedApprovals ()Lkotlinx/collections/immutable/ImmutableMap;
 	public final fun getPendingTools ()Lkotlinx/collections/immutable/ImmutableList;
 	public final fun getPromptTokens ()Ljava/lang/Integer;
 	public final fun getQueuedApprovalRequestIds ()Lkotlinx/collections/immutable/ImmutableSet;
@@ -76260,10 +76283,19 @@ public final class ca/oculair/baken/ui/chat/session/TimelineChatRunControls {
 }
 
 public abstract interface class ca/oculair/baken/ui/chat/session/TimelineChatSession {
+	public fun getAcceptsFollowUps ()Z
 	public abstract fun getEvents ()Lkotlinx/coroutines/flow/SharedFlow;
+	public fun getReplyStreaming ()Lkotlinx/coroutines/flow/Flow;
 	public abstract fun getTimeline ()Lkotlinx/coroutines/flow/StateFlow;
 	public abstract fun hydrate (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun send (Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun sendTracked (Lca/oculair/baken/ui/chat/session/TimelineSend;Lkotlinx/coroutines/CompletableDeferred;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ca/oculair/baken/ui/chat/session/TimelineChatSession$DefaultImpls {
+	public static fun getAcceptsFollowUps (Lca/oculair/baken/ui/chat/session/TimelineChatSession;)Z
+	public static fun getReplyStreaming (Lca/oculair/baken/ui/chat/session/TimelineChatSession;)Lkotlinx/coroutines/flow/Flow;
+	public static fun sendTracked (Lca/oculair/baken/ui/chat/session/TimelineChatSession;Lca/oculair/baken/ui/chat/session/TimelineSend;Lkotlinx/coroutines/CompletableDeferred;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/ui/chat/session/TimelineChatSessionMappingKt {
@@ -76420,6 +76452,12 @@ public final class ca/oculair/baken/ui/chat/session/TimelineModelSource {
 	public final fun getRecents ()Lca/oculair/baken/data/model/RecentModelsStore;
 }
 
+public final class ca/oculair/baken/ui/chat/session/TimelineSend {
+	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
+	public final fun getAttachments ()Ljava/util/List;
+	public final fun getText ()Ljava/lang/String;
+}
+
 public final class ca/oculair/baken/ui/chat/session/TimelineSendGate {
 	public fun <init> (ZZ)V
 	public final fun component1 ()Z
@@ -76442,10 +76480,13 @@ public final class ca/oculair/baken/ui/chat/session/TimelineSubagentViewSessions
 public final class ca/oculair/baken/ui/chat/session/TimelineSyncLoopSession : ca/oculair/baken/ui/chat/session/TimelineChatSession {
 	public fun <init> (Lca/oculair/baken/data/timeline/TimelineSyncLoop;I)V
 	public synthetic fun <init> (Lca/oculair/baken/data/timeline/TimelineSyncLoop;IILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getAcceptsFollowUps ()Z
 	public fun getEvents ()Lkotlinx/coroutines/flow/SharedFlow;
+	public fun getReplyStreaming ()Lkotlinx/coroutines/flow/Flow;
 	public fun getTimeline ()Lkotlinx/coroutines/flow/StateFlow;
 	public fun hydrate (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun send (Ljava/lang/String;Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun sendTracked (Lca/oculair/baken/ui/chat/session/TimelineSend;Lkotlinx/coroutines/CompletableDeferred;Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ca/oculair/baken/ui/chat/session/VoiceModeTelemetryKt {
@@ -77285,6 +77326,10 @@ public final class ca/oculair/baken/util/TimelineOpenTrace$Stage : java/lang/Enu
 	public final fun getEventName ()Ljava/lang/String;
 	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/util/TimelineOpenTrace$Stage;
 	public static fun values ()[Lca/oculair/baken/util/TimelineOpenTrace$Stage;
+}
+
+public final class ca/oculair/baken/util/TimelineOpenTraceKt {
+	public static final fun firstUsable (Lca/oculair/baken/util/Telemetry;Ljava/lang/String;)V
 }
 
 public final class ca/oculair/baken/util/flight/DesktopFlightRecordingKt {

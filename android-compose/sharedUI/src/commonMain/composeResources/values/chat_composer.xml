@@ -73,6 +73,8 @@
     <string name="composer_compact_pending">Still compacting. Check after the next reply.</string>
     <string name="composer_compact_unsupported">This server can't compact chats.</string>
     <string name="composer_compact_failed">Could not compact: %1$s</string>
+    <string name="composer_compact_checking">Lost the connection. Checking whether it finished.</string>
+    <string name="composer_compact_unknown">Could not confirm whether compaction finished.</string>
     <string name="composer_compact_retry">Retry</string>
     <string name="composer_compact_dismiss">Dismiss</string>
 </resources>

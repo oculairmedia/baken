@@ -14,10 +14,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -126,14 +122,13 @@ internal fun permissionModeEntry(state: ChatPermissionModeUiState): PermissionMo
 @Composable
 internal fun ComposerPermissionModeLine(
     state: ChatPermissionModeUiState,
+    menus: BarMenus,
     onSelect: (AppServerPermissionMode) -> Unit,
-    modifier: Modifier = Modifier,
     compact: Boolean = false,
 ) {
-    var open by remember { mutableStateOf(false) }
     val entry = permissionModeEntry(state)
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
-    Box(modifier) {
+    Box {
         Row(
             modifier = Modifier
                 .then(if (compact) Modifier.size(TouchComposerDimens.attachButton) else Modifier)
@@ -142,7 +137,7 @@ internal fun ComposerPermissionModeLine(
                     role = Role.Button,
                     onClickLabel = entry.title,
                     target = LettaClickTarget.Inline,
-                    onClick = if (entry.enabled) ({ open = true }) else null,
+                    onClick = if (entry.enabled) ({ menus.anchor = ModeAnchor.Shield }) else null,
                 )
                 .semantics(mergeDescendants = true) {
                     contentDescription = entry.title
@@ -164,7 +159,7 @@ internal fun ComposerPermissionModeLine(
                 modifier = Modifier.weight(1f, fill = false),
             )
         }
-        ComposerPermissionModePicker(state, open, onSelect, onDismiss = { open = false })
+        ComposerPermissionModePicker(state, menus.anchor == ModeAnchor.Shield, onSelect, menus::dismiss)
     }
 }
 

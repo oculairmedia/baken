@@ -2,6 +2,18 @@
 
 package ca.oculair.baken.data.transport.appserver
 
+import ca.oculair.baken.data.model.originalAttachment
+import ca.oculair.baken.data.media.UiMediaAttachment
+import ca.oculair.baken.data.media.OriginalImage
+import ca.oculair.baken.data.timeline.retrySmallerPages
+import ca.oculair.baken.data.timeline.TimelineRemotePageRequest
+import ca.oculair.baken.data.timeline.TimelineRemotePageResult
+import ca.oculair.baken.data.timeline.TimelineContinuation
+import ca.oculair.baken.data.timeline.TimelineMessageId
+import ca.oculair.baken.data.timeline.TimelinePageProgress
+import ca.oculair.baken.data.timeline.TimelineRemotePageAdapter
+import ca.oculair.baken.data.timeline.TimelineRemotePageProgressClassifier
+import ca.oculair.baken.data.timeline.TimelineRemoteOrder
 import ca.oculair.baken.data.chat.send.OutboundMessageCreate
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.AssistantMessage
@@ -11,8 +23,11 @@ import ca.oculair.baken.data.model.decodeAppServerMessageList
 import ca.oculair.baken.data.model.LettaMessage
 import ca.oculair.baken.data.model.MessageCreateRequest
 import ca.oculair.baken.data.runtime.AppServerRuntimeEventMapper
+import ca.oculair.baken.data.runtime.toInputCommand
 import ca.oculair.baken.data.runtime.TurnFailureNotices
 import ca.oculair.baken.data.timeline.TimelineStreamFrame
+import ca.oculair.baken.data.timeline.signals.TimelineTurnSignal
+import ca.oculair.baken.data.timeline.signals.TurnSignals
 import ca.oculair.baken.data.timeline.TimelineTransport
 import ca.oculair.baken.data.timeline.TimelineTransportHttpException
 import ca.oculair.baken.data.timeline.turnFailureNoticeId
@@ -81,12 +96,47 @@ class AppServerTimelineConnection(
  * them, and folding both in would duplicate the reply.
  *
  * The [TimelineTransport] overrides only adapt the interface's raw ids; the work is done by the
- * typed members below them. Older-history paging (`listConversationMessagesBefore`) keeps the
- * interface default (no such route) until the web binds the canonical route.
+ * typed members below them.
  */
 class AppServerTimelineTransport(
     private val connection: AppServerTimelineConnection,
 ) : TimelineTransport {
+    internal var hostClient: AppServerClient? = null
+        private set
+
+    /** The live connection supplies both input acknowledgements and queue controls. */
+    constructor(connection: AppServerTimelineConnection, client: AppServerClient) : this(connection, client::inputAwaitingAcceptance) {
+        hostClient = client
+    }
+
+    internal val queueEngine get() = connection.turnEngine as? ca.oculair.baken.data.runtime.AppServerTurnEngine
+
+    private var acceptInput: (suspend (AppServerCommand.Input) -> AppServerInboundFrame.InputAccepted)? = null
+
+    /** Adds the host's correlated input path, without acquiring a second turn lease. */
+    constructor(
+        connection: AppServerTimelineConnection,
+        accept: suspend (AppServerCommand.Input) -> AppServerInboundFrame.InputAccepted,
+    ) : this(connection) {
+        acceptInput = accept
+    }
+
+    internal suspend fun followUp(conversation: ConversationId, agent: AgentId, request: MessageCreateRequest) {
+        val submit = checkNotNull(acceptInput)
+        val ids = sendIds(conversation, agent)
+        val command = turnCommand(ids, userInput(OutboundMessageCreate.decode(request)))
+        val target = AppServerRuntimeScope(agent.value, conversation.value)
+        val input = command.toInputCommand(target, null).copy(requestId = ids.turnId)
+        val key = ca.oculair.baken.data.runtime.TurnRuntimeKey(agent.value, conversation.value)
+        if ((hostClient as? DefaultAppServerClient)?.hostQueueControls == true) {
+            queueEngine?.preserveQueuedInput(key, (command.input as TurnInput.UserMessage).localMessageId)
+        }
+        val response = submit(input)
+        check(response.runtime == target && response.requestId == input.requestId && response.accepted) {
+            response.error ?: "Input not accepted"
+        }
+    }
+
     private val activeSends = MutableStateFlow<Set<ConversationId>>(emptySet())
     private val observerMapper = AppServerRuntimeEventMapper()
 
@@ -106,6 +156,19 @@ class AppServerTimelineTransport(
     ): List<LettaMessage> = list(conversationId, AppServerMessagePage(limit = limit, after = after, order = order))
 
     /** The App Server lists by conversation; an agent-wide read is the conversation's when one is named. */
+    /**
+     * ConversationAdminHandlers.kt:568 forwards the raw message ID and order. App Server
+     * 0.34.98 letta.js:550964 passes both to the backend; letta.js:244166 excludes the
+     * cursor and newer messages before reversing for desc (newest first). Page again with
+     * the last returned ID, not its timestamp or a locally projected timeline identity.
+     */
+    override suspend fun listConversationMessagesBefore(
+        conversationId: ConversationId,
+        limit: Int,
+        before: String,
+        order: String,
+    ): List<LettaMessage> = list(conversationId, AppServerMessagePage(limit = limit, before = before, order = order))
+
     override suspend fun listAgentMessages(
         agentId: AgentId,
         limit: Int?,
@@ -115,8 +178,12 @@ class AppServerTimelineTransport(
         conversationId?.value?.let { list(ConversationId(it), AppServerMessagePage(limit = limit, order = order)) }.orEmpty()
 
     /** Runs [request] as a turn on [conversation] and emits the turn's messages as they stream. */
-    suspend fun send(conversation: ConversationId, request: MessageCreateRequest): Flow<LettaMessage> {
-        val ids = sendIds(conversation, connection.agentIdFor(conversation))
+    suspend fun send(conversation: ConversationId, request: MessageCreateRequest): Flow<LettaMessage> =
+        sendAs(conversation, connection.agentIdFor(conversation), request)
+
+    /** A selected chat knows its owner. Do not issue a local-only conversation_retrieve over Iroh. */
+    internal fun sendAs(conversation: ConversationId, agent: AgentId, request: MessageCreateRequest): Flow<LettaMessage> {
+        val ids = sendIds(conversation, agent)
         val command = turnCommand(ids, userInput(OutboundMessageCreate.decode(request)))
         return flow {
             markSending(conversation)
@@ -141,13 +208,123 @@ class AppServerTimelineTransport(
     }
 
     /** One `message.list` page of [conversation]. */
-    suspend fun list(conversation: ConversationId, page: AppServerMessagePage): List<LettaMessage> {
+    suspend fun list(conversation: ConversationId, page: AppServerMessagePage): List<LettaMessage> =
+        decodeAppServerMessageList(readPage(conversation, page))
+
+    override suspend fun listConversationMessagePage(
+        request: TimelineRemotePageRequest,
+        progress: TimelinePageProgress?,
+    ): TimelineRemotePageResult = request.retrySmallerPages { readWindow(it, progress) }
+
+    private suspend fun readWindow(request: TimelineRemotePageRequest, progress: TimelinePageProgress?): TimelineRemotePageResult {
+        val cursor = request.continuation
+        val limit = request.budget.maxMetadataRows
+        val query = AppServerMessagePage(
+            limit, (cursor as? TimelineContinuation.After)?.messageId?.value,
+            (cursor as? TimelineContinuation.Before)?.messageId?.value,
+            if (request.order == TimelineRemoteOrder.NewestFirst) "desc" else "asc",
+        )
+        val raw = readPage(ConversationId(request.scope.conversationId), query)
+        val messages = decodeAppServerMessageList(raw)
+        val envelope = raw as? JsonObject
+        val next = envelope?.nextCursor()
+        val more = (envelope?.get("has_more") as? JsonPrimitive)?.content?.toBooleanStrictOrNull()
+            ?: (next != null || messages.size >= limit)
+        // A batched input has one timestamp for multiple prompts. The server's order is authoritative.
+        val chronological = if (query.order == "desc") messages.asReversed() else messages
+        val page = TimelineRemotePageAdapter.fromOrderedMessages(request, chronological, more, next.takeIf { more })
+        return progress?.let { TimelineRemotePageProgressClassifier.classify(request, page, it) } ?: page
+    }
+
+    /** One picture in full, from the message the host named with its preview; null when it does not answer with that picture. */
+    override suspend fun originalImage(conversation: String, ref: OriginalImage): UiMediaAttachment? {
+        val part = connection.admin.call(MESSAGE_GET, buildJsonObject {
+            put("conversation_id", conversation)
+            put("message_id", ref.messageId)
+            put("part_index", ref.partIndex.toString())
+        })
+        return (part as? JsonObject)?.let { originalAttachment(it, ref) }
+    }
+
+    private suspend fun readPage(conversation: ConversationId, page: AppServerMessagePage): JsonElement? {
         val result = try {
             connection.admin.call(MESSAGE_LIST, page.params(conversation))
         } catch (failure: IllegalStateException) {
             throw TimelineTransportHttpException(502, failure.message ?: "${MESSAGE_LIST.value} failed", failure)
         }
-        return decodeAppServerMessageList(result)
+        return result
+    }
+
+    internal val replayed = MutableStateFlow<Map<String, List<AppServerQueueItem>>>(emptyMap())
+
+    private fun observeSnapshot(received: AppServerReceivedFrame) {
+        val update = received.frame as? AppServerInboundFrame.UpdateQueue ?: return
+        val conversation = update.runtime.conversationId
+        replayed.update { current ->
+            val previous = current[conversation].orEmpty()
+            val rows = if (received.raw["viewer_snapshot"] == JsonPrimitive(true)) update.items
+            else update.items.filter { item -> previous.any { it.id == item.id } }
+            if (rows.isEmpty()) current - conversation else current + (conversation to rows)
+        }
+        queueEngine?.observeQueueFrame(update)
+    }
+
+    /** Independent of the legacy observer: an overlapping local send never hides a foreign terminal. */
+    internal fun turnSignals(conversation: ConversationId): Flow<TimelineTurnSignal<LettaMessage>> = flow {
+        val running = TurnSignals()
+        var generation: Long? = null
+        connection.events.collect { received ->
+            observeSnapshot(received)
+            val next = received.connectionGeneration ?: generation
+            if (generation != null && next != generation) {
+                running.clear()
+                emit(TimelineTurnSignal.Reconnected)
+            }
+            generation = next
+            signalsFor(conversation, received, running).forEach { emit(it) }
+        }
+    }
+
+    private fun signalsFor(
+        conversation: ConversationId,
+        received: AppServerReceivedFrame,
+        running: TurnSignals,
+    ): List<TimelineTurnSignal<LettaMessage>> {
+        val frame = received.frame
+        if (frame.runtime?.conversationId != conversation.value) return emptyList()
+        return when (frame) {
+            is AppServerInboundFrame.TurnFinished -> finished(frame, running)
+            is AppServerInboundFrame.StreamDelta -> deltaSignals(frame, received, conversation, running)
+            else -> emptyList()
+        }
+    }
+
+    private fun finished(
+        frame: AppServerInboundFrame.TurnFinished,
+        running: TurnSignals,
+    ): List<TimelineTurnSignal<LettaMessage>> {
+        val key = running.finish(frame.runId, frame.turnId?.value) ?: return emptyList()
+        val clean = frame.error == null && AppServerStopReason.boundaryOf(frame.stopReason) == AppServerTurnBoundary.Completed
+        return listOf(TimelineTurnSignal.Finished(key, clean))
+    }
+
+    private fun deltaSignals(
+        frame: AppServerInboundFrame.StreamDelta,
+        received: AppServerReceivedFrame,
+        conversation: ConversationId,
+        running: TurnSignals,
+    ): List<TimelineTurnSignal<LettaMessage>> {
+        if (frame.subagentId != null) return emptyList()
+        val first = running.idle
+        val key = running.delta(received.turnKey(frame)) ?: return emptyList()
+        val ids = observerIds(conversation, AgentId(frame.runtime.agentId)).copy(turnId = key, fallbackRunId = key)
+        val command = turnCommand(ids, TurnInput.UserMessage(localMessageId = key, text = ""))
+        return buildList {
+            if (first) add(TimelineTurnSignal.Started(key))
+            observerMapper.map(command, received).flatMap { it.toLettaMessages(ids) }.forEach {
+                add(TimelineTurnSignal.Delta(it, key))
+            }
+        }
     }
 
     private fun observedFrames(conversation: ConversationId, agent: AgentId): Flow<TimelineStreamFrame> = flow {
@@ -308,8 +485,23 @@ data class AppServerMessagePage(
 }
 
 private val MESSAGE_LIST = AppServerAdminMethod("message.list")
+private val MESSAGE_GET = AppServerAdminMethod("message.get")
 
 private const val APP_SERVER_TIMELINE_BACKEND_ID: String = "app-server"
 
 /** Idle-stream heartbeat, matching the Iroh admin gateway's, so the loop's silence timeout never fires on a quiet agent. */
 private const val APP_SERVER_STREAM_HEARTBEAT_MS: Long = 15_000L
+
+private fun AppServerReceivedFrame.turnKey(frame: AppServerInboundFrame.StreamDelta): String? {
+    val payload = frame.delta as? JsonObject
+    return listOf("run_id", "turn_id").firstNotNullOfOrNull { name ->
+        ((payload?.get(name) ?: raw[name]) as? JsonPrimitive)?.content?.takeIf { it.isNotBlank() }
+    }
+}
+
+private fun JsonObject.nextCursor(): TimelineContinuation? {
+    fun cursor(field: String) = (get(field) as? JsonPrimitive)?.takeIf { it.isString && it.content.isNotBlank() }
+        ?.let { TimelineMessageId(it.content) }
+    return cursor("next_before")?.let { TimelineContinuation.Before(it) }
+        ?: cursor("next_after")?.let { TimelineContinuation.After(it) }
+}

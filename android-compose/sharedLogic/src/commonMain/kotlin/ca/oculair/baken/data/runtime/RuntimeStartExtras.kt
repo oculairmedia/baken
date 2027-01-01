@@ -25,7 +25,7 @@ internal fun AppServerInboundFrame.RuntimeStartResponse.recordRuntimeStartTeleme
 internal data class RuntimeStartExtras(
     val requestId: String,
     val cwd: String?,
-    val mode: AppServerPermissionMode,
+    val mode: AppServerPermissionMode?,
     val clientInfo: AppServerRuntimeStartClientInfo,
 )
 
