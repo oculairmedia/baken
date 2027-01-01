@@ -246,12 +246,8 @@ class VoiceSetupStore(
     /** Whether gated model downloads have a credential. */
     val hasDownloadToken: Boolean get() = !downloadToken.isNullOrBlank()
 
-    /** Store only in the existing secret store. Blank removes the shared credential. */
-    fun saveDownloadToken(value: String) {
-        val key = ca.oculair.baken.data.repository.SettingsSecureKeys.HUGGING_FACE_TOKEN
-        val store = checkNotNull(secrets)
-        if (value.isBlank()) store.remove(key) else store.putString(key, value.trim())
-    }
+    /** Shared gated-download credential editor. */
+    val downloadAccess = DownloadAccess(secrets)
 
     /** Preferred local speaking plugin, or null for existing routing. */
     var speakingEngineId: String?
@@ -519,5 +515,15 @@ private suspend fun checkVoiceEndpoint(draft: VoiceSetupDraft, engine: HttpClien
     } finally {
         client.close()
         engine.close()
+    }
+}
+
+/** Write only to the configured secure store. */
+class DownloadAccess internal constructor(private val secrets: SecureSettingsStore?) {
+    /** Blank removes the credential. */
+    fun save(value: String) {
+        val key = ca.oculair.baken.data.repository.SettingsSecureKeys.HUGGING_FACE_TOKEN
+        val store = checkNotNull(secrets)
+        if (value.isBlank()) store.remove(key) else store.putString(key, value.trim())
     }
 }
