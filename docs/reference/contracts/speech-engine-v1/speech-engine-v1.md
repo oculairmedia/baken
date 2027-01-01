@@ -65,4 +65,6 @@ Use sherpa-onnx 2.0.4's C API for feature extraction and greedy TDT decoding on 
 
 Require 6 GB total RAM to offer the download. Check 2 GiB available only at load, preserving the choice on fallback. Set `MODEL` to the four catalog files' directory and `PCM` to the phone subset directory (40 numbered float32 PCM clips) and run `bash scripts/parakeet/verify.sh`. Set `LIBS` to reuse built libraries. Linux x64 with ORT 1.22.0 had 45 errors in 474 words, versus 46 with the upstream Linux distribution and 43 in the Pixel 9 Pro reference. Normalization follows the phone benchmark.
 
+The Linux x64 source build added 32,317,665 bytes (10,646,089 using the action's `gzip -9c` measurement): ORT 27,026,609, sherpa C API 5,276,752 and JNI 14,304. With the catalog files the native load alone took 6.15 s on a Threadripper 1920X. This timer excludes verification: the Java SHA-256 pass took another 1.97 s versus 0.19 ms for cached metadata. Do not attribute the native load gap versus Android to hashing.
+
 [NVIDIA weights](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) are CC BY 4.0, exported to ONNX and quantized to int8 by sherpa-onnx. See the license list. Models remain opt-in and are never shipped in the application.
