@@ -76,8 +76,8 @@ class SpeechPlugins internal constructor(
     /** Download and verify the selected catalog entry. */
     suspend fun install(id: String, progress: (Long) -> Unit) = withContext(Dispatchers.IO) {
         val engine = registry.engines.single { it.id == id }
-        files.install(engine, progress) { weight ->
-            if (engine == mini) return@install miniDownload(weight, setup.downloadToken())
+        files.install(engine, progress) source@{ weight ->
+            if (engine == mini) return@source miniDownload(weight, setup.downloadToken)
             val url = sources.getValue(weight)
             require(url.protocol == "https" && url.path.contains("/resolve/${engine.version}/"))
             url.openConnection().apply {

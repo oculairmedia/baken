@@ -9,7 +9,11 @@ internal fun SpeechPlugins.rows(): EngineCatalog {
             plugins.catalog { id, languages, license, size, installed ->
                 add(EngineEntry(id, languages, license, size, installed, plugins.displayName(id)))
             }
+            plugins.speakers { id, languages, license, size, installed, presets ->
+                add(EngineEntry(id, languages, license, size, installed, plugins.displayName(id), presets))
+            }
         }
+        override fun chooseSpeaker(id: String?) = plugins.chooseSpeaker(id)
         override fun choose(id: String?) = plugins.choose(id)
         override suspend fun restore() = plugins.restore()
         override suspend fun install(id: String, progress: (Long) -> Unit) = plugins.install(id, progress)

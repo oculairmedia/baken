@@ -14,6 +14,7 @@ import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -36,7 +37,7 @@ internal object NeuNative : NeuPort {
 /** Single session, single writer. Native callbacks stop on cancellation; release waits for JNI exit. */
 internal class NeuSpeech(owner: CoroutineScope, private val port: NeuPort, open: suspend () -> Long) : DeviceSpeech {
     private val lifetime = SupervisorJob(owner.coroutineContext[Job])
-    private val worker = CoroutineScope(lifetime + Dispatchers.IO)
+    private val worker = owner + lifetime + Dispatchers.IO
     private val serial = Mutex()
     private var handle = 0L
     private val ready = worker.async {
@@ -48,7 +49,7 @@ internal class NeuSpeech(owner: CoroutineScope, private val port: NeuPort, open:
         lifetime.invokeOnCompletion { if (handle != 0L) port.release(handle) }
     }
 
-    override fun stream(text: VoiceText, speed: SpeechSpeed) = channelFlow {
+    override fun stream(text: VoiceText, speed: SpeechSpeed) = channelFlow<PcmChunk> {
         val task = worker.async {
             ready.await()
             serial.withLock {

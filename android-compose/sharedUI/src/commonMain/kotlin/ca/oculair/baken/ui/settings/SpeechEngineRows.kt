@@ -43,7 +43,8 @@ internal fun SettingsScope.SpeechEngineRows(access: VoiceSetupAccess, server: Bo
     val default = stringResource(Res.string.voice_engine_default)
     val reset = ActionButton("engine-default", default, { select(null) }, enabled = choice != null)
     ActionRow("engine-default-row", listOf(reset))
-    panel.entries.forEach { EngineRow(it, panel, it.id == choice, select) }
+    panel.entries.filter { it.presets.isEmpty() }.forEach { EngineRow(it, panel, it.id == choice, select) }
+    SpeakingRows(store, panel, default)
     EngineProblem(failed = panel.failed, missing = panel.missing(choice))
 }
 
@@ -59,7 +60,7 @@ private fun SettingsScope.EngineProblem(failed: Boolean, missing: Boolean) {
 }
 
 @Composable
-private fun SettingsScope.EngineRow(entry: EngineEntry, panel: EnginePanel, selected: Boolean, select: (String?) -> Unit) {
+internal fun SettingsScope.EngineRow(entry: EngineEntry, panel: EnginePanel, selected: Boolean, select: (String?) -> Unit) {
     val id = entry.id
     val busy = panel.busy == id
     val percent = if (busy) " ${panel.progress * 100 / entry.bytes}%" else ""

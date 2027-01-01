@@ -241,10 +241,10 @@ class VoiceSetupStore(
         get() = settings.getString("voice.engine.preset")
         set(value) = settings.writeName("voice.engine.preset", value.orEmpty())
 
-    internal fun downloadToken() = secrets?.getString(ca.oculair.baken.data.repository.SettingsSecureKeys.HUGGING_FACE_TOKEN)
+    internal val downloadToken get() = secrets?.getString(ca.oculair.baken.data.repository.SettingsSecureKeys.HUGGING_FACE_TOKEN)
 
     /** Whether gated model downloads have a credential. */
-    val hasDownloadToken: Boolean get() = !downloadToken().isNullOrBlank()
+    val hasDownloadToken: Boolean get() = !downloadToken.isNullOrBlank()
 
     /** Store only in the existing secret store. Blank removes the shared credential. */
     fun saveDownloadToken(value: String) {
