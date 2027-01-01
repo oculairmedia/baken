@@ -107,8 +107,10 @@ class ListenerFactoryTest {
         val platform = FakeLocalRecognizer()
         val mic = Mic()
         val root = createTempDirectory().toFile()
-        val setup = VoiceSetupStore(InMemorySecureSettingsStore(), null)
-        val manifest = SpeechManifest("test", "1", Role.LISTENING, "test", "test", listOf("en"), listOf(
+        val settings = InMemorySecureSettingsStore()
+        val setup = VoiceSetupStore(settings, null)
+        var memory = SpeechMemory(8_000_000_000, 2_147_483_648)
+        val manifest = SpeechManifest(parakeet.id, "1", Role.LISTENING, "test", "test", listOf("en"), listOf(
             Weight("miskal-en.fry", 1, "0".repeat(64)), Weight("spm-en-1024-v1.model", 1, "0".repeat(64)),
         ))
         var hashes = 0
@@ -144,7 +146,7 @@ class ListenerFactoryTest {
             setup.listeningEngineId = manifest.id
         }
         var missing = false
-        val plugins = SpeechPlugins(setup, pool, registry) {
+        val plugins = SpeechPlugins(setup, pool, registry, { memory }) {
             if (missing) throw UnsatisfiedLinkError()
             port
         }
@@ -254,6 +256,27 @@ class ListenerFactoryTest {
             listen.cancelAndJoin()
             set.release()
             assertEquals(0, f.hashes)
+        }
+    }
+
+    @Test fun lowMemoryKeepsSelection() = runBlocking {
+        Fixture().use { f ->
+            f.files.restore(listOf(f.manifest))
+            f.memory = SpeechMemory(8_000_000_000, 2_147_483_647)
+            f.plugins.choose(null)
+            f.plugins.choose(parakeet.id)
+            val set = f.build(this, false, false)
+            val listen = launch { set.engines.ear.listen().collect {} }
+            try {
+                withTimeout(3000) { while (f.platform.recognitions.isEmpty()) yield() }
+                assertEquals(LocalHandoverReason.ENGINE_UNAVAILABLE, set.handover.value)
+            } finally {
+                listen.cancelAndJoin()
+                set.release()
+            }
+            assertEquals(0, f.loads)
+            assertEquals(1, f.notices)
+            assertEquals(parakeet.id, VoiceSetupStore(f.settings, null).listeningEngineId)
         }
     }
 
