@@ -37,6 +37,7 @@ class VoiceSessionControls internal constructor(
     private val warmer = SpeechWarmer(timeSource)
     private val mutableTurn = MutableStateFlow<VoiceTurnClock?>(null)
     private val mutableMicrophoneMuted = MutableStateFlow(false)
+    internal val muteGeneration = MutableStateFlow(0L)
     private val mutableSpeakerMuted = MutableStateFlow(false)
 
     /** The segments of the current reply that have started playing, in order; empty between replies. */
@@ -63,6 +64,7 @@ class VoiceSessionControls internal constructor(
 
     /** Mutes or unmutes the microphone. */
     fun setMicrophoneMuted(muted: Boolean) {
+        if (muted) muteGeneration.value++
         mutableMicrophoneMuted.value = muted
     }
 

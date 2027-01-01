@@ -45,6 +45,9 @@ class AudioFrame(
     /** Playback at acquisition, null for sources without capture-time information. */
     internal var outputAtCapture: Boolean? = null
 
+    /** Invalidates queued frames even when mute toggles between two scheduler ticks. */
+    internal var muteGeneration = 0L
+
     /** Preserve capture metadata when detaching from a reusable microphone array. */
     internal fun snapshot() = AudioFrame(samples.copyOf(), start).also { it.outputAtCapture = outputAtCapture }
 

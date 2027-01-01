@@ -509,4 +509,6 @@ private fun EndpointVoiceEngineFactory.capture(
     request: VoiceEngineRequest,
     halfDuplex: Boolean,
     source: AudioFrameSource = microphone(request),
-) = CaptureSession(source, request.controls.microphoneMuted, halfDuplex) { request.telemetry.event("capture.overflow") }
+) = CaptureSession(source, request.controls.microphoneMuted, halfDuplex, request.controls.muteGeneration) {
+    request.telemetry.event("capture.overflow")
+}

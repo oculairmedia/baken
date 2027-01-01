@@ -27,6 +27,7 @@ internal class CaptureSession(
     private val source: AudioFrameSource,
     private val muted: StateFlow<Boolean>,
     private val halfDuplex: Boolean = false,
+    private val generation: StateFlow<Long> = MutableStateFlow(0L),
     private val overflow: () -> Unit,
 ) : AudioFrameSource by source {
     val playing = MutableStateFlow(false)
@@ -51,6 +52,7 @@ internal class CaptureSession(
     private suspend fun capture(pending: Channel<AudioFrame>) {
         var tail = 0
         source.frames().catch { pending.close(it) }.collect { frame ->
+            val epoch = generation.value
             val active = frame.outputAtCapture ?: playing.value
             if (halfDuplex && (active || tail > 0)) {
                 tail = if (active) format.sampleRateHz * 384 / 1000 else tail - frame.samples.size
@@ -58,6 +60,7 @@ internal class CaptureSession(
             }
             val copy = AudioFrame(frame.samples.copyOf(), frame.start)
             copy.outputAtCapture = active
+            copy.muteGeneration = epoch
             if (pending.trySend(copy).isFailure) {
                 pending.tryReceive().getOrNull()?.let { it.samples.fill(0); overflow() }
                 if (pending.trySend(copy).isFailure) copy.samples.fill(0)
@@ -73,7 +76,7 @@ internal class CaptureSession(
     override fun frames(): Flow<AudioFrame> = flow {
         consumer.withLock {
             for (frame in queue) {
-                if (muted.value) frame.samples.fill(0) else emit(frame)
+                if (muted.value || frame.muteGeneration != generation.value) frame.samples.fill(0) else emit(frame)
             }
         }
     }

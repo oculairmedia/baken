@@ -122,4 +122,21 @@ class CaptureSessionTest {
         session.releaseMicrophone()
         assertEquals(false, mic.active)
     }
+
+    @Test
+    fun quickMuteInvalidatesQueuedSpeech() = runTest {
+        val mic = Mic()
+        val muted = MutableStateFlow(false)
+        val epoch = MutableStateFlow(0L)
+        val session = CaptureSession(mic, muted, generation = epoch) {}
+        session.start(backgroundScope)
+        mic.input.send(1)
+        runCurrent()
+        epoch.value++
+        muted.value = true
+        muted.value = false
+        mic.input.send(2)
+        assertEquals(1024L, session.frames().first().start.value)
+        session.stop()
+    }
 }
