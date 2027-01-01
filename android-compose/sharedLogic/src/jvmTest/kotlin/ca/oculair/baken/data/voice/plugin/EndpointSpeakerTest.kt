@@ -112,7 +112,8 @@ class EndpointSpeakerTest {
     @Test fun unsupportedCpuKeepsListener() {
         Installed().use { fixture ->
             fixture.setup.speakingEngineId = mini.id
-            val plugins = plugins(fixture.root, true, fixture.setup, cpu = { false }) { error("native load") }
+            val engines = supportedEngines(true) { false }
+            val plugins = catalogPlugins(fixture.root, engines, fixture.setup) { error("native load") }
             val listeners = buildList { plugins.catalog { id, _, _, _, _ -> add(id) } }
             assertEquals(listOf("miskal-en"), listeners)
             plugins.speakers { _, _, _, _, _, _ -> error("unsupported speaker") }
