@@ -47,6 +47,7 @@ while :; do
           fi
           sed 's/^/  probe: /' "$probes"
           if grep -q '^fail ' "$probes"; then echo "native probes failed:" >&2; grep '^fail ' "$probes" >&2; exit 1; fi
+          if ! grep -q '^pass https-url ' "$probes"; then echo "https URL probe is missing" >&2; exit 1; fi
           if ! grep -q '^pass speech-library ' "$probes"; then echo "speech library probe is missing" >&2; exit 1; fi
           if ! grep -q '^pass baken-core-identity ' "$probes"; then echo "baken_core identity probe is missing" >&2; exit 1; fi
           rss_kb="$(awk '/VmRSS/ {print $2}' "/proc/$pid/status")"
