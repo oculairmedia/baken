@@ -15,7 +15,7 @@ if [[ $1 == Windows ]]; then
         -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL)
 elif [[ $1 == android ]]; then
     # Link against the app's existing runtime. Upstream Android binaries require API 26.
-    curl -fsSL --retry 3 https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.22.0/onnxruntime-android-1.22.0.aar -o ort.aar
+    curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.22.0/onnxruntime-android-1.22.0.aar -o ort.aar
     printf '%s  ort.aar\n' 04a4617a9c797cf49225595e45b5546081cb34c86ac817581141577d3b7dbfe2 | sha256sum -c -
     unzip -q ort.aar 'headers/*' jni/arm64-v8a/libonnxruntime.so
     export SHERPA_ONNXRUNTIME_INCLUDE_DIR="$work/headers" SHERPA_ONNXRUNTIME_LIB_DIR="$work/jni/arm64-v8a"
@@ -23,7 +23,7 @@ elif [[ $1 == android ]]; then
         -DCMAKE_TOOLCHAIN_FILE="${ANDROID_NDK_HOME:?}/build/cmake/android.toolchain.cmake"
         -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON)
 fi
-curl -fsSL --retry 3 https://codeload.github.com/k2-fsa/sherpa-onnx/tar.gz/refs/tags/v2.0.4 -o src.tar.gz
+curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 https://codeload.github.com/k2-fsa/sherpa-onnx/tar.gz/refs/tags/v2.0.4 -o src.tar.gz
 printf '%s  src.tar.gz\n' f3688e5c97c6f2bf8cfd2bcfb4740005373a281054663162c52b026eebca2de1 | sha256sum -c -
 tar xf src.tar.gz
 cp sherpa-onnx-2.0.4/sherpa-onnx/c-api/c-api.h .
