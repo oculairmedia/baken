@@ -39,6 +39,7 @@ class SpeechPlugins internal constructor(
     private val setup: VoiceSetupStore,
     private val pool: ModelPool,
     private val registry: SpeechRegistry,
+    private val speakerPort: NeuPort = NeuNative,
     private val library: () -> MiskalPort,
 ) {
     private val files = pool.files
@@ -108,9 +109,11 @@ class SpeechPlugins internal constructor(
     internal fun openSpeaker(owner: CoroutineScope, fallback: () -> DeviceSpeech?): DeviceSpeech? {
         if (!hasSpeaker()) return fallback()
         val preset = setup.speakingPreset
-        val speech = NeuSpeech(owner, NeuNative) {
+        val speech = NeuSpeech(owner, speakerPort) {
             check(files.verify(mini))
-            localSpeaker(files.directory(mini), preset == "Nora")
+            val path = files.directory(mini)
+            if (speakerPort === NeuNative) localSpeaker(path, preset == "Nora")
+            else speakerPort.open(path.absolutePath.encodeToByteArray(), preset == "Nora")
         }
         return CatalogSpeech(speech, fallback) { setup.speakerFailed.value = true }
     }

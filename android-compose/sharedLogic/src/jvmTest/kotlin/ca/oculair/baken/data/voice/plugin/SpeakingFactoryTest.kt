@@ -32,7 +32,7 @@ import ca.oculair.baken.data.voice.engine.SpeechSegmentId
 import kotlinx.coroutines.flow.flowOf
 
 class SpeakingFactoryTest {
-    private class Fake : NeuPort {
+    internal class Fake : NeuPort {
         val words = mutableListOf<String>()
         val done = CompletableDeferred<Unit>()
         override fun open(root: ByteArray, nora: Boolean) = 1L
@@ -43,7 +43,7 @@ class SpeakingFactoryTest {
         }
     }
 
-    private class Audio(val fake: Fake) : VoiceAudio by ListenerFactoryTest.Audio(
+    internal class Audio(val fake: Fake) : VoiceAudio by ListenerFactoryTest.Audio(
         ListenerFactoryTest.Mic(), FakeLocalRecognizer(),
     ) {
         var notices = 0
