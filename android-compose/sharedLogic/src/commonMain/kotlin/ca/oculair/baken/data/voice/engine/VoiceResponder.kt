@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.voice.engine
 
 import ca.oculair.baken.data.voice.VoiceTurnRef
-import ca.oculair.baken.data.voice.responder.VoiceRowKey
+import ca.oculair.baken.data.voice.VoiceTimelineId
 import ca.oculair.baken.data.voice.CallEscalation
 import ca.oculair.baken.data.voice.VoiceError
 import ca.oculair.baken.data.voice.VoiceText
@@ -65,7 +65,7 @@ sealed interface VoiceReplyEvent {
         /** The new text. */
         val delta: VoiceText,
         /** Timeline row supplying this delta. */
-        val messageId: VoiceRowKey? = null,
+        val messageId: VoiceTimelineId? = null,
         /** Host turn when the responder provides one. */
         val ownerTurn: VoiceTurnRef? = null,
     ) : VoiceReplyEvent

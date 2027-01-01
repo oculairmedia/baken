@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.voice.output
 
 import ca.oculair.baken.data.voice.VoiceTurnRef
-import ca.oculair.baken.data.voice.responder.VoiceRowKey
+import ca.oculair.baken.data.voice.VoiceTimelineId
 import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.endpoint.SpeechSpeed
 import ca.oculair.baken.data.voice.engine.SpeechAudioMeter
@@ -39,7 +39,7 @@ data class SpokenSegment(
     /** When it finished playing, or was stopped; null while it plays. */
     val finishedAtMs: Long?,
     /** Timeline row supplying this speech. */
-    val messageId: VoiceRowKey? = null,
+    val messageId: VoiceTimelineId? = null,
     /** Host turn, independent of the local timeline identity. */
     val ownerTurn: VoiceTurnRef? = null,
 )

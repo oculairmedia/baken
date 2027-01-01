@@ -1,6 +1,6 @@
 package ca.oculair.baken.data.voice.engine
 
-import ca.oculair.baken.data.voice.responder.VoiceRowKey
+import ca.oculair.baken.data.voice.VoiceTimelineId
 import ca.oculair.baken.data.voice.AudioLevel
 import ca.oculair.baken.data.voice.VoiceError
 import ca.oculair.baken.data.voice.VoiceTurnRef
@@ -31,7 +31,7 @@ data class SpeechSegment(
      */
     val turn: VoiceTurnRef? = null,
     /** Timeline row supplying this speech. */
-    val messageId: VoiceRowKey? = null,
+    val messageId: VoiceTimelineId? = null,
 )
 
 /**
