@@ -81,11 +81,18 @@ class LostSpeechTest {
             else -> ready ?: 100000L
         }
 
+        private val delayMs get() = when (offset) {
+            -1 -> 0
+            0 -> 32
+            else -> kotlin.math.abs(offset)
+        }
+
         fun frame(id: Int, now: Long): AudioFrame {
             if (offset == 0 && ready == null) return AudioFrame(ShortArray(512), SamplePosition(id * 512L))
-            val start = anchor + if (offset == 0) 32 else if (offset == -1) 0 else kotlin.math.abs(offset)
+            val start = anchor + delayMs
             val samples = ShortArray(512)
-            if (now in start until start + 2048 || second && now in 2048L until 3072L) {
+            val prior = second && now in 2048L until 3072L
+            if (now in start until start + 2048 || prior) {
                 spoken.add(id)
                 end = now + 32
                 val amplitude = if (spoken.size % 12 in 1..6) 512 else 16000
