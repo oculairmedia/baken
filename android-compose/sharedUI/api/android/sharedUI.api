@@ -5735,6 +5735,10 @@ public final class ca/oculair/baken/ui/shell/workspace/ProvideRemoteShellService
 	public static final fun ProvideRemoteShellServices (Lca/oculair/baken/data/repository/modelcontrol/AdminRpcInvoker;Lca/oculair/baken/ui/theme/HighContrastPreference;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
 }
 
+public final class ca/oculair/baken/ui/shell/workspace/SearchWindowKt {
+	public static final fun bindWindowSearch (Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;Lca/oculair/baken/data/shell/ShellWorkspaceNavigator;Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;
+}
+
 public final class ca/oculair/baken/ui/shell/workspace/ShellApp {
 	public static final field $stable I
 	public final fun back ()V
@@ -6024,10 +6028,6 @@ public final class ca/oculair/baken/ui/shell/workspace/ShellWorkspaceHeaderBindi
 	public final fun getNavigator ()Lca/oculair/baken/data/shell/ShellWorkspaceNavigator;
 	public final fun getSearch ()Lca/oculair/baken/ui/shell/workspace/ShellWorkspaceSearch;
 	public final fun getTabFor ()Lkotlin/jvm/functions/Function1;
-}
-
-public final class ca/oculair/baken/ui/shell/workspace/SearchWindowKt {
-	public static final fun bindWindowSearch (Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;Lca/oculair/baken/data/shell/ShellWorkspaceNavigator;Landroidx/compose/runtime/Composer;I)Lca/oculair/baken/ui/shell/header/UnifiedSearchSources;
 }
 
 public final class ca/oculair/baken/ui/shell/workspace/ShellWorkspaceHeaderBindingKt {

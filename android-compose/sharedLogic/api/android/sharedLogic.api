@@ -46275,8 +46275,8 @@ public final class ca/oculair/baken/data/search/RecentResult {
 	public final fun getFailedReads ()I
 	public final fun getHits ()Ljava/util/List;
 	public final fun getUnavailable ()Z
-	public fun hashCode ()I
 	public final fun hasMore ()Z
+	public fun hashCode ()I
 	public final fun more (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun toString ()Ljava/lang/String;
 }
