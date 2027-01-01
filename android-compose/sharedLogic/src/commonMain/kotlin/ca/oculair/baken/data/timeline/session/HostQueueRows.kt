@@ -58,31 +58,44 @@ internal class HostQueueRows(
 internal fun AppServerTimelineTransport.hostRows(
     target: TimelineScope,
     scope: CoroutineScope,
+    failure: suspend (String) -> Unit,
     removed: suspend (QueuedSendId) -> Unit,
 ): ChatSendQueueSource? {
     val client = hostClient ?: return null
     val engine = queueEngine ?: return null
     val key = TurnRuntimeKey(target.agentId ?: return null, target.conversationId)
     val runtime = AppServerRuntimeScope(key.agentId, key.conversationId)
+    val commands = QueueCommands(scope, failure)
     return HostQueueRows(
         key, engine.queueSnapshots,
-        remove = { item, identity -> scope.requestQueueChange {
+        remove = { item, identity -> commands.submit("Could not remove the waiting message.") {
             val result = client.removeQueueItem(AppServerCommand.RemoveQueueItem(it, runtime, item))
             if (result.success) removed(identity)
             result.success
         } },
-        resumeHost = { scope.requestQueueChange { client.resumeQueue(AppServerCommand.ResumeQueue(runtime, it)).success } },
+        resumeHost = { commands.submit("Could not resume the queue.") {
+            client.resumeQueue(AppServerCommand.ResumeQueue(runtime, it)).success
+        } },
     )
 }
 
-private fun CoroutineScope.requestQueueChange(request: suspend (String) -> Boolean) {
-    launch {
-        try {
-            check(request(ca.oculair.baken.data.timeline.newOtid())) { "Queue command refused" }
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
-            Telemetry.error("MemoryChat", "queue.command.failed", failure)
-        }
+/** One outstanding mutation per conversation; never queue another tap behind it. */
+internal class QueueCommands(private val scope: CoroutineScope, private val failure: suspend (String) -> Unit) {
+    private val busy = kotlinx.coroutines.sync.Mutex()
+
+    fun submit(message: String, request: suspend (String) -> Boolean) {
+        if (!busy.tryLock()) return
+        scope.launch {
+            if (!perform(request)) failure(message)
+        }.invokeOnCompletion { busy.unlock() }
+    }
+
+    private suspend fun perform(request: suspend (String) -> Boolean): Boolean = try {
+        request(ca.oculair.baken.data.timeline.newOtid())
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (cause: Exception) {
+        Telemetry.error("MemoryChat", "queue.command.failed", cause)
+        false
     }
 }

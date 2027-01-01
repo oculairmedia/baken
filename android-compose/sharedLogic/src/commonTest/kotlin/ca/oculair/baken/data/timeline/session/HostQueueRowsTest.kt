@@ -30,4 +30,17 @@ class HostQueueRowsTest {
         assertEquals(true, rows.queue.first().isEmpty)
         assertEquals(listOf("resume", "host"), calls)
     }
+
+    @Test fun repeatedTapReportsOneRefusal() = runTest {
+        var calls = 0
+        val failures = mutableListOf<String>()
+        val commands = QueueCommands(this) { failures.add(it) }
+        repeat(2) { commands.submit("Remove failed.") { calls++; false } }
+        testScheduler.advanceUntilIdle()
+        assertEquals(1, calls)
+        assertEquals(listOf("Remove failed."), failures)
+        commands.submit("Resume failed.") { error("lost connection") }
+        testScheduler.advanceUntilIdle()
+        assertEquals("Resume failed.", failures.last())
+    }
 }
