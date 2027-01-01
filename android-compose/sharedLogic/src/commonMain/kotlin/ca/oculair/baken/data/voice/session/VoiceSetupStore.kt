@@ -236,6 +236,23 @@ class VoiceSetupStore(
         get() = settings.getString("voice.engine.listening")
         set(value) = settings.writeName("voice.engine.listening", value.orEmpty())
 
+    /** The last preset chosen for the speaking engine. */
+    var speakingPreset: String?
+        get() = settings.getString("voice.engine.preset")
+        set(value) = settings.writeName("voice.engine.preset", value.orEmpty())
+
+    internal fun downloadToken() = secrets?.getString(ca.oculair.baken.data.repository.SettingsSecureKeys.HUGGING_FACE_TOKEN)
+
+    /** Whether gated model downloads have a credential. */
+    val hasDownloadToken: Boolean get() = !downloadToken().isNullOrBlank()
+
+    /** Store only in the existing secret store. Blank removes the shared credential. */
+    fun saveDownloadToken(value: String) {
+        val key = ca.oculair.baken.data.repository.SettingsSecureKeys.HUGGING_FACE_TOKEN
+        val store = checkNotNull(secrets)
+        if (value.isBlank()) store.remove(key) else store.putString(key, value.trim())
+    }
+
     /** Preferred local speaking plugin, or null for existing routing. */
     var speakingEngineId: String?
         get() = settings.getString("voice.engine.speaking")

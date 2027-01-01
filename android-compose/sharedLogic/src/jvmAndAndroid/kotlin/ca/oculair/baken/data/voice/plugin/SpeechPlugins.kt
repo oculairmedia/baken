@@ -27,7 +27,7 @@ private val roots = ModelRoots()
 
 internal fun plugins(root: File, supported: Boolean, setup: VoiceSetupStore, load: () -> Unit): SpeechPlugins {
     val pool = roots.shared(root)
-    val registry = SpeechRegistry(listOfNotNull(miskal.takeIf { supported }), setup, pool.files) {}
+    val registry = SpeechRegistry(listOf(miskal, mini).filter { supported }, setup, pool.files) {}
     return SpeechPlugins(setup, pool, registry) { load(); MiskalJni }
 }
 
@@ -48,10 +48,21 @@ class SpeechPlugins internal constructor(
 
     /** Installed or available listening engines, including their size and attribution. */
     fun catalog(visit: (String, String, String, Long, Boolean) -> Unit) {
-        registry.engines.forEach { engine ->
+        registry.engines.filter { it.kind == Role.LISTENING }.forEach { engine ->
             visit(engine.id, engine.languages.joinToString(), engine.license, engine.files.sumOf { it.size }, files.installed(engine))
         }
     }
+
+    /** Speaking entries and their declared presets. */
+    fun speakers(visit: (String, String, String, Long, Boolean, List<String>) -> Unit) {
+        registry.engines.filter { it.kind == Role.SPEAKING }.forEach { item ->
+            visit(item.id, item.languages.joinToString(), item.license, item.files.sumOf { it.size },
+                files.installed(item), item.capabilities.presets)
+        }
+    }
+
+    /** Select an installed local speaker or return to the default. */
+    fun chooseSpeaker(id: String?) = registry.choose(Role.SPEAKING, id)
 
     /** Refresh local installation state without downloading anything. */
     suspend fun restore() = files.restore(registry.engines)
@@ -63,6 +74,7 @@ class SpeechPlugins internal constructor(
     suspend fun install(id: String, progress: (Long) -> Unit) = withContext(Dispatchers.IO) {
         val engine = registry.engines.single { it.id == id }
         files.install(engine, progress) { weight ->
+            if (engine == mini) return@install miniDownload(weight, setup.downloadToken())
             val url = sources.getValue(weight)
             require(url.protocol == "https" && url.path.contains("/resolve/${engine.version}/"))
             url.openConnection().apply {
@@ -75,6 +87,7 @@ class SpeechPlugins internal constructor(
     /** Remove the model and clear any preference for it. */
     suspend fun remove(id: String) = withContext(Dispatchers.IO) {
         pool.remove(registry.engines.single { it.id == id })
+        if (setup.speakingEngineId == id) chooseSpeaker(null)
         if (setup.listeningEngineId == id) choose(null)
     }
 
