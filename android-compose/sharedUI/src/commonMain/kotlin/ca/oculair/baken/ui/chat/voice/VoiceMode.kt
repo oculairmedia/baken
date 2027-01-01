@@ -74,6 +74,7 @@ class VoiceSetupAccess(
 
     /** Moving this device's own server to the host; null without a host connection. */
     val migration: VoiceSetupMigration? by lazy { shared?.let { VoiceSetupMigration(store, it) } }
+    internal var downloads: ca.oculair.baken.ui.settings.engine.EnginePanel? = null
 }
 
 /** The voice setup, where the platform offers voice mode; provided by the shell. */

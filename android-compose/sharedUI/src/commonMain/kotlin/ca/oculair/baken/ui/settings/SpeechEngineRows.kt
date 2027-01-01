@@ -10,7 +10,7 @@ import ca.oculair.baken.sharedui.resources.voice_engine_server
 import androidx.compose.runtime.setValue
 import ca.oculair.baken.data.settings.SettingsRow
 import ca.oculair.baken.data.settings.SettingsStatus
-import ca.oculair.baken.data.voice.session.VoiceSetupStore
+import ca.oculair.baken.ui.chat.voice.VoiceSetupAccess
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.voice_engine_cancel
 import ca.oculair.baken.sharedui.resources.voice_engine_default
@@ -27,9 +27,12 @@ import ca.oculair.baken.ui.settings.engine.rememberEngineCatalog
 import org.jetbrains.compose.resources.stringResource
 
 @Composable
-internal fun SettingsScope.SpeechEngineRows(store: VoiceSetupStore, server: Boolean) {
+internal fun SettingsScope.SpeechEngineRows(access: VoiceSetupAccess, server: Boolean) {
+    val store = access.store
     val catalog = rememberEngineCatalog(store) ?: return
-    val panel = remember(store) { panelFor(store, catalog) }
+    val panel = remember(access) {
+        access.downloads ?: EnginePanel(catalog, MainScope()).also { access.downloads = it }
+    }
     if (panel.entries.isEmpty()) return
     LaunchedEffect(panel) { panel.restore() }
     var choice by remember(panel) { mutableStateOf(store.listeningEngineId) }
@@ -69,11 +72,4 @@ private fun SettingsScope.EngineRow(entry: EngineEntry, panel: EnginePanel, sele
         else -> listOf(ActionButton("install-$id", stringResource(Res.string.voice_engine_install), { panel.install(id) }))
     }
     ActionRow("actions-$id", actions)
-}
-
-private var current: Pair<VoiceSetupStore, EnginePanel>? = null
-
-private fun panelFor(store: VoiceSetupStore, catalog: ca.oculair.baken.ui.settings.engine.EngineCatalog): EnginePanel {
-    current?.takeIf { it.first === store }?.let { return it.second }
-    return EnginePanel(catalog, MainScope()).also { current = store to it }
 }
