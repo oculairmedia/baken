@@ -253,7 +253,7 @@ class AppServerTurnEnginePermissionModeTest {
         client.emit(frames.approvalRequestMessage("Bash")) // resync / replay of the old message
         runCurrent()
 
-        assertEquals(emptyMap(), engine.pendingApprovalDetails.value, "a finished call is not parked, and gets no gate that pauses the watchdog")
+        assertEquals(emptyMap(), engine.pendingApprovalDetails.value, "finished calls do not pause the watchdog")
         assertFalse(engine.pendingApprovalDetails.value.isNotEmpty())
     }
 

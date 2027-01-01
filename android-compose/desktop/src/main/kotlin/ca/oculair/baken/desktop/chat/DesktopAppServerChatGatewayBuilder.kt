@@ -118,7 +118,7 @@ class DesktopAppServerChatGatewayBuilder(
      * iroh:// — the shared reconnect owner mints one QUIC connection per generation
      * (letta-mobile-by4vm.56), exactly as it mints sockets for ws://, so a dropped connection is
      * redialled behind the same client and a turn in flight survives it. Over Iroh the node sets
-     * its own mode and the chip is not offered: the engine runs Unrestricted and the persisted
+     * its own mode and the chip is not offered: only a confirmed mode may govern approvals; the persisted
      * default does not reach it.
      */
     private suspend fun createIrohGateway(serverUrl: String, lettaConfig: LettaConfig): DesktopAppServerChatGateway {
@@ -201,7 +201,10 @@ class DesktopAppServerChatGatewayBuilder(
                     router = router,
                     onSessionLost = { engine?.invalidateRuntime(notifyHost = false) },
                     reattach = { client, runtimes ->
-                        client.reattachRuntimes(runtimes) { desktopReattachCommand(it, toolRegistry, spec.permissionModes) }
+                        client.reattachRuntimes(runtimes) {
+                            val start = desktopReattachCommand(it, toolRegistry, spec.permissionModes)
+                            if (spec.isIroh) start.copy(mode = permissionModes?.confirmedMode(it)) else start
+                        }
                     },
                 ),
             )
@@ -213,7 +216,8 @@ class DesktopAppServerChatGatewayBuilder(
             val turnEngine = router.attachTurnStack(
                 opened.client,
                 controllerScope,
-                desktopTurnStackSpec(toolRegistry, spec.permissionModes).copy(agentDefaults = agentDefaults),
+                desktopTurnStackSpec(toolRegistry, spec.permissionModes).copy(agentDefaults = agentDefaults)
+                    .let { if (spec.isIroh) it.forIroh(permissionModes) else it },
             ).also { engine = it }
             if (spec.local) leases += DesktopLocalAppServerClientRegistry.turns.install(turnEngine)
             return DesktopAppServerChatGateway(

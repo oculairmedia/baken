@@ -1464,7 +1464,8 @@ class AppServerTurnEngine(
             withContext(collection) {
                 // letta-mobile-qygvv.16 / by4vm.9: a torn-down stream ends the turn; an interrupted
                 // session gets SESSION_RECONNECT_GRACE_MS to come back first.
-                SessionLossCutOff(draftProcessor, command, lease, inboundSource.sessionLink).endOnDetach(inboundEvents).collect { received ->
+                SessionLossCutOff(draftProcessor, command, lease, inboundSource.sessionLink)
+                    .endOnDetach(inboundEvents).collect { received ->
                     processAndAcknowledge(received, frameContext, projectionErrors)
                 }
             }
