@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.time.TimeSource
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -40,6 +41,7 @@ internal class PluginRecognizer(
     private val policy: EndOfTurnPolicy = EndOfTurnPolicy(),
     private val context: () -> List<String> = { emptyList() },
     private val detector: () -> SpeechDetector = { EnergySpeechDetector(AudioFrameFormat()) },
+    private val clock: TimeSource = TimeSource.Monotonic,
     override val echoCancelled: Boolean = false,
     private val create: (LocalRecognitionRequest, List<String>) -> NativeTurn,
 ) : LocalSpeechRecognizer, LanguageSupport {
@@ -55,7 +57,7 @@ internal class PluginRecognizer(
     override fun open(request: LocalRecognitionRequest) = object : LocalRecognizerSession {
         private val closed = MutableStateFlow(false)
         override fun close() { closed.value = true }
-        override fun recognize(): LocalRecognition = Recognition(closed, claims, frames, ::newGate) {
+        override fun recognize(): LocalRecognition = Recognition(closed, claims, frames, clock, ::newGate) {
             create(request, if (claims.contextWords) context() else emptyList())
         }
     }
@@ -67,6 +69,7 @@ private class Recognition(
     private val closed: MutableStateFlow<Boolean>,
     private val claims: Claims,
     private val frames: () -> Flow<Frame>,
+    private val clock: TimeSource,
     private val newGate: () -> SpeechGate,
     private val create: () -> NativeTurn,
 ) : LocalRecognition {
@@ -75,15 +78,22 @@ private class Recognition(
 
     override val events = flow<Event> {
         if (closed.value) return@flow
-        val text = create().use { turn ->
+        val result = create().use { turn ->
             emit(Event.Ready)
             newGate().use { gate ->
-                decode(turn, gate) { emit(Event.Partial(it)) }
+                val ready = decode(turn, gate) { emit(Event.Partial(it)) }
+                if (closed.value) return@flow
+                val mark = clock.markNow()
+                emit(Event.EndOfSpeech)
+                if (closed.value) return@flow
+                val text = ready ?: if (gate.started) turn.run { finish(); finalText() } else null
+                text?.let { Event.Final(it) }?.apply {
+                    flush = mark.elapsedNow()
+                    decision = gate.decision
+                }
             }
         }
-        if (closed.value) return@flow
-        emit(Event.EndOfSpeech)
-        emit(text?.let { Event.Final(it) } ?: Event.Failed(LocalRecognitionError.NO_MATCH))
+        if (!closed.value) emit(result ?: Event.Failed(LocalRecognitionError.NO_MATCH))
     }.catch { error ->
         if (error is CancellationException || error !is Exception) throw error
         if (!closed.value) emit(Event.Failed(LocalRecognitionError.SERVICE))
@@ -112,7 +122,6 @@ private class Recognition(
             }.collect {
                 if (gate.started && claims.partials) turn.partial()?.let { partial(it) }
             }
-        if (closed.value || !gate.started) return null
-        return result ?: turn.run { finish(); finalText() }
+        return result
     }
 }

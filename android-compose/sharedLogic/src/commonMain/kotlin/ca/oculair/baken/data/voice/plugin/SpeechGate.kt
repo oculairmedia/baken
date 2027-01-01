@@ -16,6 +16,7 @@ import ca.oculair.baken.data.voice.vad.ear.OutputGate
 import ca.oculair.baken.data.voice.vad.ear.VadEarConfig
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
+import kotlin.time.Duration.Companion.seconds
 
 private fun samples(duration: Duration) = (duration.toDouble(DurationUnit.SECONDS) * 16_000).toLong()
 
@@ -28,6 +29,7 @@ internal class SpeechGate(
     private val output = OutputGate(samples(VadEarConfig.DEFAULT_OUTPUT_TAIL), samples(policy.maxTurn))
     private val external = detector?.let { ExternalGate(policy, it) }
     private var position = 0L
+    val decision: Duration? get() = external?.decision
     var started = false
         private set
 
@@ -51,6 +53,8 @@ internal class SpeechGate(
 }
 
 private class ExternalGate(policy: EndOfTurnPolicy, private val detector: SpeechDetector) {
+    var decision: Duration? = null
+        private set
     private val tracker = TurnTracker(policy, AudioFrameFormat(), detector.hop)
     private val split = HopSplitter(detector.hop)
     private val recorder = CaptureRecorder(samples(policy.preRoll), samples(policy.maxTurn + policy.preRoll))
@@ -60,6 +64,7 @@ private class ExternalGate(policy: EndOfTurnPolicy, private val detector: Speech
         for (hop in split.split(frame)) {
             val observed = HopObservation(detector.probability(hop.samples), hop.end, muted)
             val signal = tracker.onHop(observed)
+            if (tracker.lastVoiceEnd > 0) decision = ((hop.end.value - tracker.lastVoiceEnd) / 16_000.0).seconds
             if (signal is TurnSignal.Ended) return false
             feed(signal, hop, push)
         }
