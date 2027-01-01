@@ -84,7 +84,7 @@ class AppServerTurnEngine(
     // without an explicit mode approves tool calls instead of parking the turn.
     private val permissionMode: AppServerPermissionMode = RuntimePermissionDefaults.DEFAULT_MODE,
     /** The mode in force for the runtime, read at runtime_start and again for every approval. */
-    private val permissionModeProvider: (TurnCommand) -> AppServerPermissionMode = { permissionMode },
+    private val permissionModeProvider: (TurnCommand) -> AppServerPermissionMode? = { permissionMode },
     /** Told a runtime's mode (runtime_start's, or a device status); answers the mode still wanted, if it differs. */
     private val onPermissionModeInForce: (AppServerRuntimeScope, AppServerPermissionMode) -> AppServerPermissionMode? = { _, _ -> null },
     private val requestIdFactory: () -> String = defaultRequestId,
@@ -293,14 +293,16 @@ class AppServerTurnEngine(
         otherBusyKeys = { key -> busyRuntimeKeys().filter { it != key } },
     )
 
+    private val relayModes = permissionModeProvider as? IrohTurnModes
+
     private val unleasedApprovals = UnleasedApprovalAnswerer(
         sender = approvalSender,
         inboundControlRegistry = inboundControlRegistry,
         connectionGenerationProvider = connectionGenerationProvider,
         leaseHeld = { key -> leases.peek(key)?.lease != null },
         // letta-mobile-jvctq: without auto-allow no runtime's policy is ours to apply, so nothing is answered.
-        runtimeOwned = { key -> autoAllowApprovals && leases.peek(key) != null },
-        permissionModeFor = { key -> permissionModeProvider(unleasedCommandFor(key)) },
+        runtimeOwned = { key -> relayModes == null && autoAllowApprovals && leases.peek(key) != null },
+        permissionModeFor = { key -> approvalMode(unleasedCommandFor(key)) },
         runtimeScopeFor = { key -> leases.peek(key)?.runtimeScope },
         parkLeftPending = { key, parked ->
             approvals.park(key, parked)
@@ -780,7 +782,7 @@ class AppServerTurnEngine(
     override fun runTurn(command: TurnCommand): Flow<RuntimeEventDraft> = channelFlow {
         val acquiredAtMs = currentTimeMs()
         // letta-mobile-by4vm.7: a provider that throws here fails the turn below, inside the lease.
-        val ownerProcessRole = runCatching { permissionModeProvider(command).name }.getOrNull()
+        val ownerProcessRole = runCatching { permissionModeProvider(command)?.name }.getOrNull()
         val leaseToken = leaseTokenSeq.incrementAndGet()
         val slot = slotFor(command)
         val queuedInput = QueuedInputTracker((command.input as? TurnInput.UserMessage)?.localMessageId)
@@ -1061,7 +1063,7 @@ class AppServerTurnEngine(
     private fun trackToolCallAndApprovalIds(
         draft: RuntimeEventDraft,
         wiring: TurnDraftWiring,
-        ledger: TurnToolCallLedger,
+        ledger: TurnDraftProcessor,
     ) {
         val key = wiring.lease.slot.key
         when (val payload = draft.payload) {
@@ -1100,7 +1102,7 @@ class AppServerTurnEngine(
     private fun resolveStreamedToolReturn(
         payload: RuntimeEventPayload.RemoteStreamFrame,
         key: TurnRuntimeKey,
-        ledger: TurnToolCallLedger,
+        ledger: TurnDraftProcessor,
     ) {
         if (payload.messageType != "tool_return_message") return
         extractToolCallId(payload.body)?.let {
@@ -1123,7 +1125,7 @@ class AppServerTurnEngine(
         draft: RuntimeEventDraft,
         payload: RuntimeEventPayload.RemoteStreamFrame,
         wiring: TurnDraftWiring,
-        ledger: TurnToolCallLedger,
+        ledger: TurnDraftProcessor,
     ) {
         if (payload.messageType != "approval_request_message") return
         val approval = draft.toApprovalAutoAllowRequest() ?: return
@@ -1131,7 +1133,7 @@ class AppServerTurnEngine(
         val key = wiring.lease.slot.key
         // Never park a finished call again (replay), nor replace a control request's real id with this one.
         if (callId in ledger.returned || approvals.approvalIdFor(callId) != null) return
-        if (!gatesStreamedApproval(approval, permissionModeProvider(wiring.command))) return
+        if (!gatesStreamedApproval(approval, approvalMode(wiring.command))) return
         approvals.park(key, PendingApprovalDetails(approval.requestId, callId, approval.toolName ?: "tool"))
         approvals.record(key, ApprovalRegistry.Gate(callId, approval.requestId))
     }
@@ -1204,6 +1206,7 @@ class AppServerTurnEngine(
                 complete = { wiring.completion.complete(TurnOutcome.Completed) },
                 settleDelayMs = terminalSettleQuietMs,
                 isComplete = { wiring.completion.isSettled },
+                awaitingMode = { relayModes != null && relayModes(wiring.command) == null },
             ),
             coroutineScope = coroutineScope,
             identity = turnStreamIdentityFor(wiring.lease.queuedInput.clientMessageId),
@@ -1372,7 +1375,7 @@ class AppServerTurnEngine(
             recordDequeued(context.lease, source)
             noteOwnerTerminal(OwnerTerminalNote(ending.status, source = source), context.lease)
         }
-        val ledger = context.draftProcessor.ledger
+        val ledger = context.draftProcessor
         settleDanglingToolCalls(
             context.command,
             ledger.emitted,
@@ -1394,7 +1397,7 @@ class AppServerTurnEngine(
             RuntimeRunStatus.Cancelled -> "Tool execution interrupted by mismatched-scope cancellation"
             else -> "Tool execution interrupted by mismatched-scope failure"
         }
-        val ledger = context.draftProcessor.ledger
+        val ledger = context.draftProcessor
         settleDanglingToolCalls(context.command, ledger.emitted, ledger.returned, context.emit, reason)
         context.draftProcessor.flushTail()
         context.emit(context.command.draftForScopeRejectedTerminal(status))
@@ -1437,7 +1440,7 @@ class AppServerTurnEngine(
             emitDraft,
             coroutineScope = this,
         )
-        val ledger = draftProcessor.ledger
+        val ledger = draftProcessor
         var turnEndReason: String? = null
         // lgns8.17(c): external-tool invocations run HERE, not on the collect loop.
         // Same dispatcher as the turn (so a virtual-time test still drives them
@@ -1468,12 +1471,14 @@ class AppServerTurnEngine(
             collectorReady.complete(Unit)
             val projectionErrors = FrameProjectionErrorBudget()
             withContext(collection) {
+                val modeJob = learnHostMode(command, scope, draftProcessor)
                 // letta-mobile-qygvv.16 / by4vm.9: a torn-down stream ends the turn; an interrupted
                 // session gets SESSION_RECONNECT_GRACE_MS to come back first.
                 val cutoff = SessionLossCutOff(draftProcessor, command, lease, inboundSource.sessionLink)
                 cutoff.endOnDetach(inboundEvents).collect { received ->
                     processAndAcknowledge(received, frameContext, projectionErrors)
                 }
+                modeJob?.cancel()
             }
             completion.complete(TurnOutcome.StreamEnded)
             completion.settledOutcome().also { turnEndReason = it.danglingToolCallReason() }
@@ -1588,6 +1593,7 @@ class AppServerTurnEngine(
         command: TurnCommand,
         draft: RuntimeEventDraft,
     ): RuntimeEventPayload.ToolCallObserved? {
+        if (relayModes != null && draft.payload is RuntimeEventPayload.ApprovalRequested) return null
         if (!autoApproveIfAllowed(scope, command, draft)) return null
         val approval = draft.toApprovalAutoAllowRequest() ?: return null
         return RuntimeEventPayload.ToolCallObserved(
@@ -1607,7 +1613,7 @@ class AppServerTurnEngine(
         // letta-mobile-vilsn: runtime user-input tools (AskUserQuestion, ExitPlanMode) are NEVER
         // auto-approved (that closes them with no answer and the agent stalls); jna0o.7: an
         // allow-listed `meridian` CLI call is approved in every mode, like the tool it replaces.
-        if (!autoAllowApprovals || !approval.autoAllowPermitted(permissionModeProvider(command))) return false
+        if (!autoAllowApprovals || !approval.autoAllowPermitted(approvalMode(command))) return false
         Telemetry.event(
             "IrohTurn", "approval.auto_allow",
             "approvalId" attr approval.requestId,
@@ -1640,9 +1646,23 @@ class AppServerTurnEngine(
      * `runtime` field, so two concurrent conversations would evict each other's
      * scope on every turn (and an abort could be addressed to the wrong runtime).
      */
+    private fun CoroutineScope.learnHostMode(command: TurnCommand, runtime: AppServerRuntimeScope, processor: TurnDraftProcessor): Job? {
+        val relay = relayModes ?: return null
+        if (relay(command) != null) return null
+        return launch {
+            val fetch = launch { relay.learn(runtime, client, requestIdFactory) }
+            relay.registry?.awaitConfirmation(runtime)
+            fetch.cancel()
+            if (relay(command) != null) processor.releaseApprovals()
+        }
+    }
+
+    private fun approvalMode(command: TurnCommand): AppServerPermissionMode =
+        permissionModeProvider(command) ?: AppServerPermissionMode.Standard
+
     private suspend fun ensureRuntime(
         command: TurnCommand,
-        turnPermissionMode: AppServerPermissionMode,
+        turnPermissionMode: AppServerPermissionMode?,
         slot: TurnLeaseSlot,
     ): AppServerRuntimeScope {
         runtimeScopeResolver(command)?.let { resolved ->
@@ -1676,7 +1696,7 @@ class AppServerTurnEngine(
             error("Connection generation superseded during runtime_start")
         }
         slot.runtimeScope = returnedRuntime
-        onPermissionModeInForce(returnedRuntime, turnPermissionMode)
+        turnPermissionMode?.let { onPermissionModeInForce(returnedRuntime, it) }
             ?.let { deviceState.changePermissionMode(returnedRuntime, it, report = onPermissionModeInForce) }
         onRuntimeEnsured(command, response, generationAtStart)
         return returnedRuntime

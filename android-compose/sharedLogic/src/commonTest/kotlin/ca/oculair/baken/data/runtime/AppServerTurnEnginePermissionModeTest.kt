@@ -26,6 +26,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.Json
 
 /**
  * letta-mobile-bzvro.13: the permission mode is read per approval (not snapshotted per turn), the
@@ -35,6 +36,105 @@ import kotlinx.serialization.json.put
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppServerTurnEnginePermissionModeTest {
     private val frames = TurnEngineTestFrames(runtime)
+
+    @Test
+    fun newChatApproveAll() = runTest { checkNewChat(AppServerPermissionMode.Unrestricted, 0) }
+
+    @Test
+    fun newChatStandard() = runTest { checkNewChat(AppServerPermissionMode.Standard, 3) }
+
+    private fun TestScope.checkNewChat(mode: AppServerPermissionMode, expected: Int) {
+        val modes = PermissionModeRegistry(MutableStateFlow(AppServerPermissionMode.Unrestricted))
+        val client = object : TurnEngineTestStreamClient() {
+            override suspend fun adminRpc(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.AdminRpc):
+                AppServerInboundFrame.AdminRpcResponse {
+                assertEquals(PermissionModeRpc.GET, command.method)
+                return AppServerInboundFrame.AdminRpcResponse(command.requestId, true, PermissionModeRpc.result(mode))
+            }
+        }
+        val engine = engine(client, AppServerTurnStackSpec().forIroh(modes).permissionModeProvider)
+        collect(engine)
+        assertEquals(mode, modes.confirmedMode(runtime))
+        repeat(3) { index ->
+            val frame = frames.approvalRequestMessage("Bash")
+            client.emit(frame.copy(delta = Json.parseToJsonElement(frame.delta.toString().replace("tool-call-1", "call-$index"))))
+            runCurrent()
+        }
+        assertEquals(expected, engine.pendingApprovalDetails.value.size)
+    }
+
+    @Test
+    fun lateApproveAllDoesNotPark() = runTest {
+        val modes = PermissionModeRegistry(MutableStateFlow(AppServerPermissionMode.Unrestricted))
+        val client = TurnEngineTestStreamClient()
+        val engine = engine(client, AppServerTurnStackSpec().forIroh(modes).permissionModeProvider)
+        collect(engine)
+        client.emit(frames.approvalRequestMessage("Bash"))
+        runCurrent()
+        assertTrue(engine.pendingApprovalDetails.value.isEmpty())
+        modes.observed(runtime, AppServerPermissionMode.Unrestricted)
+        runCurrent()
+        assertTrue(engine.pendingApprovalDetails.value.isEmpty())
+        client.emit(bashRequest("perm-real", "call-real"))
+        runCurrent()
+        assertEquals(setOf("call-real"), engine.pendingApprovalDetails.value.keys)
+    }
+
+    @Test
+    fun unknownWaitsForStandardButNotForControl() = runTest {
+        val client = object : TurnEngineTestStreamClient() {
+            override suspend fun runtimeStart(command: ca.oculair.baken.data.transport.appserver.AppServerCommand.RuntimeStart):
+                AppServerInboundFrame.RuntimeStartResponse {
+                assertEquals(null, command.mode)
+                return super.runtimeStart(command)
+            }
+        }
+        val modes = PermissionModeRegistry(MutableStateFlow(AppServerPermissionMode.Unrestricted))
+        val stack = AppServerTurnStackSpec().forIroh(modes)
+        val engine = engine(client, stack.permissionModeProvider)
+        collect(engine)
+        client.emit(frames.approvalRequestMessage("Bash"))
+        runCurrent()
+        assertTrue(engine.pendingApprovalDetails.value.isEmpty())
+        client.emit(bashRequest("perm-real", "call-real"))
+        runCurrent()
+        assertEquals(setOf("call-real"), engine.pendingApprovalDetails.value.keys)
+        modes.observed(runtime, AppServerPermissionMode.Standard)
+        runCurrent()
+        assertEquals(setOf("call-real", "tool-call-1"), engine.pendingApprovalDetails.value.keys)
+    }
+
+    @Test
+    fun irohStandardBeforeStartAndOnReplayKeepsOneOpenRequest() = runTest {
+        val modes = PermissionModeRegistry(MutableStateFlow(AppServerPermissionMode.Unrestricted))
+        modes.observed(runtime, AppServerPermissionMode.Standard)
+        val stack = AppServerTurnStackSpec().forIroh(modes)
+        val client = TurnEngineTestStreamClient()
+        val engine = engine(client, stack.permissionModeProvider)
+        collect(engine)
+        repeat(2) {
+            client.emit(frames.approvalRequestMessage("Bash"))
+            runCurrent()
+            assertEquals(setOf("tool-call-1"), engine.pendingApprovalDetails.value.keys)
+        }
+    }
+
+    @Test
+    fun irohApproveAllThenStandardDuringTurn() = runTest {
+        val modes = PermissionModeRegistry(MutableStateFlow(AppServerPermissionMode.Standard))
+        modes.observed(runtime, AppServerPermissionMode.Unrestricted)
+        val stack = AppServerTurnStackSpec().forIroh(modes)
+        val client = TurnEngineTestStreamClient()
+        val engine = engine(client, stack.permissionModeProvider)
+        collect(engine)
+        client.emit(frames.approvalRequestMessage("Bash"))
+        runCurrent()
+        assertTrue(engine.pendingApprovalDetails.value.isEmpty())
+        modes.observed(runtime, AppServerPermissionMode.Standard)
+        client.emit(frames.approvalRequestMessage("Bash"))
+        runCurrent()
+        assertTrue("tool-call-1" in engine.pendingApprovalDetails.value)
+    }
 
     @Test
     fun aModeTightenedMidTurnStopsAutoApprovingTheNextApproval() = runTest {
@@ -204,7 +304,7 @@ class AppServerTurnEnginePermissionModeTest {
         client.emit(frames.approvalRequestMessage("Bash")) // resync / replay of the old message
         runCurrent()
 
-        assertEquals(emptyMap(), engine.pendingApprovalDetails.value, "a finished call is not parked, and gets no gate that pauses the watchdog")
+        assertEquals(emptyMap(), engine.pendingApprovalDetails.value, "finished calls do not pause the watchdog")
         assertFalse(engine.pendingApprovalDetails.value.isNotEmpty())
     }
 
@@ -233,7 +333,7 @@ class AppServerTurnEnginePermissionModeTest {
 
     private fun TestScope.engine(
         client: TurnEngineTestStreamClient,
-        modeProvider: (TurnCommand) -> AppServerPermissionMode,
+        modeProvider: (TurnCommand) -> AppServerPermissionMode?,
         idleMs: Long = 600_000,
         onInForce: (AppServerRuntimeScope, AppServerPermissionMode) -> AppServerPermissionMode? = { _, _ -> null },
     ) = AppServerTurnEngine(

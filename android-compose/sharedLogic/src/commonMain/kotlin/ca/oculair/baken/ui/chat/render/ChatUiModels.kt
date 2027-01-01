@@ -225,6 +225,8 @@ data class ChatUiState(
      * the page has shown (and so cleared) [error]. The ambient glow stays "failed" while it holds.
      */
     val runFailed: Boolean = false,
+    /** Canonical pages can hold calls outside the legacy messages window. */
+    val parkedApprovals: ImmutableMap<String, ca.oculair.baken.data.runtime.PendingApprovalDetails> = persistentMapOf(),
 ) {
     /**
      * True only while a cancel is outstanding AND the

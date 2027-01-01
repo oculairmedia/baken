@@ -9,6 +9,7 @@ import ca.oculair.baken.util.Telemetry
 import kotlinx.atomicfu.atomic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -159,6 +160,18 @@ class PermissionModeRegistry(
         val entry = entryOf(entries.value, runtime)
         val running = entry.mode ?: return entry.requested ?: defaultMode.value
         return entry.requested?.let { stricter(running, it) } ?: running
+    }
+
+    /** Only a mode actually reported by the runtime, never a preference or a pending choice. */
+    fun confirmedMode(runtime: AppServerRuntimeScope): AppServerPermissionMode? = entries.value[runtime]?.mode
+
+    /** A GET already in flight cannot undo a newer confirmed push or SET. */
+    internal fun learnInitialMode(runtime: AppServerRuntimeScope, mode: AppServerPermissionMode) {
+        update(runtime) { entry -> if (entry.mode == null) entry.copy(mode = mode) else entry }
+    }
+
+    internal suspend fun awaitConfirmation(runtime: AppServerRuntimeScope) {
+        entries.first { it[runtime]?.mode != null }
     }
 
     fun observe(runtime: AppServerRuntimeScope): Flow<PermissionModeState> =

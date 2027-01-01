@@ -180,7 +180,7 @@ internal suspend fun connectWasmAppServerSession(
     val link = if (iroh) openIrohLink(config, scope) else openWebSocketLink(config, httpClient, scope)
     val router = AppServerRuntimeEventRouter()
     try {
-        val services = attachServices(link, router, scope, TurnStackOptions(modes.takeIf { !iroh }, nextRequestId))
+        val services = attachServices(link, router, scope, TurnStackOptions(modes, nextRequestId, iroh))
         return WasmAppServerSession(link, services)
     } catch (error: Throwable) {
         withContext(NonCancellable) {
@@ -236,10 +236,10 @@ private suspend fun openWebSocketLink(config: LettaConfig, httpClient: HttpClien
 }
 
 /**
- * How a session's turn stack is built: [modes] (the persisted registry; ws:// only, as on desktop)
+ * How a session's turn stack is built: [modes] (shared with the relay on Iroh)
  * governs its turns and gives the composer a mode chip.
  */
-private class TurnStackOptions(val modes: PermissionModeRegistry?, val nextRequestId: (String) -> String)
+private class TurnStackOptions(val modes: PermissionModeRegistry, val nextRequestId: (String) -> String, val iroh: Boolean)
 
 /** The turn stack over [link], routed by [router]. */
 private fun attachServices(
@@ -249,7 +249,7 @@ private fun attachServices(
     options: TurnStackOptions,
 ): WasmAppServerServices {
     val nextRequestId = options.nextRequestId
-    val modes = options.modes
+    val modes = options.modes.takeUnless { options.iroh }
     val engine = router.attachTurnStack(
         link.client,
         scope,
@@ -257,7 +257,7 @@ private fun attachServices(
             modes,
             requestIdFactory = { nextRequestId("turn") },
             durableDelivery = DurableTurnDelivery.chat(webTabTerminalConsumerId()),
-        ),
+        ).let { if (options.iroh) it.forIroh(options.modes) else it },
     )
     return WasmAppServerServices(
         engine = engine,
