@@ -106,4 +106,14 @@ class VoiceSpokenTextTest {
         assertEquals(listOf("0.75", "1", "1.25", "1.5"), listOf(0.75f, 1f, 1.25f, 1.5f).map(::speedText))
         assertEquals(listOf("0:00", "0:06", "1:35", "12:04"), listOf(-5L, 6_400L, 95_000L, 724_999L).map(::formatElapsed))
     }
+
+    @Test
+    fun cleanedSpeechMapsToRenderedGlyphs() {
+        for (source in listOf("Go now", "**Go** now", "[Go](https://example.org) now", "- Go now", "`Go` now",
+            "```\nGo now\n```\nGo now")) {
+            assertEquals(2, blockEdges(speakableReply(source), "Go now", "Go now")[2], source)
+        }
+        assertEquals(6, blockEdges("Dr. Go Go", "Dr. Go Go", "Dr. Go Go")[6])
+        assertEquals(2, blockEdges("Go Go", "Go", "Go")[0])
+    }
 }
