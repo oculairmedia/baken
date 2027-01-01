@@ -30,6 +30,8 @@ class SpeechPluginTest {
 
     @Test
     fun controlsFollowClaims() {
+        assertEquals("LISTENING", fixture("ear").kind.name)
+        assertEquals("SPEAKING", fixture("future").kind.name)
         assertTrue(fixture("ear").capabilities.partials)
         assertTrue(fixture("mouth").capabilities.record)
         val newer = fixture("future").capabilities

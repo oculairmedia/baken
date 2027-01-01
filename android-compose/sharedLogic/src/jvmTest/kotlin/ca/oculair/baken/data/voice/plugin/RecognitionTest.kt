@@ -11,6 +11,14 @@ import ca.oculair.baken.data.voice.local.LocalVoiceEar
 import ca.oculair.baken.data.voice.vad.DetectorHop
 import ca.oculair.baken.data.voice.vad.SpeechDetector
 import ca.oculair.baken.data.voice.vad.SpeechProbability
+import ca.oculair.baken.data.voice.session.telemetry.TurnTimings
+import ca.oculair.baken.data.voice.session.telemetry.VoiceTelemetryValue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.TestTimeSource
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -74,7 +82,7 @@ class RecognitionTest {
     fun contextAndCancel() = runTest {
         for (supported in listOf(true, false)) {
             val probe = Probe()
-            val plugin = recognizer(probe, hops(2, 2), Claims(partials = true, contextWords = supported))
+            val plugin = recognizer(probe, hops(2, 2), Claims(endOfTurn = true, partials = true, contextWords = supported))
             val events = plugin.open(request).recognize().events.take(2).toList()
             assertTrue(events.last() is Event.Partial)
             assertEquals(if (supported) listOf("Baken") else emptyList(), probe.words)
@@ -95,13 +103,87 @@ class RecognitionTest {
         assertEquals(LocalHandoverReason.LANGUAGE, reason)
     }
 
+    @Test
+    fun implicitVad() = runTest {
+        val probe = Probe()
+        val plugin = PluginRecognizer(engine.copy(capabilities = Claims()), {
+            flow {
+                (hops(25, 2) + hops(60, 0)).forEach { emit(it) }
+                awaitCancellation()
+            }
+        }, detector = { Detector() }) { _, _ -> probe }
+        val events = withTimeout(1000) { plugin.open(request).recognize().events.toList() }
+        assertTrue(events.last() is Event.Final)
+    }
+
+    @Test
+    fun suspendedInput() = runTest {
+        for (finish in listOf(true, false)) {
+            val probe = Probe()
+            var released = false
+            val plugin = PluginRecognizer(engine, {
+                flow {
+                    try {
+                        emit(hops(1, 2).single())
+                        awaitCancellation()
+                    } finally {
+                        released = true
+                    }
+                }
+            }) { _, _ -> probe }
+            val session = plugin.open(request)
+            val turn = session.recognize()
+            val events = withTimeout(1000) {
+                turn.events.onEach {
+                    if (it is Event.Partial) {
+                        if (finish) turn.finish() else session.close()
+                    }
+                }.toList()
+            }
+            assertTrue(released && probe.closed)
+            assertEquals(finish, probe.finished)
+            assertEquals(finish, events.last() is Event.Final)
+            if (!finish) assertTrue(events.last() is Event.Partial)
+        }
+    }
+
+    @Test
+    fun duplexPlayback() = runTest {
+        val probe = Probe()
+        val plugin = PluginRecognizer(engine, {
+            listOf(Frame(shortArrayOf(2), true), Frame(shortArrayOf(3))).asFlow()
+        }, echoCancelled = true) { _, _ -> probe }
+        plugin.open(request).recognize().events.toList()
+        assertEquals(listOf<Short>(2, 3), probe.heard)
+    }
+
+    @Test
+    fun slowFinish() = runTest {
+        val clock = TestTimeSource()
+        val probe = Probe { clock += 521.milliseconds }
+        val input = hops(25, 2) + hops(60, 0)
+        val plugin = PluginRecognizer(engine.copy(capabilities = Claims(externalVad = true)),
+            { input.asFlow() }, detector = { Detector() }, clock = clock) { _, _ -> probe }
+        val events = plugin.open(request).recognize().events.onEach {
+            if (it == Event.EndOfSpeech) assertTrue(!probe.finished)
+        }.toList()
+        assertEquals(Event.EndOfSpeech, events[1])
+        val result = events.last() as Event.Final
+        val timings = TurnTimings(clock) {
+            assertEquals(VoiceTelemetryValue.Numeric(912L), it.toMap()["decisionMs"])
+            assertEquals(VoiceTelemetryValue.Numeric(521L), it.toMap()["sttMs"])
+        }
+        timings.heardLocally(result.flush, result.decision)
+        timings.audioStarted()
+    }
+
     private class Detector : SpeechDetector {
         override val hop = DetectorHop(256)
         override fun reset() = Unit
         override fun probability(samples: ShortArray) = SpeechProbability(if (samples.first() > 1) 1f else 0f)
     }
 
-    private class Probe(private val failure: String = "") : NativeTurn {
+    private class Probe(private val failure: String = "", val delayFlush: () -> Unit = {}) : NativeTurn {
         val heard = mutableListOf<Short>()
         var words = emptyList<String>()
         var closed = false
@@ -113,7 +195,7 @@ class RecognitionTest {
             checkStage("final")
             return if (finished) VoiceText("done") else null
         }
-        override fun finish() { checkStage("finish"); finished = true }
+        override fun finish() { checkStage("finish"); finished = true; delayFlush() }
         override fun close() { closed = true }
     }
 }
