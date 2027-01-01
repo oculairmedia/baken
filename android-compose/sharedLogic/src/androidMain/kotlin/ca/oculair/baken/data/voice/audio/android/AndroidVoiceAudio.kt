@@ -59,7 +59,7 @@ class AndroidVoiceAudio(
     /** Bind the local preference without touching files until the user chooses an engine. */
     fun bind(store: VoiceSetupStore, notice: (String) -> Unit) {
         setup = store
-        catalog = lazy { AndroidSpeechPlugins(appContext.noBackupFilesDir.resolve("speech"), store, notice) }
+        catalog = lazy { AndroidSpeechPlugins(appContext, store, notice) }
     }
 
     override fun localRecognizer(): LocalSpeechRecognizer {

@@ -20,57 +20,10 @@ import ca.oculair.baken.sharedui.resources.voice_engine_remove
 import ca.oculair.baken.sharedui.resources.voice_engine_select
 import ca.oculair.baken.sharedui.resources.voice_engine_selected
 import ca.oculair.baken.sharedui.resources.voice_engine_title
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
+import ca.oculair.baken.ui.settings.engine.EngineEntry
+import ca.oculair.baken.ui.settings.engine.EnginePanel
+import ca.oculair.baken.ui.settings.engine.rememberEngineCatalog
 import org.jetbrains.compose.resources.stringResource
-
-internal data class EngineEntry(val id: String, val languages: String, val license: String, val bytes: Long, val installed: Boolean)
-
-internal interface EngineCatalog {
-    fun entries(): List<EngineEntry>
-    fun choose(id: String?)
-    suspend fun restore()
-    suspend fun install(id: String, progress: (Long) -> Unit)
-    suspend fun remove(id: String)
-}
-
-@Composable
-internal expect fun rememberEngineCatalog(store: VoiceSetupStore): EngineCatalog?
-
-internal class EnginePanel(private val catalog: EngineCatalog, private val scope: CoroutineScope) {
-    var entries by mutableStateOf(catalog.entries())
-    var failed by mutableStateOf(false)
-    var progress by mutableStateOf(0L)
-    var busy by mutableStateOf<String?>(null)
-    private var job: Job? = null
-
-    fun cancel() { job?.cancel() }
-    fun choose(id: String?) = catalog.choose(id)
-    fun restore() = runAction("") { catalog.restore() }
-    fun remove(id: String) = runAction(id) { catalog.remove(id) }
-    fun install(id: String) = runAction(id) { catalog.install(id) { progress = it } }
-
-    private fun runAction(id: String, action: suspend () -> Unit) {
-        if (busy != null) return
-        busy = id
-        failed = false
-        progress = 0L
-        job = scope.launch {
-            try {
-                action()
-            } catch (cancel: CancellationException) {
-                throw cancel
-            } catch (_: Exception) {
-                failed = true
-            } finally {
-                entries = catalog.entries()
-                busy = null
-            }
-        }
-    }
-}
 
 @Composable
 internal fun SettingsScope.SpeechEngineRows(store: VoiceSetupStore) {

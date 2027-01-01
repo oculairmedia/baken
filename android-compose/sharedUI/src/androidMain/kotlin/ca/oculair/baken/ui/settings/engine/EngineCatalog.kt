@@ -1,4 +1,4 @@
-package ca.oculair.baken.ui.settings
+package ca.oculair.baken.ui.settings.engine
 
 import androidx.compose.runtime.Composable
 import ca.oculair.baken.data.voice.session.VoiceSetupStore
@@ -10,7 +10,7 @@ import ca.oculair.baken.data.voice.plugin.AndroidSpeechPlugins
 internal actual fun rememberEngineCatalog(store: VoiceSetupStore): EngineCatalog? {
     val context = LocalContext.current.applicationContext
     return remember(context, store) {
-        val plugins = AndroidSpeechPlugins(context.noBackupFilesDir.resolve("speech"), store) {}
+        val plugins = AndroidSpeechPlugins(context, store) {}
         object : EngineCatalog {
             override fun entries() = buildList {
                 plugins.catalog { id, languages, license, size, installed ->

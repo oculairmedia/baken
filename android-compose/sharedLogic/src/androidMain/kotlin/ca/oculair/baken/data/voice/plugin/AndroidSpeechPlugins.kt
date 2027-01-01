@@ -11,7 +11,8 @@ import ca.oculair.baken.data.voice.local.LocalSpeechAvailability
 import ca.oculair.baken.data.voice.local.PreparedRecognizer
 import ca.oculair.baken.data.voice.session.turnPolicy
 import kotlin.time.TimeSource
-import java.io.File
+import android.content.Context
+import ca.oculair.baken.data.voice.audio.android.clientstore.speechModelCache
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
@@ -30,11 +31,11 @@ private val miskal = SpeechManifest(
 
 /** Android catalog. Only an explicit installation opens a network connection. */
 class AndroidSpeechPlugins(
-    root: File,
+    context: Context,
     private val setup: VoiceSetupStore,
     notice: (String) -> Unit,
 ) {
-    private val files = SpeechFiles(root)
+    private val files = SpeechFiles(speechModelCache(context))
     private val supported = Process.is64Bit() && Build.SUPPORTED_64_BIT_ABIS.firstOrNull() == "arm64-v8a"
     private val registry = SpeechRegistry(if (supported) listOf(miskal) else emptyList(), setup, files, notice)
     private val sources = miskal.files.associateWith { weight ->

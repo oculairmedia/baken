@@ -1,4 +1,4 @@
-package ca.oculair.baken.ui.settings
+package ca.oculair.baken.ui.settings.engine
 
 import androidx.compose.runtime.Composable
 import ca.oculair.baken.data.voice.session.VoiceSetupStore

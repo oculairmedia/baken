@@ -70505,7 +70505,7 @@ public final class ca/oculair/baken/data/voice/pipeline/wake/WakeStandbyHolder :
 }
 
 public final class ca/oculair/baken/data/voice/plugin/AndroidSpeechPlugins {
-	public fun <init> (Ljava/io/File;Lca/oculair/baken/data/voice/session/VoiceSetupStore;Lkotlin/jvm/functions/Function1;)V
+	public fun <init> (Landroid/content/Context;Lca/oculair/baken/data/voice/session/VoiceSetupStore;Lkotlin/jvm/functions/Function1;)V
 	public final fun catalog (Lkotlin/jvm/functions/Function5;)V
 	public final fun choose (Ljava/lang/String;)V
 	public final fun install (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
