@@ -1,6 +1,12 @@
 package ca.oculair.baken.data.voice.session
 
 import ca.oculair.baken.data.voice.session.listening.ServerFirstRecognizer
+import ca.oculair.baken.data.voice.local.PreparedRecognizer
+import ca.oculair.baken.data.voice.local.LocalRecognitionRequest
+import ca.oculair.baken.data.voice.pipeline.HostSimulator
+import ca.oculair.baken.data.voice.pipeline.factory.HostTriageEngineFactory
+import ca.oculair.baken.data.voice.pipeline.factory.HostTurnAccess
+import ca.oculair.baken.data.voice.session.choice.VoicePipeline
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
 import ca.oculair.baken.data.voice.AudioLevel
 import ca.oculair.baken.data.voice.SpeechEndpointUrl
@@ -117,6 +123,50 @@ class HostLivePartialsTest {
         transcription = HostTranscriptionSetup(available = true),
         speech = HostSpeechSetup(available = true),
     )
+
+    private class MissingEngine(override val original: ServerFirstRecognizer) :
+        PreparedRecognizer, LocalSpeechRecognizer by original {
+        override val fellBack = true
+        override suspend fun start(loaded: (Long) -> Unit) = false
+        override suspend fun prepare(request: LocalRecognitionRequest, output: () -> Boolean, loaded: (Long) -> Unit) =
+            original.open(request)
+    }
+
+    @Test fun missingEngineHealthy() = missingEngine(LocalHandoverReason.UNAVAILABLE)
+    @Test fun missingEngineOffline() = missingEngine(LocalHandoverReason.SERVER_UNAVAILABLE, offline = true)
+    @Test fun missingEngineNoConsent() = missingEngine(LocalHandoverReason.ENGINE_UNAVAILABLE, granted = false)
+    @Test fun missingEngineLocal() = missingEngine(LocalHandoverReason.ENGINE_UNAVAILABLE, setting = VoiceListening.LOCAL)
+
+    private fun missingEngine(
+        expected: LocalHandoverReason,
+        offline: Boolean = false,
+        granted: Boolean = true,
+        setting: VoiceListening = VoiceListening.AUTOMATIC,
+    ) = runTest {
+        val host = if (offline) status.copy(transcription = HostTranscriptionSetup()) else status
+        val route = VoiceRoute.Host(endpoint, host, origin)
+        val grant = VoiceEndpointGrant(origin, VoiceEndpointPayload.AUDIO_FOR_TRANSCRIPTION)
+        val grants = VoiceEndpointGrants(if (granted) setOf(grant) else emptySet())
+        for (pipeline in listOf(VoicePipeline.CASCADE, VoicePipeline.HOST_TRIAGE)) {
+            val windows = FakeLocalRecognizer()
+            val audio = Audio(spokenTurn(), MissingEngine(ServerFirstRecognizer(windows)))
+            val cascade = EndpointVoiceEngineFactory(audio, { error("direct") })
+            val factory = HostTriageEngineFactory(cascade, audio, HostTurnAccess { HostSimulator() })
+            val setup = VoiceSetup(listening = setting, pipeline = pipeline)
+            val services = VoiceSessionServices.standalone(setup)
+            val set = factory.create(VoiceEngineRequest(Session, setup, null, { grants }, backgroundScope, services, route))
+            endpoint.purposes.clear()
+            val listen = backgroundScope.launch { set.engines.ear.listen().collect {} }
+            runCurrent()
+            assertEquals(expected, set.handover.value)
+            val server = expected == LocalHandoverReason.UNAVAILABLE
+            assertEquals(server, windows.sessions.isEmpty())
+            assertEquals(server, TranscriptionPurpose.TURN in endpoint.purposes)
+            listen.cancel()
+            runCurrent()
+            set.release()
+        }
+    }
 
     private fun TestScope.windows(
         host: HostVoiceSetupStatus = status,

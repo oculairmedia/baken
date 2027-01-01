@@ -195,7 +195,7 @@
     <string name="voice_phone_title">This device</string>
     <string name="voice_phone_help">Uses your phone's speech recognition and voice. No server needed.</string>
     <string name="voice_phone_network">Your phone may use the internet for this.</string>
-    <string name="voice_engine_fallback">The chosen engine could not start. This phone’s own speech recognition is listening.</string>
+    <string name="voice_engine_fallback">The chosen engine could not start. This device’s own speech recognition is listening.</string>
     <string name="voice_engine_title">On-device listening</string>
     <string name="voice_engine_default">Default</string>
     <string name="voice_engine_install">Install</string>

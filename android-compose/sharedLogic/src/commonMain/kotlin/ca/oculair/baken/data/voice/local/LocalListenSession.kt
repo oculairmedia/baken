@@ -314,6 +314,8 @@ private class LocalTurn(
 }
 
 internal interface PreparedRecognizer : LocalSpeechRecognizer {
+    val original: LocalSpeechRecognizer? get() = null
+    suspend fun start(loaded: (Long) -> Unit): Boolean = true
     val fellBack: Boolean get() = false
     fun attach(source: ca.oculair.baken.data.voice.audio.AudioFrameSource) = Unit
     fun release() = Unit
