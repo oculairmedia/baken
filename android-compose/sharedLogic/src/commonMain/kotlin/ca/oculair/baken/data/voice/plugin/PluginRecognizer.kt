@@ -113,6 +113,7 @@ private class Recognition(
         return Event.Final(text).apply {
             flush = mark.elapsedNow()
             decision = gate.decision
+            report = gate.report
         }
     }
 

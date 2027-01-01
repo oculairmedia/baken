@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.vad.ear.EarTurnReport
+import ca.oculair.baken.data.voice.audio.pcm.PcmLevels
 import ca.oculair.baken.data.voice.audio.AudioFrame
 import ca.oculair.baken.data.voice.audio.AudioFrameFormat
 import ca.oculair.baken.data.voice.audio.SamplePosition
@@ -29,6 +31,7 @@ internal class SpeechGate(
     private val output = OutputGate(samples(VadEarConfig.DEFAULT_OUTPUT_TAIL), samples(policy.maxTurn))
     private val external = detector?.let { ExternalGate(policy, it) }
     private var position = 0L
+    val report get() = external?.report
     val decision: Duration? get() = external?.decision
     var started = false
         private set
@@ -58,6 +61,8 @@ private class ExternalGate(policy: EndOfTurnPolicy, private val detector: Speech
     var decision: Duration? = null
         private set
     private val tracker = TurnTracker(policy, AudioFrameFormat(), detector.hop)
+    private var peak = -120.0
+    val report get() = EarTurnReport((tracker.voicedSamples / 16_000.0).seconds, peak, detector.noiseFloorDb)
     private val split = HopSplitter(detector.hop)
     private val recorder = CaptureRecorder(samples(policy.preRoll), samples(policy.maxTurn + policy.preRoll))
 
@@ -66,6 +71,8 @@ private class ExternalGate(policy: EndOfTurnPolicy, private val detector: Speech
         for (hop in split.split(frame)) {
             val observed = HopObservation(detector.probability(hop.samples), hop.end, muted)
             val signal = tracker.onHop(observed)
+            if (signal == TurnSignal.Candidate) peak = -120.0
+            if (tracker.recording) peak = maxOf(peak, PcmLevels.dbfs(hop.samples))
             if (tracker.lastVoiceEnd > 0) decision = ((hop.end.value - tracker.lastVoiceEnd) / 16_000.0).seconds
             if (signal is TurnSignal.Ended) return false
             feed(signal, hop, push)

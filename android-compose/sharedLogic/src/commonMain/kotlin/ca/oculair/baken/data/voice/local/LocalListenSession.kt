@@ -6,6 +6,7 @@ import ca.oculair.baken.data.voice.VoiceUtterance
 import ca.oculair.baken.data.voice.engine.VoiceEarEvent
 import ca.oculair.baken.data.voice.vad.TurnDiscardReason
 import ca.oculair.baken.data.voice.vad.ear.EarTurnReport
+import ca.oculair.baken.data.voice.vad.ear.TranscriptPolicy
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.ProducerScope
@@ -217,7 +218,7 @@ internal class LocalListenSession(private val parts: LocalListenParts, private v
         is LocalRecognitionEvent.Final -> RecognitionOutcome.Heard.also {
             if (!event.text.isBlank) memory.window.value = false
             (config.observer as? LocalResultObserver)?.result(event)
-            turn.final(event.text, heardOutput(turn))
+            turn.final(event, heardOutput(turn))
         }
         is LocalRecognitionEvent.Failed -> RecognitionOutcome.Failed(event.error, turn.ready)
         else -> null.also { onProgress(event, turn) }
@@ -275,10 +276,11 @@ private class LocalTurn(
     }
 
     /** The final result: one utterance, or an empty end when it is dropped or [heardOutput] (the app spoke during it). */
-    suspend fun final(text: VoiceText, heardOutput: Boolean) {
+    suspend fun final(event: LocalRecognitionEvent.Final, heardOutput: Boolean) {
+        val text = event.text
         val reason = when {
             heardOutput && config.pauseDuringOutput -> TurnDiscardReason.OUTPUT_ACTIVE
-            else -> config.transcripts.discardReason(text, EarTurnReport.Unmeasured)
+            else -> event.discardReason(config.transcripts)
         }
         if (reason != null) {
             config.observer.discarded(reason)
@@ -299,4 +301,14 @@ private class LocalTurn(
 
 internal fun interface LocalResultObserver {
     fun result(event: LocalRecognitionEvent.Final)
+}
+
+private val hesitation = setOf("um", "uh", "hmm", "mm", "ah", "oh")
+private val measuredPolicy = TranscriptPolicy()
+
+internal fun LocalRecognitionEvent.Final.discardReason(platform: TranscriptPolicy): TurnDiscardReason? {
+    val measured = report ?: return platform.discardReason(text, EarTurnReport.Unmeasured)
+    val sounds = text.value.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
+    if (sounds.isNotEmpty() && sounds.all { it in hesitation }) return TurnDiscardReason.FILLER_WORD
+    return measuredPolicy.discardReason(text, measured)
 }

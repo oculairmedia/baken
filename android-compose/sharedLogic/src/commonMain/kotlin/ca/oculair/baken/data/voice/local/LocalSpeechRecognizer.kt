@@ -102,6 +102,7 @@ sealed interface LocalRecognitionEvent {
         /** The words. */
         val text: VoiceText,
     ) : LocalRecognitionEvent {
+        internal var report: ca.oculair.baken.data.voice.vad.ear.EarTurnReport? = null
         internal var fromStop = false
         internal var flush: Duration? = null
         internal var decision: Duration? = null
