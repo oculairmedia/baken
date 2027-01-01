@@ -190,14 +190,21 @@ class CanvasRelayClient(
         val canvas = canvas(canvasId)
         // Durable before the network: a publish that fails leaves the op queued, not lost (I3).
         // From there to the claim a cancelled publisher must not leave: nobody else would send the op before a reconnect.
-        val live = withContext(NonCancellable) {
-            delivery.enqueue(canvas.topic, listOf(op.canvasOpId))
-            lock.withLock { canvasesOf(canvas.topic) }.forEach { it.local.tryEmit(op) }
-            lock.withLock {
-                current?.takeIf { canvas.topic in it.joinSent && claimSend(it, canvas.topic, op) == SendClaim.SEND }
+        var claimed: Live? = null
+        try {
+            withContext(NonCancellable) {
+                delivery.enqueue(canvas.topic, listOf(op.canvasOpId))
+                lock.withLock { canvasesOf(canvas.topic) }.forEach { it.local.tryEmit(op) }
+                claimed = lock.withLock {
+                    current?.takeIf { canvas.topic in it.joinSent && claimSend(it, canvas.topic, op) == SendClaim.SEND }
+                }
             }
+        } catch (e: CancellationException) {
+            // The block ran to its end, but a publisher cancelled meanwhile is stopped on the way out of it.
+            claimed?.cutOff?.trySend(canvas.topic to op)
+            throw e
         }
-        if (live != null) sendClaimed(live, canvas.topic, op)
+        claimed?.let { sendClaimed(it, canvas.topic, op) }
         refresh(canvas.topic)
     }
 
