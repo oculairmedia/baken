@@ -100,7 +100,9 @@ sealed interface LocalRecognitionEvent {
     data class Final(
         /** The words. */
         val text: VoiceText,
-    ) : LocalRecognitionEvent
+    ) : LocalRecognitionEvent {
+        internal var fromStop = false
+    }
 
     /** The recognition ended without a result; [error] says why. */
     data class Failed(

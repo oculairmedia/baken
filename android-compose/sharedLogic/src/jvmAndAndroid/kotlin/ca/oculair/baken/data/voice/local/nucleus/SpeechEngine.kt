@@ -88,7 +88,7 @@ internal class RecognitionEvents {
     }
 
     private fun stopped(finishing: Boolean): LocalRecognitionEvent = when {
-        finishing || !heard.isBlank -> LocalRecognitionEvent.Final(heard)
+        finishing || !heard.isBlank -> LocalRecognitionEvent.Final(heard).also { it.fromStop = true }
         started -> LocalRecognitionEvent.Failed(LocalRecognitionError.NO_MATCH)
         else -> LocalRecognitionEvent.Failed(LocalRecognitionError.OTHER)
     }

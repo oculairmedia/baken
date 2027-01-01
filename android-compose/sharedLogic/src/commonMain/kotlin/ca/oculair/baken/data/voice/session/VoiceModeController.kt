@@ -819,7 +819,7 @@ private class SessionRouting(
         val noEndpoint = route == VoiceRoute.Direct && setup.endpoint.baseUrl == null
         if (phone) return null
         if (noEndpoint && engines.deviceSpeech) return null
-        return setup.gapFor(route, engines.listensOnServer(setup))
+        return setup.gapFor(route, engines.listensOnServer(setup, route))
     }
 
     /**
@@ -847,7 +847,8 @@ private class SessionRouting(
      * where this session listens through the server (its own ear, or the ear it handed over to).
      */
     fun failureGap(setup: VoiceSetup, route: VoiceRoute, set: VoiceEngineSet): VoiceSetupGap? {
-        val serverEar = engines.listensOnServer(setup) || set.handover.value != null
+        val serverEar = engines.listensOnServer(setup, route) ||
+            set.handover.value?.let { it != LocalHandoverReason.SERVER_UNAVAILABLE } == true
         return store.setup.value.gapFor(route, serverEar)
     }
 }

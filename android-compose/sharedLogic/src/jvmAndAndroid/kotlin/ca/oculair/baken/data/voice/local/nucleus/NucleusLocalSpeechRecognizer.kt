@@ -96,8 +96,9 @@ private class NucleusRecognizerSession(
 
     private fun stop() {
         running?.let {
-            it.engine.cancel()
+            // Close the callback channel before cancel can synchronously report Stopped.
             it.end()
+            it.engine.cancel()
         }
     }
 }

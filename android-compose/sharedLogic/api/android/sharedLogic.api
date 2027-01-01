@@ -70043,6 +70043,7 @@ public final class ca/oculair/baken/data/voice/local/LocalEarObserver$DefaultImp
 public final class ca/oculair/baken/data/voice/local/LocalHandoverReason : java/lang/Enum {
 	public static final field KEEPS_FAILING Lca/oculair/baken/data/voice/local/LocalHandoverReason;
 	public static final field LANGUAGE Lca/oculair/baken/data/voice/local/LocalHandoverReason;
+	public static final field SERVER_UNAVAILABLE Lca/oculair/baken/data/voice/local/LocalHandoverReason;
 	public static final field UNAVAILABLE Lca/oculair/baken/data/voice/local/LocalHandoverReason;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/data/voice/local/LocalHandoverReason;
@@ -70448,6 +70449,7 @@ public final class ca/oculair/baken/data/voice/pipeline/factory/HostTriageEngine
 	public fun getLiveCalls ()Lca/oculair/baken/data/voice/live/call/LiveVoiceCalls;
 	public fun getWakeActivations ()Lca/oculair/baken/data/voice/session/choice/WakeActivations;
 	public fun listensOnServer (Lca/oculair/baken/data/voice/session/VoiceSetup;)Z
+	public fun listensOnServer (Lca/oculair/baken/data/voice/session/VoiceSetup;Lca/oculair/baken/data/voice/host/client/VoiceRoute;)Z
 }
 
 public abstract interface class ca/oculair/baken/data/voice/pipeline/factory/HostTurnAccess {
@@ -70758,6 +70760,7 @@ public final class ca/oculair/baken/data/voice/session/EndpointVoiceEngineFactor
 	public fun getLiveCalls ()Lca/oculair/baken/data/voice/live/call/LiveVoiceCalls;
 	public fun getWakeActivations ()Lca/oculair/baken/data/voice/session/choice/WakeActivations;
 	public fun listensOnServer (Lca/oculair/baken/data/voice/session/VoiceSetup;)Z
+	public fun listensOnServer (Lca/oculair/baken/data/voice/session/VoiceSetup;Lca/oculair/baken/data/voice/host/client/VoiceRoute;)Z
 }
 
 public final class ca/oculair/baken/data/voice/session/ListeningRoute : java/lang/Enum {
@@ -70794,6 +70797,7 @@ public abstract interface class ca/oculair/baken/data/voice/session/VoiceEngineF
 	public fun getLiveCalls ()Lca/oculair/baken/data/voice/live/call/LiveVoiceCalls;
 	public fun getWakeActivations ()Lca/oculair/baken/data/voice/session/choice/WakeActivations;
 	public fun listensOnServer (Lca/oculair/baken/data/voice/session/VoiceSetup;)Z
+	public fun listensOnServer (Lca/oculair/baken/data/voice/session/VoiceSetup;Lca/oculair/baken/data/voice/host/client/VoiceRoute;)Z
 }
 
 public final class ca/oculair/baken/data/voice/session/VoiceEngineFactory$DefaultImpls {
@@ -70801,6 +70805,7 @@ public final class ca/oculair/baken/data/voice/session/VoiceEngineFactory$Defaul
 	public static fun getLiveCalls (Lca/oculair/baken/data/voice/session/VoiceEngineFactory;)Lca/oculair/baken/data/voice/live/call/LiveVoiceCalls;
 	public static fun getWakeActivations (Lca/oculair/baken/data/voice/session/VoiceEngineFactory;)Lca/oculair/baken/data/voice/session/choice/WakeActivations;
 	public static fun listensOnServer (Lca/oculair/baken/data/voice/session/VoiceEngineFactory;Lca/oculair/baken/data/voice/session/VoiceSetup;)Z
+	public static fun listensOnServer (Lca/oculair/baken/data/voice/session/VoiceEngineFactory;Lca/oculair/baken/data/voice/session/VoiceSetup;Lca/oculair/baken/data/voice/host/client/VoiceRoute;)Z
 }
 
 public final class ca/oculair/baken/data/voice/session/VoiceEngineRequest {

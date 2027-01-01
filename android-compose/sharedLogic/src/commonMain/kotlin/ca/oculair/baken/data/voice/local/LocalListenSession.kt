@@ -209,6 +209,7 @@ internal class LocalListenSession(private val parts: LocalListenParts, private v
         null -> RecognitionOutcome.Failed(LocalRecognitionError.OTHER, turn.ready)
         is LocalRecognitionEvent.Final -> RecognitionOutcome.Heard.also {
             if (!event.text.isBlank) memory.window.value = false
+            (config.observer as? LocalResultObserver)?.result(event)
             turn.final(event.text, heardOutput(turn))
         }
         is LocalRecognitionEvent.Failed -> RecognitionOutcome.Failed(event.error, turn.ready)
@@ -287,4 +288,8 @@ private class LocalTurn(
         closed = true
         out.send(VoiceEarEvent.EndOfTurn(VoiceUtterance(VoiceText.Empty)))
     }
+}
+
+internal fun interface LocalResultObserver {
+    fun result(event: LocalRecognitionEvent.Final)
 }

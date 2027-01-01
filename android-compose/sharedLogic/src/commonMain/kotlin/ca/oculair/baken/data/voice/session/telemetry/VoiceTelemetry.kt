@@ -20,6 +20,8 @@ import ca.oculair.baken.data.voice.engine.VoiceReply
 import ca.oculair.baken.data.voice.engine.VoiceReplyEvent
 import ca.oculair.baken.data.voice.engine.VoiceResponder
 import ca.oculair.baken.data.voice.local.LocalEarObserver
+import ca.oculair.baken.data.voice.local.LocalResultObserver
+import ca.oculair.baken.data.voice.local.LocalRecognitionEvent
 import ca.oculair.baken.data.voice.local.LocalHandoverReason
 import ca.oculair.baken.data.voice.local.LocalRecognitionError
 import ca.oculair.baken.data.voice.loop.ReplySegmentation
@@ -221,7 +223,11 @@ internal class VoiceEarTelemetry(private val telemetry: VoiceTelemetry) : EarObs
  * `endToFinalMs` (end of speech to final result), `local.discarded`, `local.failed` with the
  * platform-neutral error and the failures in a row, and `local.handover` with its reason.
  */
-internal class LocalEarTelemetry(private val telemetry: VoiceTelemetry) : LocalEarObserver {
+internal class LocalEarTelemetry(private val telemetry: VoiceTelemetry) : LocalEarObserver, LocalResultObserver {
+    override fun result(event: LocalRecognitionEvent.Final) = telemetry.event(
+        "local.result", "kind" attr if (event.fromStop) "stopped" else "final", "characters" attr event.text.value.length,
+    )
+
     override fun heard(characters: Int, sinceEndOfSpeech: Duration?) {
         telemetry.turnEnded(sinceEndOfSpeech ?: Duration.ZERO)
         telemetry.timings.heardLocally(sinceEndOfSpeech)
