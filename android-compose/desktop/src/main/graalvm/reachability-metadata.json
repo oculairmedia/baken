@@ -1,6 +1,15 @@
 {
     "reflection": [
         {
+            "type": "ca.oculair.baken.data.voice.plugin.ParakeetJni",
+            "jniAccessible": true,
+            "methods": [
+                {"name": "load", "parameterTypes": ["java.lang.String[]"]},
+                {"name": "decode", "parameterTypes": ["long", "short[]"]},
+                {"name": "release", "parameterTypes": ["long"]}
+            ]
+        },
+        {
             "type": "ca.oculair.baken.data.voice.plugin.MiskalJni",
             "jniAccessible": true,
             "methods": [

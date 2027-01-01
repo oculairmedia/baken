@@ -57,3 +57,9 @@ The [pinned model](https://huggingface.co/freyavoice/miskal-en/blob/498b3147c475
 Run `PCM=/opt/baken/research/ondevice-speech-20270101/pcm bash scripts/miskal/build.sh host /tmp/miskal-host` to exercise the Linux C and JNI APIs. Use `bash scripts/miskal/build.sh android /tmp/miskal-arm` with ANDROID_NDK_HOME and nightly Rust for Android.
 
 One energy-gate probe each: silence, clicks and white noise never opened the gate. Low-pass noise returned empty text; changing tones returned `um` (both decisions 912 ms). Measured turns now reject hesitation-only text and use voiced duration for stock phrases. These are controls, not a false-positive rate.
+
+## Parakeet TDT 0.6B v2 (optional English listener)
+
+Use sherpa-onnx 2.0.4's C API for identical feature extraction and greedy TDT decoding on ARM64 Android and x64 Linux/Windows. Direct ONNX would save the C API library but require maintaining those algorithms. `scripts/parakeet/build.sh` pins archives and headers. Desktops ship the upstream CPU runtime; Android uses the app's single ORT 1.28.0 (same API as upstream 1.28.2), not a second runtime. Raw growth estimates: 17/34/22 MB respectively. Run `bash scripts/parakeet/verify.sh` for a local Linux JNI smoke test with copied research data.
+
+[NVIDIA weights](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2) are CC BY 4.0, exported to ONNX and quantized to int8 by sherpa-onnx. See the license list. Models remain opt-in and are never shipped in the application.

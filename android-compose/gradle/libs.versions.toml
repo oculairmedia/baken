@@ -5,7 +5,7 @@
 unifiedpush-connector = "3.3.6"
 unifiedpush-embedded-fcm = "3.1.0"
 tink-android = "1.24.0"
-onnxruntime = "1.22.0"
+onnxruntime = "1.28.0"
 okio = "3.18.1"
 dokka = "2.2.0"
 # Android SDK constants — consume via libs.versions.compileSdk/minSdk/targetSdk.

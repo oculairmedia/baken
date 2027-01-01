@@ -174,3 +174,14 @@ runs:
         cp "$dest/$lib" "$RUNNER_TEMP/speech-check/"
         cd "$RUNNER_TEMP/speech-check"
         bash "$verify"
+
+    - name: Stage Parakeet recognizer and JNI
+      if: inputs.abi == '' || inputs.abi == 'arm64-v8a'
+      shell: bash
+      env:
+        CORE: ${{ steps.build.outputs.library }}
+        ABI: ${{ inputs.abi }}
+      run: |
+        target="$RUNNER_OS"
+        if [[ -n $ABI ]]; then target=android; export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"; fi
+        bash scripts/parakeet/build.sh "$target" "$(dirname "$CORE")"
