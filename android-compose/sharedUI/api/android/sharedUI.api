@@ -2718,6 +2718,10 @@ public final class ca/oculair/baken/ui/markdown/SharedMarkdownTextKt {
 	public static final fun getLocalSharedRichMarkdownRenderer ()Landroidx/compose/runtime/ProvidableCompositionLocal;
 }
 
+public final class ca/oculair/baken/ui/markdown/SpeechInkKt {
+	public static final fun SpeechParagraph (Lcom/mikepenz/markdown/compose/components/MarkdownComponentModel;Landroidx/compose/runtime/Composer;I)V
+}
+
 public abstract interface class ca/oculair/baken/ui/markdown/SharedRichMarkdownRenderer {
 	public abstract fun Render (Ljava/lang/String;Lca/oculair/baken/ui/markdown/MarkdownPaint;ZLandroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;I)V
 }

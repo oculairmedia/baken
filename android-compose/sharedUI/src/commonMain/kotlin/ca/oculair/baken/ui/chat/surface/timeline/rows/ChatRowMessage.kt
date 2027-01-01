@@ -60,6 +60,8 @@ import ca.oculair.baken.ui.haptics.LocalHaptics
 import ca.oculair.baken.ui.markdown.LocalMarkdownBreakoutLane
 import ca.oculair.baken.ui.markdown.LocalTimelineBreakoutLane
 import ca.oculair.baken.ui.markdown.SharedMarkdownText
+import ca.oculair.baken.ui.markdown.LocalSpeechInk
+import ca.oculair.baken.ui.markdown.rememberSpeechInk
 import ca.oculair.baken.ui.theme.ChatBubbleShapes
 import ca.oculair.baken.ui.theme.ChatRowAlpha
 import ca.oculair.baken.ui.theme.ChatRowMotion
@@ -170,6 +172,7 @@ private fun AssistantPrimaryContent(
         }
         else -> AgentText(
             AgentTextParams(
+                messageId = message.id,
                 // Tone cues are for the voice, never shown; an unfinished one is held while it streams.
                 text = ToneCues.strip(message.content, streaming = context.isStreaming(message)),
                 isError = false,
@@ -289,6 +292,7 @@ internal data class AgentTextParams(
     val deliveryTimestamp: String? = null,
     /** "Fork from here", shown beside Copy on hover; null hides it. */
     val onFork: (() -> Unit)? = null,
+    val messageId: String? = null,
 )
 
 /**
@@ -339,7 +343,10 @@ internal fun AgentText(params: AgentTextParams) {
         Column(modifier = Modifier.fillMaxWidth().padding(vertical = ChatRowSpacing.bubblePaddingVertical)) {
             SelectionContainer {
                 // A reply's wide table may break out of the reading column into the timeline's spare width.
-                CompositionLocalProvider(LocalMarkdownBreakoutLane provides LocalTimelineBreakoutLane.current) {
+                CompositionLocalProvider(
+                    LocalMarkdownBreakoutLane provides LocalTimelineBreakoutLane.current,
+                    LocalSpeechInk provides rememberSpeechInk(params.messageId, displayText),
+                ) {
                     SharedMarkdownText(
                         modifier = Modifier.testTag(ChatRowTestTags.AGENT_TEXT_BODY),
                         text = displayText,

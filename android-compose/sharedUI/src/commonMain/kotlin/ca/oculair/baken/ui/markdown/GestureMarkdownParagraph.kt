@@ -34,7 +34,7 @@ import com.mikepenz.markdown.compose.components.MarkdownComponentModel
 @Composable
 internal fun GestureMarkdownParagraph(model: MarkdownComponentModel, background: ((String) -> Unit)?) {
     val style = model.typography.paragraph
-    if (background == null) {
+    if (background == null && LocalSpeechInk.current == null) {
         MarkdownParagraph(model.content, model.node, style = style)
         return
     }
@@ -53,7 +53,8 @@ internal fun GestureMarkdownParagraph(model: MarkdownComponentModel, background:
             style = style,
             sourceContent = model.content,
             onTextLayout = { result, _ -> layout = result },
-            modifier = Modifier.pointerInput(background) {
+            modifier = Modifier.speechInk(text.text) { layout }.pointerInput(background) {
+                if (background == null) return@pointerInput
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -73,7 +74,7 @@ internal fun GestureMarkdownParagraph(model: MarkdownComponentModel, background:
             SeparateRootSelection {
                 DropdownMenuItem(text = { Text("Open in new tab") }, onClick = {
                     menuUrl = null
-                    if (url != null) background(url)
+                    if (url != null) background?.invoke(url)
                 })
             }
         }
