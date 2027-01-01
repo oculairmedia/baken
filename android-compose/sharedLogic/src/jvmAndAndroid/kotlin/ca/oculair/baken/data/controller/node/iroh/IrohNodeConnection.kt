@@ -902,7 +902,7 @@ class IrohNodeConnection internal constructor(
             "method" attr decision.method,
             "peerCapabilities" attr advertised.sorted().joinToString(","),
         )
-        val capabilities = advertisedCapabilities(adminRpcRouter) +
+        val capabilities = advertisedCapabilities(adminRpcRouter) + "queue_controls_v1" +
             listOfNotNull(AppToolRelay.CAPABILITY.takeIf { appToolRelayLink != null })
         return buildJsonObject {
             put("type", "auth_response")
@@ -1180,7 +1180,7 @@ class IrohNodeConnection internal constructor(
         val heldTurn = turnHost.clientTurns[input.conversation()]?.singleOrNull {
             it.agentId == input.owner() && it.initiatorEndpointId == remoteEndpointId
         } ?: return false
-        val inputs = (controller as? DefaultAppServerController)?.activeInputs
+        val inputs = (controller as? DefaultAppServerController)?.activeInputs("queue_controls_v1" in peerCapabilities.get())
             ?: (controller as? ActiveTurnInputController) ?: return false
         // Cancellation during steering can leave delivery uncertain.
         onSteering(false)

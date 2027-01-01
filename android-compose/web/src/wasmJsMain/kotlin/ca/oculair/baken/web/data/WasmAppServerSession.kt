@@ -283,7 +283,7 @@ internal const val FRAME_PART_CAPABILITY = "frame_part"
  */
 internal fun authCapabilitiesFor(serverUrl: String): List<String>? =
     if (isIrohBackendUrl(serverUrl)) {
-        listOf(FRAME_PART_CAPABILITY, ca.oculair.baken.data.transport.ServerFrame.ConversationActivity.CAPABILITY)
+        listOf(FRAME_PART_CAPABILITY, ca.oculair.baken.data.transport.ServerFrame.ConversationActivity.CAPABILITY, "queue_controls_v1")
     } else {
         null
     }

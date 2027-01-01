@@ -183,11 +183,13 @@ internal class AppServerQueueHygiene(
     private suspend fun settleAfterAbort(runtime: AppServerRuntimeScope, inputs: Map<String, SentInput>) {
         val key = runtime.key()
         val queued = _snapshots.value[key]?.items.orEmpty()
-        if (synchronized(lock) { queued.any { parked[it.clientMessageId] == key } }) return
+        val protected = synchronized(lock) { queued.filter { parked[it.clientMessageId] == key } }
+        // resume_queue is runtime-wide. Never strand an unrelated paused user behind a managed one.
+        if (protected.isNotEmpty() && queued.none { it.paused && it !in protected }) return
         val own = synchronized(lock) {
             queued.filter { item ->
                 val id = item.clientMessageId
-                id != null && inputs[id]?.let { it === sentInputs[id] } == true
+                id != null && item !in protected && inputs[id]?.let { it === sentInputs[id] } == true
             }
         }
         val removed = own.count { item -> removeOwnItem(runtime, key, item) }

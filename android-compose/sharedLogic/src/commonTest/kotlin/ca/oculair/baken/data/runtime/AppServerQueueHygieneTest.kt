@@ -78,6 +78,29 @@ class AppServerQueueHygieneTest {
         assertNull(hygiene.snapshots.value[key], "an empty queue drops the runtime's entry")
     }
 
+    @Test fun legacyInitiatorDisconnectStillCleansUpOnHost() = runTest {
+        for (version in listOf("0.34.0", "0.35.0")) {
+            val client = QueueClient(abortResponse(aborted = true))
+            val hygiene = AppServerQueueHygiene(client, { version })
+            hygiene.noteSentInput(key, "local-1", command)
+            hygiene.observe(queueOf(ownPausedItem, otherPausedItem))
+            hygiene.noteAbortRequested(runtime)
+            hygiene.onAbortResponse(runtime, abortResponse(aborted = true))
+            assertEquals(2, client.calls.size, version)
+        }
+    }
+
+    @Test fun mixedQueueStillReleasesUnmanagedItems() = runTest {
+        val client = QueueClient(abortResponse(aborted = true))
+        val hygiene = AppServerQueueHygiene(client, { "req" })
+        hygiene.noteSentInput(key, "local-1", command)
+        hygiene.preserveOnStop(key, "local-1")
+        hygiene.observe(queueOf(ownPausedItem, otherPausedItem))
+        hygiene.noteAbortRequested(runtime)
+        hygiene.onAbortResponse(runtime, abortResponse(aborted = true))
+        assertEquals(1, client.calls.size)
+    }
+
     @Test
     fun recordedStopLeavesHostFollowUpPausedForBothPeers() = runTest {
         val beta = "client-9cd123e3-eaf0-cede-f45f-2269b0f8a971"
