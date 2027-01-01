@@ -345,7 +345,7 @@ internal fun AgentText(params: AgentTextParams) {
                 // A reply's wide table may break out of the reading column into the timeline's spare width.
                 CompositionLocalProvider(
                     LocalMarkdownBreakoutLane provides LocalTimelineBreakoutLane.current,
-                    LocalSpeechInk provides rememberSpeechInk(params.messageId, displayText),
+                    LocalSpeechInk provides rememberSpeechInk(params.messageId, displayText, !LocalReducedMotion.current),
                 ) {
                     SharedMarkdownText(
                         modifier = Modifier.testTag(ChatRowTestTags.AGENT_TEXT_BODY),
