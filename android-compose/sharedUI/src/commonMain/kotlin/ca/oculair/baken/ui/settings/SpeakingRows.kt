@@ -1,5 +1,8 @@
 package ca.oculair.baken.ui.settings
 
+import ca.oculair.baken.sharedui.resources.Res
+import ca.oculair.baken.sharedui.resources.voice_fixed_speed
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,6 +28,7 @@ internal fun SettingsScope.SpeakingRows(store: VoiceSetupStore, panel: EnginePan
     ActionRow("speaking-default", listOf(ActionButton("reset-speaker", default, { select(null) }, enabled = choice != null)))
     entries.forEach {
         EngineRow(it, panel, it.id == choice, select)
+        if (!it.adjustableSpeed) NoteRow(SettingsRow.Note("fixed-speed", SettingsStatus(stringResource(Res.string.voice_fixed_speed))))
         SpeakerCredits()
         if (!it.installed) DownloadAccess(store)
         if (it.id == choice && it.installed) Presets(store, it.presets)

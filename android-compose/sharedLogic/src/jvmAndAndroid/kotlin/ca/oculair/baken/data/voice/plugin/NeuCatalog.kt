@@ -9,7 +9,7 @@ private const val SNAPSHOT = "0d00c58515ae2063ef41a9781a64005a0bab6ed0"
 internal val mini = SpeechManifest(
     id = "neutts-mini-1", version = SNAPSHOT, kind = Role.SPEAKING, displayName = "NeuTTS Mini 1",
     languages = listOf("en"), license = "NeuTTS Open License 1.1", credits = "Neuphonic Limited",
-    capabilities = Claims(streaming = true, presets = listOf("Arthur", "Nora")),
+    capabilities = Claims(streaming = true, adjustableSpeed = false, presets = listOf("Arthur", "Nora")),
     files = listOf(
         Weight("neutts-backbone-q8_0.gguf", 54083840, "03385d49ed39ff33cb560cb996b4d687c2bd504d9f9cc4bc1e829ee6deb7c119"),
         Weight("neutts-decoder-q8_0.gguf", 24452704, "3d08dd4dc9ba827b15aa14dc6e3f84bf5fee78d72f4e70ceb204090025bdc72d"),

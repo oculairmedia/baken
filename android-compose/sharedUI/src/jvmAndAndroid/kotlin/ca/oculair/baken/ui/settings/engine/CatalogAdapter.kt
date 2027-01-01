@@ -10,7 +10,7 @@ internal fun SpeechPlugins.rows(): EngineCatalog {
                 add(EngineEntry(id, languages, license, size, installed, plugins.displayName(id)))
             }
             plugins.speakers { id, languages, license, size, installed, presets ->
-                add(EngineEntry(id, languages, license, size, installed, plugins.displayName(id), presets))
+                add(EngineEntry(id, languages, license, size, installed, plugins.displayName(id), presets, plugins.adjustableSpeed(id)))
             }
         }
         override fun chooseSpeaker(id: String?) = plugins.chooseSpeaker(id)

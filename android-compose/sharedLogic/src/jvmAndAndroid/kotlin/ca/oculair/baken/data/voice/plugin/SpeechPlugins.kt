@@ -56,6 +56,9 @@ class SpeechPlugins internal constructor(
         }
     }
 
+    /** Whether this speaker follows the playback speed control. */
+    fun adjustableSpeed(id: String): Boolean = registry.engines.single { it.id == id }.capabilities.adjustableSpeed
+
     /** Speaking entries and their declared presets. */
     fun speakers(visit: (String, String, String, Long, Boolean, List<String>) -> Unit) {
         registry.engines.filter { it.kind == Role.SPEAKING }.forEach { item ->
