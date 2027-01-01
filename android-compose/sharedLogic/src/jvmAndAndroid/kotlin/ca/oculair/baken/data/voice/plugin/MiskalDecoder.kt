@@ -48,7 +48,22 @@ internal class MiskalDecoder(private val directory: File, private val port: Misk
         return result
     }
 
-    private fun transcribe(samples: ShortArray): VoiceText? {
+    suspend fun preload() {
+        val ready = CompletableDeferred<Unit>()
+        worker.execute {
+            try {
+                load()
+                ready.complete(Unit)
+            } catch (failure: Exception) {
+                ready.completeExceptionally(failure)
+            } catch (failure: LinkageError) {
+                ready.completeExceptionally(IllegalStateException(failure))
+            }
+        }
+        ready.await()
+    }
+
+    private fun load() {
         if (handle == 0L) {
             val weights = directory.resolve("miskal-en.fry")
             val vocab = directory.resolve("spm-en-1024-v1.model")
@@ -56,6 +71,10 @@ internal class MiskalDecoder(private val directory: File, private val port: Misk
             handle = port.load(weights.path, vocab.path)
             check(handle != 0L)
         }
+    }
+
+    private fun transcribe(samples: ShortArray): VoiceText? {
+        load()
         return checkNotNull(port.decode(handle, samples)).takeUnless { it.isBlank() }?.let(::VoiceText)
     }
 

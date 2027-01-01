@@ -227,6 +227,8 @@ internal class LocalEarTelemetry(private val telemetry: VoiceTelemetry) : LocalE
     private var decision: Duration? = null
     private var flush: Duration? = null
 
+    override fun loaded(milliseconds: Long) = telemetry.event("local.loaded", "loadMs" attr milliseconds)
+
     override fun result(event: LocalRecognitionEvent.Final) {
         decision = event.decision
         flush = event.flush

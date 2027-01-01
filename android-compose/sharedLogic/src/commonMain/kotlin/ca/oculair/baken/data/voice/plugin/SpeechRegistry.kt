@@ -40,10 +40,10 @@ internal class SpeechRegistry(
 
     fun controls(role: Role) = chosen(role)?.capabilities ?: Claims()
 
-    suspend fun <T> resolve(role: Role, default: () -> T, open: (SpeechManifest) -> T): T {
+    suspend fun <T> resolve(role: Role, default: () -> T, open: suspend (SpeechManifest) -> T): T {
         val id = preference(role).get() ?: return default()
         val plugin = try {
-            available(role, id)?.takeIf { files.verify(it) }?.let(open)
+            available(role, id)?.takeIf { files.verify(it) }?.let { open(it) }
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {

@@ -94,6 +94,13 @@ internal class LocalListenSession(private val parts: LocalListenParts, private v
     /** The output start count the last quiet wait covered. */
     private var quietAfter = 0L
 
+    private suspend fun openSession(): LocalRecognizerSession {
+        val prepared = parts.recognizer as? PreparedRecognizer ?: return parts.recognizer.open(request)
+        return prepared.prepare(request, { memory.output.value }) { elapsed ->
+            (config.observer as? LocalResultObserver)?.loaded(elapsed)
+        }
+    }
+
     suspend fun run(): LocalGiveUp {
         if (memory.closed) return LocalGiveUp(VoiceErrorCode.UNAVAILABLE, null)
         if ((parts.recognizer as? LanguageSupport)?.supports(config.language) == false) {
@@ -103,7 +110,7 @@ internal class LocalListenSession(private val parts: LocalListenParts, private v
             return LocalGiveUp(VoiceErrorCode.UNAVAILABLE, LocalHandoverReason.UNAVAILABLE)
         }
         memory.drainCommits()
-        var session = parts.recognizer.open(request)
+        var session = openSession()
         try {
             while (true) {
                 awaitQuietOutput()
@@ -111,7 +118,7 @@ internal class LocalListenSession(private val parts: LocalListenParts, private v
                     NextStep.Listen -> Unit
                     NextStep.Recreate -> {
                         session.close()
-                        session = parts.recognizer.open(request)
+                        session = openSession()
                     }
                     is NextStep.Stop -> return next.giveUp
                 }
@@ -299,7 +306,12 @@ private class LocalTurn(
     }
 }
 
+internal interface PreparedRecognizer : LocalSpeechRecognizer {
+    suspend fun prepare(request: LocalRecognitionRequest, output: () -> Boolean, loaded: (Long) -> Unit): LocalRecognizerSession
+}
+
 internal fun interface LocalResultObserver {
+    fun loaded(milliseconds: Long) = Unit
     fun result(event: LocalRecognitionEvent.Final)
 }
 
