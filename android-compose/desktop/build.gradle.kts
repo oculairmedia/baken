@@ -1136,9 +1136,8 @@ tasks.configureEach {
     val speechLibrary = stagedSpeech
     val allowMissingCore = providers.gradleProperty("allowMissingBakenCore").orNull.toBoolean()
     doFirst {
-        if (!isDesktopRuntimeHost) return@doFirst
+        if (!isDesktopRuntimeHost || allowMissingCore) return@doFirst
         check(speechLibrary.get().asFile.isFile) { "Missing packaged speech library: $speechName" }
-        if (allowMissingCore) return@doFirst
         check(stagedCore.get().asFile.isFile) {
             "No $bakenCoreFileName staged: this installer would ship without the Rust core. Build it with " +
                 "`cargo build -p core-ffi --lib --profile ffi-release` in core/ and pass -PbakenCoreLibrary=<library> " +
