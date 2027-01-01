@@ -199,6 +199,7 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
     private val detector = parts.config.detectorFactory().create(format)
     private val tracker = TurnTracker(parts.config.policy, format, detector.hop)
     private val splitter = HopSplitter(detector.hop)
+    private val guardedHistory = samplesOf(CaptureRecorder.GUARDED_HISTORY, format)
     private val recorder = CaptureRecorder(samplesOf(parts.config.policy.preRoll, format), limit())
     private val pending = PendingTurns()
     private val observer = parts.config.observer
@@ -268,6 +269,7 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
         if (halfDuplex && verdict != GateVerdict.OPEN) return
         // Full duplex: the echo guard stays up through the tail after the output, which may still be heard.
         val guarded = verdict != GateVerdict.OPEN
+        recorder.guard(guarded)
         detector.setOutputActive(guarded)
         val probability = detector.probability(hop.samples)
         val signal = tracker.onHop(HopObservation(probability, hop.end, guarded))
@@ -280,7 +282,7 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
         partials.heard(hop.end.value, tracker.voicedSamples, recorder::tail)
         // Within a confirmed turn: voice withdraws an early offer, a long enough pause makes one.
         offers.heard(hop.end.value)
-        recorder.remember(hop.samples)
+        recorder.remember(signal, hop, guardedHistory)
     }
 
     private suspend fun apply(signal: TurnSignal, hop: Hop?) {
@@ -312,21 +314,21 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
         if (!confirmed && !tracker.recording) return
         record(hop)
         if (bargeIn.phase == BargeInPhase.VERIFYING) {
-            if (recorder.recorded >= bargeIn.window) verify()
+            if (recorder.speakerSamples(guardedHistory) >= bargeIn.window) verify()
         } else if (confirmed) {
             announce()
         }
     }
 
     /**
-     * Asks the gate about the proposed barge-in, on its latest [BargeInCheck.window] samples (pre-roll
-     * included when the turn is no longer than that). Admitted,
+     * Asks the gate about the proposed barge-in, on up to [BargeInCheck.window] samples, including
+     * at most [guardedHistory] samples before the candidate. Admitted,
      * the loop hears the speech start (and interrupts the output). Refused, the turn is dropped as
      * [TurnDiscardReason.OTHER_SPEAKER] and its audio wiped; the output goes on, and the next speech
      * heard over it is proposed and checked afresh. Returns whether admitted.
      */
     private suspend fun verify(): Boolean {
-        val heard = recorder.tail(bargeIn.window)
+        val heard = recorder.tail(minOf(bargeIn.window, recorder.speakerSamples(guardedHistory)))
         val admitted = try {
             bargeIn.admits(heard)
         } finally {

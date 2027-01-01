@@ -68,8 +68,22 @@ class EnergySpeechDetectorTest {
     }
 
     @Test
+    fun quietVoiceEntersOnlyOutsidePlayback() {
+        val quiet = signals.tone(0.4.seconds, Pitch(220.0, Amplitude(100)))
+        val lead = signals.silence(1.0.seconds)
+        assertTrue(after(lead, quiet).first() >= 0.5f)
+        val guarded = detector()
+        guarded.setOutputActive(true)
+        guarded.probabilities(lead)
+        assertTrue(guarded.probabilities(quiet).all { it == 0f })
+        val low = EnergySpeechDetector(VadSignals.format, EnergyDetectorConfig.forSensitivity(VadSensitivity.LOW))
+        low.probabilities(lead)
+        assertTrue(low.probabilities(quiet).all { it == 0f })
+    }
+
+    @Test
     fun aSoundBelowTheMinimumSpeechLevelIsNeverSpeech() {
-        val probabilities = after(signals.silence(1.0.seconds), signals.tone(0.5.seconds, Pitch(220.0, Amplitude(80))))
+        val probabilities = after(signals.silence(1.0.seconds), signals.tone(0.5.seconds, Pitch(220.0, Amplitude(40))))
         assertTrue(probabilities.all { it == 0f }, "max ${probabilities.max()}")
     }
 

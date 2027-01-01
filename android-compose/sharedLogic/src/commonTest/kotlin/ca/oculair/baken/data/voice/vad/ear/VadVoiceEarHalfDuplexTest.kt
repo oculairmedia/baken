@@ -8,6 +8,7 @@ import ca.oculair.baken.data.voice.audio.AudioFrameFormat
 import ca.oculair.baken.data.voice.audio.AudioFrameSource
 import ca.oculair.baken.data.voice.audio.SamplePosition
 import ca.oculair.baken.data.voice.engine.VoiceEarEvent
+import ca.oculair.baken.data.voice.speaker.BargeInGate
 import ca.oculair.baken.data.voice.vad.EndOfTurnPolicy
 import ca.oculair.baken.data.voice.vad.SpeechDetectorFactory
 import ca.oculair.baken.data.voice.vad.TurnDiscardReason
@@ -73,7 +74,12 @@ private const val TAIL_FRAMES = 12
 
 /** One listen of a half-duplex (or, with [halfDuplex] false, echo-guarded) ear over a pushed source. */
 @OptIn(ExperimentalCoroutinesApi::class)
-private class HalfDuplexRig(private val test: TestScope, halfDuplex: Boolean = true, outcomes: List<Outcome> = emptyList()) {
+private class HalfDuplexRig(
+    private val test: TestScope,
+    halfDuplex: Boolean = true,
+    outcomes: List<Outcome> = emptyList(),
+    speaker: BargeInGate? = null,
+) {
     val source = PushedSource()
     val transcriber = ScriptedTranscriber(*outcomes.toTypedArray())
     val observer = SeenObserver()
@@ -84,6 +90,7 @@ private class HalfDuplexRig(private val test: TestScope, halfDuplex: Boolean = t
             policy = EndOfTurnPolicy(),
             detectors = SpeechDetectorFactory { ValueDetector() },
             observer = observer,
+            bargeInGate = speaker,
             halfDuplex = halfDuplex,
         ),
     )
@@ -107,6 +114,58 @@ private fun nothingSaid() = VoiceEarEvent.EndOfTurn(VoiceUtterance(VoiceText.Emp
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class VadVoiceEarHalfDuplexTest {
+    @Test
+    fun finishedSpeechStaysOutButAbandonedOnsetsRemain() = runTest {
+        val rig = HalfDuplexRig(this, outcomes = listOf(heard("first"), heard("second")))
+        rig.hear(turn())
+        rig.hear(frames(700, 2) + frames(0, 10) + frames(800, 14) + frames(0, 32))
+        val second = rig.transcriber.clips[1].samples
+        assertTrue(second.none { it.toInt() == SPEECH_VALUE })
+        assertTrue(second.any { it.toInt() == 700 })
+        rig.close()
+    }
+
+    @Test
+    fun replyHistoryIsBoundedAfterTheTail() = runTest {
+        val rig = HalfDuplexRig(this, halfDuplex = false, outcomes = listOf(heard("answer")))
+        rig.ear.setOutputActive(true)
+        rig.hear(frames(MODERATE_VALUE, 40))
+        rig.ear.setOutputActive(false)
+        rig.hear(frames(MODERATE_VALUE, TAIL_FRAMES) + turn())
+        val answer = rig.transcriber.clips.single().samples
+        assertTrue(answer.none { it.toInt() == MODERATE_VALUE })
+        rig.close()
+    }
+
+    @Test
+    fun speakerWindowUsesOnlyGuardedHistory() = runTest {
+        val checks = mutableListOf<ShortArray>()
+        val gate = BargeInGate { checks.add(it.copyOf()) }
+        val rig = HalfDuplexRig(this, halfDuplex = false, speaker = gate)
+        rig.ear.setOutputActive(true)
+        rig.hear(frames(MODERATE_VALUE, 50) + frames(SPEECH_VALUE, 26))
+        assertTrue(checks.isEmpty())
+        rig.hear(frames(SPEECH_VALUE, 1))
+        assertEquals(16_000, checks.single().size)
+        // 53 speech hops plus 10 history hops, trimmed to the last second.
+        assertEquals(2_432, checks.single().takeWhile { it.toInt() == MODERATE_VALUE }.size)
+        assertTrue(checks.single().takeLast(13_568).all { it.toInt() == SPEECH_VALUE })
+        rig.close()
+    }
+
+    @Test
+    fun speakerWindowBoundsHistoryWhenOutputStartsMidCandidate() = runTest {
+        val checks = mutableListOf<ShortArray>()
+        val rig = HalfDuplexRig(this, halfDuplex = false, speaker = BargeInGate { checks.add(it.copyOf()) })
+        rig.hear(frames(PRE_ROLL_VALUE, 50) + frames(SPEECH_VALUE, 2))
+        rig.ear.setOutputActive(true)
+        rig.hear(frames(SPEECH_VALUE, 24))
+        assertTrue(checks.isEmpty())
+        rig.hear(frames(SPEECH_VALUE, 1))
+        assertEquals(2_432, checks.single().takeWhile { it.toInt() == PRE_ROLL_VALUE }.size)
+        rig.close()
+    }
+
     @Test
     fun loudInputDuringPlaybackAndItsTailOpensNoTurnAndIsNeverTranscribed() = runTest {
         val rig = HalfDuplexRig(this)

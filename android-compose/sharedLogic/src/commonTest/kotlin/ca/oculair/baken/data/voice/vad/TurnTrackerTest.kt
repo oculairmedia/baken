@@ -192,6 +192,17 @@ class TurnTrackerTest {
 
 class CaptureRecorderTest {
     @Test
+    fun keepsSpeechAcrossCalibrationAndRestart() {
+        val prefix = VadSignals().speechLike(0.8.seconds, Amplitude(800))
+        val recorder = CaptureRecorder(EndOfTurnPolicy().preRoll.inWholeMilliseconds * 16, limit = 32_000)
+        recorder.remember(prefix)
+        recorder.begin()
+        recorder.discard()
+        recorder.begin()
+        assertContentEquals(prefix, recorder.finish())
+    }
+
+    @Test
     fun aTurnStartsWithThePreRollThenItsOwnAudio() {
         val recorder = CaptureRecorder(preRoll = 4, limit = 100)
         recorder.remember(shortArrayOf(1, 2, 3, 4, 5, 6))

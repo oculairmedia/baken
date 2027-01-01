@@ -49,8 +49,8 @@ data class EndOfTurnPolicy(
      * longer pauses; see [DEFAULT_TRAILING_SILENCE].
      */
     val trailingSilence: Duration = DEFAULT_TRAILING_SILENCE,
-    /** Audio kept from before the first speech hop, so the first syllable is not clipped. */
-    val preRoll: Duration = 160.milliseconds,
+    /** History before the first speech hop, covering startup calibration and rejected onsets. */
+    val preRoll: Duration = 1_600.milliseconds,
     /** A turn is ended at this length whatever is heard. */
     val maxTurn: Duration = 20.seconds,
 ) {

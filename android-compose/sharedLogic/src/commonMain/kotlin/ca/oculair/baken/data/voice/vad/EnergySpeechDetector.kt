@@ -27,9 +27,9 @@ internal data class EnergyDetectorConfig(
     /** Audio per hop. */
     val hop: Duration = 16.milliseconds,
     /** The noise floor never goes below this. */
-    val absoluteFloorDb: Double = -60.0,
+    val absoluteFloorDb: Double = -72.0,
     /** Hops quieter than this are never speech, however far above the floor they are. */
-    val minSpeechDb: Double = -48.0,
+    val minSpeechDb: Double = -58.0,
     /** The signal-to-noise gate: below this SNR the probability is 0. */
     val snrGateDb: Double = 6.0,
     /** At or above this SNR the energy part of the probability is 1. */
@@ -55,14 +55,21 @@ internal data class EnergyDetectorConfig(
     val steadyWindow: Duration = 2_500.milliseconds,
     /** While the app's own speech plays, a separate floor follows the echo this fast, up and down. */
     val playbackRise: Duration = 500.milliseconds,
+    /** Keep the original minimum while the app speaks and through the output tail. */
+    val playbackMinimumDb: Double = -48.0,
 ) {
     /** Tunings. */
     companion object {
         /** The tuning for [sensitivity]. */
         fun forSensitivity(sensitivity: VadSensitivity): EnergyDetectorConfig = when (sensitivity) {
-            VadSensitivity.LOW -> EnergyDetectorConfig(minSpeechDb = -42.0, snrGateDb = 8.0, snrFullDb = 20.0)
+            VadSensitivity.LOW -> EnergyDetectorConfig(
+                absoluteFloorDb = -60.0, minSpeechDb = -42.0, playbackMinimumDb = -42.0,
+                snrGateDb = 8.0, snrFullDb = 20.0,
+            )
             VadSensitivity.NORMAL -> EnergyDetectorConfig()
-            VadSensitivity.HIGH -> EnergyDetectorConfig(minSpeechDb = -55.0, snrGateDb = 4.0, snrFullDb = 14.0)
+            VadSensitivity.HIGH -> EnergyDetectorConfig(
+                minSpeechDb = -60.0, playbackMinimumDb = -55.0, snrGateDb = 4.0, snrFullDb = 14.0,
+            )
         }
     }
 }
@@ -93,6 +100,7 @@ internal class EnergySpeechDetector(
     private val hopSeconds = config.hop.toDouble(DurationUnit.SECONDS)
     private val sampleRate = format.sampleRateHz.toDouble()
     private val room = NoiseFloor(config, hopsOf(config.steadyWindow), config.floorRise, config.snrGateDb)
+    private val echo = config.copy(absoluteFloorDb = -60.0, minSpeechDb = config.playbackMinimumDb)
     private var playback: NoiseFloor? = null
 
     override val hop: DetectorHop = DetectorHop((sampleRate * hopSeconds).toInt().coerceAtLeast(1))
@@ -104,7 +112,7 @@ internal class EnergySpeechDetector(
         val tracking = playback ?: room
         val floor = tracking.track(energy)
         val calibratingEcho = tracking === playback && tracking.calibrating
-        if (energy < config.minSpeechDb || calibratingEcho) return SpeechProbability.None
+        if (energy < tracking.minimum || calibratingEcho) return SpeechProbability.None
         val snr = energy - floor
         if (snr < config.snrGateDb) return SpeechProbability.None
         val loudness = ((snr - config.snrGateDb) / (config.snrFullDb - config.snrGateDb)).coerceIn(0.0, 1.0)
@@ -116,7 +124,7 @@ internal class EnergySpeechDetector(
             playback = null
         } else if (playback == null) {
             playback = NoiseFloor(
-                config,
+                echo,
                 window = 0,
                 rise = config.playbackRise,
                 riseBelowDb = config.snrFullDb,
@@ -169,6 +177,9 @@ internal class NoiseFloor(
     private val riseBelowDb: Double,
     fall: Duration = config.floorFall,
 ) {
+    /** Minimum speech level for this acoustic environment. */
+    val minimum: Double get() = config.minSpeechDb
+
     private val calibrationHops = (config.calibration / config.hop).toInt().coerceAtLeast(1)
     private val fallRate = rateOf(fall)
     private val riseRate = rateOf(rise)
