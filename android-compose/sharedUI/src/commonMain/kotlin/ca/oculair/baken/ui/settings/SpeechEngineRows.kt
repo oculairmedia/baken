@@ -44,7 +44,7 @@ internal fun SettingsScope.SpeechEngineRows(access: VoiceSetupAccess, server: Bo
     val reset = ActionButton("engine-default", default, { select(null) }, enabled = choice != null)
     ActionRow("engine-default-row", listOf(reset))
     panel.entries.forEach { EngineRow(it, panel, it.id == choice, select) }
-    val missing = choice != null && panel.entries.none { it.id == choice && it.installed }
+    val missing = panel.missing(choice)
     if (panel.failed || missing) {
         val message = stringResource(if (panel.failed) Res.string.voice_engine_failed else Res.string.voice_engine_fallback)
         NoteRow(SettingsRow.Note("engine-error", SettingsStatus(message)))

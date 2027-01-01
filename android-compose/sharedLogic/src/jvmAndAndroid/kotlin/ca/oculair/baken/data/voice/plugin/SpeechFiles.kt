@@ -4,6 +4,10 @@ import java.security.MessageDigest
 import java.io.File
 import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
@@ -59,7 +63,9 @@ internal class SpeechFiles(
             var total = 0L
             for (weight in engine.files) {
                 val file = stage.resolve(weight.name)
-                source(weight).use { input -> copyWeight(input, file, weight.size) { progress(total + it) } }
+                source(weight).use { input ->
+                    input.interruptibleCopy { copyWeight(input, file, weight.size) { progress(total + it) } }
+                }
                 check(file.length() == weight.size)
                 check(file.sha256() == weight.sha256)
                 total += weight.size
@@ -114,5 +120,21 @@ private suspend fun copyWeight(input: InputStream, file: File, limit: Long, prog
             output.write(buffer, 0, count)
             progress(total)
         }
+    }
+}
+
+/** A blocking read cannot check its Job. A sibling closes the stream when that Job is cancelled. */
+internal suspend fun InputStream.interruptibleCopy(copy: suspend () -> Unit) = coroutineScope {
+    val closer = launch(Dispatchers.IO, start = CoroutineStart.UNDISPATCHED) {
+        try {
+            awaitCancellation()
+        } finally {
+            close()
+        }
+    }
+    try {
+        copy()
+    } finally {
+        closer.cancel()
     }
 }

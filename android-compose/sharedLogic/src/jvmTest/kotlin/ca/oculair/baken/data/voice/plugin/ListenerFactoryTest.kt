@@ -167,6 +167,25 @@ class ListenerFactoryTest {
         }
     }
 
+    @Test fun cancelBlockedRead() = runBlocking {
+        val started = CompletableDeferred<Unit>()
+        val closed = java.util.concurrent.CountDownLatch(1)
+        val stream = object : java.io.InputStream() {
+            override fun read(): Int {
+                started.complete(Unit)
+                check(closed.await(5, java.util.concurrent.TimeUnit.SECONDS))
+                return -1
+            }
+            override fun close() { closed.countDown() }
+        }
+        val transfer = launch(kotlinx.coroutines.Dispatchers.IO) {
+            stream.interruptibleCopy { stream.read() }
+        }
+        started.await()
+        withTimeout(2000) { transfer.cancelAndJoin() }
+        assertEquals(0L, closed.count)
+    }
+
     @Test fun chosenCascade() = scenario { decoded.await(); assertTrue(platform.recognitions.isEmpty()) }
     @Test fun chosenHost() = scenario(host = true) { decoded.await(); assertTrue(platform.recognitions.isEmpty()) }
     @Test fun muteSilences() = scenario(mute = true) { mic.done.await(); assertFalse(decoded.isCompleted) }

@@ -31,6 +31,7 @@ class EnginePanelTest {
         assertEquals("ear", catalog.chosen)
         panel.remove("ear")
         yield()
+        assertTrue(panel.missing(catalog.chosen))
         catalog.available = false
         panel.install("ear")
         yield()
