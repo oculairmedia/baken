@@ -10,6 +10,7 @@ import ca.oculair.baken.data.model.ConversationId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -38,10 +39,17 @@ class EmbeddedStartupTest {
         val requests = List(6) {
             async { openHome(connected) }
         }
+        advanceTimeBy(4_999L)
         runCurrent()
         assertTrue(requests.none { it.isCompleted })
         connected.value = true
         requests.forEach { assertEquals(roster, it.await().roster) }
+        assertEquals(4_999L, testScheduler.currentTime)
+    }
+
+    @Test
+    fun alreadyReadyAdmitsFirstRosterImmediately() = runTest {
+        assertEquals(roster, openHome(MutableStateFlow(true)).roster)
         assertEquals(0L, testScheduler.currentTime)
     }
 
