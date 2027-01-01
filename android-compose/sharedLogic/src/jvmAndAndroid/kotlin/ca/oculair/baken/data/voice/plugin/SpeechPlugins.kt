@@ -3,7 +3,6 @@ package ca.oculair.baken.data.voice.plugin
 import ca.oculair.baken.data.voice.session.VoiceSetupStore
 import ca.oculair.baken.data.voice.local.LocalSpeechRecognizer
 import java.io.File
-import java.net.URL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -39,10 +38,6 @@ class SpeechPlugins internal constructor(
     private val library: (SpeechManifest) -> NativeBatchPort,
 ) {
     private val files = pool.files
-    private val sources = miskal.files.associateWith { weight ->
-        URL("https://huggingface.co/freyavoice/miskal-en/resolve/$REVISION/${weight.name}")
-    }
-
     /** User-facing name from the manifest, falling back to the stable ID. */
     fun displayName(id: String): String = registry.engines.single { it.id == id }.displayName
 
@@ -62,14 +57,7 @@ class SpeechPlugins internal constructor(
     /** Download and verify the selected catalog entry. */
     suspend fun install(id: String, progress: (Long) -> Unit) = withContext(Dispatchers.IO) {
         val engine = registry.engines.single { it.id == id }
-        files.install(engine, progress) { weight ->
-            val url = sources.getValue(weight)
-            require(url.protocol == "https" && url.path.contains("/resolve/${engine.version}/"))
-            url.openConnection().apply {
-                connectTimeout = 15_000
-                readTimeout = 15_000
-            }.getInputStream()
-        }
+        files.resume(engine, progress) { weight, offset -> engine.download(weight, offset) }
     }
 
     /** Remove the model and clear any preference for it. */

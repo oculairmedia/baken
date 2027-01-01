@@ -55,25 +55,44 @@ internal class SpeechFiles(
         engine: SpeechManifest,
         progress: (Long) -> Unit = {},
         source: suspend (Weight) -> InputStream,
+    ) = resume(engine, progress) { weight, _ -> source(weight) }
+
+    suspend fun resume(
+        engine: SpeechManifest,
+        progress: (Long) -> Unit,
+        free: (File) -> Long = { it.usableSpace },
+        source: suspend (Weight, Long) -> InputStream,
     ) = writes.withLock {
         if (installed(engine)) return@withLock
-        val stage = root.resolve(".incoming")
-        check(stage.deleteRecursively() && stage.mkdirs())
-        try {
-            var total = 0L
-            for (weight in engine.files) {
-                val file = stage.resolve(weight.name)
-                source(weight).use { input ->
-                    input.interruptibleCopy { copyWeight(input, file, weight.size) { progress(total + it) } }
-                }
-                check(file.length() == weight.size)
-                check(file.sha256() == weight.sha256)
-                total += weight.size
+        val stage = root.resolve(".incoming-${engine.id}-${engine.version}")
+        check(stage.isDirectory || stage.mkdirs())
+        val remaining = engine.files.sumOf { it.size - stage.resolve(it.name).length() }
+        check(free(stage) >= remaining + 64L * 1024 * 1024) { "speech.space" }
+        var total = 0L
+        for (weight in engine.files) {
+            val file = stage.resolve(weight.name)
+            transfer(file, weight, source) { progress(total + it) }
+            total += weight.size
+            progress(total)
+        }
+        currentCoroutineContext().ensureActive()
+        publish(engine, stage)
+    }
+
+    private suspend fun transfer(
+        file: File,
+        weight: Weight,
+        source: suspend (Weight, Long) -> InputStream,
+        progress: (Long) -> Unit,
+    ) {
+        if (file.length() < weight.size) {
+            source(weight, file.length()).use { input ->
+                input.interruptibleCopy { copyWeight(input, file, weight.size, progress) }
             }
-            currentCoroutineContext().ensureActive()
-            publish(engine, stage)
-        } finally {
-            stage.deleteRecursively()
+        }
+        if (file.length() != weight.size || file.sha256() != weight.sha256) {
+            file.delete()
+            error("Invalid speech weight")
         }
     }
 
@@ -108,9 +127,9 @@ private fun File.sha256(): String {
 }
 
 private suspend fun copyWeight(input: InputStream, file: File, limit: Long, progress: (Long) -> Unit) {
-    file.outputStream().use { output ->
+    java.io.FileOutputStream(file, true).use { output ->
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-        var total = 0L
+        var total = file.length()
         while (true) {
             currentCoroutineContext().ensureActive()
             val count = input.read(buffer)
