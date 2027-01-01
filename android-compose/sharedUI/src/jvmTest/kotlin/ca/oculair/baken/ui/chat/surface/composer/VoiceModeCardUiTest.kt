@@ -239,8 +239,8 @@ class VoiceModeCardUiTest {
         waitForIdle()
         onNodeWithTag(VoiceModeTags.CARD_SPEAKER, useUnmergedTree = true).assert(hasText("Scout"))
         onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true).assert(hasText("Thinking…"))
-        // While the reply is awaited, the person's last words stay in view.
-        inCard("what time is it in Lisbon").assertExists()
+        // Ordinary chat already shows the submitted utterance.
+        inCard("what time is it in Lisbon").assertDoesNotExist()
 
         reply = "It is just after nine in the evening there."
         state.value = VoiceModeState.Speaking
