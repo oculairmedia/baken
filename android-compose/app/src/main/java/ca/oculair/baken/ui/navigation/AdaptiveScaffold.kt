@@ -1,11 +1,9 @@
 package ca.oculair.baken.ui.navigation
-import android.widget.Toast
 import ca.oculair.baken.data.search.host.hostSearch
-import androidx.activity.compose.BackHandler
+import android.widget.Toast
 import ca.oculair.baken.data.repository.homeRoster
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -15,7 +13,6 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ca.oculair.baken.data.agents.RecentAgents
 import ca.oculair.baken.data.desktopshell.ShellLayoutEvent
-import ca.oculair.baken.data.chat.runtime.ConversationSummary
 import ca.oculair.baken.data.lanes.ConversationLaneProjection
 import ca.oculair.baken.data.model.Agent
 import ca.oculair.baken.data.model.AgentId
@@ -82,7 +79,7 @@ internal class WorkspaceShell(
     val layout: ShellLayoutController,
     val drawer: ShellWorkspaceDrawer,
     val exits: AndroidShellExits,
-    val chatPanel: MutableState<WorkspaceChatPanel?>,
+    val chatPanel: androidx.compose.runtime.MutableState<WorkspaceChatPanel?>,
     val controllers: ShellLibraryControllers,
 ) {
     var roster: Result<Unit>? = null
@@ -131,7 +128,7 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     ShellHomeBackendFleetEffect(shell.controllers.home, fleet, agents)
     val context = LocalContext.current
     LaunchedEffect(drawerModel) { drawerModel.failures.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
-    BackHandler(enabled = shell.drawer.open || workspace.page != ShellDestination.Home) {
+    androidx.activity.compose.BackHandler(enabled = shell.drawer.open || workspace.page != ShellDestination.Home) {
         if (shell.drawer.open) shell.drawer.open = false else shell.navigator.backFromProvidersOrHome()
     }
     val pairing: PairingViewModel = hiltViewModel()
@@ -141,20 +138,22 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     }
     ProvideShellPairing(bindings) {
         LettaShellWorkspace(
-            state = androidState(shell, agents, fleet, graph.channelTransport.hostSearch()),
+            state = androidState(shell, agents, fleet),
             host = androidHost(shell, agents, graph.conversationLanes),
             mailboxRpc = sources.dreamingRpc,
         )
     }
 }
 @Composable
-private fun androidState(shell: WorkspaceShell, agents: List<Agent>, fleet: List<Conversation>,
-    search: ca.oculair.baken.data.search.MessageSearchSource?): LettaShellWorkspaceState {
+private fun androidState(shell: WorkspaceShell, agents: List<Agent>, fleet: List<Conversation>): LettaShellWorkspaceState {
+    val graph = shell.drawerModel.sources.sessions.currentGraph.value
     val header = rememberShellWorkspaceHeader(
         ShellWorkspaceHeaderBinding(
-            navigator = shell.navigator, layout = shell.layout,
+            navigator = shell.navigator,
+            layout = shell.layout,
             search = ShellWorkspaceSearch(shell.controllers.home, fleetSearchSources(agents, fleet, shell.workspace.focusedAgentId)
-                .copy(messageSearch = search, settings = rememberUnifiedSearchOptions(shell.config, shell.exits.settings.onProviders))),
+                .copy(messageSearch = remember(graph, fleet) { graph.channelTransport.hostSearch(fleet) })
+                .copy(settings = rememberUnifiedSearchOptions(shell.config, shell.exits.settings.onProviders))),
             tabFor = fleetTabFor(fleet),
         ),
     )
@@ -173,7 +172,8 @@ private fun androidState(shell: WorkspaceShell, agents: List<Agent>, fleet: List
 private fun androidHost(shell: WorkspaceShell, agents: List<Agent>, lanes: ConversationLaneProjection?) = LettaShellWorkspaceHost(
     actions = androidNavigationActions(shell),
     slots = androidSlots(shell, agents),
-    chrome = ShellWindowChrome.Inline, drawer = shell.drawer,
+    chrome = ShellWindowChrome.Inline,
+    drawer = shell.drawer,
     conversationLanes = lanes,
     objectPins = shell.controllers.home.objectPins,
     events = ShellWorkspaceEvents(
@@ -222,7 +222,7 @@ private fun androidNavigationActions(shell: WorkspaceShell): ShellWorkspaceNavig
             onDeleteConversation = { id -> model.deleteConversation(ConversationId(id), agent()) },
             deleteBehavior = model.deleteBehavior,
             onRenameConversation = { id, title ->
-                model.renameConversation(ConversationId(id), agent(), ConversationSummary(title))
+                model.renameConversation(ConversationId(id), agent(), ca.oculair.baken.data.chat.runtime.ConversationSummary(title))
             },
             onPinConversation = { id, pinned -> model.setConversationPinned(ConversationId(id), pinned) },
             onOpenCanvas = { canvasId -> shell.exits.openCanvasById(canvasId.value) },

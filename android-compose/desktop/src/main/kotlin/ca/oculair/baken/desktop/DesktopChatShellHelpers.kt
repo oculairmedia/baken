@@ -1,7 +1,6 @@
 package ca.oculair.baken.desktop
 
 import ca.oculair.baken.data.search.host.hostSearch
-import ca.oculair.baken.data.search.host.withFallback
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceOverlayActions
 import ca.oculair.baken.data.shell.ShellRoute
 import androidx.compose.runtime.Composable
@@ -49,14 +48,8 @@ import ca.oculair.baken.data.memory.MemoryParityControllerState
 import ca.oculair.baken.data.commands.AgentSlashCommand
 import kotlinx.coroutines.launch
 import ca.oculair.baken.ui.shell.pages.providersEntry
-/**
- * Distinct agents (by id, since many agents share a display name) that have
- * conversations — the rail orbs — ordered most-recent-first so each stack's
- * "first" member (the click/open fallback) is the one with the most recent
- * conversation. Roster-only agents (no recent or any conversations, e.g.
- * bulk-imported fleets hidden by DEFAULT_CONVERSATION_LIMIT) follow
- * alphabetically.
- */
+
+/** Rail agents by conversation recency, then roster-only agents alphabetically. */
 internal fun buildRailAgents(
     conversations: List<DesktopConversationSummary>,
     rosterAgents: List<Agent>,
@@ -98,6 +91,7 @@ internal fun buildRailAgents(
         (fromConversations + fromRoster).distinctBy { it.first },
     )
 }
+
 /**
  * Each agent's activity for the rail's recents cut: its newest conversation. Queued work sorts
  * newest and an unparseable label oldest, as everywhere on the rail.
@@ -108,6 +102,7 @@ internal fun railAgentActivity(conversations: List<DesktopConversationSummary>):
             conversation.agentId?.let { it to ShellRailMapping.recency(conversation.updatedAtLabel) }
         },
     )
+
 /** The desktop's recency preference over the shared cut, including every scoped pin before capping. */
 @Composable
 internal fun rememberRecentRailAgents(context: DesktopShellContext, frame: DesktopShellFrame): RecentAgentsCut {
@@ -123,6 +118,7 @@ internal fun rememberRecentRailAgents(context: DesktopShellContext, frame: Deskt
         )
     }
 }
+
 /** Each agent's newest conversation, for the rail's hover card. */
 @Composable
 internal fun rememberRailActivityByAgentId(
@@ -136,6 +132,7 @@ internal fun rememberRailActivityByAgentId(
             ShellRailActivity(updatedAtLabel = latest.updatedAtLabel, preview = latest.lastMessagePreview)
         }
 }
+
 /**
  * The selected stack's conversations under the archive filter, newest first.
  *
@@ -212,6 +209,7 @@ internal fun filterStackConversations(
     // duplicate is an instant crash (seen live: Key "conv-…" already used).
     return members.distinctBy { it.id }.applyArchiveFilterNewestFirst(archiveFilter)
 }
+
 /** Apply the active/archived/all filter and sort newest-first. */
 private fun List<DesktopConversationSummary>.applyArchiveFilterNewestFirst(
     archiveFilter: ConversationArchiveFilter,
@@ -224,6 +222,7 @@ private fun List<DesktopConversationSummary>.applyArchiveFilterNewestFirst(
         }
     }
     .sortedByDescending { sharedConversationRecency(it.updatedAtLabel) }
+
 /**
  * @mention candidates: the other agents (an `@agent` reference their messaging tools can address,
  * letta-mobile-zxk2n.6) + the focused agent's memory blocks. Files come from the workspace search.
@@ -290,7 +289,7 @@ internal fun rememberDesktopSearchSources(
     val canvases = canvasLibrary.documents
     val recent = rememberConversationMessageIndex(conversations, chat.conversationManagement.messageReader)
     val transport = context.core.iroh.transport
-    val messages = remember(transport, recent) { transport?.hostSearch()?.withFallback(recent) ?: recent }
+    val messages = remember(transport, recent) { transport.hostSearch(recent) }
     val workPlayMode = context.navigator.workPlayMode
     val destinations = remember(workPlayMode) { buildPaletteDestinations(workPlayMode) }
     val settings = rememberUnifiedSearchOptions(

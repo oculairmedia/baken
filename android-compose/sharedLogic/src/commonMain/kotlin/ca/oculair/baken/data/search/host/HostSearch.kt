@@ -1,5 +1,11 @@
 package ca.oculair.baken.data.search.host
 
+import ca.oculair.baken.data.model.Conversation
+import ca.oculair.baken.data.model.ConversationId
+import ca.oculair.baken.data.repository.iroh.IrohAdminRpcChatGateway
+import ca.oculair.baken.data.search.ConversationMessageIndex
+import ca.oculair.baken.data.search.ConversationMessageReader
+import ca.oculair.baken.data.search.IndexedConversation
 import ca.oculair.baken.data.search.MessageSearchCapabilities
 import ca.oculair.baken.data.search.MessageSearchHit
 import ca.oculair.baken.data.search.MessageSearchQuery
@@ -18,8 +24,22 @@ import kotlinx.serialization.json.put
 private const val METHOD = "chat.search"
 
 /** Only hosts with a scoped server index advertise this route. */
-fun IChannelTransport.hostSearch(): MessageSearchSource? =
-    if (METHOD in hostCapabilities) HostSearch(this) else null
+fun IChannelTransport.hostSearch(fleet: List<Conversation>): MessageSearchSource {
+    val gateway by lazy { IrohAdminRpcChatGateway(this) }
+    val reader = ConversationMessageReader { id, limit ->
+        gateway.listConversationMessages(ConversationId(id), limit, after = null, order = "desc")
+    }
+    return hostSearch(ConversationMessageIndex(reader, conversations = {
+        fleet.map { IndexedConversation(it.id.value, it.agentId.value, it.lastMessageAt ?: it.updatedAt.orEmpty()) }
+            .sortedByDescending { it.revision }
+    }))
+}
+
+fun IChannelTransport?.hostSearch(recent: MessageSearchSource): MessageSearchSource =
+    selectSearch(this?.takeIf { METHOD in it.hostCapabilities }?.let(::HostSearch), recent)
+
+internal fun selectSearch(host: MessageSearchSource?, recent: MessageSearchSource): MessageSearchSource =
+    host?.withFallback(recent) ?: recent
 
 private class HostSearch(val transport: IChannelTransport) : MessageSearchSource {
     override val capabilities = MessageSearchCapabilities.LOCAL.copy(roles = MessageSearchRole.DEFAULT)

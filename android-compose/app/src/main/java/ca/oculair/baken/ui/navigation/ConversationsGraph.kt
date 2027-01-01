@@ -39,6 +39,7 @@ import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceOverlayData
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceOverlays
 import ca.oculair.baken.ui.shell.workspace.fleetSearchSources
 import ca.oculair.baken.ui.shell.workspace.openSearchHit
+
 /** The page beside the workspace's navigation: the shared page for its destination, over the session graph. */
 @Composable
 internal fun AndroidShellPage(shell: WorkspaceShell, modifier: Modifier) {
@@ -53,15 +54,14 @@ internal fun AndroidShellPage(shell: WorkspaceShell, modifier: Modifier) {
     val deps = rememberShellPageDeps(graph, shell.controllers, androidPageHost(shell))
     ShellPage(destination = shell.workspace.destination, deps = deps, modifier = modifier)
 }
+
 /** Android's chat page (letta-mobile-ckmub.2): the focused agent's chat; with no agent yet, the fallback page. */
 internal fun androidChatPage(shell: WorkspaceShell): ShellPageContent<ShellDestination.Chat>? {
     val agent = shell.workspace.focusedAgentId ?: return null
     return ShellPageContent { _, modifier -> AndroidChatPage(shell, agent, modifier) }
 }
-/**
- * The chat the shell's verbs chose ([AndroidShellChatPort.opening]), else the workspace's selection
- * (a reload, a link): its route picks the chat's view model, so a new chat keeps its page once it exists.
- */
+
+/** The opening route takes priority over the restored selection. */
 @Composable
 private fun AndroidChatPage(shell: WorkspaceShell, agent: AgentId, modifier: Modifier) {
     val port = shell.port
@@ -80,6 +80,7 @@ private fun AndroidChatPage(shell: WorkspaceShell, agent: AgentId, modifier: Mod
 internal fun AndroidShellChatPort.Opening.toRoute() = AgentChatRoute(
     agentId = agent.value, conversationId = conversation?.value, freshRouteKey = fresh, initialMessage = firstMessage,
 )
+
 private fun chatHost(shell: WorkspaceShell, opening: AndroidShellChatPort.Opening): WorkspaceChatHost {
     val port = shell.port
     val workspace = shell.workspace
@@ -107,11 +108,13 @@ private fun chatHost(shell: WorkspaceShell, opening: AndroidShellChatPort.Openin
         panel = shell.chatPanel,
     )
 }
+
 /** Brings the agents back: the drawer on a phone, the sidebar on a wide window. */
 internal fun showNavigation(shell: WorkspaceShell) {
     shell.drawer.open = true
     shell.layout.dispatch(ShellLayoutEvent.SetSidebarCollapsed(false))
 }
+
 /** The open conversation's background tasks, beside the page while the person keeps them open. */
 @Composable
 internal fun AndroidBackgroundTasks(shell: WorkspaceShell) {
@@ -129,18 +132,19 @@ internal fun AndroidBackgroundTasks(shell: WorkspaceShell) {
         dismissTask = graph.subagentRepository.dismissAction(SubagentParentScope(agent.value, conversation.value)),
     )
 }
+
 /** The workspace's overlays: the New conversation directory, the command palette and the shortcut help. */
 @Composable
 internal fun AndroidShellOverlays(shell: WorkspaceShell, agents: List<ca.oculair.baken.data.model.Agent>) {
-    val graph by shell.drawerModel.sources.sessions.currentGraph.collectAsStateWithLifecycle()
     val workspace = shell.workspace
+    val graph by shell.drawerModel.sources.sessions.currentGraph.collectAsStateWithLifecycle()
     val fleet by shell.drawerModel.fleet.collectAsStateWithLifecycle()
     val canvases by shell.drawerModel.canvases.collectAsStateWithLifecycle()
     ShellWorkspaceOverlays(
         visibility = workspace.overlays,
         data = ShellWorkspaceOverlayData(
             searchSources = fleetSearchSources(agents, fleet, workspace.focusedAgentId)
-                .copy(messageSearch = remember(graph) { graph.channelTransport.hostSearch() })
+                .copy(messageSearch = remember(graph, fleet) { graph.channelTransport.hostSearch(fleet) })
                 .copy(canvases = canvases, settings = rememberUnifiedSearchOptions(shell.config, shell.exits.settings.onProviders)),
             railAgents = agents.map { it.id.value to it.name },
             rosterAgents = agents,
@@ -154,6 +158,7 @@ internal fun AndroidShellOverlays(shell: WorkspaceShell, agents: List<ca.oculair
         ),
     )
 }
+
 /** A chat with no agent to open yet: the connection, and the way on. */
 internal fun androidWaitingPage(shell: WorkspaceShell, connection: BackendConnectionStatus) =
     ShellPageContent<ShellDestination> { _, modifier ->
