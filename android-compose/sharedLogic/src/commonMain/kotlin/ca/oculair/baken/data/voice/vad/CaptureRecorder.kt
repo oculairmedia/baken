@@ -73,6 +73,11 @@ internal class CaptureRecorder(preRoll: Long, private val limit: Long) {
         guarded = active
     }
 
+    /** The ending hop was already delivered; never seed the next turn with it. */
+    fun remember(signal: TurnSignal, hop: Hop, guardedLimit: Long) {
+        if (signal !is TurnSignal.Ended) remember(hop.samples, guardedLimit)
+    }
+
     /** Keep only [guardedLimit] samples during playback, for a possible interruption. */
     fun remember(samples: ShortArray, guardedLimit: Long = Long.MAX_VALUE) {
         if (ring.isEmpty()) return

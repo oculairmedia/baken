@@ -283,11 +283,7 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
         partials.heard(hop.end.value, tracker.voicedSamples, recorder::tail)
         // Within a confirmed turn: voice withdraws an early offer, a long enough pause makes one.
         offers.heard(hop.end.value)
-        remember(signal, hop)
-    }
-
-    private fun remember(signal: TurnSignal, hop: Hop) {
-        if (signal !is TurnSignal.Ended) recorder.remember(hop.samples, guardedHistory)
+        recorder.remember(signal, hop, guardedHistory)
     }
 
     private suspend fun apply(signal: TurnSignal, hop: Hop?) {
