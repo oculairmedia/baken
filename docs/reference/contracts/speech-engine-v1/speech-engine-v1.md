@@ -9,6 +9,8 @@ Ignore unknown JSON fields at every level. Missing capabilities mean no support.
 
 Register an engine by supplying one `EngineDefinition` in `builtInEngines`: manifest, weight source, runtime requirements, links and batch, streaming or synthesis factory. The catalog owns dependency probes, credentials, verification and fallback. Native libraries stay in the packaged application; manifests never select executable code.
 
+Add the native bridge, `scripts/<engine>/speech-engine.sh` and `speech.properties` (`id`, `android`, `desktop`; space-separated logical library names). Declare JNI classes and platform exceptions in `Packaging`, mark callback interfaces with `SpeechCallback`, and list JNI signatures explicitly in desktop `reachability-metadata.json` for native-image. `SpeechPackagingTest` compares the registered engines, platform libraries and JNI signatures both ways. Neither packaging build file, R8 nor CI needs an engine-specific edit.
+
 Listening flags: partials, punctuation, endOfTurn, contextWords and externalVad
 (requires the shared energy detector). Speaking: streaming, presets (voice IDs),
 clone (inclusive minSeconds/maxSeconds, formats, transcript required if true),

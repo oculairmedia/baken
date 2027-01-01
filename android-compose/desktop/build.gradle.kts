@@ -1084,21 +1084,19 @@ val bakenCoreExplicit: String? = providers.gradleProperty("bakenCoreLibrary")
 val bakenCoreSource: File? = bakenCoreExplicit?.let(::File)
     ?: rootDir.resolve("../core/target/ffi-release/$bakenCoreFileName").takeIf { it.isFile }
 val stagedBakenCore = desktopAppResourcesDir.map { it.file("$desktopRuntimePlatform/$bakenCoreFileName") }
-val speechName = if (isWindowsHost) "miskal.dll" else "libmiskal.so"
-val speechCompanions = listOf("parakeet", "sherpa-onnx-c-api", "onnxruntime", "neutts", "neutts_bridge", "neutts_cpu").map { System.mapLibraryName(it) }
-val stagedSpeech = desktopAppResourcesDir.map { it.file("$desktopRuntimePlatform/$speechName") }
+val speechLibs = fileTree(rootDir.resolve("../scripts")) { include("*/speech.properties") }.files
+    .sorted().flatMap { descriptor ->
+        val metadata = Properties().apply { descriptor.inputStream().use { load(it) } }
+        checkNotNull(metadata.getProperty("desktop")) { "Missing desktop in $descriptor" }.split(' ')
+    }.distinct().map { System.mapLibraryName(it) }.also { check(it.isNotEmpty()) }
 val stageDesktopBakenCore = tasks.register("stageDesktopBakenCore") {
     val source = bakenCoreSource
     val target = stagedBakenCore.get().asFile
-    val speech = source?.resolveSibling(speechName)?.takeIf { it.isFile }
-    val speechTarget = stagedSpeech.get().asFile
-    speech?.let { inputs.file(it) }
-    val companions = speechCompanions.associate { name ->
-        speechTarget.resolveSibling(name) to source?.resolveSibling(name)?.takeIf { it.isFile }
+    val companions = speechLibs.associate { name ->
+        target.resolveSibling(name) to source?.resolveSibling(name)?.takeIf { it.isFile }
     }
     inputs.files(companions.values.filterNotNull())
     outputs.files(companions.keys)
-    outputs.file(speechTarget)
     enabled = isDesktopRuntimeHost
     inputs.property("source", source?.absolutePath.orEmpty())
     source?.takeIf { it.isFile }?.let { inputs.file(it) }
@@ -1108,7 +1106,6 @@ val stageDesktopBakenCore = tasks.register("stageDesktopBakenCore") {
             file.delete()
             input?.copyTo(file, overwrite = true)
         }
-        speechTarget.delete()
         if (source == null) {
             target.delete()
             return@doLast
@@ -1116,7 +1113,6 @@ val stageDesktopBakenCore = tasks.register("stageDesktopBakenCore") {
         require(source.isFile) { "baken_core not found at $source (-PbakenCoreLibrary / BAKEN_CORE_LIBRARY)" }
         target.parentFile.mkdirs()
         source.copyTo(target, overwrite = true)
-        speech?.copyTo(speechTarget, overwrite = true)
         logger.lifecycle("stageDesktopBakenCore: staged $source")
     }
 }
@@ -1143,13 +1139,11 @@ tasks.configureEach {
         }
     }
     val stagedCore = stagedBakenCore
-    val speechLibrary = stagedSpeech
-    val companions = speechCompanions
+    val companions = speechLibs
     val allowMissingCore = providers.gradleProperty("allowMissingBakenCore").orNull.toBoolean()
     doFirst {
         if (!isDesktopRuntimeHost || allowMissingCore) return@doFirst
-        companions.forEach { check(speechLibrary.get().asFile.resolveSibling(it).isFile) { "Missing $it" } }
-        check(speechLibrary.get().asFile.isFile) { "Missing packaged speech library: $speechName" }
+        companions.forEach { check(stagedCore.get().asFile.resolveSibling(it).isFile) { "Missing $it" } }
         check(stagedCore.get().asFile.isFile) {
             "No $bakenCoreFileName staged: this installer would ship without the Rust core. Build it with " +
                 "`cargo build -p core-ffi --lib --profile ffi-release` in core/ and pass -PbakenCoreLibrary=<library> " +

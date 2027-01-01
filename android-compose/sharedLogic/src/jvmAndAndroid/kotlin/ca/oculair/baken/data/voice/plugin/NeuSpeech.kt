@@ -18,7 +18,7 @@ import kotlinx.coroutines.plus
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
-internal fun interface AudioSink {
+internal fun interface AudioSink : ca.oculair.baken.data.voice.plugin.runtime.SpeechCallback {
     fun accept(samples: ShortArray): Boolean
 }
 

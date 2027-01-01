@@ -130,14 +130,18 @@ runs:
         platform: ${{ inputs.abi == 'arm64-v8a' && 'android' || 'desktop' }}
       run: |
         set -euo pipefail
-        bash scripts/neutts/compiler.sh | tee "$RUNNER_TEMP/speaking-compiler.txt"
+        for descriptor in scripts/*/speech-engine.sh; do
+          folder=$(dirname "$descriptor")
+          if [[ -f $folder/compiler.sh ]]; then bash "$folder/compiler.sh"; fi
+          git ls-files -s -- "$folder"
+        done | tee "$RUNNER_TEMP/speaking-compiler.txt"
         printf 'id=%s\n' "$(sha256sum "$RUNNER_TEMP/speaking-compiler.txt" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
     - name: Cache pinned speech engines
       uses: actions/cache@v4
       if: inputs.cache == 'true' && (inputs.abi == 'arm64-v8a' || inputs.abi == '')
       with:
         path: ${{ runner.temp }}/speech-engines
-        key: speech-${{ runner.os }}-${{ runner.arch }}-${{ inputs.abi }}-${{ steps.speaking-toolchain.outputs.id }}-${{ hashFiles('scripts/speech/**', 'scripts/*/speech-engine.sh', 'scripts/miskal/**', 'scripts/parakeet/**', 'scripts/neutts/**') }}
+        key: speech-${{ runner.os }}-${{ runner.arch }}-${{ inputs.abi }}-${{ steps.speaking-toolchain.outputs.id }}-${{ hashFiles('scripts/speech/**', 'scripts/*/speech.properties') }}
     - name: Stage and verify speech engines
       if: inputs.abi == 'arm64-v8a' || inputs.abi == ''
       shell: bash

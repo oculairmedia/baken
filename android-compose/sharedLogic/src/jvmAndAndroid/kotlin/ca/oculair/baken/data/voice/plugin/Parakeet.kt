@@ -2,6 +2,7 @@ package ca.oculair.baken.data.voice.plugin
 
 import ca.oculair.baken.data.voice.plugin.runtime.NativeBatchPort
 import ca.oculair.baken.data.voice.plugin.runtime.NativeRequirements
+import ca.oculair.baken.data.voice.plugin.runtime.Packaging
 import java.io.File
 
 private const val REPO = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
@@ -24,6 +25,7 @@ internal val largeListener = EngineDefinition(
     parakeet, hubWeights(REPO, parakeet),
     NativeRequirements(listOf("onnxruntime", "sherpa-onnx-c-api", "parakeet"), total = 6_000_000_000L, peak = 1435),
     BatchFactory { ParakeetJni },
+    packaging = Packaging(listOf(ParakeetJni::class.java), suppliedByAndroid = setOf("onnxruntime")),
 )
 
 internal object ParakeetJni : NativeBatchPort {

@@ -185,6 +185,7 @@
 -keep class com.google.ai.edge.litertlm.LiteRtLmJni** { *; }
 -keep class com.google.ai.edge.litertlm.LiteRtLmJniException { *; }
 
--keep class ca.oculair.baken.data.voice.plugin.NeuNative { *; }
--keep interface ca.oculair.baken.data.voice.plugin.AudioSink { *; }
--keepclassmembers class * implements ca.oculair.baken.data.voice.plugin.AudioSink { *; }
+# JNI binds by class and method name. Preserve callback implementations through their shared marker.
+-keepclasseswithmembers,includedescriptorclasses class ca.oculair.baken.data.voice.plugin.** { native <methods>; }
+-keep interface * extends ca.oculair.baken.data.voice.plugin.runtime.SpeechCallback { *; }
+-keepclassmembers class * implements ca.oculair.baken.data.voice.plugin.runtime.SpeechCallback { *; }

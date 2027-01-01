@@ -7,6 +7,7 @@ import ca.oculair.baken.data.voice.plugin.runtime.gatedStream
 import ca.oculair.baken.data.voice.plugin.runtime.modelStream
 import ca.oculair.baken.data.voice.audio.port.DeviceSpeech
 import ca.oculair.baken.data.voice.local.LocalRecognitionRequest
+import ca.oculair.baken.data.voice.plugin.runtime.Packaging
 import java.io.File
 import java.net.URL
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +19,7 @@ internal data class EngineDefinition(
     val native: NativeRequirements,
     val factory: EngineFactory,
     val links: Map<String, String> = emptyMap(),
+    val packaging: Packaging = Packaging(emptyList()),
 ) {
     init { require((manifest.kind == Role.SPEAKING) == (factory is SpeakerFactory)) }
 }

@@ -2,6 +2,7 @@ package ca.oculair.baken.data.voice.plugin
 
 import ca.oculair.baken.data.voice.plugin.runtime.NativeBatchPort
 import ca.oculair.baken.data.voice.plugin.runtime.NativeRequirements
+import ca.oculair.baken.data.voice.plugin.runtime.Packaging
 import java.io.File
 
 private const val REVISION = "498b3147c4750e775a09d7de59778cbc600a9b82"
@@ -35,4 +36,5 @@ internal object MiskalJni : MiskalPort {
 internal val smallListener = EngineDefinition(
     miskal, hubWeights("freyavoice/miskal-en", miskal),
     NativeRequirements(listOf("miskal"), immediate = true), BatchFactory { MiskalJni },
+    packaging = Packaging(listOf(MiskalJni::class.java)),
 )

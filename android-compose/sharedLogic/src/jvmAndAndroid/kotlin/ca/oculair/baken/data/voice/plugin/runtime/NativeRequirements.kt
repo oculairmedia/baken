@@ -10,3 +10,13 @@ internal data class NativeRequirements(
     val immediate: Boolean = false,
     val cpu: () -> Boolean = { true },
 )
+
+/** R8 retains callback interfaces implemented by native audio adapters. */
+internal interface SpeechCallback
+
+/** JNI classes and platform exceptions to the default list of packaged libraries. */
+internal class Packaging(
+    val bindings: List<Class<*>>,
+    val suppliedByAndroid: Set<String> = emptySet(),
+    val desktopOnly: List<String> = emptyList(),
+)

@@ -130,7 +130,11 @@ val bakenCoreJniLibsSource: File = providers.gradleProperty("bakenCoreJniLibs").
     ?: rootDir.resolve("../core/target/jniLibs")
 val bakenCoreStagedJniLibs = layout.buildDirectory.dir("bakenCoreJniLibs")
 val allowMissingBakenCore = providers.gradleProperty("allowMissingBakenCore").orNull.toBoolean()
-val speechLibs = listOf("miskal", "parakeet", "sherpa-onnx-c-api", "neutts", "neutts_bridge").map { "lib$it.so" }
+val speechLibs = fileTree(rootDir.resolve("../scripts")) { include("*/speech.properties") }.files
+    .sorted().flatMap { descriptor ->
+        val metadata = Properties().apply { descriptor.inputStream().use { load(it) } }
+        checkNotNull(metadata.getProperty("android")) { "Missing android in $descriptor" }.split(' ')
+    }.distinct().map { "lib$it.so" }.also { check(it.isNotEmpty()) }
 val stageBakenCoreJniLibs = tasks.register<Sync>("stageBakenCoreJniLibs") {
     from(bakenCoreJniLibsSource) { include(listOf("*/libbaken_core.so") + speechLibs.map { "arm64-v8a/$it" }) }
     into(bakenCoreStagedJniLibs)

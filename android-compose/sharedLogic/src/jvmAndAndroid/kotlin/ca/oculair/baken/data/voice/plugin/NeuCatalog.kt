@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.voice.plugin
 
 import ca.oculair.baken.data.voice.plugin.runtime.NativeRequirements
+import ca.oculair.baken.data.voice.plugin.runtime.Packaging
 import java.io.File
 import java.net.URL
 
@@ -80,4 +81,5 @@ internal fun miniEngine(port: NeuPort = NeuNative) = EngineDefinition(
             else port.open(path.absolutePath.encodeToByteArray(), preset == "Nora")
         }
     }, miniDetails(),
+    Packaging(listOf(NeuNative::class.java, AudioSink::class.java, SpeechCpu::class.java), desktopOnly = listOf("neutts_cpu")),
 )
