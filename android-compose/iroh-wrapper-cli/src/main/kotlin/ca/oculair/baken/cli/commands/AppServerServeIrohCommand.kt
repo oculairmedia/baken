@@ -1,5 +1,6 @@
 package ca.oculair.baken.cli.commands
 
+import ca.oculair.baken.wrapper.search.chatRoutes
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.parameters.groups.provideDelegate
 import com.github.ajalt.clikt.parameters.options.default
@@ -492,10 +493,7 @@ class AppServerServeIrohCommand : CliktCommand(
                 pluginRoutes = pluginHost?.let { ca.oculair.baken.data.controller.node.iroh.PluginAdminHandlers(it, pluginCanvas.assets) },
                 canvasMountRoutes = canvasMountRoutes,
                 voiceMemoryDir = voiceMemoryDir(backendDir),
-                hostRoutes = listOfNotNull(
-                    notebookGrantRoutes(notebookStore),
-                    backendDir?.let { ca.oculair.baken.wrapper.search.chatRoutes(scope, it) },
-                ),
+                hostRoutes = listOfNotNull(notebookGrantRoutes(notebookStore), backendDir?.let { chatRoutes(scope, it) }),
             ),
         )
 
