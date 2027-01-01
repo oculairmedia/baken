@@ -65554,6 +65554,8 @@ final class ca.oculair.baken.data.voice.session/VoiceModeController { // ca.ocul
         final fun <get-controls>(): ca.oculair.baken.data.voice.output/VoiceSessionControls // ca.oculair.baken.data.voice.session/VoiceModeController.controls.<get-controls>|<get-controls>(){}[0]
     final val handover // ca.oculair.baken.data.voice.session/VoiceModeController.handover|{}handover[0]
         final fun <get-handover>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.voice.local/LocalHandoverReason?> // ca.oculair.baken.data.voice.session/VoiceModeController.handover.<get-handover>|<get-handover>(){}[0]
+    final val liveContextUnavailable // ca.oculair.baken.data.voice.session/VoiceModeController.liveContextUnavailable|{}liveContextUnavailable[0]
+        final fun <get-liveContextUnavailable>(): kotlinx.coroutines.flow/StateFlow<kotlin/Boolean> // ca.oculair.baken.data.voice.session/VoiceModeController.liveContextUnavailable.<get-liveContextUnavailable>|<get-liveContextUnavailable>(){}[0]
     final val liveWords // ca.oculair.baken.data.voice.session/VoiceModeController.liveWords|{}liveWords[0]
         final fun <get-liveWords>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.voice.session.words/LiveCallWords?> // ca.oculair.baken.data.voice.session/VoiceModeController.liveWords.<get-liveWords>|<get-liveWords>(){}[0]
     final val microphoneLevel // ca.oculair.baken.data.voice.session/VoiceModeController.microphoneLevel|{}microphoneLevel[0]

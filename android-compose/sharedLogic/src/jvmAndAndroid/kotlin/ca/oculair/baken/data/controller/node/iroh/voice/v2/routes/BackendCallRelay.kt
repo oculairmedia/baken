@@ -63,6 +63,8 @@ internal class BackendCallRelay(
     private val journal: VoiceCallJournal? = null,
     /** The agent's unprompted follow-ups, handed to the plugin while the call lasts (`host_followup`). */
     private val followUps: LiveFollowUps? = null,
+    /** Whether the ready frame should report the missing initial snapshot to the device. */
+    private val missingChatContext: () -> Boolean = { false },
     /** The relay's clock in milliseconds since the call's stream attached, for the host-side stamps; 0 when the caller keeps none. */
     private val hostMs: () -> Long = { 0L },
 ) {
@@ -104,7 +106,10 @@ internal class BackendCallRelay(
         val shown: (String) -> Boolean = if (followUpReplies.covers(event)) { _ -> true } else admit
         var kept = false
         for (live in toClient.translate(event)) {
-            val raw = LiveVoiceBridge.encode(live)
+            val visible = if (live.type == LiveEventType.SESSION_CREATED && missingChatContext()) {
+                live.copy(chatContextUnavailable = true)
+            } else live
+            val raw = LiveVoiceBridge.encode(visible)
             // A hidden opening is not part of the call the person had, so it is not journaled either.
             if (!shown(raw)) continue
             toDevice(raw)

@@ -58,6 +58,7 @@ internal class LiveContext(
     val content: LiveContent,
     private val mayRelease: () -> Boolean,
     private val authorized: () -> Boolean = mayRelease,
+    val hasChatSnapshot: Boolean = true,
 ) {
     val binding = "${request.call.value}:${request.agent.value}:${request.conversation.value}:$revision"
 
@@ -180,7 +181,10 @@ internal class LiveContextPreparation(
             val (chat, handoff) = handoffOf(snapshot, identity, sources, mayRead, remainingOptionalMs)
             if (!mayRead() || hasNothingToSay(handoff, identity)) return@coroutineScope null
             val content = LiveContent(identity, handoff, seedFollows)
-            LiveContext(request, digest(chat?.toString().orEmpty()), content, mayRelease, callAuthorized)
+            LiveContext(
+                request, digest(chat?.toString().orEmpty()), content, mayRelease, callAuthorized,
+                hasChatSnapshot = request.chat && snapshot != null,
+            )
         }
 
     private fun hasNothingToSay(handoff: LiveHandoff, identity: LiveMeta) = handoff.isEmpty && !identity.hasIdentity

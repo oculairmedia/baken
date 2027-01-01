@@ -122,6 +122,7 @@ internal class VoiceLiveRoutes(
         val conversation = CompletableDeferred<ConversationId>()
         val attached = AtomicBoolean(false)
         @Volatile var context: LiveContextSlot? = null
+        var missingChatContext: Boolean = false
         /** The manifest a contract backend's context was sized against; null for the legacy adapter or an unread manifest. */
         @Volatile var manifest: PluginManifest? = null
         /**
@@ -362,6 +363,7 @@ internal class VoiceLiveRoutes(
             )
         }
         val context = (result as? LiveContextResult.Ready)?.context
+        call.missingChatContext = context?.hasChatSnapshot != true
         return openBackendCall(call, conversation, context, stream)
     }
 
@@ -371,7 +373,8 @@ internal class VoiceLiveRoutes(
         // A contract plugin is told what may go out when its session.open is sent, after its handshake; asked once here too,
         // so a peer that is no longer authorized costs no handshake.
         val release = if (backend.isLegacyRealtime) null else contractRelease(call.authorized, context)
-        if (release?.invoke() == ContextRelease.NOTHING || (backend.isLegacyRealtime && call.authorized?.invoke() == false)) {
+        val mayOpen = release?.invoke()?.let { it != ContextRelease.NOTHING } ?: (call.authorized?.invoke() != false)
+        if (!mayOpen) {
             reportContextFailure(stream, call.id, "expired_revoked_or_enqueue_failed")
             return null
         }
@@ -466,9 +469,11 @@ internal class VoiceLiveRoutes(
             val followUps = followUpsFor(frames, call.readsChat) { feed, mayRead ->
                 LiveFollowUps(backendCall, call.agent, conversation, feed, mayRead)
             }
-            val relay = BackendCallRelay(backendCall, target, this, turns, ::toDevice, outgoing::admit, judge, heard, followUps) {
-                started.elapsedNow().inWholeMilliseconds
-            }
+            val relay = BackendCallRelay(
+                backendCall, target, this, turns, ::toDevice, outgoing::admit, judge, heard, followUps,
+                missingChatContext = { call.missingChatContext && call.readsChat?.invoke() == true },
+                hostMs = { started.elapsedNow().inWholeMilliseconds },
+            )
             val upload = launch { uploadAudio(stream, relay, backendCall) }
             try {
                 backendCall.events.collect { relay.fromBackend(it) }

@@ -40,6 +40,7 @@ import ca.oculair.baken.data.voice.live.LiveVoiceMark
 import ca.oculair.baken.data.voice.live.LiveVoiceTiming
 import ca.oculair.baken.data.voice.live.port.LiveVoiceCommand
 import ca.oculair.baken.data.voice.live.port.LiveVoiceEvent
+import ca.oculair.baken.data.voice.live.port.LiveVoiceContextUnavailable
 import ca.oculair.baken.data.voice.live.port.LiveVoiceItemId
 import ca.oculair.baken.data.voice.live.port.LiveVoiceRole
 import ca.oculair.baken.data.voice.live.port.LiveVoiceSession
@@ -169,6 +170,7 @@ internal class HostLiveVoiceSession(
             }
             if (wire.type == LiveEventType.SESSION_CREATED) {
                 connection.send(json.encodeToString(LiveEvent(LiveEventType.SESSION_UPDATE)))
+                if (wire.chatContextUnavailable == true) emit(LiveVoiceContextUnavailable)
             }
             wire.toDriverEvent()?.let { emit(it) }
         }

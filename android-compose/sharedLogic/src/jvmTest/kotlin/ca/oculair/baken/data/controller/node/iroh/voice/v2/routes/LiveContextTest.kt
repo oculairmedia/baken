@@ -357,6 +357,12 @@ class LiveContextTest {
         assertTrue(result.canRelease())
     }
 
+    @Test fun missingInitialSnapshotIsBoundedAndRemainsDistinctFromAnEmptyChat() = runTest {
+        val preparation = LiveContextPreparation(request, { true }, clock = testScheduler.timeSource)
+        assertNull(preparation.prepare { delay(5_000); rows })
+        assertEquals(900L, testScheduler.currentTime)
+    }
+
     @Test fun optionalJudgmentLeavesRoomForTheInitialSnapshotButCannotBypassRevocation() = runTest {
         var allowed = true
         val preparation = LiveContextPreparation(request, { allowed }, clock = testScheduler.timeSource)
