@@ -1,12 +1,12 @@
 package ca.oculair.baken.data.swarm
 
+import ca.oculair.baken.data.controller.node.iroh.assertOnlyCurrentUserAllowed
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.MessageId
 import ca.oculair.baken.data.pairing.PairedHost
 import kotlinx.coroutines.test.runTest
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.attribute.AclFileAttributeView
 import java.nio.file.attribute.PosixFileAttributeView
 import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.createTempDirectory
@@ -72,9 +72,6 @@ class FileSwarmOutboxTest {
             assertEquals("rw-------", PosixFilePermissions.toString(posix.readAttributes().permissions()))
             return
         }
-        val acl = Files.getFileAttributeView(file, AclFileAttributeView::class.java)
-        val entries = acl.acl
-        assertEquals(1, entries.size, "one ACL entry: $entries")
-        assertEquals(acl.owner, entries.single().principal())
+        assertOnlyCurrentUserAllowed(file)
     }
 }

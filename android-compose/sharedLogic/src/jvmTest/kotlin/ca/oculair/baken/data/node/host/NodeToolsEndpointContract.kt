@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.node.host
 
+import ca.oculair.baken.data.controller.node.iroh.assertOnlyCurrentUserAllowed
 import ca.oculair.baken.data.controller.extras.ExternalToolRegistry
 import ca.oculair.baken.data.meridian.MeridianExit
 import ca.oculair.baken.data.meridian.endpoint.MeridianToolsWire
@@ -31,7 +32,6 @@ import java.nio.channels.Channels
 import java.nio.channels.SocketChannel
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.attribute.AclEntryType
 import java.nio.file.attribute.AclFileAttributeView
 import java.nio.file.attribute.PosixFileAttributeView
 import java.nio.file.attribute.PosixFilePermissions
@@ -116,8 +116,7 @@ internal abstract class NodeToolsEndpointContract {
         }
         val acl = Files.getFileAttributeView(file, AclFileAttributeView::class.java)
         assumeTrue("neither a POSIX nor an ACL permission view on this filesystem", acl != null)
-        val owner = Files.getOwner(file)
-        return acl!!.acl.all { entry -> entry.principal() == owner && entry.type() == AclEntryType.ALLOW }
+        return runCatching { assertOnlyCurrentUserAllowed(file) }.isSuccess
     }
 }
 
@@ -151,14 +150,7 @@ internal class WindowsNodeToolsEndpointContractTest : NodeToolsEndpointContract(
         assumeTrue("Windows ACLs only", NodeHostOs.current() == NodeHostOs.WINDOWS)
         assertNotNull(startEndpoint())
 
-        val entries = Files.getFileAttributeView(endpointFile, AclFileAttributeView::class.java).acl
-        val user = endpointFile.fileSystem.userPrincipalLookupService.lookupPrincipalByName(System.getProperty("user.name"))
-
-        assertEquals(1, entries.size, entries.toString())
-        assertEquals(AclEntryType.ALLOW, entries.single().type())
-        // An elevated account (a CI runner) owns its files as the Administrators group, and the file's ACL names its owner.
-        val owner = Files.getOwner(endpointFile)
-        val named = entries.single().principal()
-        assertTrue(named in setOf(user, owner), "the ACL names $named, not $user or its owner $owner")
+        // Also for an elevated account (a CI runner), whose files belong to the Administrators group.
+        assertOnlyCurrentUserAllowed(endpointFile)
     }
 }

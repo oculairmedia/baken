@@ -231,6 +231,7 @@ class PluginAdminRpcRoundTripTest {
     }
 
     private fun withHost(block: suspend (Host) -> Unit) = runBlocking {
+        org.junit.Assume.assumeTrue("the fake plugin is a shell script: needs /bin/sh", java.io.File("/bin/sh").canExecute())
         val fixture = PluginHostFixture()
         val runtime = fixture.runtime()
         lateinit var host: Host
