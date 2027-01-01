@@ -10,6 +10,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -49,7 +50,7 @@ internal class CaptureSession(
 
     private suspend fun capture(pending: Channel<AudioFrame>) {
         var tail = 0
-        source.frames().collect { frame ->
+        source.frames().catch { pending.close(it) }.collect { frame ->
             val active = frame.outputAtCapture ?: playing.value
             if (halfDuplex && (active || tail > 0)) {
                 tail = if (active) format.sampleRateHz * 384 / 1000 else tail - frame.samples.size

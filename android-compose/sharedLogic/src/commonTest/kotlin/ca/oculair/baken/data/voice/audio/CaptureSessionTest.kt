@@ -98,4 +98,16 @@ class CaptureSessionTest {
         assertEquals(listOf(512L, 2048L), session.frames().take(2).toList().map { it.start.value })
         session.stop()
     }
+
+    @Test
+    fun microphoneFailureReachesConsumer() = runTest {
+        val mic = Mic()
+        val session = CaptureSession(mic, MutableStateFlow(false)) {}
+        session.start(backgroundScope)
+        val failure = IllegalStateException("permission denied")
+        mic.input.close(failure)
+        runCurrent()
+        assertEquals(failure, runCatching { session.frames().first() }.exceptionOrNull())
+        session.stop()
+    }
 }
