@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 platform=$1
+source scripts/neutts/compiler.sh
 dest=$2
 root=$RUNNER_TEMP/neutts-$platform
 src=$root/src
@@ -23,9 +24,8 @@ if [[ $platform == android ]]; then
     fi
     flags=(-DNORMALISER_ICU_PREFIX="$ICU_WORK_DIR/android-arm64-trimmed" -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=26 -DANDROID_STL=c++_static)
 elif [[ $RUNNER_OS == Windows ]]; then
-    export PATH="$(dirname "$(command -v cl.exe)"):$PATH"
     src=$(cygpath -m "$src")
-    flags=(-DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl)
+    flags=(-DCMAKE_C_COMPILER="$compiler" -DCMAKE_CXX_COMPILER="$compiler")
     name=neutts
     suffix=dll
 fi
