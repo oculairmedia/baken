@@ -53,7 +53,7 @@ data class UnifiedSearchSources(
     /** Preparation may publish partial rows; keep its warning visible until a successful retry. */
     val conversationPreparationError: String? = null,
 ) {
-    internal var window: ca.oculair.baken.ui.shell.workspace.search.SearchWindow? = null
+    internal var window: ca.oculair.baken.ui.shell.header.SearchWindow? = null
     val messageCapabilities: MessageSearchCapabilities
         get() = messageSearch?.capabilities ?: MessageSearchCapabilities.NONE
 }

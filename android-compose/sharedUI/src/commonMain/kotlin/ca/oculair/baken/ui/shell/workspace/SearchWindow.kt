@@ -9,7 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import ca.oculair.baken.data.model.ConversationId
-import ca.oculair.baken.ui.shell.workspace.search.SearchWindow
+import ca.oculair.baken.ui.shell.header.SearchWindow
 import ca.oculair.baken.data.shell.ShellWorkspaceNavigator
 import ca.oculair.baken.data.shell.ShellWorkspaceState
 import ca.oculair.baken.data.timeline.CanonicalTimelinePresentation

@@ -1,4 +1,4 @@
-package ca.oculair.baken.ui.shell.workspace.search
+package ca.oculair.baken.ui.shell.header
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf

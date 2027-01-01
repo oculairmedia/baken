@@ -40,7 +40,7 @@ class SearchSlot(
     /** Opens the pane from outside the field (Android chat's `/search` command); null: only the field opens it. */
     val openRequest: LettaSearchOpenRequest? = null,
 ) {
-    internal var window: ca.oculair.baken.ui.shell.workspace.search.SearchWindow? = null
+    internal var window: ca.oculair.baken.ui.shell.header.SearchWindow? = null
 }
 
 /**
