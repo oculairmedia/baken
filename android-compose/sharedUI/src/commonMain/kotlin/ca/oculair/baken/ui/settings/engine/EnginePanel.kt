@@ -18,6 +18,7 @@ internal data class EngineEntry(
     val installed: Boolean,
     val name: String = id,
     val presets: List<String> = emptyList(),
+    val details: Map<String, String> = emptyMap(),
     val adjustableSpeed: Boolean = true,
 )
 

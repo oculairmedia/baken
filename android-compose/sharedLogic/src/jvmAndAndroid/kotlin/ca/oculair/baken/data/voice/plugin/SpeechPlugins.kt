@@ -56,6 +56,9 @@ class SpeechPlugins internal constructor(
         }
     }
 
+    /** Installation links and attribution for the selected catalog entry. */
+    fun speakerDetails(id: String): Map<String, String> = if (id == mini.id) miniDetails() else emptyMap()
+
     /** Whether this speaker follows the playback speed control. */
     fun adjustableSpeed(id: String): Boolean = registry.engines.single { it.id == id }.capabilities.adjustableSpeed
 

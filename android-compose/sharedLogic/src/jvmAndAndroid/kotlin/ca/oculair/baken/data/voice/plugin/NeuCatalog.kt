@@ -57,3 +57,18 @@ internal fun gatedStream(
     }
     error("Too many redirects")
 }
+
+internal fun miniDetails(): Map<String, String> {
+    val source = "https://github.com/neuphonic/neutts/blob/dfd1c3c88297c190f69ca6b7f7b3431373a211fa"
+    val info = "Neuphonic Limited 2025–2026. Commercial use below USD 1 million annual revenue. " +
+        "Arthur: VCTK 0.92, University of Edinburgh, Yamagishi et al. (2019), p232_010_mic1. " +
+        "Nora: Google FLEURS, Conneau et al. (2022), en_us 16941394748691877131. " +
+        "Both CC BY 4.0, cleaned with NVIDIA RE-USE and encoded. Nora transcript: FLoRes, CC BY-SA 4.0."
+    return mapOf(
+        "credits" to info,
+        "terms" to "https://huggingface.co/neuphonic/neutts-mini-1",
+        "token" to "https://huggingface.co/settings/tokens",
+        "license" to "$source/LICENSE",
+        "sources" to "$source/neutts/voices/VOICES.md",
+    )
+}

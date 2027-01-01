@@ -207,4 +207,13 @@
     <string name="voice_engine_server">The speech server is selected. Switch listening to Local to use a device engine.</string>
     <string name="voice_speaker_fallback">The selected speaking engine stopped. Using the default voice where available.</string>
     <string name="voice_fixed_speed">This voice speaks at one speed.</string>
+    <string name="voice_speaker_title">Speaking</string>
+    <string name="voice_speaker_terms">1. Accept terms</string>
+    <string name="voice_speaker_create">2. Create read token</string>
+    <string name="voice_speaker_field">Hugging Face token</string>
+    <string name="voice_speaker_remove">Remove shared token</string>
+    <string name="voice_speaker_save">Save token</string>
+    <string name="voice_speaker_sources">Voice sources</string>
+    <string name="voice_speaker_play">Play %1$s</string>
+    <string name="voice_speaker_sample">Welcome back. How can I help you?</string>
 </resources>
