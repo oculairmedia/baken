@@ -7,12 +7,14 @@ import kotlinx.collections.immutable.toImmutableList
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.requestFocus
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -128,7 +130,7 @@ class BackgroundProcessShelfUiTest {
             }
         }
         onNodeWithTag("process_item_p").assertDoesNotExist()
-        onNodeWithText("2 tasks running").performClick()
+        onNodeWithText("1 task running · 1 watching").performClick()
         onNodeWithTag("process_item_p").assertExists()
         onNodeWithTag("process_item_q").assertExists()
         onNodeWithContentDescription("Stop process p").performClick()
@@ -139,6 +141,30 @@ class BackgroundProcessShelfUiTest {
         onNodeWithTag("process_item_p").assertExists()
         runOnIdle { snapshots.value = emptyList() }
         onNodeWithTag("background_process_shelf").assertDoesNotExist()
+    }
+
+    @Test
+    fun watchesShowAStillEyeAndAreNotCountedAsRunning() = runComposeUiTest {
+        val rows = mutableStateOf(listOf(
+            AppServerBackgroundProcess("m", type = "monitor", description = "checks on the pull request"),
+            AppServerBackgroundProcess("n", type = "monitor", description = "deploy log"),
+        ))
+        setPointerContent {
+            MaterialTheme {
+                ChatComposerPanel(ComposerInputs(
+                    actions = RecordingChatActions(),
+                    composer = ChatComposerUiState(backgroundProcesses = rows.value.toImmutableList()),
+                ))
+            }
+        }
+        onNodeWithTag("running_tasks_eye", useUnmergedTree = true).assertExists()
+        onNodeWithText("2 watching").performClick()
+        onAllNodesWithContentDescription("Monitor watching", useUnmergedTree = true).assertCountEquals(2)
+        onNodeWithContentDescription("Monitor running", useUnmergedTree = true).assertDoesNotExist()
+        runOnIdle { rows.value = listOf(AppServerBackgroundProcess("b", type = "bash", description = "build")) }
+        onNodeWithText("1 task running").assertExists()
+        onNodeWithTag("running_tasks_eye", useUnmergedTree = true).assertDoesNotExist()
+        onNodeWithContentDescription("Bash running", useUnmergedTree = true).assertExists()
     }
 
     @Test
@@ -161,7 +187,7 @@ class BackgroundProcessShelfUiTest {
                 ))
             }
         }
-        onNodeWithText("2 tasks running").performClick()
+        onNodeWithText("1 task running · 1 watching").performClick()
         onNodeWithTag("process_item_m").assertHasNoClickAction()
         onNodeWithTag("process_item_t").assertHasNoClickAction()
         // The trailing close button is still the one way to stop, confirm and all.

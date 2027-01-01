@@ -89,8 +89,7 @@ internal fun RunningTasksDisclosure(
     var expanded by remember { mutableStateOf(false) }
     Column(modifier.widthIn(max = ChatColumnMaxWidth).fillMaxWidth().testTag("background_process_shelf")) {
         LettaFocusPreservingDisclosureHeader(expanded, { expanded = !expanded }, Modifier.testTag("running_tasks_toggle")) {
-            val label = if (count == 1) "1 task running" else "$count tasks running"
-            Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            RunningTasksLabel(watching = remaining.count { it.watches }, count = count)
         }
         if (expanded) {
             WheelColumn(
@@ -111,6 +110,25 @@ internal fun RunningTasksDisclosure(
     }
 }
 
+/** Work and watches apart: a watch only waits, so it never reads as a running task. A still eye stands for the watches. */
+@Composable
+private fun RunningTasksLabel(watching: Int, count: Int) {
+    val running = count - watching
+    val work = when (running) {
+        0 -> null
+        1 -> "1 task running"
+        else -> "$running tasks running"
+    }
+    val label = listOfNotNull(work, "$watching watching".takeIf { watching > 0 }).joinToString(" · ")
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.xs)) {
+        if (watching > 0) StatusGlyph(tone = StatusTone.Watching, modifier = Modifier.testTag("running_tasks_eye"))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/** A monitor waits for something to happen; it does no work of its own. */
+private val AppServerBackgroundProcess.watches: Boolean get() = type == MONITOR
+
 @Composable
 private fun BackgroundProcessItem(
     process: AppServerBackgroundProcess,
@@ -119,7 +137,7 @@ private fun BackgroundProcessItem(
     onClick: (() -> Unit)? = null,
 ) {
     val kindLabel = when (process.type) {
-        "monitor" -> "Monitor"
+        MONITOR -> "Monitor"
         AGENT_TASK -> "Agent task"
         "bash" -> "Bash"
         "workflow" -> "Workflow"
@@ -138,7 +156,11 @@ private fun BackgroundProcessItem(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(LettaDimens.Space.sm),
         ) {
-            StatusGlyph(tone = StatusTone.Working, contentDescription = "$kindLabel running", size = LettaDimens.Control.icon)
+            StatusGlyph(
+                tone = if (process.watches) StatusTone.Watching else StatusTone.Working,
+                contentDescription = if (process.watches) "$kindLabel watching" else "$kindLabel running",
+                size = LettaDimens.Control.icon,
+            )
             Text(description ?: kindLabel, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge)
         }
         ProcessStopControl(process, onStop)
@@ -168,6 +190,9 @@ private fun ProcessStopControl(process: AppServerBackgroundProcess, onStop: ((St
 
 /** The process type of a dispatched subagent's run. */
 private const val AGENT_TASK = "agent_task"
+
+/** The process type of a watch (Monitor, WatchPR). */
+private const val MONITOR = "monitor"
 
 @Composable
 private fun StopProcessConfirmDialog(
