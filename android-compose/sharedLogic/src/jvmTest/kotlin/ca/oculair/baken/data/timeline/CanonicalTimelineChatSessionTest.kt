@@ -221,6 +221,28 @@ class CanonicalTimelineChatSessionTest {
         }
     }
 
+    @Test fun acceptedPromptSurvivesModelFailure() = runBlocking {
+        val harness = CanonicalTurnHarness.open(scope, durable = emptyList())
+        val writer = CountingWriter(harness.externalWriter())
+        val surfaces = harness.openSurfaces(writer, CanonicalTimelineSend { _, _ ->
+            ca.oculair.baken.data.runtime.reportInputAcknowledgement(ca.oculair.baken.data.runtime.TurnInputAcknowledgement.Started)
+            error("HTTP 400")
+        })
+        try {
+            val events = mutableListOf<TimelineSyncEvent>()
+            surfaces.relayEventsInto(events)
+            val receipt = CompletableDeferred<Unit>()
+            surfaces.session.sendTracked(TimelineSend(USER_PROMPT_TEXT, emptyList()), receipt) {}
+            receipt.await()
+            awaitCondition({ "missing model error" }) { events.any { it is TimelineSyncEvent.StreamError } }
+            assertEquals(0, writer.markedPrompts)
+            assertEquals("The model answered with an error.", events.filterIsInstance<TimelineSyncEvent.StreamError>().single().message)
+        } finally {
+            surfaces.close()
+            harness.close()
+        }
+    }
+
     @Test fun trackedFailureKeepsDraftAndReportsOnce() = trackedDispatch(IllegalStateException("refused"))
 
     @Test fun trackedDeliveryClearsDraftOnce() = trackedDispatch(null)

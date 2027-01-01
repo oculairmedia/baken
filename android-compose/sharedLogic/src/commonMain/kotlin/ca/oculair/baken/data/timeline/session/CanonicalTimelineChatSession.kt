@@ -152,7 +152,7 @@ internal class CanonicalTimelineChatSession(
         }
         val listener = TurnInputAcknowledgementListener { if (it.accepted) accept() }
         val failure = try {
-            kotlinx.coroutines.withContext(listener) { dispatch(send) }
+            kotlinx.coroutines.withContext(listener) { dispatch(send) { accepted.value } }
         } catch (cancelled: CancellationException) {
             receipt.cancel(cancelled)
             throw cancelled
@@ -172,7 +172,7 @@ internal class CanonicalTimelineChatSession(
         return failure == null
     }
 
-    private suspend fun dispatch(send: TimelineSend): String? {
+    private suspend fun dispatch(send: TimelineSend, accepted: () -> Boolean = { false }): String? {
         check(job.isActive) { "Session closed" }
         val otid = newOtid()
         mintedOtid.value = otid
@@ -183,10 +183,12 @@ internal class CanonicalTimelineChatSession(
             otid = otid,
             attachments = send.attachments,
         )
-        return deliver(otid, send, 0)
+        return deliver(otid, send, 0, accepted)
     }
 
-    private suspend fun deliver(otid: String, send: TimelineSend, attempt: Long): String? {
+    private suspend fun deliver(
+        otid: String, send: TimelineSend, attempt: Long, accepted: () -> Boolean = { false },
+    ): String? {
         try {
             transport.send(otid, send)
             if (attempt > 0) coordinator.markPending(owner, otid, CanonicalPendingLocalStore.Delivery.Sent, attempt)
@@ -194,6 +196,11 @@ internal class CanonicalTimelineChatSession(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (expectedFailure: Exception) {
+            if (accepted()) {
+                writer.markExternalTransportLocalSent(conversationScope.agentId, conversationId, otid)
+                mutableEvents.emit(TimelineSyncEvent.StreamError("model", "The model answered with an error."))
+                return null
+            }
             if (attempt > 0) coordinator.markPending(owner, otid, CanonicalPendingLocalStore.Delivery.Failed, attempt)
             else writer.markExternalTransportLocalFailed(
                 agentId = conversationScope.agentId,
