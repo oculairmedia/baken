@@ -124,12 +124,20 @@ private fun PagedTimelineBody(
     val listState = params.listState
     val scope = rememberCoroutineScope()
     val anchoredTarget by presentation.target.collectAsState()
+    val requested by searchAnchor.collectAsState()
+    val current = (params.state.conversationState as? ConversationState.Ready)?.conversationId
+    var missingSearch by remember(presentation) { mutableStateOf<String?>(null) }
+    LaunchedEffect(requested, current, presentation) {
+        val hit = requested?.takeIf { it.first == current } ?: return@LaunchedEffect
+        missingSearch = hit.second.takeUnless { presentation.navigate(it) }
+        searchAnchor.compareAndSet(hit, null)
+    }
     // Hard cut S9: a route that targets a message (search hit, deep link) opens ON that row, as the
     // legacy Android list did; a saved reading position still wins on a later reopen.
-    val restoreAnchor = remember(presentation) {
+    val restoreAnchor = remember(presentation, anchoredTarget) {
         openingAnchor(presentation.viewport, presentation.target.value.takeIf { presentation.missingTarget == null })
     }
-    var anchorRestored by remember(presentation) { mutableStateOf(restoreAnchor == null) }
+    var anchorRestored by remember(presentation, anchoredTarget) { mutableStateOf(restoreAnchor == null) }
     val follow = rememberPagedListFollow(params, settled, rows, restoring = restoreAnchor != null)
     if (!anchorRestored) {
         RestoreReadingPosition(listState, rows, restoreAnchor) { anchorRestored = true }
@@ -174,7 +182,7 @@ private fun PagedTimelineBody(
         ) {
             pagedRows(PagedRowsScope(rows, settled, params, calendar, bindings, motion))
         }
-        presentation.missingTarget?.let { missing ->
+        (missingSearch ?: presentation.missingTarget)?.let { missing ->
             Text(
                 text = stringResource(Res.string.timeline_missing_target, missing),
                 style = MaterialTheme.typography.labelMedium,
@@ -508,3 +516,5 @@ private fun RecordReadingPosition(
             }
     }
 }
+
+internal val searchAnchor = kotlinx.coroutines.flow.MutableStateFlow<Pair<String, String>?>(null)

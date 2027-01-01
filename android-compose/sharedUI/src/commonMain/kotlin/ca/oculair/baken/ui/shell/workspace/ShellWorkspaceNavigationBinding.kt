@@ -133,6 +133,7 @@ fun ShellWorkspaceNavigator.openSearchHit(
     openCanvas: (CanvasId) -> Unit = {},
     destinationOf: (String) -> ShellDestination? = ShellRoute::decode,
 ) {
+    hit.messageIdentity?.let { ca.oculair.baken.ui.chat.surface.timeline.searchAnchor.value = hit.id to it }
     when (hit.kind) {
         UnifiedSearchKind.Conversations, UnifiedSearchKind.Messages -> openConversation(ConversationId(hit.id))
         UnifiedSearchKind.Agents -> openAgent(AgentId(hit.id))
