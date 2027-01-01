@@ -26,7 +26,7 @@ internal suspend inline fun <T> Mutex.withPageSnapshotTiming(action: () -> T): T
     } finally {
         waitNanos?.let { wait ->
             Telemetry.event(
-                TimelineOpenTrace.TAG, "snapshot.lock",
+                "TimelineSnapshotTiming", "snapshot.lock",
                 "wait_ns" attr wait, "hold_ns" attr holdNanos,
             )
         }
