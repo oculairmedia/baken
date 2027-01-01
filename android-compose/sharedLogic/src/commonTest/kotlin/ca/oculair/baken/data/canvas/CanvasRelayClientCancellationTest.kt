@@ -119,11 +119,13 @@ class CanvasRelayClientCancellationTest {
         val queued = CompletableDeferred<Unit>()
         val goOn = CompletableDeferred<Unit>()
         val store = InMemoryCanvasDeliveryStore()
+        var reservations = 0
         val held = object : CanvasDeliveryStore by store {
             override suspend fun enqueue(topic: String, opIds: Collection<CanvasOpId>) {
                 store.enqueue(topic, opIds)
-                // Joining a host queues too (nothing, here): only the edit is held.
-                if (first !in opIds) return
+                // Joining a host queues too (nothing, here), and the session reserves the edit when it logs it. Held is
+                // the second reservation of the edit: the one publish makes.
+                if (first !in opIds || ++reservations < 2) return
                 queued.complete(Unit)
                 goOn.await()
             }
