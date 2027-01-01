@@ -2,6 +2,7 @@ package ca.oculair.baken.data.voice.vad
 
 import ca.oculair.baken.data.voice.audio.AudioFrame
 import ca.oculair.baken.data.voice.audio.SamplePosition
+import kotlin.time.Duration.Companion.milliseconds
 
 /** One detector-sized run of mono samples and where it ends in the capture. */
 internal class Hop(val samples: ShortArray, val end: SamplePosition)
@@ -45,15 +46,19 @@ internal class HopSplitter(private val size: DetectorHop) {
 internal class CaptureRecorder(preRoll: Long, private val limit: Long) {
     private val ring = ShortArray(preRoll.toInt())
     private var ringWritten = 0L
+    private var historyStart = 0L
+    private var guarded = false
+    private var prefix = 0L
     private var turn = ShortArray(0)
     private var turnLength = 0
 
     /** Starts a turn with the current pre-roll. */
     fun begin() {
         discard()
-        val kept = minOf(ringWritten, ring.size.toLong()).toInt()
+        val kept = minOf(ringWritten - historyStart, ring.size.toLong()).toInt()
         turn = ShortArray(INITIAL_CAPACITY.coerceAtLeast(kept))
         turnLength = 0
+        prefix = kept.toLong()
         val oldest = ringWritten - kept
         for (index in 0 until kept) append(ring[((oldest + index) % ring.size).toInt()])
     }
@@ -63,17 +68,29 @@ internal class CaptureRecorder(preRoll: Long, private val limit: Long) {
         samples.forEach { append(it) }
     }
 
-    /** Remembers [samples] as the most recent audio, for the next pre-roll. */
-    fun remember(samples: ShortArray) {
+    /** Separate guarded history from room audio without disturbing an in-progress candidate. */
+    fun guard(active: Boolean) {
+        if (guarded != active) historyStart = ringWritten
+        guarded = active
+    }
+
+    /** The ending hop was already delivered; never seed the next turn with it. */
+    fun remember(signal: TurnSignal, hop: Hop, guardedLimit: Long) {
+        if (signal !is TurnSignal.Ended) remember(hop.samples, guardedLimit)
+    }
+
+    /** Keep only [guardedLimit] samples during playback, for a possible interruption. */
+    fun remember(samples: ShortArray, guardedLimit: Long = Long.MAX_VALUE) {
         if (ring.isEmpty()) return
         samples.forEach { sample ->
             ring[(ringWritten % ring.size).toInt()] = sample
             ringWritten++
         }
+        if (guarded) historyStart = maxOf(historyStart, ringWritten - guardedLimit)
     }
 
-    /** Samples of the turn recorded so far, pre-roll included. */
-    val recorded: Long get() = turnLength.toLong()
+    /** Speaker checks may use only [history] samples before the candidate, even across a guard transition. */
+    fun speakerSamples(history: Long): Long = turnLength - prefix + minOf(prefix, history)
 
     /** A copy of the last [max] samples of the turn so far (all of it when shorter); the caller wipes it. */
     fun tail(max: Long): ShortArray {
@@ -84,7 +101,7 @@ internal class CaptureRecorder(preRoll: Long, private val limit: Long) {
     /** The finished turn; the recorder forgets it (the caller owns and later wipes the copy). */
     fun finish(): ShortArray {
         val result = turn.copyOf(turnLength)
-        discard()
+        wipe()
         return result
     }
 
@@ -93,6 +110,7 @@ internal class CaptureRecorder(preRoll: Long, private val limit: Long) {
         turn.fill(0)
         turn = ShortArray(0)
         turnLength = 0
+        prefix = 0L
     }
 
     /** Zeroes the turn and the pre-roll. */
@@ -100,6 +118,8 @@ internal class CaptureRecorder(preRoll: Long, private val limit: Long) {
         discard()
         ring.fill(0)
         ringWritten = 0
+        historyStart = 0L
+        guarded = false
     }
 
     private fun append(sample: Short) {
@@ -114,7 +134,10 @@ internal class CaptureRecorder(preRoll: Long, private val limit: Long) {
         turn = bigger
     }
 
-    private companion object {
-        const val INITIAL_CAPACITY = 16_000
+    companion object {
+        /** Retain only the onset of an interruption while output or its tail is active. */
+        val GUARDED_HISTORY = 160.milliseconds
+
+        private const val INITIAL_CAPACITY = 16_000
     }
 }
