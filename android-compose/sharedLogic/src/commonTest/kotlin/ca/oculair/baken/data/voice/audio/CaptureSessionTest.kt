@@ -81,4 +81,21 @@ class CaptureSessionTest {
         assertEquals(1024L, first.start.value)
         session.stop()
     }
+
+    @Test
+    fun halfDuplexKeepsEarlierSpeechButDropsReplyAndTail() = runTest {
+        val mic = Mic()
+        val session = CaptureSession(mic, MutableStateFlow(false), halfDuplex = true) {}
+        session.start(backgroundScope)
+        mic.input.send(1)
+        runCurrent()
+        session.playing.value = true
+        repeat(200) { mic.input.send(2) }
+        runCurrent()
+        session.playing.value = false
+        repeat(12) { mic.input.send(3) }
+        mic.input.send(4)
+        assertEquals(listOf(512L, 2048L), session.frames().take(2).toList().map { it.start.value })
+        session.stop()
+    }
 }

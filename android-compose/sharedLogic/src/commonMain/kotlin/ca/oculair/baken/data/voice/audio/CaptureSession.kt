@@ -25,6 +25,7 @@ import kotlinx.coroutines.sync.withLock
 internal class CaptureSession(
     private val source: AudioFrameSource,
     private val muted: StateFlow<Boolean>,
+    private val halfDuplex: Boolean = false,
     private val overflow: () -> Unit,
 ) : AudioFrameSource by source {
     val playing = MutableStateFlow(false)
@@ -47,9 +48,15 @@ internal class CaptureSession(
     }
 
     private suspend fun capture(pending: Channel<AudioFrame>) {
+        var tail = 0
         source.frames().collect { frame ->
+            val active = frame.outputAtCapture ?: playing.value
+            if (halfDuplex && (active || tail > 0)) {
+                tail = if (active) format.sampleRateHz * 384 / 1000 else tail - frame.samples.size
+                return@collect
+            }
             val copy = AudioFrame(frame.samples.copyOf(), frame.start)
-            copy.outputAtCapture = frame.outputAtCapture ?: playing.value
+            copy.outputAtCapture = active
             if (pending.trySend(copy).isFailure) {
                 pending.tryReceive().getOrNull()?.let { it.samples.fill(0); overflow() }
                 if (pending.trySend(copy).isFailure) copy.samples.fill(0)

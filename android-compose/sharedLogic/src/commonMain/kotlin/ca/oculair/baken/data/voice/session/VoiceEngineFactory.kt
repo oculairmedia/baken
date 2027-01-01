@@ -276,7 +276,7 @@ class EndpointVoiceEngineFactory(
 
     private fun deviceEngines(request: VoiceEngineRequest): VoiceEngineSet {
         val local = audio.localRecognizer() ?: UnavailableRecognizer
-        val capture = (local as? PreparedRecognizer)?.let { capture(request).also(it::attach) }
+        val capture = (local as? PreparedRecognizer)?.let { capture(request, halfDuplex = true).also(it::attach) }
         val device = LocalVoiceEar(local, config = LocalEarConfig(pauseDuringOutput = true))
         val ear = capture?.let { CapturingEar(device, it) } ?: device
         val controls = request.controls
@@ -376,9 +376,10 @@ class EndpointVoiceEngineFactory(
         fallback: LocalSpeechRecognizer?,
         selected: PreparedRecognizer? = null,
     ): Hearing {
-        val microphone = capture(request)
-        val echoCancelled = microphone.echoCancelled
+        val source = microphone(request)
+        val echoCancelled = source.echoCancelled
         val bargeInByVoice = request.setup.bargeInByVoice(echoCancelled)
+        val microphone = capture(request, !bargeInByVoice, source)
         val ear = serverEar(request, speech, microphone, halfDuplex = !bargeInByVoice)
         if (fallback == null) return Hearing(CapturingEar(ear, microphone), echoCancelled, bargeInByVoice, null)
         val config = LocalEarConfig(pauseDuringOutput = true, observer = LocalEarTelemetry(request.telemetry))
@@ -403,7 +404,10 @@ class EndpointVoiceEngineFactory(
         local: LocalSpeechRecognizer,
         route: ListeningRoute,
     ): Hearing {
-        val capture = (local as? PreparedRecognizer)?.let { capture(request).also(it::attach) }
+        val capture = (local as? PreparedRecognizer)?.let { prepared ->
+            val source = microphone(request)
+            capture(request, !source.echoCancelled, source).also(prepared::attach)
+        }
         val echoCancelled = local.echoCancelled
         val fallback = if (route == ListeningRoute.LOCAL_WITH_FALLBACK) {
             VoiceEarFallback { serverEar(request, speech, capture ?: microphone(request), halfDuplex = !echoCancelled) }
@@ -496,5 +500,8 @@ private fun LocalSpeechRecognizer?.preferredBeforeServer(setting: VoiceListening
     return (this as? PreparedRecognizer)?.takeIf { it.serverDefault }
 }
 
-private fun EndpointVoiceEngineFactory.capture(request: VoiceEngineRequest) =
-    CaptureSession(microphone(request), request.controls.microphoneMuted) { request.telemetry.event("capture.overflow") }
+private fun EndpointVoiceEngineFactory.capture(
+    request: VoiceEngineRequest,
+    halfDuplex: Boolean,
+    source: AudioFrameSource = microphone(request),
+) = CaptureSession(source, request.controls.microphoneMuted, halfDuplex) { request.telemetry.event("capture.overflow") }
