@@ -1667,6 +1667,10 @@ The shared adapter advertises user and assistant roles and preserves the host in
 
 Device speech manifests, verified installation and local recognition and synthesis adapters.
 
+# Package ca.oculair.baken.data.voice.plugin.manifest
+
+The serialized speech engine contract: model files and hashes, language support, capabilities and sample constraints.
+
 # Package ca.oculair.baken.data.voice.plugin.runtime
 
 Device speech dependency checks, native batch port and verified download ranges.
