@@ -1440,27 +1440,16 @@ class AppServerTurnEngine(
         val modeReading = readMode(command, scope, draftProcessor)
         val ledger = draftProcessor
         var turnEndReason: String? = null
-        // lgns8.17(c): external-tool invocations run HERE, not on the collect loop.
-        // Same dispatcher as the turn (so a virtual-time test still drives them
-        // deterministically) but a detached SupervisorJob, so:
-        //  - a slow tool cannot back-pressure the fanout and stall frame ingestion
-        //    for every other runtime on this connection, and
-        //  - a turn that terminates mid-invocation still delivers the response the
-        //    App Server is blocking on.
-        // Deliberately NOT cancelled when the turn ends: each job is bounded by
+        // Tools must not block fanout and can outlive the turn. Each response is bounded by
         // EXTERNAL_TOOL_INVOCATION_TIMEOUT_MS and fenced by connection generation.
-        val externalToolDispatchScope =
-            CoroutineScope(coroutineContext.minusKey(Job) + SupervisorJob())
+        val externalToolDispatchScope = CoroutineScope(coroutineContext.minusKey(Job) + SupervisorJob())
         // lgns8.22.4: when the server reassigns run id mid-turn (tool continuation),
         // prior ids are superseded and must not complete/mutate this lease.
         slot.beginLease(lease.token, lease.queuedInput.clientMessageId)
         val (fanoutSubscriberId, inboundEvents) = inboundSource.subscribe(scope)
         val frameContext = TurnFrameContext(
-            runtimeScope = scope,
-            command = command,
-            lease = lease,
-            idleWatchdog = idleWatchdog,
-            draftProcessor = draftProcessor,
+            runtimeScope = scope, command = command, lease = lease,
+            idleWatchdog = idleWatchdog, draftProcessor = draftProcessor,
             externalToolDispatchScope = externalToolDispatchScope,
             emit = emitDraft,
             completion = completion,

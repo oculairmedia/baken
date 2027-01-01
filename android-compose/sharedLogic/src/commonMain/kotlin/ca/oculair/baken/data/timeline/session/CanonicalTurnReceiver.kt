@@ -4,7 +4,7 @@ import ca.oculair.baken.data.model.LettaMessage
 import ca.oculair.baken.data.timeline.CanonicalTimelineCoordinator
 import ca.oculair.baken.data.timeline.api.TimelineExternalTransportWriter
 import ca.oculair.baken.data.timeline.signals.TimelineTurnSignal
-import kotlinx.coroutines.CancellationException
+import ca.oculair.baken.util.runCatchingCancellable
 import ca.oculair.baken.util.Telemetry
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -80,11 +80,7 @@ internal class CanonicalTurnReceiver(
     }
 
     private suspend fun repair() {
-        try {
-            coordinator.reconcileRecent(owner)
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (failure: Exception) {
+        runCatchingCancellable { coordinator.reconcileRecent(owner) }.onFailure { failure ->
             Telemetry.error("MemoryChat", "recent.repair.failed", failure)
         }
     }

@@ -232,7 +232,7 @@ class CanonicalTimelinePresentation private constructor(
     /** Removal is not an echo: the overlay must not hold this row for a durable replacement. */
     internal suspend fun removedByHost(identity: MessageId) {
         sentPrompts.forget(identity.value)
-        owner.session.removeCancelled(identity)
+        owner.session.discardPending(identity, cancelledByHost = true)
     }
 
     /** Explicitly discard only this conversation's failed prompt. */

@@ -16,7 +16,7 @@ import ca.oculair.baken.data.transport.appserver.AppServerTimelineTransport
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.util.Telemetry
-import kotlinx.coroutines.CancellationException
+import ca.oculair.baken.util.runCatchingCancellable
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -105,11 +105,9 @@ internal class QueueCommands(private val scope: CoroutineScope, private val fail
         }.invokeOnCompletion { busy.unlock() }
     }
 
-    private suspend fun perform(request: suspend (String) -> Boolean): Boolean = try {
+    private suspend fun perform(request: suspend (String) -> Boolean): Boolean = runCatchingCancellable {
         request(ca.oculair.baken.data.timeline.newOtid())
-    } catch (cancelled: CancellationException) {
-        throw cancelled
-    } catch (cause: Exception) {
+    }.getOrElse { cause ->
         Telemetry.error("MemoryChat", "queue.command.failed", cause)
         false
     }

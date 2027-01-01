@@ -74,7 +74,7 @@ class CanonicalTimelineCoordinator(
 
     internal suspend fun dismissPending(owner: Owner, identity: MessageId): Boolean = mutex.withLock {
         check(owners[owner.selection.scope] === owner) { "Stale canonical owner" }
-        owner.session.discardFailed(identity)
+        owner.session.discardPending(identity)
     }
 
     /** Runtime generation retirement, unlike viewport disposal, invalidates every owner. */
@@ -403,14 +403,11 @@ class CanonicalTimelineSession(
         retry
     }
 
-    internal suspend fun removeCancelled(identity: MessageId) = pendingMutex.withLock {
-        pendingStore.removeCancelled(scope, identity.value)
-        recoveryCandidates -= identity
-        mutablePending.value = pendingStore.load(scope)
-    }
-
-    internal suspend fun discardFailed(identity: MessageId): Boolean = pendingMutex.withLock {
-        val discarded = pendingStore.discardFailed(scope, identity.value)
+    internal suspend fun discardPending(identity: MessageId, cancelledByHost: Boolean = false): Boolean = pendingMutex.withLock {
+        val discarded = if (cancelledByHost) {
+            pendingStore.removeCancelled(scope, identity.value)
+            true
+        } else pendingStore.discardFailed(scope, identity.value)
         if (discarded) {
             recoveryCandidates -= identity
             mutablePending.value = pendingStore.load(scope)
@@ -428,7 +425,7 @@ class CanonicalTimelineSession(
         val streaming = streamingSince(lastFrameMillis.value)
         val covered = loaded.filter {
             MessageId(it.otid) in recoveryCandidates && it.delivery != CanonicalPendingLocalStore.Delivery.Failed &&
-                (historyPage?.hasMore == false || historyCovers(it.sentAt))
+                (historyPage?.hasMore == false || historyCovers(recoveryHistoryStart, it.sentAt))
         }
         // Read which sends this process still delivers only when history would otherwise fail one.
         val inFlight = if (covered.isEmpty()) emptySet() else pendingStore.inFlightHere(scope, streaming)
@@ -440,12 +437,6 @@ class CanonicalTimelineSession(
         recoveryCandidates = recoveryCandidates.intersect(loaded.map { MessageId(it.otid) }.toSet())
         val retired = pendingStore.retireLostEchoes(scope, loaded, streaming = streaming)
         mutablePending.value = if (abandoned.isNotEmpty() || retired > 0) pendingStore.load(scope) else loaded
-    }
-
-    private fun historyCovers(sentAt: String): Boolean {
-        val oldest = recoveryHistoryStart ?: return false
-        val sent = parseTimelineInstantOrNull(sentAt) ?: return false
-        return compareTimelineInstants(sent, oldest) >= 0
     }
 
     suspend fun loadOlder(selection: TimelineEngineSelection): TimelineEnginePageOutcome {
@@ -490,6 +481,12 @@ class CanonicalTimelineSession(
 }
 
 /** Whether a live frame accepted at [lastFrameMillis] (0: none) still marks its turn as streaming. */
+private fun historyCovers(oldest: TimelineInstant?, sentAt: String): Boolean {
+    if (oldest == null) return false
+    val sent = parseTimelineInstantOrNull(sentAt) ?: return false
+    return compareTimelineInstants(sent, oldest) >= 0
+}
+
 private fun streamingSince(lastFrameMillis: Long): Boolean =
     lastFrameMillis > 0 &&
         timelineCurrentTimeMillis() - lastFrameMillis < CanonicalPendingLocalStore.LOST_ECHO_HORIZON_MILLIS
