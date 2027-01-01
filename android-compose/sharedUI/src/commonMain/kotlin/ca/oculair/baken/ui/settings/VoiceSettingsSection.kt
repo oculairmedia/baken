@@ -204,6 +204,7 @@ private fun VoiceSettingsContent(
         }
         access.routing?.let { VoiceRoutingRows(it) }
         VoiceListeningRow(access, stored.listening)
+        SpeechEngineRows(access.store)
         VoicePipelineRows(access, stored)
         VoiceInterruptRow(access, stored.interruptBySpeaking)
         access.speaker?.let { VoiceSpeakerRows(it) }
