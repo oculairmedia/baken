@@ -127,7 +127,11 @@ internal fun timelineChatUiState(
 )
 
 private fun TimelineRunState.conversationState(conversationId: String): ConversationState = when {
-    loadError != null -> ConversationState.Error(loadError)
+    loadError != null -> ConversationState.Error(
+        loadError,
+        notFound = loadError == "app_server_error: message.list failed: Conversation $conversationId not found" ||
+            loadError == "app_server_error: conversation.get failed: Conversation $conversationId not found",
+    )
     loading -> ConversationState.Loading
     else -> ConversationState.Ready(conversationId)
 }

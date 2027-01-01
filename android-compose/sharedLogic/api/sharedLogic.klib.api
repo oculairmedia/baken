@@ -28408,13 +28408,16 @@ sealed interface ca.oculair.baken.ui.chat.render/ChatTransport { // ca.oculair.b
 
 sealed interface ca.oculair.baken.ui.chat.render/ConversationState { // ca.oculair.baken.ui.chat.render/ConversationState|null[0]
     final class Error : ca.oculair.baken.ui.chat.render/ConversationState { // ca.oculair.baken.ui.chat.render/ConversationState.Error|null[0]
-        constructor <init>(kotlin/String) // ca.oculair.baken.ui.chat.render/ConversationState.Error.<init>|<init>(kotlin.String){}[0]
+        constructor <init>(kotlin/String, kotlin/Boolean = ...) // ca.oculair.baken.ui.chat.render/ConversationState.Error.<init>|<init>(kotlin.String;kotlin.Boolean){}[0]
 
         final val message // ca.oculair.baken.ui.chat.render/ConversationState.Error.message|{}message[0]
             final fun <get-message>(): kotlin/String // ca.oculair.baken.ui.chat.render/ConversationState.Error.message.<get-message>|<get-message>(){}[0]
+        final val notFound // ca.oculair.baken.ui.chat.render/ConversationState.Error.notFound|{}notFound[0]
+            final fun <get-notFound>(): kotlin/Boolean // ca.oculair.baken.ui.chat.render/ConversationState.Error.notFound.<get-notFound>|<get-notFound>(){}[0]
 
         final fun component1(): kotlin/String // ca.oculair.baken.ui.chat.render/ConversationState.Error.component1|component1(){}[0]
-        final fun copy(kotlin/String = ...): ca.oculair.baken.ui.chat.render/ConversationState.Error // ca.oculair.baken.ui.chat.render/ConversationState.Error.copy|copy(kotlin.String){}[0]
+        final fun component2(): kotlin/Boolean // ca.oculair.baken.ui.chat.render/ConversationState.Error.component2|component2(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/Boolean = ...): ca.oculair.baken.ui.chat.render/ConversationState.Error // ca.oculair.baken.ui.chat.render/ConversationState.Error.copy|copy(kotlin.String;kotlin.Boolean){}[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.ui.chat.render/ConversationState.Error.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.ui.chat.render/ConversationState.Error.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.ui.chat.render/ConversationState.Error.toString|toString(){}[0]
