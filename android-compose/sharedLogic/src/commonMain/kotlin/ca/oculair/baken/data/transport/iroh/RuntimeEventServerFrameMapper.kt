@@ -98,7 +98,7 @@ object RuntimeEventServerFrameMapper {
     /** Feed entries have already been decoded by the wire reader. */
     internal fun mapStreamObject(
         envelope: JsonObject,
-        fallbacks: IrohStreamDeltaServerFrameMapper.Fallbacks,
+        fallbacks: RuntimeEventPayload.RemoteStreamFrame,
         context: Context,
     ): List<ServerFrame> = IrohStreamDeltaServerFrameMapper.mapObject(envelope, fallbacks, context.streamContext())
 

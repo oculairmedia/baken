@@ -35,8 +35,6 @@ internal object IrohStreamDeltaServerFrameMapper {
         val timestamp: String,
     )
 
-    data class Fallbacks(val frameId: String, val messageId: String?, val messageType: String?)
-
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
@@ -48,10 +46,11 @@ internal object IrohStreamDeltaServerFrameMapper {
     ): List<ServerFrame> {
         val envelope = payload.body.parseObjectOrNull()
             ?: return mapPlainBody(payload)
-        return mapObject(envelope, Fallbacks(payload.frameId, payload.messageId, payload.messageType), context)
+        return mapObject(envelope, payload, context)
     }
 
-    fun mapObject(envelope: JsonObject, fallbacks: Fallbacks, context: Context): List<ServerFrame> {
+    /** [envelope] is already decoded: only the ids and the type of [fallbacks] are read, never its body. */
+    fun mapObject(envelope: JsonObject, fallbacks: RuntimeEventPayload.RemoteStreamFrame, context: Context): List<ServerFrame> {
         val delta = envelope["delta"].objectOrNull() ?: envelope
         val messageType = delta.string("message_type") ?: fallbacks.messageType
             ?: return emptyList()
@@ -325,7 +324,7 @@ internal object IrohStreamDeltaServerFrameMapper {
 
         companion object {
             fun from(
-                fallbacks: Fallbacks,
+                fallbacks: RuntimeEventPayload.RemoteStreamFrame,
                 envelope: JsonObject,
                 delta: JsonObject,
                 context: Context,
