@@ -1649,3 +1649,4 @@ IrohClientFraming tracks inbound and outbound compression permissions separately
 # Package ca.oculair.baken.data.search.host
 
 Capability-gated server message search over an authenticated channel.
+The shared adapter advertises user and assistant roles and preserves the host indexing state for all clients. Older hosts keep their existing local search implementation.
