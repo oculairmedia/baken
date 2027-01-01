@@ -26,6 +26,7 @@ internal class LocalListenParts(
     val recognizer: LocalSpeechRecognizer,
     val config: LocalEarConfig,
     val memory: LocalEarMemory,
+    val beforePlatformOpen: suspend () -> Unit = {},
 )
 
 /** How one recognition ended. */
@@ -97,8 +98,11 @@ internal class LocalListenSession(private val parts: LocalListenParts, private v
     private var quietAfter = 0L
 
     private suspend fun openSession(): LocalRecognizerSession {
-        val prepared = parts.recognizer as? PreparedRecognizer ?: return parts.recognizer.open(request)
-        val session = prepared.prepare(request, { memory.output.value }) { elapsed ->
+        val prepared = parts.recognizer as? PreparedRecognizer ?: run {
+            parts.beforePlatformOpen()
+            return parts.recognizer.open(request)
+        }
+        val session = prepared.prepare(request, { memory.output.value }, parts.beforePlatformOpen) { elapsed ->
             (config.observer as? LocalResultObserver)?.loaded(elapsed.milliseconds)
         }
         if (prepared.fellBack) {
@@ -319,7 +323,12 @@ internal interface PreparedRecognizer : LocalSpeechRecognizer {
     val fellBack: Boolean get() = false
     fun attach(source: ca.oculair.baken.data.voice.audio.AudioFrameSource) = Unit
     fun release() = Unit
-    suspend fun prepare(request: LocalRecognitionRequest, output: () -> Boolean, loaded: (Long) -> Unit): LocalRecognizerSession
+    suspend fun prepare(
+        request: LocalRecognitionRequest,
+        output: () -> Boolean,
+        beforePlatformOpen: suspend () -> Unit = {},
+        loaded: (Long) -> Unit,
+    ): LocalRecognizerSession
 }
 
 internal fun interface LocalResultObserver {
@@ -332,6 +341,10 @@ private val measuredPolicy = TranscriptPolicy()
 
 internal fun LocalRecognitionEvent.Final.discardReason(platform: TranscriptPolicy): TurnDiscardReason? {
     val measured = report ?: return platform.discardReason(text, EarTurnReport.Unmeasured)
+    return measuredDiscard(text, measured)
+}
+
+internal fun measuredDiscard(text: VoiceText, measured: EarTurnReport): TurnDiscardReason? {
     val sounds = text.value.lowercase().split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }
     if (sounds.isNotEmpty() && sounds.all { it in hesitation }) return TurnDiscardReason.FILLER_WORD
     return measuredPolicy.discardReason(text, measured)

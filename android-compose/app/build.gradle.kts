@@ -130,8 +130,13 @@ val bakenCoreJniLibsSource: File = providers.gradleProperty("bakenCoreJniLibs").
     ?: rootDir.resolve("../core/target/jniLibs")
 val bakenCoreStagedJniLibs = layout.buildDirectory.dir("bakenCoreJniLibs")
 val allowMissingBakenCore = providers.gradleProperty("allowMissingBakenCore").orNull.toBoolean()
+val speechLibs = fileTree(rootDir.resolve("../scripts")) { include("*/speech.properties") }.files
+    .sorted().flatMap { descriptor ->
+        val metadata = Properties().apply { descriptor.inputStream().use { load(it) } }
+        checkNotNull(metadata.getProperty("android")) { "Missing android in $descriptor" }.split(' ')
+    }.distinct().map { "lib$it.so" }.also { check(it.isNotEmpty()) }
 val stageBakenCoreJniLibs = tasks.register<Sync>("stageBakenCoreJniLibs") {
-    from(bakenCoreJniLibsSource) { include("*/libbaken_core.so", "arm64-v8a/libmiskal.so") }
+    from(bakenCoreJniLibsSource) { include(listOf("*/libbaken_core.so") + speechLibs.map { "arm64-v8a/$it" }) }
     into(bakenCoreStagedJniLibs)
 }
 val verifyBakenCoreJniLibs = tasks.register("verifyBakenCoreJniLibs") {
@@ -139,10 +144,11 @@ val verifyBakenCoreJniLibs = tasks.register("verifyBakenCoreJniLibs") {
     val required = bakenCoreStagedJniLibs.map { it.file("arm64-v8a/libbaken_core.so") }
     val source = bakenCoreJniLibsSource
     val allowMissing = allowMissingBakenCore
+    val requiredSpeech = speechLibs
     doLast {
         if (allowMissing) return@doLast
-        check(required.get().asFile.resolveSibling("libmiskal.so").isFile) {
-            "Missing arm64-v8a/libmiskal.so: run bash scripts/miskal/build.sh android $source"
+        for (name in requiredSpeech) {
+            check(required.get().asFile.resolveSibling(name).isFile) { "Missing arm64-v8a/$name" }
         }
         check(required.get().asFile.isFile) {
             "No arm64-v8a/libbaken_core.so in $source: this release APK would ship without the Rust core. " +

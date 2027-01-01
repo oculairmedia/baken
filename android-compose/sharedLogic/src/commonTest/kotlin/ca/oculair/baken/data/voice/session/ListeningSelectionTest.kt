@@ -92,6 +92,7 @@ class ListeningSelectionTest {
             override suspend fun prepare(
                 request: LocalRecognitionRequest,
                 output: () -> Boolean,
+                beforePlatformOpen: suspend () -> Unit,
                 loaded: (Long) -> Unit,
             ): LocalRecognizerSession {
                 assertTrue(engine.recognitions.isEmpty())
@@ -103,7 +104,7 @@ class ListeningSelectionTest {
         listenWith(VoiceListening.LOCAL, listener)
         assertEquals(1, engine.recognitions.size)
         assertTrue(platform.recognitions.isEmpty())
-        assertEquals(0, microphone.opens)
+        assertEquals(1, microphone.opens)
     }
 
     @Test

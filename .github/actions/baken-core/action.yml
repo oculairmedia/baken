@@ -120,57 +120,33 @@ runs:
         echo "library=$library" >> "$GITHUB_OUTPUT"
         echo "baken_core ${ABI:-$RUNNER_OS}: $(stat -c %s "$library" 2>/dev/null || wc -c < "$library") bytes at $library"
 
-    - name: Cache pinned Miskal JNI
-      if: inputs.abi == 'arm64-v8a' && inputs.cache == 'true'
+    - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+      if: inputs.abi == '' && runner.os == 'Windows'
+    - name: Identify speech compilers
+      id: speaking-toolchain
+      if: inputs.abi == 'arm64-v8a' || inputs.abi == ''
+      shell: bash
+      env:
+        platform: ${{ inputs.abi == 'arm64-v8a' && 'android' || 'desktop' }}
+      run: |
+        set -euo pipefail
+        for descriptor in scripts/*/speech-engine.sh; do
+          folder=$(dirname "$descriptor")
+          if [[ -f $folder/compiler.sh ]]; then bash "$folder/compiler.sh"; fi
+          git ls-files -s -- "$folder"
+        done | tee "$RUNNER_TEMP/speaking-compiler.txt"
+        printf 'id=%s\n' "$(sha256sum "$RUNNER_TEMP/speaking-compiler.txt" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+    - name: Cache pinned speech engines
       uses: actions/cache@v4
+      if: inputs.cache == 'true' && (inputs.abi == 'arm64-v8a' || inputs.abi == '')
       with:
-        path: ${{ runner.temp }}/miskal/arm64-v8a/libmiskal.so
-        key: miskal-nightly-20260422-${{ hashFiles('scripts/miskal/**') }}
-    - name: Stage Miskal for Android
-      if: inputs.abi == 'arm64-v8a'
+        path: ${{ runner.temp }}/speech-engines
+        key: speech-${{ runner.os }}-${{ runner.arch }}-${{ steps.target.outputs.cache-key }}-${{ steps.speaking-toolchain.outputs.id }}-${{ hashFiles('scripts/speech/**', 'scripts/*/speech.properties') }}
+    - name: Stage and verify speech engines
+      if: inputs.abi == 'arm64-v8a' || inputs.abi == ''
       shell: bash
       env:
         OUT: ${{ steps.build.outputs.jni-libs }}
-      run: |
-        set -eu
-        dest="$RUNNER_TEMP/miskal"
-        if [[ ! -s $dest/arm64-v8a/libmiskal.so ]]; then
-          rustup toolchain install nightly-2026-04-22 --profile minimal --target aarch64-linux-android
-          export RUSTUP_TOOLCHAIN=nightly-2026-04-22
-          # The image's own NDK, as for baken_core above; sdkmanager is not on every runner's PATH.
-          export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"
-          bash scripts/miskal/build.sh android "$dest"
-        fi
-        cp "$dest/arm64-v8a/libmiskal.so" "$OUT/arm64-v8a/"
-        wc -c "$OUT/arm64-v8a/libmiskal.so"
-
-    - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
-      if: inputs.abi == '' && runner.os == 'Windows'
-    - name: Cache desktop speech bridge
-      if: inputs.abi == '' && inputs.cache == 'true'
-      uses: actions/cache@v4
-      with:
-        path: ${{ runner.temp }}/speech-lib
-        key: speech-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/miskal/**') }}
-    - name: Stage and exercise the desktop speech bridge
-      if: inputs.abi == ''
-      shell: bash
-      env:
         CORE: ${{ steps.build.outputs.library }}
-      run: |
-        set -euo pipefail
-        dest="$RUNNER_TEMP/speech-lib"
-        lib=libmiskal.so
-        if [[ $RUNNER_OS == Windows ]]; then lib=miskal.dll; fi
-        if [[ ! -s $dest/$lib ]]; then
-          bash scripts/miskal/build.sh desktop "$RUNNER_TEMP/speech-build"
-          mkdir -p "$dest"
-          cp "$RUNNER_TEMP/speech-build/$lib" "$dest/"
-        fi
-        cp "$dest/$lib" "$(dirname "$CORE")/"
-        wc -c "$dest/$lib"
-        verify="$PWD/scripts/miskal/verify.sh"
-        mkdir -p "$RUNNER_TEMP/speech-check"
-        cp "$dest/$lib" "$RUNNER_TEMP/speech-check/"
-        cd "$RUNNER_TEMP/speech-check"
-        bash "$verify"
+        ABI: ${{ inputs.abi }}
+      run: bash scripts/speech/stage.sh

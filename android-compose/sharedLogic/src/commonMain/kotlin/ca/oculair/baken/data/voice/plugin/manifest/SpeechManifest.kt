@@ -1,4 +1,4 @@
-package ca.oculair.baken.data.voice.plugin
+package ca.oculair.baken.data.voice.plugin.manifest
 
 import kotlinx.serialization.Serializable
 import ca.oculair.baken.data.serialization.LettaJson
@@ -24,6 +24,7 @@ internal data class SpeechManifest(
     val files: List<Weight>,
     val capabilities: Claims = Claims(),
     val displayName: String = id,
+    val hint: String = "",
 ) {
     /** Whether this engine understands [language]: one of its own, or a region of one (en-CA for en). Null asks for no language. */
     fun speaks(language: String?): Boolean = language == null || languages.any {
@@ -57,6 +58,7 @@ internal data class Claims(
     val contextWords: Boolean = false,
     val externalVad: Boolean = false,
     val streaming: Boolean = false,
+    val adjustableSpeed: Boolean = false,
     val presets: List<String> = emptyList(),
     val clone: SampleRules? = null,
     val described: Boolean = false,

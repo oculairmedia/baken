@@ -74,7 +74,7 @@ data class LivePartials(
  *
  * Each request says what it is for. A partial sent on the [LivePartials.interval] asks for
  * [TranscriptionPurpose.LIVE_PARTIAL] (light cleanup: its words are on screen only briefly). A partial
- * sent because the pause [settles] asks for [TranscriptionPurpose.TURN], the server's full cleanup: it
+ * sent because the pause settles asks for [TranscriptionPurpose.TURN], the server's full cleanup: it
  * is the one most likely to cover the turn and be offered by [covering] as its transcript. One edge
  * remains: an interval partial that happens to reach the person's last voice also covers the turn, so
  * [covering] can offer words that had only light cleanup.
@@ -85,26 +85,22 @@ internal class PartialTranscripts(
     private val transcriber: SpeechTranscriber,
     private val out: ProducerScope<VoiceEarEvent>,
 ) {
-    private val interval = samplesOf(settings.interval)
+    private val schedule = PartialSchedule(settings, format.sampleRateHz)
     private val window = samplesOf(settings.window)
-    private val quietCutoff = samplesOf(settings.quietCutoff)
-    private val settle = settings.settle?.let(::samplesOf)
     private var lastVoiced = 0L
     private var voicedSoFar = 0L
     private val lock = SynchronizedObject()
-    private var nextTick: Long? = null
     private var job: Job? = null
     private var turn = 0L
     private var issued = 0L
     private var shown = 0L
-    private var issuedEnd = 0L
     private var shownCover: Cover? = null
 
     /** A turn was confirmed at sample position [position]: the first partial is due one interval on. */
     fun turnStarted(position: Long) {
         if (!settings.enabled) return
         turnEnded()
-        nextTick = position + interval
+        schedule.start(position)
         lastVoiced = position
         voicedSoFar = 0
     }
@@ -119,28 +115,11 @@ internal class PartialTranscripts(
             voicedSoFar = voiced
             lastVoiced = position
         }
-        val due = nextTick ?: return
-        val quiet = position - lastVoiced
-        if (quiet >= quietCutoff) return
-        val settling = settles(quiet)
-        if (position < due && !settling) return
-        nextTick = position + interval
-        if (job?.isActive == true) return
+        val settling = schedule.due(position, lastVoiced, job?.isActive == true) ?: return
         val samples = snapshot(window)
-        issuedEnd = position
         val ticket = synchronized(lock) { Ticket(turn, ++issued, position, whole = samples.size < window) }
         val purpose = if (settling) TranscriptionPurpose.TURN else TranscriptionPurpose.LIVE_PARTIAL
         job = out.launch { request(samples, ticket, purpose) }
-    }
-
-    /**
-     * Whether, [quiet] samples into a pause, one more partial should go now: none sent so far reaches
-     * the last voice. A partial sent while this holds asks for full cleanup, even when the interval was
-     * also due, since its words may become the turn's.
-     */
-    private fun settles(quiet: Long): Boolean {
-        val after = settle ?: return false
-        return quiet >= after && issuedEnd < lastVoiced
     }
 
     /**
@@ -154,8 +133,7 @@ internal class PartialTranscripts(
 
     /** The turn ended or was dropped: no more partials for it, and the one in flight is cancelled. */
     fun turnEnded() {
-        nextTick = null
-        issuedEnd = 0
+        schedule.stop()
         synchronized(lock) {
             turn++
             shownCover = null
@@ -193,4 +171,34 @@ internal class PartialTranscripts(
     }
 
     private fun samplesOf(duration: Duration): Long = (duration.toDouble(DurationUnit.SECONDS) * format.sampleRateHz).toLong()
+}
+
+/** One audio-time clock for both server requests and repeated whole-turn device decodes. */
+internal class PartialSchedule(private val settings: LivePartials, private val rate: Int) {
+    private fun samples(time: Duration) = (time.toDouble(DurationUnit.SECONDS) * rate).toLong()
+    private val interval = samples(settings.interval)
+    private val cutoff = samples(settings.quietCutoff)
+    private val settle = settings.settle?.let(::samples)
+    private var next: Long? = null
+    private var issuedEnd = 0L
+
+    fun start(position: Long) { if (settings.enabled) next = position + interval }
+    fun stop() { next = null; issuedEnd = 0 }
+
+    private fun settles(quiet: Long, lastVoice: Long): Boolean {
+        val after = settle ?: return false
+        return quiet >= after && issuedEnd < lastVoice
+    }
+
+    /** Null skips this tick. True requests a covering decode during a settling pause. */
+    fun due(position: Long, lastVoice: Long, busy: Boolean): Boolean? {
+        val tick = next ?: return null
+        val quiet = position - lastVoice
+        if (quiet >= cutoff) return null
+        val settling = settles(quiet, lastVoice)
+        if (position < tick && !settling) return null
+        next = position + interval
+        if (!busy) issuedEnd = position
+        return settling.takeUnless { busy }
+    }
 }

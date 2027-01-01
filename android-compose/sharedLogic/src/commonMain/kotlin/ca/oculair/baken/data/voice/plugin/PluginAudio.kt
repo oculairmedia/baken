@@ -1,5 +1,8 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.manifest.Role
+import ca.oculair.baken.data.voice.plugin.manifest.SpeechManifest
+
 import ca.oculair.baken.data.voice.audio.port.DeviceSpeech
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
 import ca.oculair.baken.data.voice.local.LocalSpeechRecognizer

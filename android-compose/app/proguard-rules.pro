@@ -184,3 +184,8 @@
 # LiteRT-LM JNI resolves callback methods and result constructors by name.
 -keep class com.google.ai.edge.litertlm.LiteRtLmJni** { *; }
 -keep class com.google.ai.edge.litertlm.LiteRtLmJniException { *; }
+
+# JNI binds by class and method name. Preserve callback implementations through their shared marker.
+-keepclasseswithmembers,includedescriptorclasses class ca.oculair.baken.data.voice.plugin.** { native <methods>; }
+-keep interface * extends ca.oculair.baken.data.voice.plugin.runtime.SpeechCallback { *; }
+-keepclassmembers class * implements ca.oculair.baken.data.voice.plugin.runtime.SpeechCallback { *; }

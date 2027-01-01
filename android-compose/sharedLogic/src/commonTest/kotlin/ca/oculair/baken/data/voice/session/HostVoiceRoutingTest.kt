@@ -223,7 +223,7 @@ class HostVoiceRoutingTest {
     }
 
     /** A host endpoint that records what it is asked to speak and speaks nothing. */
-    private class RecordingEndpoint : HostVoiceEndpoint {
+    internal class RecordingEndpoint : HostVoiceEndpoint {
         val spoken = mutableListOf<String>()
 
         override suspend fun status(): HostVoiceSetupStatus = error("unused")

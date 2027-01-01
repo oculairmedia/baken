@@ -8,4 +8,4 @@ import androidx.compose.runtime.remember
 
 @Composable
 internal actual fun rememberEngineCatalog(store: VoiceSetupStore): EngineCatalog? =
-    remember(store) { desktopPlugins(store).rows() }
+    remember(store) { desktopPlugins(store).asEngineCatalog() }

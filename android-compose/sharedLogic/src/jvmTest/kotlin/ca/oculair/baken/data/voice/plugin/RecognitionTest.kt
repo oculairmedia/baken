@@ -1,5 +1,9 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.manifest.Claims
+
+import ca.oculair.baken.data.voice.plugin.runtime.Frame
+
 import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.local.LocalEarConfig
 import ca.oculair.baken.data.voice.local.LocalEarObserver
@@ -40,6 +44,32 @@ class RecognitionTest {
             turn.checkStage("create")
             turn
         }
+
+    @Test
+    fun readyRequiresMicrophoneAudio() = runTest {
+        var delivered = false
+        val plugin = PluginRecognizer(engine, {
+            flow {
+                kotlinx.coroutines.delay(250)
+                delivered = true
+                emit(hops(1, 2).single())
+            }
+        }) { _, _ -> Probe() }
+        val event = plugin.open(request).recognize().events.first()
+        assertEquals(Event.Ready, event)
+        assertTrue(delivered)
+    }
+
+    @Test
+    fun noReadAheadPastTheEndingHop() = runTest {
+        var reads = 0
+        val input = hops(25, 2) + hops(57, 0) + hops(1, 3)
+        val plugin = PluginRecognizer(engine.copy(capabilities = Claims(externalVad = true)), {
+            input.asFlow().onEach { reads++ }
+        }, detector = { Detector() }) { _, _ -> Probe() }
+        plugin.open(request).recognize().events.toList()
+        assertEquals(82, reads)
+    }
 
     @Test
     fun sentence() = runTest {

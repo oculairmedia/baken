@@ -1,5 +1,10 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.manifest.Claims
+import ca.oculair.baken.data.voice.plugin.manifest.SpeechManifest
+
+import ca.oculair.baken.data.voice.plugin.runtime.Frame
+
 import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.audio.AudioFrameFormat
 import ca.oculair.baken.data.voice.local.LocalRecognition
@@ -17,6 +22,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlin.time.TimeSource
@@ -26,6 +32,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.onEach
 
 /** One decoder per turn. Reads return null when there is no new result. */
 internal interface NativeTurn : AutoCloseable {
@@ -35,7 +42,6 @@ internal interface NativeTurn : AutoCloseable {
     fun finish()
 }
 
-internal class Frame(val samples: ShortArray, val outputActive: Boolean = false)
 
 internal class PluginRecognizer(
     private val engine: SpeechManifest,
@@ -59,7 +65,7 @@ internal class PluginRecognizer(
         val decoder = batch?.invoke()
         return PluginSession(decoder) { closed ->
             Recognition(closed, claims, frames, clock, ::newGate) {
-                decoder?.let { BatchTurn(it, policy.trailingSilence) } ?: create(request, contextWords())
+                decoder?.let { BatchTurn(it, policy.trailingSilence, it.liveWords, clock) } ?: create(request, contextWords())
             }
         }
     }
@@ -104,9 +110,8 @@ private class Recognition(
     private suspend fun FlowCollector<Event>.collectTurn() {
         if (closed.value) return
         val result = create().use { turn ->
-            emit(Event.Ready)
             newGate().use { gate ->
-                val ready = decode(turn, gate) { emit(Event.Partial(it)) }
+                val ready = decode(turn, gate) { emit(it) }
                 finishTurn(turn, gate, ready)
             }
         }
@@ -135,8 +140,18 @@ private class Recognition(
 
     private fun accepting() = !closed.value && !stopping.value
 
-    private fun input(): Flow<Frame> = channelFlow<Frame> {
-        val source = launch { frames().collect { send(it) } }
+    private class Delivery(val frame: Frame) {
+        val consumed = CompletableDeferred<Unit>()
+    }
+
+    private fun input(): Flow<Delivery> = channelFlow<Delivery> {
+        val source = launch {
+            frames().collect {
+                val next = Delivery(it)
+                send(next)
+                next.consumed.await()
+            }
+        }
         val cancel = launch { closed.first { it }; source.cancel() }
         val flush = launch { stopping.first { it }; source.cancel() }
         try {
@@ -147,14 +162,20 @@ private class Recognition(
         }
     }.buffer(0)
 
-    private suspend fun decode(turn: NativeTurn, gate: SpeechGate, partial: suspend (VoiceText) -> Unit): VoiceText? {
+    private suspend fun decode(turn: NativeTurn, gate: SpeechGate, publish: suspend (Event) -> Unit): VoiceText? {
         var result: VoiceText? = null
-        input().takeWhile { accepting() && gate.accept(it, turn) }
+        var first = true
+        input().onEach {
+            if (first) publish(Event.Ready)
+            first = false
+        }.takeWhile { accepting() && gate.accept(it.frame, turn) }
             .takeWhile {
                 if (gate.started) result = turn.finalText()
                 result == null
             }.collect {
-                if (gate.started && claims.partials) turn.partial()?.let { partial(it) }
+                val previews = claims.partials || turn is BatchTurn
+                if (gate.started && previews) turn.partial()?.let { publish(Event.Partial(it)) }
+                it.consumed.complete(Unit)
             }
         return result
     }

@@ -62,7 +62,7 @@ class MiskalTest {
         try {
             root.resolve("miskal-en.fry").createNewFile()
             root.resolve("spm-en-1024-v1.model").createNewFile()
-            val decoder = MiskalDecoder(root, port)
+            val decoder = NativeBatchDecoder(root, port)
             decoder.use {
                 val first = decoder.submit(shortArrayOf(1))
                 assertTrue(port.started.await(3, TimeUnit.SECONDS))
@@ -87,7 +87,7 @@ class MiskalTest {
         val root = createTempDirectory().toFile()
         try {
             val port = Probe()
-            MiskalDecoder(root, port).use { decoder ->
+            NativeBatchDecoder(root, port).use { decoder ->
                 assertFailsWith<IllegalStateException> { decoder.submit(shortArrayOf(1)).await() }
                 assertEquals(0, port.loads)
                 root.resolve("miskal-en.fry").createNewFile()

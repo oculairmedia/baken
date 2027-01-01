@@ -1,5 +1,10 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.manifest.Role
+import ca.oculair.baken.data.voice.plugin.manifest.SpeechManifest
+import ca.oculair.baken.data.voice.plugin.manifest.Weight
+
+import ca.oculair.baken.data.voice.plugin.runtime.SpeechMemory
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
 import ca.oculair.baken.data.voice.audio.AudioFrame
 import ca.oculair.baken.data.voice.audio.SamplePosition
@@ -15,6 +20,8 @@ import ca.oculair.baken.data.voice.pipeline.factory.HostTriageEngineFactory
 import ca.oculair.baken.data.voice.pipeline.factory.HostTurnAccess
 import ca.oculair.baken.data.voice.local.LocalHandoverReason
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.first
+import ca.oculair.baken.data.voice.engine.VoiceEarEvent
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -58,7 +65,7 @@ import kotlin.test.assertTrue
 class ListenerFactoryTest {
 
 
-    private class Audio(private val mic: AudioFrameSource, private val local: LocalSpeechRecognizer?) : VoiceAudio {
+    internal class Audio(private val mic: AudioFrameSource, private val local: LocalSpeechRecognizer?) : VoiceAudio {
         override fun microphone(format: AudioFrameFormat): AudioFrameSource = mic
 
         override fun deviceChanges(): Flow<Unit> = emptyFlow()
@@ -70,7 +77,7 @@ class ListenerFactoryTest {
         override fun localRecognizer(): LocalSpeechRecognizer? = local
     }
 
-    private object Session : VoiceChatSession {
+    internal object Session : VoiceChatSession {
         override val state: StateFlow<VoiceChatState> = MutableStateFlow(VoiceChatState())
 
         override suspend fun send(text: VoiceText): SentUtterance = SentUtterance(ClientMessageId("m1"))
@@ -78,9 +85,11 @@ class ListenerFactoryTest {
         override fun stopRun() = Unit
     }
 
-    private class Mic : AudioFrameSource, SharedEarMicrophone {
+    internal class Mic : AudioFrameSource, SharedEarMicrophone {
         override val format = AudioFrameFormat()
         override val echoCancelled = true
+        var scripted: Flow<AudioFrame>? = null
+        var paced = false
         var opens = 0
         var shared = false
         val done = CompletableDeferred<Unit>()
@@ -90,8 +99,10 @@ class ListenerFactoryTest {
         override fun reclaim() = Unit
         override fun frames() = flow {
             opens++
+            scripted?.let { input -> input.collect { emit(it) }; return@flow }
             repeat(90) { frame ->
                 val pcm = ShortArray(512) { if (frame in 20..48) (8000 * sin(it * 0.12)).toInt().toShort() else 0 }
+                if (paced) kotlinx.coroutines.delay(4)
                 emit(AudioFrame(pcm, SamplePosition(frame * 512L)))
             }
             done.complete(Unit)
@@ -99,23 +110,32 @@ class ListenerFactoryTest {
         }
     }
 
-    private class Fixture : AutoCloseable {
+    internal class Fixture(listenerId: String = parakeet.id) : AutoCloseable {
         val platform = FakeLocalRecognizer()
         val mic = Mic()
         val root = createTempDirectory().toFile()
-        val setup = VoiceSetupStore(InMemorySecureSettingsStore(), null)
-        val manifest = SpeechManifest("test", "1", Role.LISTENING, "test", "test", listOf("en"), listOf(
+        val settings = InMemorySecureSettingsStore()
+        val setup = VoiceSetupStore(settings, null)
+        var memory = SpeechMemory(8_000_000_000, 2_147_483_648)
+        val manifest = SpeechManifest(listenerId, "1", Role.LISTENING, "test", "test", listOf("en"), listOf(
             Weight("miskal-en.fry", 1, "0".repeat(64)), Weight("spm-en-1024-v1.model", 1, "0".repeat(64)),
         ))
         var hashes = 0
         var notices = 0
         var loads = 0
         var fail = false
-        val files = SpeechFiles(root) { hashes++; "0".repeat(64) }
-        val registry = SpeechRegistry(listOf(manifest), setup, files) { notices++ }
+        val files = SpeechFiles(root) { file ->
+            hashes++
+            mini.files.find { it.name == file.name }?.sha256 ?: "0".repeat(64)
+        }
+        val registry = SpeechRegistry(listOf(manifest, mini), setup, files) { notices++ }
         val decoded = CompletableDeferred<Unit>()
         val loading = CompletableDeferred<Unit>()
         val freed = CompletableDeferred<Unit>()
+        var original: LocalSpeechRecognizer = platform
+        var onSamples: (ShortArray) -> Unit = {}
+        var network = { MockEngine { error("network") } }
+        var grants = VoiceEndpointGrants()
         var delayLoad = false
         val resume = java.util.concurrent.CountDownLatch(1)
         val pool = ModelPool(files)
@@ -128,6 +148,7 @@ class ListenerFactoryTest {
             }
             override fun decode(handle: Long, samples: ShortArray): String {
                 check(samples.any { it.toInt() != 0 })
+                onSamples(samples)
                 decoded.complete(Unit)
                 return "yes"
             }
@@ -140,24 +161,36 @@ class ListenerFactoryTest {
             setup.listeningEngineId = manifest.id
         }
         var missing = false
-        val plugins = SpeechPlugins(setup, pool, registry) {
-            if (missing) throw UnsatisfiedLinkError()
-            port
+        val speaker = SpeakingFactoryTest.Fake()
+        suspend fun selectBoth() {
+            val dir = files.directory(mini)
+            dir.mkdirs()
+            mini.files.forEach { weight ->
+                java.io.RandomAccessFile(dir.resolve(weight.name), "rw").use { it.setLength(weight.size) }
+            }
+            plugins.restore()
+            plugins.choose(manifest.id)
+            plugins.chooseSpeaker(mini.id)
         }
+        private val definition = builtInEngines.single { it.manifest.id == manifest.id }
+            .copy(manifest = manifest, factory = BatchFactory { if (missing) throw UnsatisfiedLinkError() else port })
+        private val voice = miniEngine(speaker).let { it.copy(native = it.native.copy(cpu = { true })) }
+        val plugins = SpeechPlugins(setup, pool, registry, { memory }, SpeechLibraries({}, listOf(definition, voice)))
         fun listener() = plugins.listener(platform) as CatalogListener
         override fun close() { resume.countDown(); root.deleteRecursively() }
     }
 
-    private fun Fixture.build(scope: CoroutineScope, host: Boolean, mute: Boolean): VoiceEngineSet {
-        val local = plugins.listener(platform)
-        val audio = Audio(mic, local)
-        val cascade = EndpointVoiceEngineFactory(audio, { MockEngine { error("network") } }, wake = { mic })
+    internal fun Fixture.build(scope: CoroutineScope, host: Boolean, mute: Boolean): VoiceEngineSet {
+        val local = plugins.listener(original)
+        val audio = plugins.audio(Audio(mic, local))
+        val cascade = EndpointVoiceEngineFactory(audio, network, wake = { mic })
         val factory = HostTriageEngineFactory(cascade, audio, HostTurnAccess { HostSimulator() })
         val config = VoiceSetup(
             endpoint = VoiceEndpointSettings(SpeechEndpointUrl("http://127.0.0.1:8880")),
+            tuning = setup.setup.value.tuning,
             pipeline = if (host) VoicePipeline.HOST_TRIAGE else VoicePipeline.CASCADE,
         )
-        val request = VoiceEngineRequest(Session, config, null, { VoiceEndpointGrants() }, scope)
+        val request = VoiceEngineRequest(Session, config, null, { grants }, scope)
         request.controls.setMicrophoneMuted(mute)
         return factory.create(request)
     }
@@ -206,10 +239,9 @@ class ListenerFactoryTest {
 
     @Test fun desktopRows() {
         Fixture().use { f ->
-            fun rows(os: String, arch: String) = buildList<String> {
-                desktopPlugins(f.setup, os, arch).catalog { id, _, _, _, _ -> add(id) }
-            }
-            assertEquals(listOf("miskal-en"), rows("Windows 11", "amd64"))
+            fun rows(os: String, arch: String) =
+                desktopPlugins(f.setup, os, arch).rows().filterNot { it.speaking }.map { it.id }
+            assertEquals("miskal-en", rows("Windows 11", "amd64").first())
             assertTrue(rows("Linux", "arm64").isEmpty())
             assertTrue(rows("Mac OS X", "x86_64").isEmpty())
         }
@@ -224,9 +256,22 @@ class ListenerFactoryTest {
         }
     }
 
+    @Test fun liveWordsThroughFactory() = runBlocking {
+        Fixture().use { fixture ->
+            fixture.mic.paced = true
+            val set = fixture.build(this, false, false)
+            try {
+                val event = withTimeout(5000) {
+                    set.engines.ear.listen().first { it is VoiceEarEvent.PartialTranscript }
+                }
+                assertEquals("yes", (event as VoiceEarEvent.PartialTranscript).text.value)
+            } finally { set.release() }
+        }
+    }
+
     @Test fun chosenCascade() = scenario { decoded.await(); assertTrue(platform.recognitions.isEmpty()) }
     @Test fun chosenHost() = scenario(host = true) { decoded.await(); assertTrue(platform.recognitions.isEmpty()) }
-    @Test fun muteSilences() = scenario(mute = true) { mic.done.await(); assertFalse(decoded.isCompleted) }
+    @Test fun muteSilences() = scenario(mute = true) { loading.await(); assertEquals(0, mic.opens); assertFalse(decoded.isCompleted) }
     @Test fun wakeShares() = scenario { decoded.await(); assertTrue(mic.shared); assertEquals(1, mic.opens) }
     @Test fun defaultNoCatalog() = runBlocking {
         Fixture().use { f ->
@@ -237,6 +282,69 @@ class ListenerFactoryTest {
             listen.cancelAndJoin()
             set.release()
             assertEquals(0, f.hashes)
+        }
+    }
+
+    @Test fun lowMemoryKeepsSelection() = runBlocking {
+        Fixture().use { f ->
+            f.files.restore(listOf(f.manifest))
+            f.memory = SpeechMemory(8_000_000_000, 2_147_483_647)
+            f.plugins.choose(null)
+            f.plugins.choose(parakeet.id)
+            val set = f.build(this, false, false)
+            val listen = launch { set.engines.ear.listen().collect {} }
+            try {
+                withTimeout(3000) { while (f.platform.recognitions.isEmpty()) yield() }
+                assertEquals(LocalHandoverReason.ENGINE_UNAVAILABLE, set.handover.value)
+            } finally {
+                listen.cancelAndJoin()
+                set.release()
+            }
+            assertEquals(0, f.loads)
+            assertEquals(1, f.notices)
+            assertEquals(parakeet.id, VoiceSetupStore(f.settings, null).listeningEngineId)
+        }
+    }
+
+    @Test fun bothSelected() = runBlocking {
+        for (id in listOf(miskal.id, parakeet.id)) Fixture(id).use { f ->
+            f.selectBoth()
+            val listener = f.listener()
+            val speech = checkNotNull(f.plugins.openSpeaker(this) { null })
+            try {
+                assertTrue(listener.start {})
+                speech.stream(VoiceText("first")).collect {}
+                assertEquals(listOf("first"), f.speaker.words)
+                assertEquals(id, f.setup.listeningEngineId)
+                assertEquals(mini.id, f.setup.speakingEngineId)
+            } finally {
+                speech.close()
+                listener.release()
+            }
+        }
+    }
+
+    @Test fun bothFailDuringOutput() = runBlocking {
+        for (id in listOf(miskal.id, parakeet.id)) Fixture(id).use { f ->
+            f.selectBoth()
+            f.fail = true
+            val set = f.build(this, false, false)
+            set.engines.ear.setOutputActive(true)
+            val listen = launch { set.engines.ear.listen().collect {} }
+            val speech = checkNotNull(f.plugins.openSpeaker(this) { PluginSpeech { emptyFlow() } })
+            try {
+                withTimeout(3000) { while (set.handover.value != LocalHandoverReason.ENGINE_UNAVAILABLE) yield() }
+                repeat(2) { speech.stream(VoiceText("fail")).collect {} }
+                assertTrue(f.setup.speakerFailed.value)
+                assertTrue(f.platform.recognitions.isEmpty())
+                set.engines.ear.setOutputActive(false)
+                withTimeout(3000) { while (f.platform.recognitions.isEmpty()) yield() }
+                assertEquals(1, f.notices)
+            } finally {
+                speech.close()
+                listen.cancelAndJoin()
+                set.release()
+            }
         }
     }
 

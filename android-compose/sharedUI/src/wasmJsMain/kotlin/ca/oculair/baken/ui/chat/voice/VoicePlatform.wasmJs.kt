@@ -18,7 +18,7 @@ internal actual fun newSpeechHttpEngine(target: String?): HttpClientEngine =
     throw UnsupportedOperationException("Voice mode is not offered on the web")
 
 @Composable
-internal actual fun rememberVoiceAudio(): VoiceAudio? = null
+internal actual fun rememberVoiceAudio(store: ca.oculair.baken.data.voice.session.VoiceSetupStore?): VoiceAudio? = null
 
 @Composable
 internal actual fun rememberMicrophoneAccess(): MicrophoneAccess = MicrophoneAccess.Granted

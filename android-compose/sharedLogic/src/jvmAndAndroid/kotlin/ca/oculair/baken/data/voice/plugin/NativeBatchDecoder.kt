@@ -1,25 +1,14 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.runtime.NativeBatchPort
 import ca.oculair.baken.data.voice.VoiceText
 import java.io.File
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
 
-internal interface MiskalPort {
-    fun load(weights: String, vocab: String): Long
-    fun decode(handle: Long, samples: ShortArray): String?
-    fun release(handle: Long)
-}
-
-internal object MiskalJni : MiskalPort {
-    external override fun load(weights: String, vocab: String): Long
-    external override fun decode(handle: Long, samples: ShortArray): String?
-    external override fun release(handle: Long)
-}
-
 /** Only the worker touches the handle. Cancellation detaches the waiter, never frees a busy handle. */
-internal class MiskalDecoder(private val directory: File, private val port: MiskalPort) : BatchDecoder {
+internal class NativeBatchDecoder(private val directory: File, private val port: NativeBatchPort) : BatchDecoder {
     private val worker = Executors.newSingleThreadExecutor()
     private val pending = mutableSetOf<CompletableDeferred<VoiceText?>>()
     private var handle = 0L
@@ -68,10 +57,7 @@ internal class MiskalDecoder(private val directory: File, private val port: Misk
 
     private fun load() {
         if (handle == 0L) {
-            val weights = directory.resolve("miskal-en.fry")
-            val vocab = directory.resolve("spm-en-1024-v1.model")
-            check(weights.isFile && vocab.isFile)
-            handle = port.load(weights.path, vocab.path)
+            handle = port.open(directory)
             check(handle != 0L)
         }
     }

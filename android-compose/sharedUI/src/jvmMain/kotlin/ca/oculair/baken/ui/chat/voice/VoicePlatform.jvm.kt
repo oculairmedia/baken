@@ -22,13 +22,10 @@ internal actual fun newSpeechHttpEngine(target: String?): HttpClientEngine = Spe
 
 /** The default Java Sound microphone and speaker. */
 @Composable
-internal actual fun rememberVoiceAudio(): VoiceAudio? {
-    val store = LocalVoiceSetup.current?.store ?: return DesktopVoiceAudio
+internal actual fun rememberVoiceAudio(store: ca.oculair.baken.data.voice.session.VoiceSetupStore?): VoiceAudio? {
+    if (store == null) return DesktopVoiceAudio
     return remember(store) {
-        val catalog = desktopPlugins(store)
-        object : VoiceAudio by DesktopVoiceAudio {
-            override fun localRecognizer() = catalog.listener(DesktopVoiceAudio.localRecognizer())
-        }
+        DeferredSpeechAudio(DesktopVoiceAudio, store) { desktopPlugins(store) }
     }
 }
 

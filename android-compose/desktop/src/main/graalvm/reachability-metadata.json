@@ -1,6 +1,45 @@
 {
     "reflection": [
         {
+            "type": {
+                "proxy": ["ca.oculair.baken.data.voice.plugin.SpeechKernel32"]
+            }
+        },
+        {
+            "type": "ca.oculair.baken.data.voice.plugin.SpeechKernel32",
+            "methods": [
+                {"name": "GlobalMemoryStatusEx", "parameterTypes": ["com.sun.jna.Pointer"]}
+            ]
+        },
+        {
+            "type": "ca.oculair.baken.data.voice.plugin.ParakeetJni",
+            "jniAccessible": true,
+            "methods": [
+                {"name": "load", "parameterTypes": ["java.lang.String[]"]},
+                {"name": "decode", "parameterTypes": ["long", "short[]"]},
+                {"name": "release", "parameterTypes": ["long"]}
+            ]
+        },
+        {
+            "type": "ca.oculair.baken.data.voice.plugin.SpeechCpu",
+            "jniAccessible": true,
+            "methods": [{"name": "supported", "parameterTypes": []}]
+        },
+        {
+            "type": "ca.oculair.baken.data.voice.plugin.NeuNative",
+            "jniAccessible": true,
+            "methods": [
+                {"name": "open", "parameterTypes": ["byte[]", "boolean"]},
+                {"name": "speak", "parameterTypes": ["long", "byte[]", "ca.oculair.baken.data.voice.plugin.AudioSink"]},
+                {"name": "release", "parameterTypes": ["long"]}
+            ]
+        },
+        {
+            "type": "ca.oculair.baken.data.voice.plugin.AudioSink",
+            "jniAccessible": true,
+            "methods": [{"name": "accept", "parameterTypes": ["short[]"]}]
+        },
+        {
             "type": "ca.oculair.baken.data.voice.plugin.MiskalJni",
             "jniAccessible": true,
             "methods": [

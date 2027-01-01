@@ -53,6 +53,7 @@ import ca.oculair.baken.sharedui.resources.voice_mode_state_thinking
 import ca.oculair.baken.sharedui.resources.voice_mode_stop
 import ca.oculair.baken.data.voice.local.LocalHandoverReason
 import ca.oculair.baken.sharedui.resources.voice_engine_fallback
+import ca.oculair.baken.sharedui.resources.voice_speaker_fallback
 import ca.oculair.baken.sharedui.resources.voice_notice_local_fallback
 import ca.oculair.baken.sharedui.resources.voice_notice_handover
 import ca.oculair.baken.sharedui.resources.voice_status_moved_device
@@ -174,6 +175,7 @@ private fun HandoverNotice(handle: VoiceModeHandle) {
     LaunchedEffect(reason) { if (reason == null) handle.handoverClosed = false }
     if (reason == null || handle.handoverClosed) return
     val text = when (reason) {
+        LocalHandoverReason.SPEAKER_UNAVAILABLE -> Res.string.voice_speaker_fallback
         LocalHandoverReason.ENGINE_UNAVAILABLE -> Res.string.voice_engine_fallback
         LocalHandoverReason.SERVER_UNAVAILABLE -> Res.string.voice_notice_local_fallback
         else -> Res.string.voice_notice_handover

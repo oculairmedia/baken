@@ -1,6 +1,9 @@
 package ca.oculair.baken.data.voice.pipeline.factory
 
 import ca.oculair.baken.data.voice.FollowUp
+import ca.oculair.baken.data.voice.audio.CapturingEar
+import ca.oculair.baken.data.voice.local.PreparedRecognizer
+import ca.oculair.baken.data.voice.session.capture
 import ca.oculair.baken.data.voice.endpoint.MouthOptions
 import ca.oculair.baken.data.voice.host.client.turn.HostAgentRef
 import ca.oculair.baken.data.voice.host.client.turn.HostConversationRef
@@ -104,11 +107,16 @@ class HostTriageEngineFactory(
 
     private fun hearing(request: VoiceEngineRequest, local: LocalSpeechRecognizer): EndpointVoiceEngineFactory.Hearing {
         if (local.serverDefault && request.setup.listening != VoiceListening.LOCAL) return cascade.triageHearing(request)
-        (local as? ca.oculair.baken.data.voice.local.PreparedRecognizer)?.attach(cascade.microphone(request))
+        val capture = (local as? PreparedRecognizer)?.let { prepared ->
+            val source = cascade.microphone(request)
+            cascade.capture(request, !source.echoCancelled, source).also(prepared::attach)
+        }
         val observer = LocalEarTelemetry(request.telemetry)
         val ear = LocalVoiceEar(local, null, LocalEarConfig(pauseDuringOutput = !local.echoCancelled, observer = observer))
         request.telemetry.event("ear.chosen", "route" attr "LOCAL_ONLY", "reason" attr "triage")
-        return EndpointVoiceEngineFactory.Hearing(ear, local.echoCancelled, local.echoCancelled, ear.handover)
+        if (capture != null) ear.beforePlatformOpen = capture::releaseMicrophone
+        val listening = capture?.let { CapturingEar(ear, it) } ?: ear
+        return EndpointVoiceEngineFactory.Hearing(listening, local.echoCancelled, local.echoCancelled, ear.handover)
     }
 
     private fun localTriage(setup: VoiceSetup): Boolean =

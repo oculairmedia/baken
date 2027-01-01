@@ -19,7 +19,10 @@ internal expect fun newSpeechHttpEngine(target: String?): HttpClientEngine
 
 /** The platform's microphone and speaker for voice mode, or null where voice mode is not offered. */
 @Composable
-internal expect fun rememberVoiceAudio(): VoiceAudio?
+internal fun rememberVoiceAudio(): VoiceAudio? = rememberVoiceAudio(LocalVoiceSetup.current?.store)
+
+@Composable
+internal expect fun rememberVoiceAudio(store: ca.oculair.baken.data.voice.session.VoiceSetupStore?): VoiceAudio?
 
 /**
  * The recording permission: on Android the `RECORD_AUDIO` runtime permission, asked for through the

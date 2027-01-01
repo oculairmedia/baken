@@ -1,5 +1,11 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.manifest.Claims
+import ca.oculair.baken.data.voice.plugin.manifest.Role
+import ca.oculair.baken.data.voice.plugin.manifest.SpeechManifest
+
+import ca.oculair.baken.data.voice.plugin.runtime.Frame
+
 import ca.oculair.baken.data.storage.SecureSettingsStore
 import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.audio.PcmChunk
@@ -7,6 +13,12 @@ import ca.oculair.baken.data.voice.audio.PcmFormat
 import ca.oculair.baken.data.voice.local.LocalRecognitionEvent as Event
 import ca.oculair.baken.data.voice.local.LocalRecognitionRequest
 import ca.oculair.baken.data.voice.session.VoiceSetupStore
+import ca.oculair.baken.data.voice.plugin.runtime.NativeRequirements
+import ca.oculair.baken.data.voice.plugin.runtime.SpeechMemory
+import ca.oculair.baken.data.voice.local.FakeLocalRecognizer
+import ca.oculair.baken.data.voice.audio.AudioFrameSource
+import ca.oculair.baken.data.voice.audio.AudioFrame
+import ca.oculair.baken.data.voice.audio.SamplePosition
 import java.io.File
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
@@ -66,6 +78,52 @@ class SpeechPluginTest {
         }
     }
 
+    @Test fun extraPairThroughCatalog() = runTest {
+        val root = createTempDirectory().toFile()
+        val setup = VoiceSetupStore(Memory(), null)
+        val host = SpeechHost(root, true) { SpeechMemory(0, 0) }
+        val extra = extraEngines()
+        val plugins = host.plugins(setup, SpeechLibraries({}, builtInEngines + extra))
+        try {
+            extra.forEach { SpeechFiles(root).install(it.manifest) { "abc".byteInputStream() } }
+            plugins.restore()
+            plugins.choose(extra.first().manifest.id)
+            plugins.chooseSpeaker(extra.last().manifest.id)
+            val ear = plugins.listener(FakeLocalRecognizer()) as CatalogListener
+            val mouth = checkNotNull(plugins.audio(ListenerFactoryTest.Audio(ListenerFactoryTest.Mic(), ear)).openSpeech(this))
+            try {
+                assertExtraText(ear)
+                assertEquals(7, mouth.stream(VoiceText("done")).toList().single().samples.single().toInt())
+            } finally {
+                ear.release()
+                mouth.close()
+            }
+        } finally { root.deleteRecursively() }
+    }
+
+    private fun extraEngines(): List<EngineDefinition> {
+        val ear = fixture("ear")
+        val mouth = ear.copy(id = "another-voice", kind = Role.SPEAKING, capabilities = Claims(streaming = true))
+        val offline = WeightSource { error("installed") }
+        val local = NativeRequirements(emptyList())
+        val stream = StreamFactory { _, _, _ -> FakeTurn() }
+        val sound = SpeakerFactory { _, _, directory ->
+            PluginSpeech { flow { directory(); emit(PcmChunk(shortArrayOf(7), PcmFormat())) } }
+        }
+        return listOf(EngineDefinition(ear, offline, local, stream), EngineDefinition(mouth, offline, local, sound))
+    }
+
+    private suspend fun assertExtraText(ear: CatalogListener) {
+        ear.attach(object : AudioFrameSource by ListenerFactoryTest.Mic() {
+            override fun frames() = flow {
+                for (sample in 2..4) emit(AudioFrame(shortArrayOf(sample.toShort()), SamplePosition(sample.toLong())))
+            }
+        })
+        ear.prepare(LocalRecognitionRequest(), { false }) {}.use { session ->
+            assertEquals(Event.Final(VoiceText("done")), session.recognize().events.toList().last())
+        }
+    }
+
     @Test
     fun orderedTurns() = runTest {
         val session = PluginRecognizer(fixture("ear"), {
@@ -110,7 +168,13 @@ class SpeechPluginTest {
             repeat(2) {
                 assertEquals("original", registry.resolve(Role.LISTENING, { "original" }) { error("open") })
             }
+            assertEquals(1, hashes)
+            val file = files.directory(engine).resolve(engine.files.single().name)
+            assertTrue(file.setLastModified(file.lastModified() + 5000))
+            assertTrue(files.verify(engine))
             assertEquals(2, hashes)
+            file.writeText("shorter or longer")
+            assertFalse(files.verify(engine))
             assertEquals(1, notices.size)
         } finally {
             root.deleteRecursively()

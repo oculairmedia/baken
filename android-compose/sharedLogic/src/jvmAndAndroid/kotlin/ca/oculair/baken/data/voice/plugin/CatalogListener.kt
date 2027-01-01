@@ -1,5 +1,11 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.manifest.Role
+import ca.oculair.baken.data.voice.plugin.manifest.SpeechManifest
+
+import ca.oculair.baken.data.voice.plugin.runtime.Frame
+
+import ca.oculair.baken.data.voice.plugin.runtime.SessionFallback
 import ca.oculair.baken.data.voice.local.LocalSpeechRecognizer
 import ca.oculair.baken.data.voice.session.VoiceSetupStore
 import ca.oculair.baken.data.voice.audio.AudioFrameSource
@@ -43,13 +49,14 @@ internal class CatalogListener(
     private val setup: VoiceSetupStore,
     private val registry: SpeechRegistry,
     private val pool: ModelPool,
-    private val library: () -> MiskalPort,
+    private val library: (SpeechManifest) -> ListenerFactory,
 ) : PreparedRecognizer, LanguageSupport, LocalSpeechRecognizer by original {
     private val engine = registry.engines.first { it.id == setup.listeningEngineId }
     private var closed = false
     private lateinit var source: AudioFrameSource
-    private var decoder: MiskalDecoder? = null
-    override var fellBack = false
+    private var decoder: LoadedListener? = null
+    private val handover = SessionFallback(::release) {}
+    override val fellBack get() = handover.active
     override val echoCancelled get() = this::source.isInitialized && source.echoCancelled && !fellBack
     override fun attach(source: AudioFrameSource) { this.source = source }
     override fun supports(language: String?) = engine.speaks(language)
@@ -61,25 +68,31 @@ internal class CatalogListener(
     override suspend fun prepare(
         request: LocalRecognitionRequest,
         output: () -> Boolean,
+        beforePlatformOpen: suspend () -> Unit,
         loaded: (Long) -> Unit,
     ): LocalRecognizerSession {
-        if (fellBack) return original.open(request)
-        val running = decoder ?: acquire(loaded)
+        val running = if (fellBack) null else decoder ?: acquire(loaded)
         if (running == null) {
-            fellBack = true
+            handover.enter()
+            beforePlatformOpen()
             return original.open(request)
         }
-        val frames = { source.frames().map { Frame(it.samples, output()) } }
+        val frames = { source.frames().map { Frame(it.samples, it.outputAtCapture ?: output()) } }
         val policy = setup.setup.value.tuning.turnPolicy(source.echoCancelled)
-        val borrowed = object : BatchDecoder by running { override fun close() = Unit }
-        return PluginRecognizer(engine, frames, policy, echoCancelled = source.echoCancelled, batch = { borrowed }) {
-            _, _ -> error("Batch decoder required")
+        val borrowed = running.decoder?.let { decoder -> object : BatchDecoder by decoder {
+            override val liveWords = setup.setup.value.tuning.livePartials ?: true
+            override fun close() = Unit
+        } }
+        val batch = borrowed?.let { { it } }
+        return PluginRecognizer(engine, frames, policy, echoCancelled = source.echoCancelled, batch = batch) { request, words ->
+            checkNotNull(running.stream).open(pool.files.directory(engine), request, words)
         }.open(request)
     }
 
-    private suspend fun acquire(loaded: (Long) -> Unit): MiskalDecoder? {
+    private suspend fun acquire(loaded: (Long) -> Unit): LoadedListener? {
         pool.files.restore(registry.engines)
-        return registry.resolve<MiskalDecoder?>(Role.LISTENING, { null }) { selected ->
+        return registry.resolve<LoadedListener?>(Role.LISTENING, { null }) { selected ->
+            check(selected == engine)
             pool.reserve()
             var acquired = false
             try {
@@ -106,17 +119,16 @@ internal class CatalogListener(
         pool.drop()
     }
 
-    private suspend fun preload(engine: SpeechManifest, loaded: (Long) -> Unit): MiskalDecoder {
+    private suspend fun preload(engine: SpeechManifest, loaded: (Long) -> Unit): LoadedListener {
         val mark = TimeSource.Monotonic.markNow()
-        val port = try {
-            withContext(Dispatchers.IO) { library() }
+        val running = try {
+            withContext(Dispatchers.IO) { LoadedListener(library(engine), pool.files.directory(engine)) }
         } catch (missing: LinkageError) {
             throw IllegalStateException(missing)
         }
-        val running = MiskalDecoder(pool.files.directory(engine), port)
         var success = false
         try {
-            running.preload()
+            running.decoder?.preload()
             loaded(mark.elapsedNow().inWholeMilliseconds)
             success = true
             return running
@@ -124,4 +136,10 @@ internal class CatalogListener(
             if (!success) running.close()
         }
     }
+}
+
+private class LoadedListener(factory: ListenerFactory, directory: java.io.File) {
+    val decoder = (factory as? BatchFactory)?.let { NativeBatchDecoder(directory, it.port()) }
+    val stream = factory as? StreamFactory
+    fun close() { decoder?.close() }
 }

@@ -2,11 +2,50 @@ package ca.oculair.baken.data.voice.plugin
 
 import java.io.File
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Platform code supplies device bindings, not engines. */
+/** Production Kotlin/Java only: packaged license resources and test fixtures are not UI code. */
 class SpeechBoundaryTest {
+    private val forbidden = Regex(
+        "neutts|neuphonic|miskal|freyavoice|parakeet|NeuNative|NeuSpeech|huggingface\\.co/[^/]+/[^/]+/resolve/",
+        RegexOption.IGNORE_CASE,
+    )
+
+    private fun leaks(source: String) = forbidden.containsMatchIn(source)
+
+    @Test fun plantedNameIsRejected() {
+        assertTrue(leaks("parakeet-v2"))
+        assertTrue(leaks("NeuNative.open()"))
+        assertTrue(leaks("val title = \"NeuTTS Open License 1.1\""))
+    }
+
+    @Test fun platformCodeUsesCatalog() {
+        val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { it.resolve("sharedUI/src").isDirectory }
+        val failures = mutableListOf<String>()
+        for (module in listOf("sharedUI", "app", "desktop")) {
+            val sources = root.resolve("$module/src").walkTopDown()
+                .onEnter { !it.name.contains("test", ignoreCase = true) }
+                .filter { it.extension in setOf("kt", "java") }
+            for (file in sources) {
+                val path = file.relativeTo(root).invariantSeparatorsPath
+                val content = file.readText()
+                if (leaks(content)) failures.add(path)
+            }
+        }
+        assertEquals(emptyList(), failures)
+    }
+
+    @Test fun coreOnlyUsesDefinitions() {
+        val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { it.resolve("sharedLogic/src").isDirectory }
+        val core = setOf("SpeechPlugins", "SpeechLibraries", "SpeechRegistry", "SpeechFiles", "CatalogListener",
+            "CatalogSpeech", "NativeBatchDecoder", "EngineDefinition", "DesktopPlugins", "AndroidSpeechPlugins")
+        val files = root.resolve("sharedLogic/src").walkTopDown().filter { it.nameWithoutExtension in core }.toList()
+        assertEquals(core, files.map { it.nameWithoutExtension }.toSet())
+        files.forEach { assertFalse(leaks(it.readText()), it.path) }
+    }
+
     private val declaration = Regex("""SpeechManifest\s*\(|https://[^\s]+/resolve/|class \w*Decoder\b|: BatchDecoder\b""")
 
     @Test fun detectsPlatformEngines() {

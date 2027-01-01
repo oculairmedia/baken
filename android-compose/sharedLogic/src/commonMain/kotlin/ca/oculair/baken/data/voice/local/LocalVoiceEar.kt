@@ -40,6 +40,9 @@ enum class LocalHandoverReason {
 
     /** The selected plugin failed; recognition remains on this device. */
     ENGINE_UNAVAILABLE,
+
+    /** The selected speaking engine failed. */
+    SPEAKER_UNAVAILABLE,
 }
 
 /**
@@ -145,6 +148,7 @@ internal class LocalVoiceEar(
     private val fallback: VoiceEarFallback? = null,
     private val config: LocalEarConfig = LocalEarConfig(),
 ) : VoiceEar, AutoCloseable {
+    internal var beforePlatformOpen: suspend () -> Unit = {}
     private val memory = LocalEarMemory()
 
     /** Why the ear handed over to its fallback, once it has; null while it listens locally. */
@@ -152,7 +156,7 @@ internal class LocalVoiceEar(
 
     override fun listen(): Flow<VoiceEarEvent> = channelFlow {
         val ear = memory.taken ?: run {
-            val ended = LocalListenSession(LocalListenParts(recognizer, config, memory), this).run()
+            val ended = LocalListenSession(LocalListenParts(recognizer, config, memory, beforePlatformOpen), this).run()
             handOver(ended) ?: run {
                 send(VoiceEarEvent.Failed(VoiceError(ended.code, VoicePort.EAR)))
                 awaitCancellation()
