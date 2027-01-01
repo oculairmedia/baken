@@ -38,6 +38,7 @@ class SessionConversationList<S : ChatConversationStore>(
     private var heldRows: List<Conversation> = emptyList()
 
     /** Agents already read through on focus; a later focus of one reads nothing. */
+    private val forgotten = mutableSetOf<ConversationId>()
     private val readThrough = mutableSetOf<AgentId>()
 
     private fun listingFor(source: S): RecentConversationListing = current?.takeIf { it.first === source }?.second
@@ -47,6 +48,7 @@ class SessionConversationList<S : ChatConversationStore>(
             listedRoster = emptyList()
             pinnedRows = emptyList()
             heldRows = emptyList()
+            forgotten.clear()
             readThrough.clear()
         }
 
@@ -99,6 +101,7 @@ class SessionConversationList<S : ChatConversationStore>(
 
     /** A conversation deleted for good leaves the held and pinned rows, so no later read lists it again. */
     fun forget(id: ConversationId) {
+        forgotten += id
         heldRows = heldRows.filterNot { it.id == id }
         pinnedRows = pinnedRows.filterNot { it.id == id }
     }
@@ -114,7 +117,7 @@ class SessionConversationList<S : ChatConversationStore>(
     private fun listed(rows: List<Conversation>): ListedConversations {
         val ids = rows.mapTo(mutableSetOf()) { it.id }
         val extra = (heldRows + pinnedRows).distinctBy { it.id }.filterNot { it.id in ids }
-        return ListedConversations((rows + extra).newestFirst(), listedRoster)
+        return ListedConversations((rows + extra).filterNot { it.id in forgotten }.newestFirst(), listedRoster)
     }
 }
 

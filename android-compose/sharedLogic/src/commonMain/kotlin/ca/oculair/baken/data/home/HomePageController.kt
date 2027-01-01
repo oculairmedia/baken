@@ -213,7 +213,9 @@ class HomePageController(
             scope.launch { source.catalog.collect { catalog -> stateFlow.update { HomePageReducer.withCatalog(it, catalog) } } },
             scope.launch { source.stats.collect { stats -> stateFlow.update { HomePageReducer.withStats(it, stats) } } },
             scope.launch { pins.pinnedKeys.collect { keys -> stateFlow.update { HomePageReducer.withPins(it, keys) } } },
-            scope.launch { pins.persistedAgentNames.collect { names -> stateFlow.update { HomePageReducer.withPersistedAgentNames(it, names) } } },
+            scope.launch {
+                pins.persistedAgentNames.collect { names -> stateFlow.update { HomePageReducer.withPersistedAgentNames(it, names) } }
+            },
         )
     }
 

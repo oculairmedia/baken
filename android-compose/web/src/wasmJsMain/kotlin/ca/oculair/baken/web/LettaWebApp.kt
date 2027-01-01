@@ -54,10 +54,9 @@ fun LettaWebApp(telemetry: ca.oculair.baken.util.TelemetryRecorder) {
     LaunchedEffect(browserRoute, workspace.route) { browserRoute.publish(workspace.route) }
     val controllers = rememberShellLibraryControllers(app.gateway.sessionGraphProvider, app.services.sources, scope)
     val chat = rememberShellTimelineChat(webTimelineChat(app, shell, connection, controllers.home.state.collectAsState().value))
-    SideEffect { shell.chat.owner = chat.owner }
+    SideEffect { shell.chat.owner = chat.owner; controllers.home.bindRecentPage { chat.owner?.lists?.nextRecent() } }
     LaunchedEffect(Unit) { startWebMemoryPressure() }
     val graph by app.gateway.sessionGraphProvider.currentGraph.collectAsState()
-    controllers.home.bindRecentPage { chat.owner?.lists?.nextRecent() ?: false }
     ShellHomeBackendFleetEffect(controllers.home, chat.list.state.conversations, backend.agents.value)
     val hosts = remember(backend) { WebPairedHostStore(backend.config, app.settingsStore) }
     val pairing = remember(backend, workspace, scope) {
@@ -75,7 +74,8 @@ fun LettaWebApp(telemetry: ca.oculair.baken.util.TelemetryRecorder) {
                     BrowserSignInGate(config.serverUrl, hosts, remember(pairing) { WebSignInBinding(pairing) }, shell.navigator) {
                         val deps = remember(graph, app.gateway) { webContextSession(shell, page).context.cardDeps(null) }
                         val warnings = remember(graph) { dismissals(graph.channelTransport) }
-                        val focus = page.compactionFocus(chat.port?.uiState?.collectAsState()?.value, chat.port?.stop?.collectAsState()?.value)
+                        val port = chat.port
+                        val focus = page.compactionFocus(port?.uiState?.collectAsState()?.value, port?.stop?.collectAsState()?.value)
                         ca.oculair.baken.ui.context.ProvideChatCompaction(deps, focus, warnings) {
                             LettaShellWorkspace(
                                 shell.workspaceState(page, header, rememberCoarseNow().value, layout.workspaceLayout()),
