@@ -27,6 +27,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -58,12 +59,19 @@ private class MemoryChat(
             Telemetry.error("MemoryChat", "repair.failed", it)
         }
         val writer = CanonicalExternalTransportWriter(coordinator, { _, _ -> target }, maintenance)
-        val receiver = CanonicalTurnReceiver(coordinator, owner, writer, replyStreaming)
+        val observed = MutableStateFlow(false)
+        val receiver = CanonicalTurnReceiver(coordinator, owner, writer, observed)
+        scope.launch {
+            combine(observed, owner.localInput) { remote, local -> remote || local != null }
+                .collect { replyStreaming.value = it }
+        }
         val transport = owner.session.transport
         val conversation = ConversationId(target.conversationId)
         val sender = CanonicalTimelineSend { key, send ->
-            receiver.deliver(transport, target, key, send)
-            writer.markExternalTransportLocalSent(target.agentId, target.conversationId, key)
+            kotlinx.coroutines.withContext(coordinator.inputLifetime) {
+                receiver.deliver(transport, target, key, send)
+                writer.markExternalTransportLocalSent(target.agentId, target.conversationId, key)
+            }
         }
         val chat = CanonicalTimelineChatSession(coordinator, owner, writer, sender, scope)
         scope.launch(start = CoroutineStart.UNDISPATCHED) { chat.events.collect { events.emit(it) } }

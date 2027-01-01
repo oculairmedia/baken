@@ -75,7 +75,11 @@ class CanonicalTimelineCoordinator(
     }
 
     /** Runtime generation retirement, unlike viewport disposal, invalidates every owner. */
+    // Accepted turns belong to this connection, not the page which submitted them.
+    internal val inputLifetime = kotlinx.coroutines.SupervisorJob()
+
     suspend fun revoke() = mutex.withLock {
+        inputLifetime.cancel()
         revoked = true
         owners.values.forEach { it.session.close(it.selection) }
         owners.clear()
@@ -86,6 +90,7 @@ class CanonicalTimelineCoordinator(
         val session: CanonicalTimelineSession,
         val selection: TimelineEngineSelection,
     ) {
+        internal val localInput = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
         internal var liveFence: TimelineLiveFence? = null
         /**
          * The turn that settled last, kept until the next turn opens. Its overlay may already be

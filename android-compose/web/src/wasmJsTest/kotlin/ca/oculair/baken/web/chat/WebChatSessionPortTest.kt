@@ -218,6 +218,7 @@ private class FakeAppServer(
     private val rejectInput: Boolean = false,
     private val release: CompletableDeferred<Unit>? = null,
 ) {
+    val finished = CompletableDeferred<Throwable?>()
     val turns = mutableListOf<TurnCommand>()
     val commands = mutableListOf<String>()
     val followUps = mutableListOf<Pair<String, String>>()
@@ -241,7 +242,9 @@ private class FakeAppServer(
 
     fun transport() = AppServerTimelineTransport(
         AppServerTimelineConnection(
-            turnEngine = { command -> runTurn(command).onCompletion { if (it == null) release?.await() } },
+            turnEngine = { command ->
+                runTurn(command).onCompletion { if (it == null) release?.await() }.onCompletion { finished.complete(it) }
+            },
             events = MutableSharedFlow<AppServerReceivedFrame>(),
             isConnected = flowOf(true),
             admin = { method, _ -> listing(method) },
@@ -334,6 +337,24 @@ class WebWrapperControlsTest {
         port.actions.send()
         awaitState(port) { ui -> ui.messages.any { it.content == "pong" } }
         return port
+    }
+
+    @Test
+    fun closingPageDoesNotAbortAcceptedTurn() = runTest {
+        val release = CompletableDeferred<Unit>()
+        val server = FakeAppServer(EMPTY_HISTORY, REPLY_DELTA, release = release)
+        val page = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val binding = WebChatBinding(target, server.transport(), TimelineChatRunControls(), slashCommands = { null })
+        val port = WebChatSessionPort(binding, page)
+        awaitState(port) { it.conversationState is ConversationState.Ready }
+        port.actions.updateComposerText("ping")
+        port.actions.send()
+        awaitState(port) { ui -> ui.messages.any { it.content == "pong" } }
+        port.close()
+        page.cancel()
+        release.complete(Unit)
+        withContext(Dispatchers.Default) { withTimeout(TIMEOUT_MS) { assertEquals(null, server.finished.await()) } }
+        binding.coordinator.revoke()
     }
 
     @Test

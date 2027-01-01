@@ -22,21 +22,26 @@ internal class CanonicalTurnReceiver(
 
     /** Only the first local input owns the send flow; subsequent inputs belong to the host. */
     suspend fun beginInput(key: String): Boolean = lock.withLock {
-        if (active.isNotEmpty()) return@withLock false
+        if (active.isNotEmpty() || owner.localInput.value != null) return@withLock false
         start(key)
+        owner.localInput.value = key
         true
     }
 
     suspend fun close() = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
         lock.withLock {
-            if (active.isNotEmpty()) coordinator.completeExternal(owner)
-            active.clear()
+            if (active.isNotEmpty() && owner.localInput.value == null) coordinator.completeExternal(owner)
+            active.retainAll(setOfNotNull(owner.localInput.value))
             streaming.value = false
         }
     }
 
     suspend fun endInput(key: String, clean: Boolean) = kotlinx.coroutines.withContext(kotlinx.coroutines.NonCancellable) {
-        accept(TimelineTurnSignal.Finished(key, clean))
+        try {
+            accept(TimelineTurnSignal.Finished(key, clean))
+        } finally {
+            owner.localInput.compareAndSet(key, null)
+        }
     }
 
     suspend fun accept(signal: TimelineTurnSignal<LettaMessage>) = lock.withLock {
