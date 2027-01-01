@@ -9,14 +9,22 @@ import com.sun.jna.Pointer
 import com.sun.jna.win32.StdCallLibrary
 
 /** Use the packaged library only, never a DLL from the current directory. */
-fun loadDesktopSpeech() = loadSpeechLibrary("miskal")
+fun loadDesktopSpeech() = probeLibraries(Role.LISTENING, true)
 
 /** Exercise the packaged JNI dependencies and physical-memory query without downloading weights. */
-fun probeDesktopParakeet(): String {
-    listOf("onnxruntime", "sherpa-onnx-c-api", "parakeet").forEach(::loadSpeechLibrary)
+fun probeDesktopRecognition(): String {
+    probeLibraries(Role.LISTENING, false)
     val memory = desktopMemory()
     check(memory.total > 0 && memory.available in 1L..memory.total)
     return "loaded, available ${memory.available} of ${memory.total} bytes"
+}
+
+/** Exercise every packaged synthesizer in the installed native image. */
+fun probeDesktopSynthesis() = probeLibraries(Role.SPEAKING, false)
+
+private fun probeLibraries(role: Role, immediate: Boolean) {
+    builtInEngines.filter { it.manifest.kind == role && it.native.immediate == immediate }
+        .flatMap { it.native.libraries }.distinct().forEach(::loadSpeechLibrary)
 }
 
 private fun loadSpeechLibrary(name: String) {

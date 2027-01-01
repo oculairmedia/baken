@@ -8,11 +8,16 @@ import kotlin.test.assertTrue
 
 /** Production Kotlin/Java only: packaged license resources and test fixtures are not UI code. */
 class SpeechBoundaryTest {
-    private val forbidden = Regex("neutts|neuphonic|miskal|freyavoice|huggingface\\.co/[^/]+/[^/]+/resolve/", RegexOption.IGNORE_CASE)
+    private val forbidden = Regex(
+        "neutts|neuphonic|miskal|freyavoice|parakeet|NeuNative|NeuSpeech|huggingface\\.co/[^/]+/[^/]+/resolve/",
+        RegexOption.IGNORE_CASE,
+    )
 
     private fun leaks(source: String) = forbidden.containsMatchIn(source)
 
     @Test fun plantedNameIsRejected() {
+        assertTrue(leaks("parakeet-v2"))
+        assertTrue(leaks("NeuNative.open()"))
         assertTrue(leaks("val title = \"NeuTTS Open License 1.1\""))
     }
 
@@ -26,12 +31,19 @@ class SpeechBoundaryTest {
             for (file in sources) {
                 val path = file.relativeTo(root).invariantSeparatorsPath
                 val content = file.readText()
-                val probe = "desktop/src/main/kotlin/ca/oculair/baken/desktop/probes/DesktopNativeProbes.kt"
-                val checked = if (path == probe) content.replace("listOf(\"neutts\", \"neutts_bridge\")", "") else content
-                if (leaks(checked)) failures.add(path)
+                if (leaks(content)) failures.add(path)
             }
         }
         assertEquals(emptyList(), failures)
+    }
+
+    @Test fun coreOnlyUsesDefinitions() {
+        val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { it.resolve("sharedLogic/src").isDirectory }
+        val core = setOf("SpeechPlugins", "SpeechLibraries", "SpeechRegistry", "SpeechFiles", "CatalogListener",
+            "CatalogSpeech", "NativeBatchDecoder", "EngineDefinition", "DesktopPlugins", "AndroidSpeechPlugins")
+        val files = root.resolve("sharedLogic/src").walkTopDown().filter { it.nameWithoutExtension in core }.toList()
+        assertEquals(core, files.map { it.nameWithoutExtension }.toSet())
+        files.forEach { assertFalse(leaks(it.readText()), it.path) }
     }
 
     private val declaration = Regex("""SpeechManifest\s*\(|https://[^\s]+/resolve/|class \w*Decoder\b|: BatchDecoder\b""")

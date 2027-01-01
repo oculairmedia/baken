@@ -72345,7 +72345,8 @@ public final class ca/oculair/baken/data/voice/pipeline/wake/WakeStandbyHolder :
 public final class ca/oculair/baken/data/voice/plugin/DesktopPluginsKt {
 	public static final fun desktopPlugins (Lca/oculair/baken/data/voice/session/VoiceSetupStore;)Lca/oculair/baken/data/voice/plugin/SpeechPlugins;
 	public static final fun loadDesktopSpeech ()V
-	public static final fun probeDesktopParakeet ()Ljava/lang/String;
+	public static final fun probeDesktopRecognition ()Ljava/lang/String;
+	public static final fun probeDesktopSynthesis ()V
 }
 
 public final class ca/oculair/baken/data/voice/plugin/SpeechPlugins {

@@ -47,12 +47,9 @@ internal class DesktopNativeProbes(private val clipboard: Clipboard) : NativePro
             probeOpaqueAttachment(png.toByteArray())
         })
         put("baken-core-identity", ::coreIdentity)
-        put("parakeet-library", suspend { ca.oculair.baken.data.voice.plugin.probeDesktopParakeet() })
+        put("recognition-library", suspend { ca.oculair.baken.data.voice.plugin.probeDesktopRecognition() })
         put("speaking-library", suspend {
-            val root = java.io.File(checkNotNull(System.getProperty("compose.application.resources.dir")))
-            for (name in listOf("neutts", "neutts_bridge")) {
-                System.load(root.resolve(System.mapLibraryName(name)).absolutePath)
-            }
+            ca.oculair.baken.data.voice.plugin.probeDesktopSynthesis()
             "loaded"
         })
         put("speech-library", suspend {
