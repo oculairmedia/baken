@@ -69,6 +69,7 @@ application {
 dependencies {
     api(project(":sharedLogic"))
     implementation(libs.jmdns)
+    implementation(libs.androidx.sqlite.bundled)
     implementation(libs.automerge)
 
     api(libs.clikt)
