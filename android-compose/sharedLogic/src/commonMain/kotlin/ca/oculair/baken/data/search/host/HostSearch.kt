@@ -44,15 +44,7 @@ internal fun selectSearch(host: MessageSearchSource?, recent: MessageSearchSourc
 private class HostSearch(val transport: IChannelTransport) : MessageSearchSource {
     override val capabilities = MessageSearchCapabilities.LOCAL.copy(roles = MessageSearchRole.DEFAULT)
 
-    override suspend fun search(query: MessageSearchQuery): RecentResult {
-        val hits = mutableListOf<MessageSearchHit>()
-        repeat(5) {
-            val page = page(query, hits.size)
-            hits += page.hits
-            if (page.building || page.hits.size < 20) return RecentResult(hits, building = page.building)
-        }
-        return RecentResult(hits)
-    }
+    override suspend fun search(query: MessageSearchQuery): RecentResult = messagePage(0) { page(query, it) }
 
     private suspend fun page(query: MessageSearchQuery, offset: Int): RecentResult {
         val params = buildJsonObject {
@@ -91,4 +83,10 @@ fun MessageSearchSource.withFallback(recent: MessageSearchSource): MessageSearch
     } catch (_: Exception) {
         recent.search(query)
     }
+}
+
+internal suspend fun messagePage(offset: Int, read: suspend (Int) -> RecentResult): RecentResult {
+    val page = read(offset)
+    if (!page.building && page.hits.size == 20) page.nextPage = { messagePage(offset + 20, read) }
+    return page
 }

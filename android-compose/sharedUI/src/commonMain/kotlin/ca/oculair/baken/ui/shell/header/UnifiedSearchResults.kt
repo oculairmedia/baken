@@ -48,6 +48,7 @@ internal class UnifiedSearchResults(
     val searchingMessages: Boolean,
     val status: String?,
     val pending: PendingPick?,
+    val more: (() -> Unit)? = null,
 )
 
 /** Only Enter may wait for the current generation; clicks on retained rows never transfer. */
@@ -61,19 +62,20 @@ internal fun rememberUnifiedSearch(query: UnifiedSearchQuery, sources: UnifiedSe
     val incomplete = rememberConversationPreparation(query, sources) != null
     val source = sources.messageSearch
     val asked = messageQueryFor(query, sources)
-    // Each generation owns its state cell. Even a non-cooperative old A cannot publish into a new A.
-    var answer by remember(query, source, asked) { mutableStateOf<RecentResult?>(null) }
-    LaunchedEffect(query, source, asked) {
+    val pages = remember(query, source, asked) { SearchPages() }
+    val answer = pages.answer
+    LaunchedEffect(pages, pages.page) {
         if (source == null || asked == null) return@LaunchedEffect
-        delay(MESSAGE_SEARCH_DEBOUNCE_MILLIS)
-        answer = readMessages(source, asked)
+        val generation = pages.start()
+        if (answer == null) delay(MESSAGE_SEARCH_DEBOUNCE_MILLIS)
+        pages.publish(generation, readMessages(source, asked, answer))
     }
     val pick = remember(query, source, asked) { PendingPick() }
     val metadata = rememberMetadata(query, sources)
     val sections = remember(metadata, answer, sources, query) {
         val messages = query.copy(scopeId = UnifiedSearchKind.Messages.id)
         val rows = metadata.sections
-        rows + UnifiedShellSearch.sections(messages, sources, answer?.hits.orEmpty())
+        rows + UnifiedShellSearch.sections(messages, sources, pages.hits)
     }
     val pending = asked != null && source != null && answer == null
     LaunchedEffect(metadata, sections) {
@@ -88,7 +90,8 @@ internal fun rememberUnifiedSearch(query: UnifiedSearchQuery, sources: UnifiedSe
     } else {
         searchStatus(incomplete, asked != null, source, answer)
     }
-    return UnifiedSearchResults(sections, pending, status, pick.takeUnless { metadata.text == query.text })
+    val more = pages::requestMore.takeIf { answer?.hasMore() == true && !pages.loading }
+    return UnifiedSearchResults(sections, pending, status, pick.takeUnless { metadata.text == query.text }, more)
 }
 
 private const val SYNC_CATALOG_LIMIT = 1_000
@@ -197,8 +200,8 @@ internal fun messageQueryFor(query: UnifiedSearchQuery, sources: UnifiedSearchSo
     )
 }
 
-private suspend fun readMessages(source: MessageSearchSource, query: MessageSearchQuery): RecentResult {
-    val result = runCatching { source.search(query) }
+private suspend fun readMessages(source: MessageSearchSource, query: MessageSearchQuery, previous: RecentResult?): RecentResult {
+    val result = runCatching { previous?.more() ?: source.search(query) }
     (result.exceptionOrNull() as? CancellationException)?.let { throw it }
     return result.getOrDefault(RecentResult(failedReads = 1, attemptedReads = 1))
 }
@@ -206,3 +209,26 @@ private suspend fun readMessages(source: MessageSearchSource, query: MessageSear
 private const val MESSAGE_SEARCH_DEBOUNCE_MILLIS = 200L
 private const val PREPARATION_RETRY_MILLIS = 1_000L
 private const val MAX_PREPARATION_RETRY_MILLIS = 30_000L
+
+internal class SearchPages {
+    var page by mutableStateOf(0)
+    var loading by mutableStateOf(false)
+    var answer by mutableStateOf<RecentResult?>(null)
+    var hits by mutableStateOf(emptyList<ca.oculair.baken.data.search.MessageSearchHit>())
+    private var generation = 0
+
+    fun start(): Int = ++generation
+
+    fun requestMore() {
+        if (loading) return
+        loading = true
+        page++
+    }
+
+    fun publish(ticket: Int, result: RecentResult) {
+        if (ticket != generation) return
+        hits = hits + result.hits
+        answer = result
+        loading = false
+    }
+}

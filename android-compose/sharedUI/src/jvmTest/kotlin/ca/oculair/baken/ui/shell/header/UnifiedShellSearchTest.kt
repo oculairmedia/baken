@@ -14,6 +14,16 @@ import kotlin.test.assertTrue
 
 class UnifiedShellSearchTest {
     @Test
+    fun lateAnswerDropped() = kotlinx.coroutines.test.runTest {
+        val pages = SearchPages()
+        val old = pages.start()
+        val current = pages.start()
+        pages.publish(current, ca.oculair.baken.data.search.RecentResult(attemptedReads = 2))
+        pages.publish(old, ca.oculair.baken.data.search.RecentResult(attemptedReads = 1))
+        assertEquals(2, pages.answer?.attemptedReads)
+    }
+
+    @Test
     fun exactBeyondTwenty() {
         val first = ca.oculair.baken.data.search.RecentResult()
         assertTrue(first != first.copy(building = true))

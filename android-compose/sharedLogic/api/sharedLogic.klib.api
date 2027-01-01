@@ -55563,6 +55563,8 @@ final class ca.oculair.baken.data.search/RecentResult { // ca.oculair.baken.data
     final fun copy(kotlin.collections/List<ca.oculair.baken.data.search/MessageSearchHit> = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Boolean = ...): ca.oculair.baken.data.search/RecentResult // ca.oculair.baken.data.search/RecentResult.copy|copy(kotlin.collections.List<ca.oculair.baken.data.search.MessageSearchHit>;kotlin.Int;kotlin.Int;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.search/RecentResult.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.search/RecentResult.hashCode|hashCode(){}[0]
+    final fun hasMore(): kotlin/Boolean // ca.oculair.baken.data.search/RecentResult.hasMore|hasMore(){}[0]
+    final suspend fun more(): ca.oculair.baken.data.search/RecentResult // ca.oculair.baken.data.search/RecentResult.more|more(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.search/RecentResult.toString|toString(){}[0]
 }
 

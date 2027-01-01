@@ -21,4 +21,16 @@ class SearchTest {
         val search = selectSearch(source { error("offline") }, source { recent })
         assertEquals(recent, search.search(MessageSearchQuery("sample")))
     }
+
+    @Test
+    fun pageTwoOnRequest() = runTest {
+        val offsets = mutableListOf<Int>()
+        val first = messagePage(0) { offset ->
+            offsets.add(offset)
+            RecentResult(List(20) { MessageSearchHit("c", null, "${offset + it}", "sample") })
+        }
+        assertEquals(listOf(0), offsets)
+        assertEquals("20", first.more().hits.first().messageId)
+        assertEquals(listOf(0, 20), offsets)
+    }
 }
