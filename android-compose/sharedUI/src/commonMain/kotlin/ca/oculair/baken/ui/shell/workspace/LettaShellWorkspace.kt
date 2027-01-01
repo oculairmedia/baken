@@ -46,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
+import ca.oculair.baken.ui.shell.sidebar.ShellConversationRowModel
 import kotlinx.coroutines.flow.first
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
@@ -129,6 +130,12 @@ fun LettaShellWorkspace(
     }
 }
 
+/** What each listed conversation is for, by its id; rows without a lane are left out. */
+@Composable
+private fun rememberConversationPurposes(conversations: List<ShellConversationRowModel>) = remember(conversations) {
+    conversations.mapNotNull { row -> row.lane?.let { row.id to it } }.toMap()
+}
+
 @Composable
 private fun WorkspaceSurface(
     state: LettaShellWorkspaceState,
@@ -158,9 +165,7 @@ private fun WorkspaceSurface(
                         LaunchedEffect(width) { host.events.onWidthChanged(width.value) }
                         val fit = workspaceFit(state.layout, width)
                         ProvideWorkspaceIdiom(fit) {
-                            val purposes = remember(state.navigation.panel.conversations) {
-                                state.navigation.panel.conversations.mapNotNull { row -> row.lane?.let { row.id to it } }.toMap()
-                            }
+                            val purposes = rememberConversationPurposes(state.navigation.panel.conversations)
                             val sharedNotes = rememberSharedNoteBrowser()
                             CompositionLocalProvider(
                                 LocalSearchWindow provides state.header.search?.window,
