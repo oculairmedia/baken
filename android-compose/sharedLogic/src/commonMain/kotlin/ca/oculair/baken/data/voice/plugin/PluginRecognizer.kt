@@ -98,18 +98,22 @@ private class Recognition(
             emit(Event.Ready)
             newGate().use { gate ->
                 val ready = decode(turn, gate) { emit(Event.Partial(it)) }
-                if (closed.value) return
-                val mark = clock.markNow()
-                emit(Event.EndOfSpeech)
-                if (closed.value) return
-                val text = ready ?: flushTurn(turn, gate)
-                text?.let { Event.Final(it) }?.apply {
-                    flush = mark.elapsedNow()
-                    decision = gate.decision
-                }
+                finishTurn(turn, gate, ready)
             }
         }
         if (!closed.value) emit(result ?: Event.Failed(LocalRecognitionError.NO_MATCH))
+    }
+
+    private suspend fun FlowCollector<Event>.finishTurn(turn: NativeTurn, gate: SpeechGate, ready: VoiceText?): Event.Final? {
+        if (closed.value) return null
+        val mark = clock.markNow()
+        emit(Event.EndOfSpeech)
+        if (closed.value) return null
+        val text = ready ?: flushTurn(turn, gate) ?: return null
+        return Event.Final(text).apply {
+            flush = mark.elapsedNow()
+            decision = gate.decision
+        }
     }
 
     private fun flushTurn(turn: NativeTurn, gate: SpeechGate): VoiceText? {

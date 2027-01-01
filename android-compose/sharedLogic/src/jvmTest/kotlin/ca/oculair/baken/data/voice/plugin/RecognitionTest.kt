@@ -129,6 +129,17 @@ class RecognitionTest {
     }
 
     @Test
+    fun closeAtEndOfSpeechReleasesTheDecoderWithoutFlushingOrPublishingAResult() = runTest {
+        val probe = Probe()
+        val session = recognizer(probe, hops(2, 2), Claims(endOfTurn = true)).open(request)
+        val events = session.recognize().events.onEach {
+            if (it == Event.EndOfSpeech) session.close()
+        }.toList()
+        assertEquals(Event.EndOfSpeech, events.last())
+        assertTrue(probe.closed && !probe.finished)
+    }
+
+    @Test
     fun suspendedInput() = runTest {
         for (finish in listOf(true, false)) {
             val probe = Probe()
