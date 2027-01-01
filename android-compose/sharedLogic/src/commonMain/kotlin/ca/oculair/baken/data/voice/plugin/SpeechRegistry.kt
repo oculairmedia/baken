@@ -24,8 +24,8 @@ internal class SpeechRegistry(
     }
 
     private fun preference(role: Role) = when (role) {
-        Role.listening -> setup::listeningEngineId
-        Role.speaking -> setup::speakingEngineId
+        Role.LISTENING -> setup::listeningEngineId
+        Role.SPEAKING -> setup::speakingEngineId
     }
 
     private fun available(role: Role, id: String) = engines.find { it.kind == role && it.id == id && files.installed(it) }

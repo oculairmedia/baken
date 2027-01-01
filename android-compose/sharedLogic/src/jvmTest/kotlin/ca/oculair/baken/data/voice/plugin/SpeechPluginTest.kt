@@ -50,16 +50,16 @@ class SpeechPluginTest {
         fun registry() = SpeechRegistry(listOf(engine), VoiceSetupStore(settings, null), files) { notices.add(it) }
         try {
             val registry = registry()
-            assertNull(registry.chosen(Role.listening))
+            assertNull(registry.chosen(Role.LISTENING))
             assertFails { files.install(engine) { "bad".byteInputStream() } }
             assertFails { files.install(engine) { "a".byteInputStream() } }
-            assertFails { registry.choose(Role.listening, engine.id) }
+            assertFails { registry.choose(Role.LISTENING, engine.id) }
             files.install(engine) { "abc".byteInputStream() }
-            registry.choose(Role.listening, engine.id)
+            registry.choose(Role.LISTENING, engine.id)
             val restarted = registry()
-            assertEquals(engine, restarted.chosen(Role.listening))
+            assertEquals(engine, restarted.chosen(Role.LISTENING))
             files.remove(engine)
-            repeat(2) { assertEquals("old", restarted.resolve(Role.listening, { "old" }) { "new" }) }
+            repeat(2) { assertEquals("old", restarted.resolve(Role.LISTENING, { "old" }) { "new" }) }
             assertEquals(1, notices.size)
         } finally {
             root.deleteRecursively()
@@ -104,11 +104,11 @@ class SpeechPluginTest {
         val registry = SpeechRegistry(listOf(engine), VoiceSetupStore(Memory(), null), files) { notices.add(it) }
         try {
             files.install(engine) { "abc".byteInputStream() }
-            registry.choose(Role.listening, engine.id)
-            repeat(100) { assertEquals(engine, registry.chosen(Role.listening)) }
+            registry.choose(Role.LISTENING, engine.id)
+            repeat(100) { assertEquals(engine, registry.chosen(Role.LISTENING)) }
             assertEquals(0, hashes)
             repeat(2) {
-                assertEquals("original", registry.resolve(Role.listening, { "original" }) { error("open") })
+                assertEquals("original", registry.resolve(Role.LISTENING, { "original" }) { error("open") })
             }
             assertEquals(2, hashes)
             assertEquals(1, notices.size)

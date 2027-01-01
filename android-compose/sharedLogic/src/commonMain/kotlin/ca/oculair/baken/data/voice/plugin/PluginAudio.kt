@@ -24,8 +24,8 @@ internal class PluginAudio private constructor(
             speaker: (SpeechManifest) -> DeviceSpeech,
         ) = PluginAudio(
             original,
-            registry.resolve(Role.listening, { null }, listener),
-            registry.resolve(Role.speaking, { null }, speaker),
+            registry.resolve(Role.LISTENING, { null }, listener),
+            registry.resolve(Role.SPEAKING, { null }, speaker),
         )
     }
 }

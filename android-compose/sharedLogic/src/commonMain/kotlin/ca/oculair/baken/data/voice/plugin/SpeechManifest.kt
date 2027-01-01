@@ -1,13 +1,17 @@
 package ca.oculair.baken.data.voice.plugin
 
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.json.Json
+import ca.oculair.baken.data.serialization.LettaJson
+import kotlinx.serialization.SerialName
 
 @Serializable
-internal enum class Role { listening, speaking }
+internal enum class Role {
+    @SerialName("listening") LISTENING,
+    @SerialName("speaking") SPEAKING,
+}
 
 private val safe = Regex("[A-Za-z0-9][A-Za-z0-9._-]*")
-private val decoder = Json { ignoreUnknownKeys = true }
+
 
 @Serializable
 internal data class SpeechManifest(
@@ -27,7 +31,7 @@ internal data class SpeechManifest(
     }
 
     companion object {
-        fun decode(text: String) = decoder.decodeFromString<SpeechManifest>(text)
+        fun decode(text: String) = LettaJson.wire.decodeFromString<SpeechManifest>(text)
     }
 }
 
