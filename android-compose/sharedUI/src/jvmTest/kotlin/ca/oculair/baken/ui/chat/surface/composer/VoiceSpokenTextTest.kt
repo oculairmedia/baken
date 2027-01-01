@@ -133,4 +133,19 @@ class VoiceSpokenTextTest {
         assertEquals(false, asideReached(boundary - 1, boundary))
         assertEquals(true, asideReached(boundary, boundary))
     }
+
+    @Test
+    fun theSpokenWordsLightUpAsTheReplyPlays() {
+        val spoken = spokenReply(reply)
+        val edge = spokenCharacters(reply, 3_000, true)
+        val growing = spoken + " more"
+        assertEquals(edge, blockEdges(growing, spoken, growing)[edge])
+    }
+
+    @Test
+    fun underReducedMotionTheReplyLightsAPieceAtATime() {
+        val spoken = spokenReply(reply)
+        val edge = spokenCharacters(reply, 2_000, false)
+        assertEquals(spoken.length, blockEdges(spoken, spoken, spoken)[edge])
+    }
 }
