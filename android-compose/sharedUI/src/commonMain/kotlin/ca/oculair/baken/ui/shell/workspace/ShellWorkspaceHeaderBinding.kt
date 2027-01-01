@@ -49,7 +49,7 @@ fun rememberShellWorkspaceHeader(binding: ShellWorkspaceHeaderBinding): ShellWor
         search = rememberShellSearchSlot(
             home = binding.search.home,
             context = ShellSearchContext(onHome = state.page == ShellDestination.Home, inChat = state.page is ShellDestination.Chat),
-            sources = binding.search.sources,
+            sources = bindWindowSearch(binding.search.sources, navigator),
             onOpen = { hit -> navigator.openSearchHit(hit) },
         ),
         tabs = ShellConversationTabs(

@@ -37,6 +37,7 @@ import ca.oculair.baken.desktop.chat.ConversationArchiveFilter
 import ca.oculair.baken.ui.shell.header.UnifiedSearchDestination
 import ca.oculair.baken.ui.shell.header.UnifiedSearchHit
 import ca.oculair.baken.ui.shell.header.UnifiedSearchSources
+import ca.oculair.baken.ui.shell.workspace.search.connected
 import ca.oculair.baken.ui.shell.header.rememberConversationMessageIndex
 import ca.oculair.baken.ui.settings.rememberUnifiedSearchOptions
 import ca.oculair.baken.data.shell.ShellDestination
@@ -278,20 +279,20 @@ internal fun buildPaletteDestinations(workPlayMode: WorkPlayMode): List<UnifiedS
         // Picker rows are keyed by id: a page reached through two lens entries is listed once.
         .distinctBy { it.id }
 
-private val PaletteAdminDestinations = listOf(DesktopDestination.Runs, DesktopDestination.Templates, DesktopDestination.Projects, DesktopDestination.Plugins)
+private val PaletteAdminDestinations = listOf(DesktopDestination.Runs, DesktopDestination.Templates,
+    DesktopDestination.Projects, DesktopDestination.Plugins)
 
 /**
  * The window's one unified search, shared by the header, the command palette and the quick-query bar:
  * what the shell holds (its Settings options included), plus message text from a host-side index.
  */
 @Composable
-internal fun rememberDesktopSearchSources(context: DesktopShellContext, conversations: List<DesktopConversationSummary>, focus: DesktopAgentFocus): UnifiedSearchSources {
-    val chat = context.core.chatController
+internal fun rememberDesktopSearchSources(context: DesktopShellContext, conversations: List<DesktopConversationSummary>,
+    focus: DesktopAgentFocus): UnifiedSearchSources {
     val canvasLibrary by context.core.canvasShell.library.state.collectAsState()
     val canvases = canvasLibrary.documents
-    val messages = rememberConversationMessageIndex(conversations, chat.conversationManagement.messageReader)
-    val workPlayMode = context.navigator.workPlayMode
-    val destinations = remember(workPlayMode) { buildPaletteDestinations(workPlayMode) }
+    val messages = rememberConversationMessageIndex(conversations, context.core.chatController.conversationManagement.messageReader)
+    val destinations = remember(context.navigator.workPlayMode) { buildPaletteDestinations(context.navigator.workPlayMode) }
     val settings = rememberUnifiedSearchOptions(
         context.core.bootstrap.activeConfig,
         providersEntry(context.core.bootstrap.dataBindings.modelControl) { context.navigator.navigate(ShellDestination.Providers) },
@@ -301,7 +302,7 @@ internal fun rememberDesktopSearchSources(context: DesktopShellContext, conversa
             conversations, focus.rosterAgents, canvases, focus.avatarStyleByAgentId, focus.selectedAgentId, destinations,
             settings = settings, messageSearch = messages,
         )
-    }
+    }.connected(context.core.iroh.transport).let { ca.oculair.baken.ui.shell.workspace.bindWindowSearch(it, context.router) }
 }
 
 /**

@@ -24,6 +24,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.lifecycle.viewModelScope
 import androidx.paging.PagingData
 import ca.oculair.baken.data.shell.layout.ShellLayoutConfig
@@ -227,6 +228,23 @@ class RailChatBackTest {
         assertEquals(Seen.Home, seen())
     }
 
+    /** Opened from the chat's "+" menu, the canvas is a step on the way: Back returns to the chat, then leaves it. */
+    @Test
+    fun backFromACanvasOpenedInTheChatReturnsToTheChat() {
+        openChatFromTheRail()
+        assertEquals(Seen.Chat, seen())
+        compose.onNodeWithTag(PLUS_TAG).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Open canvas").performClick()
+        assertEquals(Seen.Canvas, seen())
+
+        pressBack()
+        assertEquals("one Back returns to the chat", Seen.Chat, seen())
+        assertEquals("the page took that Back itself", 0, hostBacks)
+        pressBack()
+        assertEquals("the next Back leaves the chat, without the canvas again", Seen.Home, seen())
+    }
+
     /**
      * A canvas seen in one conversation must not follow the person into the next. The shell switches
      * conversations through the same composition, so the page's canvas-seen flag is keyed by the
@@ -374,6 +392,7 @@ class RailChatBackTest {
         const val PROMPT_TAG = "composer-input"
         const val OPEN_CHAT_TAG = "composer-touch-restore"
         const val CHAT_HEAD_TAG = "chat-touch-head"
+        const val PLUS_TAG = "composer-touch-plus"
 
         /** More than the device needed (four), so a phantom press shows in the trail rather than stopping it. */
         const val MAX_PRESSES = 5

@@ -104,6 +104,7 @@ fun ShellHomeFleetEffect(controller: HomePageController, fleet: ShellHomeFleet) 
     val overview = remember(fleet.conversations, fleet.roster, fleet.runningAgentIds, fleet.rosterTruncated, now) {
         buildFleetOverview(
             FleetOverviewParams(
+                recentLimit = fleet.conversations.size,
                 conversations = fleet.conversations,
                 rosterAgents = fleet.roster,
                 runningAgentIds = fleet.runningAgentIds,
@@ -165,13 +166,13 @@ private fun homeNavigation(graph: SessionRepositoryGraph, host: ShellPageHost): 
     val router = host.navigator
     val workspace = router.state
     // A pick from Home's Recent list is where an open begins, as the drawer's is (open-latency trace).
-    val openConversation: (String) -> Unit = router::openFleetConversation
+    val openConversation: (String) -> Unit = { router.openFleetConversation(it) }
     return HomePageNavigation(
         onSubmitPrompt = { text ->
             val rosterAgent = graph.agentRosterOrEmpty().value.firstOrNull()?.id
             router.submitHomePrompt(ShellHomePrompt(text, host.focus.agentId, rosterAgent))
         },
-        onOpenConversation = { openConversation(it.conversationId) },
+        onOpenConversation = { router.openFleetConversation(it.conversationId, it.agentId) },
         onOpenAgent = { router.openAgent(AgentId(it)) },
         onOpenShortcut = { shortcut -> ShellHomeShortcuts.destinationFor(shortcut)?.let(workspace::navigate) },
         onConfigureAgent = { workspace.editAgentId = AgentId(it) },
@@ -182,10 +183,10 @@ private fun homeNavigation(graph: SessionRepositoryGraph, host: ShellPageHost): 
     )
 }
 
-internal fun ShellWorkspaceNavigator.openFleetConversation(id: String) {
+internal fun ShellWorkspaceNavigator.openFleetConversation(id: String, agent: String? = null) {
     val conversation = ConversationId(id)
     TimelineOpenTrace.requested(conversation)
-    openConversation(conversation)
+    if (agent == null) openConversation(conversation) else openConversation(conversation, AgentId(agent))
 }
 
 @Composable

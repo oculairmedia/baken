@@ -353,6 +353,7 @@ object ConversationAdminHandlers {
                 val response = c.conversationRetrieve(
                     AppServerCommand.ConversationRetrieve(requestId = NativeAdmin.requestId(), conversationId = id),
                 )
+                if (!response.success) rejectMissingConversation(id, response.error, NativeAdminOp.ConversationGet)
                 if (response.success) response.conversation else null
             }
         }
@@ -586,6 +587,7 @@ object ConversationAdminHandlers {
                     ),
                 )
             }
+            if (!native.success) rejectMissingConversation(conversation.value, native.error, NativeAdminOp.MessageList)
             if (native.success) native.messages else null
         }
     }
@@ -795,4 +797,9 @@ internal fun projectConversationList(invocation: AdminRpcInvocation, result: Jso
             row
         }
     })
+}
+
+/** Preserve a definitive missing target without forwarding unrelated host exception details. */
+private fun rejectMissingConversation(id: String, reason: String?, op: NativeAdminOp) {
+    if (reason == "Conversation $id not found") NativeAdmin.refused(op, reason)
 }

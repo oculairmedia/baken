@@ -34,6 +34,18 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
     private var pendingSnapshot: CurrentFocusSnapshot? = null
     private var focusInterceptor: ((CurrentFocus) -> Boolean)? = null
     private var closingConversation: ConversationId? = null
+    private var messageTarget: ((String?) -> Unit)? = null
+
+    /** Bind a transient message target to this workspace until its chat window closes. */
+    fun bindMessageTarget(receiver: (String?) -> Unit): () -> Unit {
+        transition { messageTarget = receiver }
+        return { transition { if (messageTarget === receiver) messageTarget = null } }
+    }
+
+    /** Deliver a search target after exact focus is committed, or clear the previous target. */
+    fun targetMessage(identity: String?) {
+        transition { messageTarget }?.invoke(identity)
+    }
 
     /** Installs a transient focus veto. Disposing an older registration cannot remove a newer one. */
     fun interceptFocus(interceptor: (CurrentFocus) -> Boolean): () -> Unit {
@@ -199,6 +211,7 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
                 owners = resolvedOwners,
                 settled = saved.takeIf { sourceKey != null },
             )
+            navigationHistory.settled(location())
             true
         }
     }
@@ -599,6 +612,8 @@ class ShellWorkspaceState(initialPage: ShellDestination = ShellDestination.Home)
 
     private fun tabFor(conversation: ConversationId): ConversationTabsState =
         if (page.isChatPage) ConversationTabsReducer.select(tabs, conversation.value) else tabs
+
+    internal fun knownOwner(id: ConversationId): AgentId? = value.owners[id]
 
     private fun catalogOwnerMatches(id: ConversationId, agent: AgentId): Boolean {
         val validIds = id.value.isNotBlank() && agent.value.isNotBlank()

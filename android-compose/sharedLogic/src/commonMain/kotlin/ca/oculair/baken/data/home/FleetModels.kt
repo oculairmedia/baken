@@ -345,7 +345,7 @@ internal fun Conversation.toFleetConversation(): FleetConversation? = if (hidden
  * keeping a fresh agent's first agent-started conversation visible with its derived title.
  */
 fun List<Conversation>.toFleetConversations(): List<FleetConversation> =
-    visibleConversationsInLists().map { it.toFleetConversationRow() }
+    filterNot { it.archived == true }.visibleConversationsInLists().map { it.toFleetConversationRow() }
 
 private fun Conversation.toFleetConversationRow(): FleetConversation = FleetConversation(
     id = id.value,

@@ -158,11 +158,10 @@ private fun WorkspaceSurface(
                         LaunchedEffect(width) { host.events.onWidthChanged(width.value) }
                         val fit = workspaceFit(state.layout, width)
                         ProvideWorkspaceIdiom(fit) {
-                            val purposes = remember(state.navigation.panel.conversations) {
-                                state.navigation.panel.conversations.mapNotNull { row -> row.lane?.let { row.id to it } }.toMap()
-                            }
+                            val purposes = rememberConversationPurposes(state.navigation.panel.conversations)
                             val sharedNotes = rememberSharedNoteBrowser()
                             CompositionLocalProvider(
+                                LocalSearchWindow provides state.header.search?.window,
                                 LocalConversationLanes provides host.conversationLanes,
                                 LocalConversationPurposes provides purposes,
                                 LocalHomeLane provides state.layout.lanes.homeLane().map { it.view },

@@ -130,7 +130,7 @@ abstract class SessionConversationHost<S>(
     }
 }
 
-/** Restore on the captured backend and put back the listed row if a refresh is not available. */
+/** Restore the captured row immediately, before reconciling it with the same backend. */
 fun SessionConversationHost<*>.restoreDeletedChat(
     scope: CoroutineScope,
     offer: ConversationDeletionUndo.Offer,
@@ -146,7 +146,9 @@ fun SessionConversationHost<*>.restoreDeletedChat(
     scope.launch {
         runCatchingCancellable {
             target.restoreDeletedConversation(offer.conversationId.value, offer.wasArchived)
-            if (!refresh()) roster.putBack(offer)
+            if (!undo.isCurrent(offer) || gateway !== target) return@runCatchingCancellable
+            roster.putBack(offer)
+            refresh()
         }.onFailure { roster.report(it.chatFailureMessage("Restore failed")) }
     }
 }

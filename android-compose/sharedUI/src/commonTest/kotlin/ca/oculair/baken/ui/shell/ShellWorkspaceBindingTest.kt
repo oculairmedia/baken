@@ -10,6 +10,14 @@ import ca.oculair.baken.data.shell.ShellDestination
 import ca.oculair.baken.data.shell.ShellWorkspaceNavigator
 import ca.oculair.baken.data.shell.ShellWorkspaceState
 import androidx.compose.runtime.saveable.SaverScope
+import ca.oculair.baken.data.model.Conversation
+import ca.oculair.baken.ui.shell.workspace.lookup.ChatLookup
+import ca.oculair.baken.ui.shell.workspace.lookup.resolveExactChat
+import kotlinx.coroutines.test.runTest
+import ca.oculair.baken.ui.shell.pages.home.readRecentStep
+import ca.oculair.baken.ui.shell.workspace.openSearchHit
+import ca.oculair.baken.ui.shell.header.UnifiedSearchHit
+import ca.oculair.baken.ui.shell.header.UnifiedSearchKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -20,6 +28,87 @@ import kotlin.time.Instant
 class ShellWorkspaceBindingTest {
     private val now = Instant.parse("2026-10-11T12:00:00Z")
     private val roster = listOf("agent-1" to "Nora", "agent-2" to "Ada", "agent-3" to "Tom")
+
+    @Test
+    fun searchOutsideRecentsResolvesExactlyOnce() = runTest {
+        val state = ShellWorkspaceState()
+        val router = ShellWorkspaceNavigator(state, NoChat)
+        router.openSearchHit(UnifiedSearchHit(UnifiedSearchKind.Messages, "old"))
+        val requests = mutableListOf<ConversationId>()
+        resolveExactChat(state, NoChat) { requests += it; Conversation(it, AgentId("agent-2")) }
+        assertEquals(listOf(ConversationId("old")), requests)
+        assertEquals(AgentId("agent-2"), state.focusedAgentId)
+    }
+
+    @Test
+    fun backToOwnerlessLinkResolvesExactlyOnce() = runTest {
+        val state = ShellWorkspaceState(ShellDestination.Chat(null, "old"))
+        val router = ShellWorkspaceNavigator(state, NoChat)
+        router.navigate(ShellDestination.Settings())
+        assertTrue(router.back())
+        val requests = mutableListOf<ConversationId>()
+        resolveExactChat(state, NoChat) { requests += it; Conversation(it, AgentId("agent-2")) }
+        assertEquals(listOf(ConversationId("old")), requests)
+        assertEquals(AgentId("agent-2"), state.focusedAgentId)
+    }
+
+    @Test
+    fun restoredTabResolvesAfterRestart() = runTest {
+        val state = ShellWorkspaceState().apply { bindSource("host", 1) }
+        ShellWorkspaceNavigator(state, NoChat).openConversation(ConversationId("old"))
+        val restored = recreated(state).apply { bindSource("host", 2) }
+        val requests = mutableListOf<ConversationId>()
+        resolveExactChat(restored, NoChat) { requests += it; Conversation(it, AgentId("agent-2")) }
+        assertEquals(listOf(ConversationId("old")), requests)
+        assertEquals(AgentId("agent-2"), restored.focusedAgentId)
+    }
+
+    @Test
+    fun alreadyListedPagesContinueInBoundedSteps() = runTest {
+        var requests = 0
+        val read = suspend { ++requests < 8 }
+        assertTrue(readRecentStep(read))
+        assertEquals(3, requests)
+        assertTrue(readRecentStep(read))
+        assertFalse(readRecentStep(read))
+        assertEquals(8, requests)
+    }
+
+    @Test
+    fun drawerOutsideFleetSurvivesBack() {
+        val state = ShellWorkspaceState(ShellDestination.Chat("agent-1"))
+        val router = ShellWorkspaceNavigator(state, NoChat)
+        router.navDrawerActions {}.panel.onConversationSelected("old")
+        assertEquals(AgentId("agent-1"), state.focusedAgentId)
+        assertEquals(ConversationId("old"), state.selectedConversationId)
+        router.navigate(ShellDestination.Settings())
+        assertTrue(router.back())
+        assertEquals(AgentId("agent-1"), state.focusedAgentId)
+        assertEquals(ConversationId("old"), state.selectedConversationId)
+    }
+
+    @Test
+    fun missingThenFailureThenRetry() = runTest {
+        val state = ShellWorkspaceState()
+        val id = ConversationId("old")
+        ShellWorkspaceNavigator(state, NoChat).openConversation(id)
+        assertEquals(ChatLookup.Missing, resolveExactChat(state, NoChat) { error("Conversation not found") })
+        assertEquals(ChatLookup.Failed, resolveExactChat(state, NoChat) { error("failed") })
+        assertEquals(ChatLookup.Opened, resolveExactChat(state, NoChat) { Conversation(it, AgentId("agent-1")) })
+        assertEquals(AgentId("agent-1"), state.focusedAgentId)
+    }
+
+    @Test
+    fun lateAnswerCannotReplaceNavigation() = runTest {
+        val state = ShellWorkspaceState()
+        val router = ShellWorkspaceNavigator(state, NoChat)
+        router.openConversation(ConversationId("old"))
+        resolveExactChat(state, NoChat) {
+            router.openConversation(ConversationId("new"), AgentId("agent-2"))
+            Conversation(it, AgentId("agent-1"))
+        }
+        assertEquals(ConversationId("new"), state.selectedConversationId)
+    }
 
     @Test
     fun theFocusedAgentHeadsThePanelAndTheRestAreOnTheRail() {

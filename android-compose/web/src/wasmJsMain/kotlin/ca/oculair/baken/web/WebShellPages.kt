@@ -26,7 +26,7 @@ import ca.oculair.baken.ui.settings.SettingsPageState
 import ca.oculair.baken.ui.settings.defaultUnifiedSearchOptions
 import ca.oculair.baken.ui.shell.ShellPage
 import ca.oculair.baken.ui.shell.ShellPageContent
-import ca.oculair.baken.ui.shell.header.UnifiedSearchSources
+import ca.oculair.baken.ui.shell.workspace.search.connectedCatalog
 import ca.oculair.baken.ui.shell.workspace.openSearchHit
 import ca.oculair.baken.ui.shell.pages.ShellAgentEditorHost
 import ca.oculair.baken.ui.shell.pages.home.HomePageOptions
@@ -57,7 +57,6 @@ import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceOverlayData
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceOverlays
 import ca.oculair.baken.ui.shell.workspace.ShellWorkspaceSearch
 import ca.oculair.baken.ui.shell.workspace.rememberShellChatPresentation
-import ca.oculair.baken.data.chat.runtime.toChatConversationSummaries
 import ca.oculair.baken.web.chat.WebChatSessionPort
 import kotlin.time.Instant
 
@@ -114,14 +113,14 @@ internal fun webWorkspaceHost(shell: WebShell, page: androidx.compose.runtime.St
 internal fun webSearch(shell: WebShell, page: WebPageInputs) =
     ShellWorkspaceSearch(home = page.session.controllers.home, sources = webSearchSources(shell, page))
 
-private fun webSearchSources(shell: WebShell, page: WebPageInputs) = UnifiedSearchSources(
-    conversations = page.chat.list.state.conversations.toChatConversationSummaries(shell.backend.roster.toMap()),
-    agents = shell.backend.agents.value,
-    agentId = shell.workspace.focusedAgentId?.value,
-    settings = defaultUnifiedSearchOptions(shell.backend.config.value),
-    prepareConversations = page.chat.owner?.lists?.let { it::prepareSearch },
-    conversationPreparationError = page.chat.list.state.searchError,
-)
+private fun webSearchSources(shell: WebShell, page: WebPageInputs) =
+    connectedCatalog(page.session.graph.channelTransport, page.chat.list.state.conversations, shell.backend.roster.toMap()).copy(
+        agents = shell.backend.agents.value,
+        agentId = shell.workspace.focusedAgentId?.value,
+        settings = defaultUnifiedSearchOptions(shell.backend.config.value),
+        prepareConversations = page.chat.owner?.lists?.let { it::prepareSearch },
+        conversationPreparationError = page.chat.list.state.searchError,
+    )
 
 private fun webOverlayData(shell: WebShell, page: WebPageInputs) = ShellWorkspaceOverlayData(
     searchSources = webSearchSources(shell, page),

@@ -10,8 +10,12 @@ def verify(distribution: Path) -> None:
     with ZipFile(distribution / 'lib' / 'sharedLogic-jvm.jar') as jar:
         relay = jar.read(root + 'node/iroh/IrohNodeConnection.class')
         controller = jar.read(root + 'DefaultAppServerController.class')
-        if b'acknowledgeSteeredInput' not in relay or b'getActiveInputs' not in controller:
-            raise SystemExit('Missing active-turn steering relay or controller binding')
+        # The object activeInputs() returns is a class of its own; it submits to the running turn.
+        bound = [jar.read(name) for name in jar.namelist() if name.startswith(root + 'DefaultAppServerController$activeInputs$')]
+    acknowledges = b'acknowledgeSteeredInput' in relay and b'activeInputs$' in relay
+    offers = b'activeInputs$' in controller and any(b'submitInputToActiveTurn' in code for code in bound)
+    if not (acknowledges and offers):
+        raise SystemExit('Missing active-turn steering relay or controller binding')
 
 
 if __name__ == '__main__':

@@ -69,6 +69,12 @@ internal class AgentConversationFleet(
         listed = listed.filterKeys { it in agents }
     }
 
+    internal suspend fun discard(ids: Set<ConversationId>) = mutex.withLock {
+        listed = listed.mapValues { (_, page) ->
+            page.copy(rows = page.rows.filterNot { it.id in ids }, confirmedIds = page.confirmedIds - ids)
+        }
+    }
+
     internal fun hasMore(agent: AgentId): Boolean = listed[agent]?.cursor != null
 
     /** Refreshes only explicit agents, retaining other agents and already loaded tails. */

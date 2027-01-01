@@ -331,6 +331,7 @@ object IrohPeerCapabilities {
     private val WRAPPER_RECORD_READ_METHODS = setOf("cron.runs", "lease.list")
 
     private val CHAT_READ_METHODS = setOf(
+        "chat.search",
         "conversation.list", "conversation.get",
         "message.list", "message.get", "tool_return.get",
         "agent.list", "agent.count", "agent.get", "agent.context",

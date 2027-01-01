@@ -276,6 +276,7 @@ internal fun rememberDesktopHomeHost(context: DesktopShellContext, frame: Deskto
     val focus = frame.focus
     val conversations = frame.chatState.conversations
     val fleetConversations = remember(conversations) { conversations.map { it.toFleetConversation() } }
+    context.panels.libraries.home.bindRecentPage(context.core.chatController.nextRecent)
     ShellHomeFleetEffect(
         context.panels.libraries.home,
         ShellHomeFleet(

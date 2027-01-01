@@ -87,13 +87,20 @@ class ShellWorkspaceNavigator(
     /** Dispatch a destination to the workspace's atomic transition owner. */
     fun navigate(destination: ShellDestination) = state.navigate(destination)
 
-    /** Commit exact identity before asking a port to load it. An unknown owner stays unresolved. */
+    /** Commit exact identity before asking a port to load it. Ownerless exact focus triggers the session lookup on every host. */
     fun openConversation(conversation: ConversationId) {
+        state.knownOwner(conversation)?.let { return openConversation(conversation, it) }
         val references = chat.conversations().filter { it.id == conversation }
         val owners = references.mapNotNull { it.agent }.distinct()
         val agent = owners.singleOrNull()
         if (!state.selectFocus(CurrentFocus("chat", agent, conversation, CurrentFocusChatMode.Exact))) return
         if (agent != null) loadConversation(conversation, agent, references)
+    }
+
+    /** Open an owned row directly, including when the global recent window excludes it. */
+    fun openConversation(conversation: ConversationId, agent: AgentId) {
+        if (!state.selectFocus(CurrentFocus("chat", agent, conversation, CurrentFocusChatMode.Exact))) return
+        if (state.completeFocus(state.requestToken(), conversation, agent)) chat.selectConversation(conversation)
     }
 
     /** Resume this agent only. No eligible conversation means unresolved/empty, never implicit creation. */
@@ -115,10 +122,11 @@ class ShellWorkspaceNavigator(
     private fun loadChatOf(location: ShellLocation) {
         val focus = location.focus
         if (ShellRoute.decode(focus.pageRoute)?.isChatPage != true) return
-        val agent = focus.agentId ?: return
         val conversation = focus.conversationId
+        val agent = focus.agentId ?: conversation?.let(state::knownOwner)
         when {
-            conversation != null -> loadConversation(conversation, agent, chat.conversations().filter { it.id == conversation })
+            agent == null -> Unit // Keep exact identity for the same lookup as a fresh link.
+            conversation != null -> loadConversation(conversation, agent, emptyList())
             focus.chatMode == CurrentFocusChatMode.Resume -> resumeAgent(agent)
             else -> Unit
         }
@@ -152,7 +160,7 @@ class ShellWorkspaceNavigator(
             chat.stageComposerText(text)
             return
         }
-        val target = homeConversation(prompt.focusedAgent)
+        val target = chat.homeConversation(prompt.focusedAgent)
         if (target != null) {
             openConversation(target)
             if (state.selectedConversationId == target) chat.send(target, text)
@@ -183,16 +191,6 @@ class ShellWorkspaceNavigator(
         if (active && next.agentId != null) next.conversationId?.let(chat::selectConversation)
     }
 
-    private fun homeConversation(agent: AgentId?): ConversationId? {
-        val conversations = chat.conversations().filter {
-            it.agent != null && it.lane.isHumanFallback
-        }
-        return when (agent) {
-            null -> newest(conversations)
-            else -> newest(conversations.filter { it.agent == agent })
-        }
-    }
-
     private fun startConversation(text: String, agent: AgentId?) {
         if (!state.selectFocus(CurrentFocus("chat", agent, chatMode = CurrentFocusChatMode.New))) return
         val token = state.requestToken()
@@ -206,13 +204,22 @@ class ShellWorkspaceNavigator(
     }
 }
 
+private fun ShellChatPort.homeConversation(agent: AgentId?): ConversationId? {
+    val conversations = conversations().filter {
+        it.agent != null && it.lane.isHumanFallback
+    }
+    return when (agent) {
+        null -> newest(conversations)
+        else -> newest(conversations.filter { it.agent == agent })
+    }
+}
+
 /** The newest home-lane conversation, or the newest of all when none is a home lane. */
 private fun newest(conversations: List<ShellConversationRef>): ConversationId? =
     (conversations.filter { it.lane.purpose == ConversationPurpose.HOME }
         .ifEmpty { conversations }).maxByOrNull { conversationRecency(it.updatedAtLabel) }?.id
 
-/** Preserve Android's Home fallback, but return from provider settings to the triggering chat. */
-fun ShellWorkspaceNavigator.backFromProvidersOrHome() {
-    if (state.page is ShellDestination.Providers && back()) return
-    navigate(ShellDestination.Home)
+/** The system Back: the place shown before this one, and Home only when there is none. */
+fun ShellWorkspaceNavigator.backOrHome() {
+    if (!back()) navigate(ShellDestination.Home)
 }

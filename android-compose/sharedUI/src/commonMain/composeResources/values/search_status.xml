@@ -5,4 +5,6 @@
     <string name="search_offline">Message search not connected</string>
     <string name="search_unavailable">Message search unavailable</string>
     <string name="search_incomplete">Some conversations could not be searched</string>
+    <string name="search_building">Indexing messages. Results are incomplete.</string>
+    <string name="search_more_messages">Load more messages</string>
 </resources>
