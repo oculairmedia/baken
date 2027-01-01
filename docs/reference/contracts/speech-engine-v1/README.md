@@ -1,0 +1,39 @@
+# Device speech engine v1
+
+This is a trusted platform catalog, not executable code from a manifest. The directory
+identifies the contract major; version identifies immutable engine weights. See ear.json,
+mouth.json and future.json. All fixtures use the three test bytes `abc` and illustrative
+claims. Required: unique id, version, kind (listening or speaking), license, credits,
+languages and nonempty files (flat name, positive byte size, lowercase SHA-256).
+Ignore unknown JSON fields at every level. Missing capabilities mean no support.
+
+Listening flags: partials, punctuation, endOfTurn, contextWords and externalVad
+(requires the shared energy detector). Speaking: streaming, presets (voice IDs),
+clone (inclusive minSeconds/maxSeconds, formats, transcript required if true),
+described and wordTimes. Never infer a capability from an ID.
+
+## Platform integration
+
+1. Bundle a manifest and register its native factory with the platform catalog.
+   Pass only supported builds to SpeechRegistry, with VoiceSetupStore and a notice sink.
+2. On Android/JVM use one SpeechFiles per private root on IO. Only an explicit Install
+   supplies a stream per file from the trusted catalog. Progress counts cumulative bytes.
+   Retry clears staging. Same-filesystem directory rename publishes all verified weights;
+   installed checks sizes and hashes again. Serialize removal with engine use.
+3. Wrap the device VoiceAudio with PluginAudio. Probe at factory open; missing weights
+   or failed opens use original routing with one notice per role until reselected.
+   Never replay captured speech on another backend after a mid-stream failure.
+   Leave host selection, endpoint consent and live calls alone.
+4. PluginRecognizer takes a cold flow of mono 16 kHz signed PCM16 frames (256 samples
+   for external detection), marked during playback. Provide a fresh NativeTurn per
+   recognition: push, poll nullable partial and final, finish to flush, close to discard.
+   Stop frames on cancellation. PluginSpeech takes a cold flow of PcmChunk per text;
+   release synthesis resources in finally and cooperate with cancellation.
+
+## Smallest settings screen
+
+Listening and Speaking each show Default plus platform choices, languages, download
+size, license and credits. Show Install with progress or Remove and Select. Keep the
+saved choice visible when missing and explain fallback. Use controls(role) only:
+show context words if supported, list presets when present, Record only with clone
+rules (show limits and request speaker consent), Describe only with described.

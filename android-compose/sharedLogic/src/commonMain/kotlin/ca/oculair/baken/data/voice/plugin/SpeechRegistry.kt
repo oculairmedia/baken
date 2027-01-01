@@ -33,7 +33,7 @@ internal class SpeechRegistry(
 
     fun controls(role: Role) = chosen(role)?.capabilities ?: Claims()
 
-    fun <T : Any> resolve(role: Role, default: () -> T, open: (SpeechManifest) -> T): T {
+    fun <T> resolve(role: Role, default: () -> T, open: (SpeechManifest) -> T): T {
         val id = preference(role).get() ?: return default()
         val plugin = try {
             available(role, id)?.let(open)
