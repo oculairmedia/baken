@@ -16,11 +16,17 @@ class CompactRecoveryTest {
     private val done = Json.parseToJsonElement("""{"path":"execute_command"}""")
     private var runs = 0
 
-    @Test fun beforeSend() = runTest { recover(false) }
+    @Test fun beforeSend() = runTest {
+        assertIs<CompactionOutcome.Compacted>(recover(delivered = false))
+        assertEquals(1, runs, "sent again once, after the host said it never got it")
+    }
 
-    @Test fun afterFinish() = runTest { recover(true) }
+    @Test fun afterFinish() = runTest {
+        assertIs<CompactionOutcome.Compacted>(recover(delivered = true))
+        assertEquals(1, runs, "the finished one is reported, not repeated")
+    }
 
-    private suspend fun recover(delivered: Boolean) {
+    private suspend fun recover(delivered: Boolean): CompactionOutcome {
         var first = true
         val repo = AdminRpcCompactionRepository(AdminRpcInvoker { _, params ->
             if (first) {
@@ -30,8 +36,7 @@ class CompactRecoveryTest {
             }
             serve(params)
         })
-        assertIs<CompactionOutcome.Compacted>(repo.compact(request))
-        assertEquals(1, runs)
+        return repo.compact(request)
     }
 
     private suspend fun serve(params: JsonObject) = ledger.answer(params) {
