@@ -13,3 +13,6 @@ internal fun speakerModelCache(context: Context): Path =
     context.applicationContext.noBackupFilesDir.resolve(SPEAKER_MODEL).absolutePath.toPath()
 
 private const val SPEAKER_MODEL = "speaker-model"
+
+/** Downloaded, hash-checked speech weights are disposable, not backed up. */
+internal fun speechModelCache(context: Context) = context.applicationContext.noBackupFilesDir.resolve("speech")

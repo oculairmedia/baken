@@ -37,6 +37,9 @@ enum class LocalHandoverReason {
 
     /** The server could not listen; the device now recognizes new turns. */
     SERVER_UNAVAILABLE,
+
+    /** The selected plugin failed; recognition remains on this device. */
+    ENGINE_UNAVAILABLE,
 }
 
 /**
@@ -193,6 +196,7 @@ internal class LocalVoiceEar(
     /** Releases the fallback ear, if one took over, and refuses further local listens. */
     override fun close() {
         memory.closed = true
+        (recognizer as? PreparedRecognizer)?.release()
         (memory.taken as? AutoCloseable)?.close()
     }
 }

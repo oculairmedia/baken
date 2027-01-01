@@ -568,3 +568,7 @@ Each host can opt into touchpad fling detection when it receives unphased wheel 
 # Package ca.oculair.baken.ui.shell.workspace.lookup
 
 Exact chat lookup and failure classification for ownerless workspace routes.
+
+# Package ca.oculair.baken.ui.settings.engine
+
+Platform speech engine catalog and cancellable installation state for voice settings.

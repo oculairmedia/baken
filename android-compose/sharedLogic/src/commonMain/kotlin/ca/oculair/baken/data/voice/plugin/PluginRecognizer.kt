@@ -45,22 +45,26 @@ internal class PluginRecognizer(
     private val detector: () -> SpeechDetector = { EnergySpeechDetector(AudioFrameFormat()) },
     private val clock: TimeSource = TimeSource.Monotonic,
     override val echoCancelled: Boolean = false,
+    private val batch: (() -> BatchDecoder)? = null,
     private val create: (LocalRecognitionRequest, List<String>) -> NativeTurn,
 ) : LocalSpeechRecognizer, LanguageSupport {
     private val claims = engine.capabilities
 
-    override fun supports(language: String?) = language == null || engine.languages.any {
-        language.equals(it, true) || language.startsWith("$it-", true)
-    }
+    override fun supports(language: String?) = engine.speaks(language)
 
     override fun availability(language: String?) =
         if (supports(language)) LocalSpeechAvailability.ON_DEVICE else LocalSpeechAvailability.UNAVAILABLE
 
-    override fun open(request: LocalRecognitionRequest): LocalRecognizerSession = PluginSession { closed ->
-        Recognition(closed, claims, frames, clock, ::newGate) {
-            create(request, if (claims.contextWords) context() else emptyList())
+    override fun open(request: LocalRecognitionRequest): LocalRecognizerSession {
+        val decoder = batch?.invoke()
+        return PluginSession(decoder) { closed ->
+            Recognition(closed, claims, frames, clock, ::newGate) {
+                decoder?.let { BatchTurn(it, policy.trailingSilence) } ?: create(request, contextWords())
+            }
         }
     }
+
+    private fun contextWords(): List<String> = if (claims.contextWords) context() else emptyList()
 
     private fun newGate(): SpeechGate {
         val needsDetector = claims.externalVad || !claims.endOfTurn
@@ -69,10 +73,15 @@ internal class PluginRecognizer(
 }
 
 /** Closing one session interrupts its turns without affecting other sessions on the same engine. */
-private class PluginSession(private val newTurn: (StateFlow<Boolean>) -> LocalRecognition) : LocalRecognizerSession {
+private class PluginSession(
+    private val decoder: BatchDecoder?,
+    private val newTurn: (StateFlow<Boolean>) -> LocalRecognition,
+) : LocalRecognizerSession {
     private val closed = MutableStateFlow(false)
 
-    override fun close() { closed.value = true }
+    override fun close() {
+        if (closed.compareAndSet(false, true)) decoder?.close()
+    }
     override fun recognize(): LocalRecognition = newTurn(closed)
 }
 
@@ -113,11 +122,13 @@ private class Recognition(
         return Event.Final(text).apply {
             flush = mark.elapsedNow()
             decision = gate.decision
+            report = gate.report
         }
     }
 
-    private fun flushTurn(turn: NativeTurn, gate: SpeechGate): VoiceText? {
+    private suspend fun flushTurn(turn: NativeTurn, gate: SpeechGate): VoiceText? {
         if (!gate.started) return null
+        if (turn is BatchTurn) return turn.awaitText()
         turn.finish()
         return turn.finalText()
     }

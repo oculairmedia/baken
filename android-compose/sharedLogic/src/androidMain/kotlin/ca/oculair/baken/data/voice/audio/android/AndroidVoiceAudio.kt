@@ -51,7 +51,12 @@ class AndroidVoiceAudio(
     override val deviceSpeech: Boolean get() = true
     override fun openSpeech(owner: CoroutineScope): DeviceSpeech = AndroidDeviceSpeech(appContext, owner)
 
-    override fun localRecognizer(): LocalSpeechRecognizer = recognizer
+    private var select: (LocalSpeechRecognizer) -> LocalSpeechRecognizer = { it }
+
+    /** Resolve a local listener when a session is built. */
+    fun bind(listener: (LocalSpeechRecognizer) -> LocalSpeechRecognizer) { select = listener }
+
+    override fun localRecognizer(): LocalSpeechRecognizer = select(recognizer)
 
     /** Cached wake models run by ONNX Runtime; non-commercial models only in dev builds. */
     override fun wakeWords(): WakeWordEnvironment =

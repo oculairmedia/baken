@@ -40,3 +40,13 @@ size, license and credits. Show Install with progress or Remove and Select. Keep
 saved choice visible when missing and explain fallback. Use controls(role) only:
 show context words if supported, list presets when present, Record only with clone
 rules (show limits and request speaker consent), Describe only with described.
+
+The optional `displayName` is the readable catalog name. Missing means `id`.
+
+## Miskal (Android ARM64, opt-in)
+
+The [pinned model](https://huggingface.co/freyavoice/miskal-en/blob/498b3147c4750e775a09d7de59778cbc600a9b82/README.md) is Apache 2.0. Download only, 5,870,142 bytes with vocabulary. JNI measured 1,002,344 bytes with four 16 KiB-aligned LOADs (NDK 28.2.13676358).
+
+Run `PCM=/opt/baken/research/ondevice-speech-20270101/pcm bash scripts/miskal/build.sh host /tmp/miskal-host` to exercise the Linux C and JNI APIs. Use `bash scripts/miskal/build.sh android /tmp/miskal-arm` with ANDROID_NDK_HOME and nightly Rust for Android.
+
+One energy-gate probe each: silence, clicks and white noise never opened the gate. Low-pass noise returned empty text; changing tones returned `um` (both decisions 912 ms). Measured turns now reject hesitation-only text and use voiced duration for stock phrases. These are controls, not a false-positive rate.

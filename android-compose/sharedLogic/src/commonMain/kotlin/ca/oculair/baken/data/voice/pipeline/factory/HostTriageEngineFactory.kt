@@ -104,6 +104,7 @@ class HostTriageEngineFactory(
 
     private fun hearing(request: VoiceEngineRequest, local: LocalSpeechRecognizer): EndpointVoiceEngineFactory.Hearing {
         if (local is ServerFirstRecognizer && request.setup.listening != VoiceListening.LOCAL) return cascade.triageHearing(request)
+        (local as? ca.oculair.baken.data.voice.local.PreparedRecognizer)?.attach(cascade.microphone(request))
         val observer = LocalEarTelemetry(request.telemetry)
         val ear = LocalVoiceEar(local, null, LocalEarConfig(pauseDuringOutput = !local.echoCancelled, observer = observer))
         request.telemetry.event("ear.chosen", "route" attr "LOCAL_ONLY", "reason" attr "triage")

@@ -52,6 +52,7 @@ import ca.oculair.baken.sharedui.resources.voice_mode_state_speaking
 import ca.oculair.baken.sharedui.resources.voice_mode_state_thinking
 import ca.oculair.baken.sharedui.resources.voice_mode_stop
 import ca.oculair.baken.data.voice.local.LocalHandoverReason
+import ca.oculair.baken.sharedui.resources.voice_engine_fallback
 import ca.oculair.baken.sharedui.resources.voice_notice_local_fallback
 import ca.oculair.baken.sharedui.resources.voice_notice_handover
 import ca.oculair.baken.sharedui.resources.voice_status_moved_device
@@ -172,9 +173,13 @@ private fun HandoverNotice(handle: VoiceModeHandle) {
     // A session's end clears the reason: the next hand-over is told again.
     LaunchedEffect(reason) { if (reason == null) handle.handoverClosed = false }
     if (reason == null || handle.handoverClosed) return
-    val local = reason == LocalHandoverReason.SERVER_UNAVAILABLE
+    val text = when (reason) {
+        LocalHandoverReason.ENGINE_UNAVAILABLE -> Res.string.voice_engine_fallback
+        LocalHandoverReason.SERVER_UNAVAILABLE -> Res.string.voice_notice_local_fallback
+        else -> Res.string.voice_notice_handover
+    }
     LettaInlineNotice(
-        message = stringResource(if (local) Res.string.voice_notice_local_fallback else Res.string.voice_notice_handover),
+        message = stringResource(text),
         modifier = Modifier
             .widthIn(max = ChatColumnMaxWidth)
             .testTag(VoiceModeTags.HANDOVER)

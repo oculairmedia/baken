@@ -23,7 +23,13 @@ internal data class SpeechManifest(
     val languages: List<String>,
     val files: List<Weight>,
     val capabilities: Claims = Claims(),
+    val displayName: String = id,
 ) {
+    /** Whether this engine understands [language]: one of its own, or a region of one (en-CA for en). Null asks for no language. */
+    fun speaks(language: String?): Boolean = language == null || languages.any {
+        language.equals(it, true) || language.startsWith("$it-", true)
+    }
+
     init {
         require(id.matches(safe) && version.matches(safe))
         require(files.isNotEmpty())
