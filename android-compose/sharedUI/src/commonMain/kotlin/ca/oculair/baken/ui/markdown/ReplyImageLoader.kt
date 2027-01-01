@@ -24,7 +24,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.Role
-import ca.oculair.baken.ui.theme.ChatComposerDimens
 import androidx.compose.ui.window.Dialog
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.reply_image_failed
@@ -71,7 +70,7 @@ internal suspend fun ReplyPart.Picture.preview(loader: ReplyImageLoader?): Previ
     return loader.load(address)?.let { Preview.Shown(it) } ?: Preview.Failed
 }
 
-private val slot = Modifier.fillMaxWidth().height(ChatComposerDimens.attachmentItemHeight)
+private val slot = Modifier.fillMaxWidth().height(ReplyImageDimens.previewHeight)
 
 /** One effect per attempt. Keep both the inline preview and its error in the same slot. */
 @Composable
