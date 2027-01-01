@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.subagents
 
+import ca.oculair.baken.ui.theme.probeDraw
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -45,7 +46,7 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import ca.oculair.baken.ui.theme.LettaDimens
-import ca.oculair.baken.ui.theme.LocalReducedMotion
+import ca.oculair.baken.ui.theme.decorationMoves
 import ca.oculair.baken.ui.theme.customColors
 import kotlinx.collections.immutable.ImmutableList
 import kotlin.time.Clock
@@ -188,7 +189,7 @@ private fun ActivityRing(
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {},
 ) {
-    val reducedMotion = LocalReducedMotion.current
+    val reducedMotion = !decorationMoves()
     val ringState = subagent.ringState(now)
     val color = ringColor(ringState)
 
@@ -263,7 +264,7 @@ private fun ActivityRing(
             .testTag(ActiveSubagentRingsTags.ring(subagent.id)),
         contentAlignment = Alignment.Center,
     ) {
-        RingCanvas(color = color, sweep = drawSweep, modifier = Modifier.size(ringSize), strokeWidth = strokeWidth)
+        RingCanvas(color = color, sweep = drawSweep, modifier = Modifier.probeDraw("rings").size(ringSize), strokeWidth = strokeWidth)
     }
 }
 
@@ -283,8 +284,10 @@ private fun RingCanvas(color: Color, sweep: Float, modifier: Modifier, strokeWid
         val arcSize = Size(size.width - strokePx, size.height - strokePx)
         val topLeft = Offset(inset, inset)
         val stroke = Stroke(width = strokePx, cap = StrokeCap.Round)
-        drawArc(color = color.copy(alpha = TRACK_ALPHA), startAngle = 0f, sweepAngle = COMPLETED_SWEEP, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
-        drawArc(color = color, startAngle = TWELVE_O_CLOCK, sweepAngle = sweep, useCenter = false, topLeft = topLeft, size = arcSize, style = stroke)
+        drawArc(color = color.copy(alpha = TRACK_ALPHA), startAngle = 0f, sweepAngle = COMPLETED_SWEEP, useCenter = false,
+            topLeft = topLeft, size = arcSize, style = stroke)
+        drawArc(color = color, startAngle = TWELVE_O_CLOCK, sweepAngle = sweep, useCenter = false,
+            topLeft = topLeft, size = arcSize, style = stroke)
     }
 }
 

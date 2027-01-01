@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.shell.sidebar
 
+import ca.oculair.baken.ui.theme.probeDraw
 import androidx.compose.ui.semantics.Role
 import ca.oculair.baken.ui.shell.tokens.ShellDimens
 import ca.oculair.baken.ui.icons.LettaIcons
@@ -306,7 +307,7 @@ private fun ConversationLeadingIcon(model: ShellConversationRowModel, hovered: B
             imageVector = conversationGlyph(model),
             contentDescription = if (model.thinking) "thinking" else null,
             tint = conversationIconColor(thinking = model.thinking, selected = model.selected),
-            modifier = Modifier.size(LettaDimens.Control.icon),
+            modifier = Modifier.probeDraw("sidebar").size(LettaDimens.Control.icon),
         )
     }
 }

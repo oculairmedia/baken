@@ -50,7 +50,7 @@ import ca.oculair.baken.ui.chat.ChatColumnMaxWidth
 import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.theme.ChatTimelineDimens
 import ca.oculair.baken.ui.theme.LettaDimens
-import ca.oculair.baken.ui.theme.LocalReducedMotion
+import ca.oculair.baken.ui.theme.decorationMoves
 import ca.oculair.baken.ui.components.foundation.LettaSpinner
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -70,7 +70,7 @@ internal fun TimelineLoadingSkeleton(modifier: Modifier = Modifier) {
 
 @Composable
 private fun SkeletonBubble(isUser: Boolean, index: Int) {
-    val pulse = if (LocalReducedMotion.current) null else skeletonPulse(index)
+    val pulse = if (!decorationMoves()) null else skeletonPulse(index)
     val maxWidth = if (isUser) ChatTimelineDimens.skeletonUserBubbleMaxWidth else ChatTimelineDimens.skeletonAgentBubbleMaxWidth
     val lines = if (isUser) listOf(1f, 0.8f) else listOf(1f, 0.8f, 0.6f)
     Row(

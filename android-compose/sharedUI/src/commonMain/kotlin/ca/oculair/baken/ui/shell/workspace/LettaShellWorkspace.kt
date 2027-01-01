@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.shell.workspace
 
+import ca.oculair.baken.ui.theme.probeDraw
 import ca.oculair.baken.ui.shell.rail.rememberPinnedRailState
 import ca.oculair.baken.ui.components.ProvideObjectVerbs
 import ca.oculair.baken.ui.host.LocalHostTitlesPage
@@ -139,7 +140,7 @@ private fun WorkspaceSurface(
     val ownViewers = remember { CanvasDocumentViewerRegistry() }
     val viewers = LocalCanvasDocumentViewerRegistry.current ?: ownViewers
         Surface(
-            modifier = modifier.fillMaxSize().testTag(LettaShellWorkspaceTags.WORKSPACE),
+            modifier = modifier.probeDraw("root").fillMaxSize().testTag(LettaShellWorkspaceTags.WORKSPACE),
             color = MaterialTheme.colorScheme.background,
         ) {
             // The window's one overlay queue (snackbars, undo, banners), drawn over the whole shell.

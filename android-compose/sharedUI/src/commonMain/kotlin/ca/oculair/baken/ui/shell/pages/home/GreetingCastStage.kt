@@ -212,7 +212,9 @@ private fun CastLayer(actors: CastActors, modifier: Modifier) {
     val registry = LocalMascotRegistry.current
     val members = lineupMembers(actors.cast.agents, registry, LocalBrandMarkHost.current.available)
     val reduced = LocalReducedMotion.current
-    SideEffect { stage.motion.snap = reduced }
+    // In a window that is not in use the cast stands at its places in one frame instead of walking there.
+    val snap = reduced || !ca.oculair.baken.ui.theme.LocalDecorationActive.current
+    SideEffect { stage.motion.snap = snap }
     CastInputs(actors, members)
     CastDriver(stage)
     CastFrames(stage.motion)

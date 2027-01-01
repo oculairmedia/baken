@@ -74,7 +74,7 @@ import ca.oculair.baken.ui.components.foundation.LettaVerticalDivider
 import ca.oculair.baken.ui.icons.LettaIcons
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.LettaMotionTokens
-import ca.oculair.baken.ui.theme.LocalReducedMotion
+import ca.oculair.baken.ui.theme.decorationMoves
 import ca.oculair.baken.ui.theme.customColors
 import ca.oculair.baken.ui.theme.tokens.LettaControlTokens
 import org.jetbrains.compose.resources.stringResource
@@ -177,7 +177,7 @@ private fun SpeakerGlyph(turn: VoiceCardTurn) {
 /** Three dots in [tint], pulsing one after another (still under reduced motion), in a glyph's box. */
 @Composable
 private fun ThinkingDots(tint: Color) {
-    val reducedMotion = LocalReducedMotion.current
+    val reducedMotion = !decorationMoves()
     val transition = rememberInfiniteTransition(label = "voiceCardThinking")
     Row(
         modifier = Modifier.size(LettaControlTokens.icon),

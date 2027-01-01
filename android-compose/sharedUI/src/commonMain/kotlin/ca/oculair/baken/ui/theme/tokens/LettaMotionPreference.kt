@@ -32,3 +32,6 @@ internal object LettaBeamMotion {
     const val STILL_PHASE: Float = 0.15f
 }
 
+
+/** Window activation for modifier nodes below the theme layer. */
+internal val LocalWindowMotion = androidx.compose.runtime.compositionLocalOf { true }

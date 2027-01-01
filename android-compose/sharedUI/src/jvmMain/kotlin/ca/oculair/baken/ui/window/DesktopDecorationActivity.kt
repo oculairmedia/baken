@@ -10,5 +10,6 @@ import dev.nucleusframework.application.NucleusDecoratedWindowScope
 fun NucleusDecoratedWindowScope.decorationActive(visible: Boolean): Boolean {
     val minimized by nucleusWindow.minimizedFlow.collectAsState()
     val focused by nucleusWindow.focusFlow.collectAsState()
+    reportActivity(visible, minimized, focused)
     return visible && !minimized && focused
 }
