@@ -17,7 +17,8 @@ internal val notReceived = JsonPrimitive("compact_not_received")
 /** Router lifetime. Disconnecting a waiter must not cancel a dispatched command. */
 internal class CompactLedger {
     private val lock = Mutex()
-    private val active = mutableMapOf<CompactionKey, CompletableDeferred<JsonElement>>()
+    private class Flight(val mode: String?, val answer: CompletableDeferred<JsonElement>)
+    private val active = mutableMapOf<CompactionKey, Flight>()
     private val recent = linkedMapOf<Pair<CompactionKey, String>, CompletableDeferred<JsonElement>>()
 
     suspend fun answer(params: JsonObject, execute: suspend () -> JsonElement): JsonElement {
@@ -28,14 +29,20 @@ internal class CompactLedger {
         val id = params.text(OPERATION)?.let { key to it }
         val mine = CompletableDeferred<JsonElement>()
         val result = lock.withLock {
-            val existing = id?.let { recent[it] } ?: active[key]
-            if (existing == null && check != null) return notReceived
-            val shared = existing ?: mine.also { active[key] = it }
+            id?.let { recent[it] }?.let { return@withLock it }
+            if (check != null) return notReceived
+            val shared = join(key, params.text("mode"), mine)
             if (id != null) recent[id] = shared
             shared
         }
         if (result === mine) finish(key, mine, execute)
         return result.await()
+    }
+
+    private fun join(key: CompactionKey, mode: String?, mine: CompletableDeferred<JsonElement>): CompletableDeferred<JsonElement> {
+        val flight = active.getOrPut(key) { Flight(mode, mine) }
+        require(flight.mode == mode) { "compaction_failed: Another compaction is running with a different mode." }
+        return flight.answer
     }
 
     private suspend fun finish(key: CompactionKey, result: CompletableDeferred<JsonElement>, execute: suspend () -> JsonElement) {
