@@ -35,6 +35,34 @@ class RecentPagesTest {
     }
 
     @Test
+    fun thirdPageCanBeForgottenAndRestoredById() = runTest {
+        val host = Host()
+        val session = SessionConversationList<Host>({ emptyList() })
+        session.open(host)
+        session.nextRecent(host)
+        val old = host.rows[75]
+        assertTrue(old in checkNotNull(session.nextRecent(host)).rows)
+        host.hidden += old.id
+        session.forget(old.id)
+        assertFalse(old in session.open(host).rows)
+        host.hidden -= old.id
+        assertTrue(old in session.changed(host, mapOf(old.id to old.agentId)).rows)
+        assertTrue(old in session.open(host).rows)
+    }
+
+    @Test
+    fun anotherClientRestoresADeletedRowInTheHead() = runTest {
+        val host = Host()
+        val session = SessionConversationList<Host>({ emptyList() })
+        val old = session.open(host).rows.first()
+        session.forget(old.id)
+        host.hidden += old.id
+        assertFalse(old in session.open(host).rows)
+        host.hidden -= old.id
+        assertTrue(old in session.open(host).rows)
+    }
+
+    @Test
     fun movingOrLosingTheCursorStillReachesTheEnd() = runTest {
         for (removed in listOf(true, false)) {
             val host = Host()

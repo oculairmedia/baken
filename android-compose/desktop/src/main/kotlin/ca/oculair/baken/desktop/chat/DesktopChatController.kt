@@ -551,7 +551,12 @@ class DesktopChatController(
 
     /** Restore the deleted chat and its archive state, only on the backend that deleted it. */
     fun undoDeleteConversation(offer: ConversationDeletionUndo.Offer) = listHost.restoreDeletedChat(scope, offer) {
-        refreshConversationRoster { conversationList.open(it) }
+        refreshConversationRoster { source ->
+            val restored = source.getConversation(offer.conversationId.value).copy(archived = offer.wasArchived)
+            if (!isCurrentGateway(source)) return@refreshConversationRoster ListedConversations(emptyList(), emptyList())
+            conversationList.hold(source, listOf(restored))
+            conversationList.open(source)
+        }
     }
 
     /** Create for an explicit agent; the callback decides whether the result is still current. */

@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -65,7 +66,6 @@ open class CachedAllConversationsRepository(
     private val _conversations = MutableStateFlow<List<Conversation>>(emptyList())
     override val conversations: StateFlow<List<Conversation>> = _conversations.asStateFlow()
 
-    private val deleted = MutableStateFlow(emptySet<ConversationId>())
     private val _hasMore = MutableStateFlow(true)
     override val hasMore: StateFlow<Boolean> = _hasMore.asStateFlow()
 
@@ -165,7 +165,7 @@ open class CachedAllConversationsRepository(
         // Rows the list gained meanwhile (an optimistic write) stay; the re-read rows are as listed.
         _conversations.update { current ->
             val listedIds = listed.mapTo(mutableSetOf()) { it.id }
-            (listed.filterNot { it.id in deleted.value } + current.filterNot { it.id in ids || it.id in listedIds })
+            (listed + current.filterNot { it.id in ids || it.id in listedIds })
                 .sortedWith(ConversationRecency.newestFirst)
                 .visibleConversationsInLists()
         }
@@ -254,7 +254,6 @@ open class CachedAllConversationsRepository(
         refreshMutex.withLock {
             lastRefreshAtMillis = 0L
             hasLoadedAtLeastOnce = false
-            deleted.value = emptySet()
             listing = newListing()
             listedRoster = emptyList()
             _conversations.value = emptyList()
@@ -275,7 +274,6 @@ open class CachedAllConversationsRepository(
     }
 
     override fun handleOptimisticUpdate(conversation: Conversation) {
-        deleted.update { it - conversation.id }
         _conversations.update { current ->
             val index = current.indexOfFirst { it.id == conversation.id }
             if (index >= 0) {
@@ -284,16 +282,26 @@ open class CachedAllConversationsRepository(
                 listOf(conversation) + current
             }
         }
-        repositoryScope.launch {
-            localCache?.invoke()?.upsert(conversation)
+        val owner = listing
+        repositoryScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            refreshMutex.withLock {
+                if (listing !== owner) return@withLock
+                listing.record(listOf(conversation), listedRoster)
+                localCache?.invoke()?.upsert(conversation)
+            }
         }
     }
 
     override fun handleOptimisticDelete(conversationId: ConversationId) {
-        deleted.update { it + conversationId }
         _conversations.update { current -> current.filter { it.id != conversationId } }
-        repositoryScope.launch {
-            localCache?.invoke()?.delete(conversationId.value)
+        val owner = listing
+        repositoryScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            refreshMutex.withLock {
+                if (listing !== owner) return@withLock
+                listing.discard(setOf(conversationId))
+                _conversations.update { rows -> rows.filterNot { it.id == conversationId } }
+                localCache?.invoke()?.delete(conversationId.value)
+            }
         }
     }
 
@@ -329,7 +337,7 @@ open class CachedAllConversationsRepository(
 
     private suspend fun refreshLocked() {
         val agents = roster().also { listedRoster = it }
-        publish(listing.refresh(agents, pinnedAgents()) { recents -> _conversations.value = recents.filterNot { it.id in deleted.value } })
+        publish(listing.refresh(agents, pinnedAgents()) { recents -> _conversations.value = recents })
         lastRefreshAtMillis = nowMillis()
     }
 
@@ -355,10 +363,9 @@ open class CachedAllConversationsRepository(
 
     private suspend fun publish(listed: List<Conversation>) {
         hasLoadedAtLeastOnce = true
-        val visible = listed.filterNot { it.id in deleted.value }
-        _conversations.value = visible
+        _conversations.value = listed
         _hasMore.value = listing.hasMore
-        if (visible.isNotEmpty()) cacheConversations(visible)
+        if (listed.isNotEmpty()) cacheConversations(listed)
     }
 
     private suspend fun cacheConversations(conversations: List<Conversation>) {
