@@ -16,7 +16,7 @@ import org.robolectric.annotation.Config
 
 /** One Back is one step, whatever the focused view does with the press of the key. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [30], manifest = Config.NONE)
+@Config(sdk = [34], manifest = Config.NONE)
 @Tag("integration")
 class SystemBackKeyTest {
     /** A focused view that keeps one half of a key, as Compose keeps the press while it moves focus. */
