@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.settings.engine
 
+import ca.oculair.baken.data.voice.plugin.SpeechEngineRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,21 +11,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
-internal data class EngineEntry(
-    val id: String,
-    val languages: String,
-    val license: String,
-    val bytes: Long,
-    val installed: Boolean,
-    val name: String = id,
-    val presets: List<String> = emptyList(),
-    val details: Map<String, String> = emptyMap(),
-    val adjustableSpeed: Boolean = true,
-    val hint: String = "",
-)
-
 internal interface EngineCatalog {
-    fun entries(): List<EngineEntry>
+    fun entries(): List<SpeechEngineRow>
     fun choose(id: String?)
     fun chooseSpeaker(id: String?) = Unit
     suspend fun restore()

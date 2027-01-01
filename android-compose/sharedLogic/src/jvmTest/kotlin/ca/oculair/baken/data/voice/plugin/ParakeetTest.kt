@@ -28,7 +28,7 @@ class ParakeetTest {
     @Test fun missingLibraryHidesOnlyParakeet() {
         val host = SpeechHost(File("."), true) { ample }
         val catalog = host.plugins(setup) { throw UnsatisfiedLinkError(it) }
-        val ids = buildList { catalog.catalog { id, _, _, _, _ -> add(id) } }
+        val ids = catalog.rows().filterNot { it.speaking }.map { it.id }
         assertEquals(listOf(miskal.id), ids)
         val original = FakeLocalRecognizer()
         assertTrue(original === catalog.listener(original))
@@ -39,7 +39,7 @@ class ParakeetTest {
         val caller = Thread.currentThread()
         val libraries = probes { assertFalse(Thread.currentThread() === caller); calls.add(it) }
         val host = SpeechHost(File("."), true) { ample }
-        fun rows() = buildList { host.plugins(setup, libraries).catalog { id, _, _, _, _ -> add(id) } }
+        fun rows() = host.plugins(setup, libraries).rows().filterNot { it.speaking }.map { it.id }
         assertEquals(listOf(miskal.id), rows())
         assertTrue(calls.isEmpty())
         repeat(2) { host.plugins(setup, libraries).restore() }
@@ -51,8 +51,8 @@ class ParakeetTest {
         val host = SpeechHost(File("."), true) { ample }
         val catalog = host.plugins(setup, probes { if (it == "parakeet") throw UnsatisfiedLinkError() })
         catalog.restore()
-        assertEquals(listOf(miskal.id), buildList { catalog.catalog { id, _, _, _, _ -> add(id) } })
-        assertEquals(listOf(mini.id), buildList { catalog.speakers { id, _, _, _, _, _ -> add(id) } })
+        assertEquals(listOf(miskal.id), catalog.rows().filterNot { it.speaking }.map { it.id })
+        assertEquals(listOf(mini.id), catalog.rows().filter { it.speaking }.map { it.id })
     }
 
     @Test fun independentLibraries() {

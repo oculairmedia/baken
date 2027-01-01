@@ -10,6 +10,6 @@ import ca.oculair.baken.data.voice.plugin.androidPlugins
 internal actual fun rememberEngineCatalog(store: VoiceSetupStore): EngineCatalog? {
     val context = LocalContext.current.applicationContext
     return remember(context, store) {
-        androidPlugins(context, store).rows()
+        androidPlugins(context, store).asEngineCatalog()
     }
 }

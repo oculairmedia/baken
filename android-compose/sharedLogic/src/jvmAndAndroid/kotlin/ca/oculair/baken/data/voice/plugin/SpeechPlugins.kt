@@ -41,31 +41,23 @@ class SpeechPlugins internal constructor(
     private val files = pool.files
     private val selectedSpeaker get() = registry.engines.find { it.kind == Role.SPEAKING && it.id == setup.speakingEngineId }
     private val visible get() = registry.engines.filter(libraries::visible)
-    /** User-facing name from the manifest, falling back to the stable ID. */
-    fun displayName(id: String): String = registry.engines.single { it.id == id }.displayName
 
-    /** Model tradeoff and source attribution for the settings row. */
-    fun details(id: String): String = registry.engines.single { it.id == id }.run { "$hint / $credits" }
-
-    /** Installed or available listening engines, including their size and attribution. */
-    fun catalog(visit: (String, String, String, Long, Boolean) -> Unit) {
-        visible.filter { it.kind == Role.LISTENING }.forEach { engine ->
-            visit(engine.id, engine.languages.joinToString(), engine.license, engine.files.sumOf { it.size }, files.installed(engine))
-        }
-    }
-
-    /** Installation links and attribution for the selected catalog entry. */
-    fun speakerDetails(id: String): Map<String, String> = libraries.definitions.single { it.manifest.id == id }.links
-
-    /** Whether this speaker follows the playback speed control. */
-    fun adjustableSpeed(id: String): Boolean = registry.engines.single { it.id == id }.capabilities.adjustableSpeed
-
-    /** Speaking entries and their declared presets. */
-    fun speakers(visit: (String, String, String, Long, Boolean, List<String>) -> Unit) {
-        visible.filter { it.kind == Role.SPEAKING }.forEach { item ->
-            visit(item.id, item.languages.joinToString(), item.license, item.files.sumOf { it.size },
-                files.installed(item), item.capabilities.presets)
-        }
+    /** Visible engines in settings order: listeners first, then speakers. Uses cached probes only. */
+    fun rows(): List<SpeechEngineRow> = visible.sortedBy { it.kind }.map { engine ->
+        SpeechEngineRow(
+            id = engine.id,
+            name = engine.displayName,
+            speaking = engine.kind == Role.SPEAKING,
+            languages = engine.languages,
+            license = engine.license,
+            bytes = engine.files.sumOf { it.size },
+            installed = files.installed(engine),
+            hint = engine.hint,
+            credits = engine.credits,
+            links = libraries[engine].links,
+            presets = engine.capabilities.presets,
+            adjustableSpeed = engine.capabilities.adjustableSpeed,
+        )
     }
 
     /** Select an installed local speaker or return to the default. */

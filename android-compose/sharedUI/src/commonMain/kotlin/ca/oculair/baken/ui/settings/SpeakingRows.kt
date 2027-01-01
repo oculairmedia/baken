@@ -1,6 +1,6 @@
 package ca.oculair.baken.ui.settings
 
-import ca.oculair.baken.ui.settings.engine.EngineEntry
+import ca.oculair.baken.data.voice.plugin.SpeechEngineRow
 import ca.oculair.baken.sharedui.resources.voice_speaker_title
 import ca.oculair.baken.sharedui.resources.voice_speaker_terms
 import ca.oculair.baken.sharedui.resources.voice_speaker_create
@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 internal fun SettingsScope.SpeakingRows(store: VoiceSetupStore, panel: EnginePanel, default: String) {
-    val entries = panel.entries.filter { it.presets.isNotEmpty() }
+    val entries = panel.entries.filter { it.speaking }
     if (entries.isEmpty()) return
     var choice by remember(store) { mutableStateOf(store.speakingEngineId) }
     val select: (String?) -> Unit = { panel.chooseSpeaker(it); choice = it }
@@ -65,13 +65,13 @@ private fun SettingsScope.Presets(store: VoiceSetupStore, names: List<String>) {
 }
 
 @Composable
-private fun SettingsScope.DownloadAccess(store: VoiceSetupStore, entry: EngineEntry) {
+private fun SettingsScope.DownloadAccess(store: VoiceSetupStore, entry: SpeechEngineRow) {
     val browser = LocalUriHandler.current
     var value by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(store.hasDownloadToken) }
     ActionRow("model-links", listOf(
-        ActionButton("terms", stringResource(Res.string.voice_speaker_terms), { browser.openUri(entry.details.getValue("terms")) }),
-        ActionButton("token", stringResource(Res.string.voice_speaker_create), { browser.openUri(entry.details.getValue("token")) }),
+        ActionButton("terms", stringResource(Res.string.voice_speaker_terms), { browser.openUri(entry.links.getValue("terms")) }),
+        ActionButton("token", stringResource(Res.string.voice_speaker_create), { browser.openUri(entry.links.getValue("token")) }),
     ))
     if (!saved) TextFieldRow(SettingsRow.Text("hf", stringResource(Res.string.voice_speaker_field), secret = true), value) { value = it }
     val save = {
@@ -84,11 +84,11 @@ private fun SettingsScope.DownloadAccess(store: VoiceSetupStore, entry: EngineEn
 }
 
 @Composable
-private fun SettingsScope.SpeakerCredits(entry: EngineEntry) {
+private fun SettingsScope.SpeakerCredits(entry: SpeechEngineRow) {
     val browser = LocalUriHandler.current
-    NoteRow(SettingsRow.Note("voice-credits", SettingsStatus(entry.details.getValue("credits"))))
+    NoteRow(SettingsRow.Note("voice-credits", SettingsStatus(entry.links.getValue("credits"))))
     ActionRow("voice-license", listOf(
-        ActionButton("license", entry.license, { browser.openUri(entry.details.getValue("license")) }),
-        ActionButton("credits", stringResource(Res.string.voice_speaker_sources), { browser.openUri(entry.details.getValue("sources")) }),
+        ActionButton("license", entry.license, { browser.openUri(entry.links.getValue("license")) }),
+        ActionButton("credits", stringResource(Res.string.voice_speaker_sources), { browser.openUri(entry.links.getValue("sources")) }),
     ))
 }

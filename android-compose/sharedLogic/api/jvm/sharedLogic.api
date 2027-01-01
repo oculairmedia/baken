@@ -72349,20 +72349,31 @@ public final class ca/oculair/baken/data/voice/plugin/DesktopPluginsKt {
 	public static final fun probeDesktopSynthesis ()V
 }
 
+public final class ca/oculair/baken/data/voice/plugin/SpeechEngineRow {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;Ljava/lang/String;JZLjava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/List;Z)V
+	public final fun getAdjustableSpeed ()Z
+	public final fun getBytes ()J
+	public final fun getCredits ()Ljava/lang/String;
+	public final fun getHint ()Ljava/lang/String;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getInstalled ()Z
+	public final fun getLanguages ()Ljava/util/List;
+	public final fun getLicense ()Ljava/lang/String;
+	public final fun getLinks ()Ljava/util/Map;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPresets ()Ljava/util/List;
+	public final fun getSpeaking ()Z
+}
+
 public final class ca/oculair/baken/data/voice/plugin/SpeechPlugins {
-	public final fun adjustableSpeed (Ljava/lang/String;)Z
 	public final fun audio (Lca/oculair/baken/data/voice/audio/port/VoiceAudio;)Lca/oculair/baken/data/voice/audio/port/VoiceAudio;
-	public final fun catalog (Lkotlin/jvm/functions/Function5;)V
 	public final fun choose (Ljava/lang/String;)V
 	public final fun chooseSpeaker (Ljava/lang/String;)V
-	public final fun details (Ljava/lang/String;)Ljava/lang/String;
-	public final fun displayName (Ljava/lang/String;)Ljava/lang/String;
 	public final fun install (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun listener (Lca/oculair/baken/data/voice/local/LocalSpeechRecognizer;)Lca/oculair/baken/data/voice/local/LocalSpeechRecognizer;
 	public final fun remove (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun restore (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public final fun speakerDetails (Ljava/lang/String;)Ljava/util/Map;
-	public final fun speakers (Lkotlin/jvm/functions/Function6;)V
+	public final fun rows ()Ljava/util/List;
 }
 
 public final class ca/oculair/baken/data/voice/responder/ChatReplyPolicy {

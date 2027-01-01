@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.settings.engine
 
+import ca.oculair.baken.data.voice.plugin.SpeechEngineRow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -43,7 +44,9 @@ class EnginePanelTest {
         var installed = false
         var chosen: String? = null
         val download = CompletableDeferred<Unit>()
-        override fun entries() = if (available) listOf(EngineEntry("ear", "en", "Apache", 10, installed)) else emptyList()
+        override fun entries() = if (available) listOf(
+            SpeechEngineRow("ear", "ear", false, listOf("en"), "Apache", 10, installed, "", "", emptyMap(), emptyList(), false),
+        ) else emptyList()
         override fun choose(id: String?) { chosen = id }
         override suspend fun restore() = Unit
         override suspend fun install(id: String, progress: (Long) -> Unit) {

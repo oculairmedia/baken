@@ -39,7 +39,7 @@ class DesktopEngineRowsTest {
 
     @Test fun settingsRows() {
         val store = VoiceSetupStore(InMemorySecureSettingsStore(), null)
-        val rows = desktopPlugins(store).rows().entries()
+        val rows = desktopPlugins(store).asEngineCatalog().entries()
         val os = System.getProperty("os.name")
         val x64 = System.getProperty("os.arch") in setOf("amd64", "x86_64")
         val supported = x64 && (os.startsWith("Windows") || os == "Linux")

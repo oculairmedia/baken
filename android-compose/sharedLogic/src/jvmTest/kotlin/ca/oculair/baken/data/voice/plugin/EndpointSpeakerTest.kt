@@ -118,9 +118,9 @@ class EndpointSpeakerTest {
             val host = SpeechHost(fixture.root, true) { SpeechMemory(0, 0) }
             val plugins = host.plugins(fixture.setup, SpeechLibraries({ check(it == "miskal") }, engines))
             runBlocking { plugins.restore() }
-            val listeners = buildList { plugins.catalog { id, _, _, _, _ -> add(id) } }
+            val listeners = plugins.rows().filterNot { it.speaking }.map { it.id }
             assertEquals(listOf("miskal-en"), listeners)
-            plugins.speakers { _, _, _, _, _, _ -> error("unsupported speaker") }
+            assertEquals(emptyList(), plugins.rows().filter { it.speaking })
             val original = PluginSpeech { error("unused") }
             runBlocking { assertEquals(original, plugins.openSpeaker(this) { original }) }
         }
