@@ -59,10 +59,8 @@ class CompactRecoveryTest {
     }
 
     @Test fun cachedRefusal() = runTest {
-        var first = true
         val repo = AdminRpcCompactionRepository(AdminRpcInvoker { _, params ->
-            if (first) {
-                first = false
+            if ("agent_id" in params) {
                 runCatching { ledger.answer(params) { error("compaction_failed: denied") } }
                 error(LOST)
             }

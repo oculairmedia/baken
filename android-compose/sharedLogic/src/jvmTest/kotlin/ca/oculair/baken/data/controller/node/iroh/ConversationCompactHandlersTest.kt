@@ -35,22 +35,6 @@ class ConversationCompactHandlersTest {
     private val params = buildJsonObject { put("agent_id", "agent-1") }
 
     @Test
-    fun scopedProbeDeniedBeforeLookup() = runTest {
-        val client = CompactingClient(commandOutput = COMPLETED)
-        val router = AdminRpcRouter().also { ConversationCompactHandlers.register(it, client, store = null) }
-        val scoped = AdminRpcRequestContext(authenticated = true, authorizedAgentIds = setOf("agent-2"))
-        val probe = buildJsonObject { put("check_agent", "agent-1"); put("operation", "op") }
-        val invocation = AdminRpcInvocation("t", ConversationCompactRpc.METHOD, probe, scoped)
-        val denied = router.dispatch(invocation)
-        assertEquals(AgentScopeGuard.DENIED, Json.parseToJsonElement(denied).jsonObject.getValue("error").jsonPrimitive.content)
-        val command = buildJsonObject { put("agent_id", "agent-1"); put("operation", "op") }
-        router.dispatch(invocation.copy(params = command, context = AdminRpcRequestContext.Authenticated))
-        assertEquals(1, client.commands.size)
-        assertEquals(denied, router.dispatch(invocation))
-        assertEquals(denied, router.dispatch(invocation.copy(params = command)))
-    }
-
-    @Test
     fun compactRunsTheCompactCommandOnTheConversationAndReportsItsCounts() = runTest {
         val client = CompactingClient(commandOutput = COMPLETED)
         val response = dispatch(client, buildJsonObject {

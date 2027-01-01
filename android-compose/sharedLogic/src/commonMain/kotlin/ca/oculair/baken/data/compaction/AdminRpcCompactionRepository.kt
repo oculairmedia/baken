@@ -1,9 +1,6 @@
 package ca.oculair.baken.data.compaction
 
 import ca.oculair.baken.data.repository.modelcontrol.AdminRpcInvoker
-import ca.oculair.baken.data.node.carrier.NodeCarrierException
-import ca.oculair.baken.data.node.carrier.NodeCarrierFailure
-import ca.oculair.baken.data.node.carrier.NodeLinkClosure
 import ca.oculair.baken.data.transport.iroh.AdminRpcErrors
 import ca.oculair.baken.util.runCatchingCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -78,11 +75,10 @@ internal class AdminRpcCompactionRepository(
     }
 
     private fun lost(error: Throwable): Boolean {
-        val carrier = (error as? NodeCarrierException)?.failure
-        if (carrier != null) return carrier == NodeCarrierFailure.Closed(NodeLinkClosure.LOST)
+        if (error is ca.oculair.baken.util.LinkFailure) return error.lostLink
         // Some transports have already flattened the exception into the RPC error field.
         val message = error.message.orEmpty()
-        return message == NodeCarrierFailure.Closed(NodeLinkClosure.LOST).toString() ||
+        return message == "Closed(closure=NodeLinkClosure(code=1, reason=lost))" ||
             message.startsWith("Not connected", ignoreCase = true)
     }
 

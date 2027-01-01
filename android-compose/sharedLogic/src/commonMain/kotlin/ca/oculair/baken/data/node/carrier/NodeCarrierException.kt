@@ -1,7 +1,10 @@
 package ca.oculair.baken.data.node.carrier
 
 /** A carrier or session operation that could not complete; [failure] says why in a form callers can branch on. */
-internal class NodeCarrierException(val failure: NodeCarrierFailure) : Exception(failure.toString())
+internal class NodeCarrierException(val failure: NodeCarrierFailure) :
+    Exception(failure.toString()), ca.oculair.baken.util.LinkFailure {
+    override val lostLink: Boolean get() = failure == NodeCarrierFailure.Closed(NodeLinkClosure.LOST)
+}
 
 /** Why a carrier or session operation failed. Callers map an unknown case to a generic error, never a crash. */
 internal sealed interface NodeCarrierFailure {
