@@ -27,13 +27,15 @@ final class MiskalJni {
         if (handle == 0) throw new AssertionError("load");
         try {
             if (api.decode(handle, new short[32000]) == null) throw new AssertionError("silence");
-            for (String path : args) {
-                String words = api.decode(handle, read(path));
-                if (words == null || words.isBlank()) throw new AssertionError(path);
-                System.out.println(words);
-            }
+            for (String path : args) api.transcribe(handle, path);
         } finally {
             api.release(handle);
         }
+    }
+
+    private void transcribe(long handle, String path) throws Exception {
+        String words = decode(handle, read(path));
+        if (words == null || words.isBlank()) throw new AssertionError(path);
+        System.out.println(words);
     }
 }
