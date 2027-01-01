@@ -49,7 +49,9 @@ for lib in "${libs[@]}"; do
     cp "$cache/$lib" "$dest/"
     wc -c "$dest/$lib"
 done
-if [[ $platform == desktop ]]; then
+if [[ $platform == android ]]; then
+    bash scripts/neutts/verify-android.sh "$dest"
+else
     if [[ $RUNNER_OS == Windows ]]; then
         for lib in "${libs[@]}"; do dumpbin.exe -dependents "$dest/$lib"; done
     fi
