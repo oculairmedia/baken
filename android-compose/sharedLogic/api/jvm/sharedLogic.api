@@ -72349,20 +72349,19 @@ public final class ca/oculair/baken/data/voice/plugin/DesktopPluginsKt {
 	public static final fun probeDesktopSynthesis ()V
 }
 
-public final class ca/oculair/baken/data/voice/plugin/SpeechEngineRow {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;Ljava/lang/String;JZLjava/lang/String;Ljava/lang/String;Ljava/util/Map;Ljava/util/List;Z)V
-	public final fun getAdjustableSpeed ()Z
-	public final fun getBytes ()J
-	public final fun getCredits ()Ljava/lang/String;
-	public final fun getHint ()Ljava/lang/String;
-	public final fun getId ()Ljava/lang/String;
-	public final fun getInstalled ()Z
-	public final fun getLanguages ()Ljava/util/List;
-	public final fun getLicense ()Ljava/lang/String;
-	public final fun getLinks ()Ljava/util/Map;
-	public final fun getName ()Ljava/lang/String;
-	public final fun getPresets ()Ljava/util/List;
-	public final fun getSpeaking ()Z
+public abstract interface class ca/oculair/baken/data/voice/plugin/SpeechEngineRow {
+	public abstract fun getAdjustableSpeed ()Z
+	public abstract fun getBytes ()J
+	public abstract fun getCredits ()Ljava/lang/String;
+	public abstract fun getHint ()Ljava/lang/String;
+	public abstract fun getId ()Ljava/lang/String;
+	public abstract fun getInstalled ()Z
+	public abstract fun getLanguages ()Ljava/util/List;
+	public abstract fun getLicense ()Ljava/lang/String;
+	public abstract fun getLinks ()Ljava/util/Map;
+	public abstract fun getName ()Ljava/lang/String;
+	public abstract fun getPresets ()Ljava/util/List;
+	public abstract fun getSpeaking ()Z
 }
 
 public final class ca/oculair/baken/data/voice/plugin/SpeechPlugins {

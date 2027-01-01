@@ -44,20 +44,7 @@ class SpeechPlugins internal constructor(
 
     /** Visible engines in settings order: listeners first, then speakers. Uses cached probes only. */
     fun rows(): List<SpeechEngineRow> = visible.sortedBy { it.kind }.map { engine ->
-        SpeechEngineRow(
-            id = engine.id,
-            name = engine.displayName,
-            speaking = engine.kind == Role.SPEAKING,
-            languages = engine.languages,
-            license = engine.license,
-            bytes = engine.files.sumOf { it.size },
-            installed = files.installed(engine),
-            hint = engine.hint,
-            credits = engine.credits,
-            links = libraries[engine].links,
-            presets = engine.capabilities.presets,
-            adjustableSpeed = engine.capabilities.adjustableSpeed,
-        )
+        engine.row(files.installed(engine), libraries[engine].links)
     }
 
     /** Select an installed local speaker or return to the default. */

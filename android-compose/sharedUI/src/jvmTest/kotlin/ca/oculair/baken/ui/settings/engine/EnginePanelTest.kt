@@ -39,14 +39,26 @@ class EnginePanelTest {
         assertTrue(panel.failed)
     }
 
+    private class Ear(override val installed: Boolean) : SpeechEngineRow {
+        override val id = "ear"
+        override val name = id
+        override val languages = listOf("en")
+        override val license = "Apache"
+        override val bytes = 10L
+        override val speaking = false
+        override val hint = ""
+        override val credits = ""
+        override val links = emptyMap<String, String>()
+        override val presets = emptyList<String>()
+        override val adjustableSpeed = false
+    }
+
     private class Catalog : EngineCatalog {
         var available = false
         var installed = false
         var chosen: String? = null
         val download = CompletableDeferred<Unit>()
-        override fun entries() = if (available) listOf(
-            SpeechEngineRow("ear", "ear", false, listOf("en"), "Apache", 10, installed, "", "", emptyMap(), emptyList(), false),
-        ) else emptyList()
+        override fun entries() = if (available) listOf(Ear(installed)) else emptyList()
         override fun choose(id: String?) { chosen = id }
         override suspend fun restore() = Unit
         override suspend fun install(id: String, progress: (Long) -> Unit) {
