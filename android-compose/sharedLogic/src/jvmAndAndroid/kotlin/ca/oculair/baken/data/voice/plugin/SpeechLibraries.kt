@@ -20,6 +20,11 @@ internal class SpeechLibraries(
         }
     }
 
+    fun rejected(engine: SpeechManifest): Boolean {
+        val probe = probes.getValue(engine)
+        return probe.isInitialized() && !probe.value
+    }
+
     fun visible(engine: SpeechManifest): Boolean {
         val needs = get(engine).native
         val probe = probes.getValue(engine)

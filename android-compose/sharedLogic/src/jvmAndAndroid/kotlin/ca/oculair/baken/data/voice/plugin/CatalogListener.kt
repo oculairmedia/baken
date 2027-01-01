@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.runtime.SessionFallback
 import ca.oculair.baken.data.voice.local.LocalSpeechRecognizer
 import ca.oculair.baken.data.voice.session.VoiceSetupStore
 import ca.oculair.baken.data.voice.audio.AudioFrameSource
@@ -49,7 +50,8 @@ internal class CatalogListener(
     private var closed = false
     private lateinit var source: AudioFrameSource
     private var decoder: LoadedListener? = null
-    override var fellBack = false
+    private val handover = SessionFallback(::release) {}
+    override val fellBack get() = handover.active
     override val echoCancelled get() = this::source.isInitialized && source.echoCancelled && !fellBack
     override fun attach(source: AudioFrameSource) { this.source = source }
     override fun supports(language: String?) = engine.speaks(language)
@@ -66,7 +68,7 @@ internal class CatalogListener(
         if (fellBack) return original.open(request)
         val running = decoder ?: acquire(loaded)
         if (running == null) {
-            fellBack = true
+            handover.enter()
             return original.open(request)
         }
         val frames = { source.frames().map { Frame(it.samples, output()) } }

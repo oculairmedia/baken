@@ -37,6 +37,7 @@ class SpeechPlugins internal constructor(
     private val libraries: SpeechLibraries,
 ) {
     private val files = pool.files
+    private val selectedSpeaker get() = registry.engines.find { it.kind == Role.SPEAKING && it.id == setup.speakingEngineId }
     private val visible get() = registry.engines.filter(libraries::visible)
     /** User-facing name from the manifest, falling back to the stable ID. */
     fun displayName(id: String): String = registry.engines.single { it.id == id }.displayName
@@ -97,11 +98,14 @@ class SpeechPlugins internal constructor(
     /** Decorate device output without replacing endpoint routing. */
     fun audio(base: VoiceAudio): VoiceAudio = CatalogAudio(base, this)
 
-    internal val hasSpeaker get() = registry.engines.any { it.kind == Role.SPEAKING && it.id == setup.speakingEngineId }
+    internal val hasSpeaker get() = selectedSpeaker != null
 
     internal fun openSpeaker(owner: CoroutineScope, fallback: () -> DeviceSpeech?): DeviceSpeech? {
-        if (!hasSpeaker) return fallback()
-        val engine = registry.engines.single { it.id == setup.speakingEngineId }
+        val engine = selectedSpeaker ?: return fallback()
+        if (libraries.rejected(engine)) {
+            setup.speakerFailed.value = true
+            return fallback()
+        }
         val factory = libraries[engine].factory as SpeakerFactory
         val speech = factory.create(owner, setup.speakingPreset) {
             libraries.requireReady(engine, memory())

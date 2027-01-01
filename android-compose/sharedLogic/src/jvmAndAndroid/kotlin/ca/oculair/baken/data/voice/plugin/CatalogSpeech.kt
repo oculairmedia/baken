@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.runtime.SessionFallback
 import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.audio.port.DeviceSpeech
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
@@ -21,22 +22,20 @@ internal class CatalogSpeech(
     private val fallback: () -> DeviceSpeech?,
     private val notice: () -> Unit,
 ) : DeviceSpeech {
-    private var failed = false
+    private val handover = SessionFallback(selected::close, notice)
     private val original = lazy(fallback)
 
     override fun stream(text: VoiceText, speed: SpeechSpeed) = flow {
-        if (failed) return@flow emitAll(checkNotNull(original.value).stream(text, speed))
+        if (handover.active) return@flow emitAll(checkNotNull(original.value).stream(text, speed))
         var started = false
         emitAll(selected.stream(text, speed).onEach { started = true }.catch { failure ->
-            failed = true
-            selected.close()
-            notice()
+            handover.enter()
             if (!started) emitAll((original.value ?: throw failure).stream(text, speed))
         })
     }
 
     override fun close() {
-        selected.close()
+        if (!handover.active) selected.close()
         if (original.isInitialized()) original.value?.close()
     }
 }
