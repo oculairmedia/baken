@@ -43,7 +43,9 @@ data class TimelineComposerDraft(
 
 /** One message to send: its text and staged images. */
 class TimelineSend(
+    /** The message as the person wrote it. */
     val text: String,
+    /** The staged images, in order. */
     val attachments: List<MessageContentPart.Image>,
 ) {
     // Kotlin interface delegation runs default methods on the delegate. Keep the originating
