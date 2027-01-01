@@ -15,6 +15,9 @@ import ca.oculair.baken.ui.shell.workspace.lookup.ChatLookup
 import ca.oculair.baken.ui.shell.workspace.lookup.resolveExactChat
 import kotlinx.coroutines.test.runTest
 import ca.oculair.baken.ui.shell.pages.home.readRecentStep
+import ca.oculair.baken.ui.shell.workspace.openSearchHit
+import ca.oculair.baken.ui.shell.header.UnifiedSearchHit
+import ca.oculair.baken.ui.shell.header.UnifiedSearchKind
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -25,6 +28,40 @@ import kotlin.time.Instant
 class ShellWorkspaceBindingTest {
     private val now = Instant.parse("2026-10-11T12:00:00Z")
     private val roster = listOf("agent-1" to "Nora", "agent-2" to "Ada", "agent-3" to "Tom")
+
+    @Test
+    fun searchOutsideRecentsResolvesExactlyOnce() = runTest {
+        val state = ShellWorkspaceState()
+        val router = ShellWorkspaceNavigator(state, NoChat)
+        router.openSearchHit(UnifiedSearchHit(UnifiedSearchKind.Messages, "old"))
+        val requests = mutableListOf<ConversationId>()
+        resolveExactChat(state, NoChat) { requests += it; Conversation(it, AgentId("agent-2")) }
+        assertEquals(listOf(ConversationId("old")), requests)
+        assertEquals(AgentId("agent-2"), state.focusedAgentId)
+    }
+
+    @Test
+    fun backToOwnerlessLinkResolvesExactlyOnce() = runTest {
+        val state = ShellWorkspaceState(ShellDestination.Chat(null, "old"))
+        val router = ShellWorkspaceNavigator(state, NoChat)
+        router.navigate(ShellDestination.Settings())
+        assertTrue(router.back())
+        val requests = mutableListOf<ConversationId>()
+        resolveExactChat(state, NoChat) { requests += it; Conversation(it, AgentId("agent-2")) }
+        assertEquals(listOf(ConversationId("old")), requests)
+        assertEquals(AgentId("agent-2"), state.focusedAgentId)
+    }
+
+    @Test
+    fun restoredTabResolvesAfterRestart() = runTest {
+        val state = ShellWorkspaceState().apply { bindSource("host", 1) }
+        ShellWorkspaceNavigator(state, NoChat).openConversation(ConversationId("old"))
+        val restored = recreated(state).apply { bindSource("host", 2) }
+        val requests = mutableListOf<ConversationId>()
+        resolveExactChat(restored, NoChat) { requests += it; Conversation(it, AgentId("agent-2")) }
+        assertEquals(listOf(ConversationId("old")), requests)
+        assertEquals(AgentId("agent-2"), restored.focusedAgentId)
+    }
 
     @Test
     fun alreadyListedPagesContinueInBoundedSteps() = runTest {

@@ -14,6 +14,7 @@ import ca.oculair.baken.data.repository.api.IConversationRepository
 import ca.oculair.baken.data.shell.ShellChatPort
 import ca.oculair.baken.data.shell.ShellWorkspaceState
 import ca.oculair.baken.sharedui.resources.Res
+import ca.oculair.baken.sharedui.resources.chat_lookup_list
 import ca.oculair.baken.sharedui.resources.chat_lookup_failed
 import ca.oculair.baken.sharedui.resources.chat_lookup_missing
 import ca.oculair.baken.sharedui.resources.chat_lookup_retry
@@ -68,7 +69,13 @@ fun ShellChatLookup(workspace: ShellWorkspaceState, port: ShellChatPort, reposit
             ChatLookup.Opened -> Unit
             else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(stringResource(if (result == ChatLookup.Missing) Res.string.chat_lookup_missing else Res.string.chat_lookup_failed))
-                TextButton(onClick = { attempt++ }) { Text(stringResource(Res.string.chat_lookup_retry)) }
+                if (result == ChatLookup.Missing) {
+                    TextButton(onClick = { workspace.navigate(ca.oculair.baken.data.shell.ShellDestination.Chat()) }) {
+                        Text(stringResource(Res.string.chat_lookup_list))
+                    }
+                } else {
+                    TextButton(onClick = { attempt++ }) { Text(stringResource(Res.string.chat_lookup_retry)) }
+                }
             }
         }
     }
