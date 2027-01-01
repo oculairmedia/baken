@@ -71,7 +71,7 @@ internal class CatalogListener(
             handover.enter()
             return original.open(request)
         }
-        val frames = { source.frames().map { Frame(it.samples, output()) } }
+        val frames = { source.frames().map { Frame(it.samples, it.outputAtCapture ?: output()) } }
         val policy = setup.setup.value.tuning.turnPolicy(source.echoCancelled)
         val borrowed = running.decoder?.let { decoder -> object : BatchDecoder by decoder {
             override val liveWords = setup.setup.value.tuning.livePartials ?: true
