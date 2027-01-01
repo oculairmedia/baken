@@ -110,4 +110,16 @@ class CaptureSessionTest {
         assertEquals(failure, runCatching { session.frames().first() }.exceptionOrNull())
         session.stop()
     }
+
+    @Test
+    fun platformHandoverAwaitsMicrophoneRelease() = runTest {
+        val mic = Mic()
+        val session = CaptureSession(mic, MutableStateFlow(false)) {}
+        session.start(backgroundScope)
+        mic.input.send(1)
+        runCurrent()
+        assertEquals(true, mic.active)
+        session.releaseMicrophone()
+        assertEquals(false, mic.active)
+    }
 }

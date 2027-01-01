@@ -78,6 +78,13 @@ internal class CaptureSession(
         }
     }
 
+    /** Platform recognition cannot consume queued PCM and needs exclusive device access. */
+    suspend fun releaseMicrophone() {
+        val running = producer
+        stop()
+        running?.join()
+    }
+
     fun stop() {
         producer?.cancel()
         producer = null

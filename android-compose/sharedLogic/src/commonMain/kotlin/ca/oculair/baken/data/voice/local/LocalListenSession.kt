@@ -26,6 +26,7 @@ internal class LocalListenParts(
     val recognizer: LocalSpeechRecognizer,
     val config: LocalEarConfig,
     val memory: LocalEarMemory,
+    val beforePlatformOpen: suspend () -> Unit = {},
 )
 
 /** How one recognition ended. */
@@ -97,11 +98,15 @@ internal class LocalListenSession(private val parts: LocalListenParts, private v
     private var quietAfter = 0L
 
     private suspend fun openSession(): LocalRecognizerSession {
-        val prepared = parts.recognizer as? PreparedRecognizer ?: return parts.recognizer.open(request)
+        val prepared = parts.recognizer as? PreparedRecognizer ?: run {
+            parts.beforePlatformOpen()
+            return parts.recognizer.open(request)
+        }
         val session = prepared.prepare(request, { memory.output.value }) { elapsed ->
             (config.observer as? LocalResultObserver)?.loaded(elapsed.milliseconds)
         }
         if (prepared.fellBack) {
+            parts.beforePlatformOpen()
             config = config.copy(pauseDuringOutput = true)
             memory.handover.value = LocalHandoverReason.ENGINE_UNAVAILABLE
         }

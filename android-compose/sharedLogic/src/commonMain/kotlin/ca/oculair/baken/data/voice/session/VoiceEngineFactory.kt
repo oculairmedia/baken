@@ -278,6 +278,7 @@ class EndpointVoiceEngineFactory(
         val local = audio.localRecognizer() ?: UnavailableRecognizer
         val capture = (local as? PreparedRecognizer)?.let { capture(request, halfDuplex = true).also(it::attach) }
         val device = LocalVoiceEar(local, config = LocalEarConfig(pauseDuringOutput = true))
+        if (capture != null) device.beforePlatformOpen = capture::releaseMicrophone
         val ear = capture?.let { CapturingEar(device, it) } ?: device
         val controls = request.controls
         val speaker = controls.speaker(audio.speaker(request.scope))
@@ -385,9 +386,12 @@ class EndpointVoiceEngineFactory(
         val config = LocalEarConfig(pauseDuringOutput = true, observer = LocalEarTelemetry(request.telemetry))
         (fallback as? PreparedRecognizer)?.attach(microphone)
         val local = LocalVoiceEar(fallback, config = config)
+        local.beforePlatformOpen = microphone::releaseMicrophone
         val preferred = selected?.let {
             it.attach(microphone)
-            ServerFirstEar.Preferred(it, config, request::audioGranted)
+            ServerFirstEar.Preferred(it, config, request::audioGranted).also { choice ->
+                choice.ear.beforePlatformOpen = microphone::releaseMicrophone
+            }
         }
         val switched = ServerFirstEar(ear, local, request.telemetry, request.route.localReason(), preferred)
         return Hearing(CapturingEar(switched, microphone), false, bargeInByVoice, switched.handover)
@@ -416,6 +420,7 @@ class EndpointVoiceEngineFactory(
         }
         val config = LocalEarConfig(pauseDuringOutput = !echoCancelled, observer = LocalEarTelemetry(request.telemetry))
         val ear = LocalVoiceEar(local, fallback, config)
+        if (capture != null) ear.beforePlatformOpen = capture::releaseMicrophone
         return Hearing(capture?.let { CapturingEar(ear, it) } ?: ear, echoCancelled, echoCancelled, ear.handover)
     }
 
