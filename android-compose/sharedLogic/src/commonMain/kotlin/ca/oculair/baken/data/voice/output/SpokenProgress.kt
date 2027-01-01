@@ -36,7 +36,15 @@ data class SpokenSegment(
     val audioDurationMs: Long?,
     /** When it finished playing, or was stopped; null while it plays. */
     val finishedAtMs: Long?,
-)
+) {
+    /** Timeline identity, absent for standalone speech. */
+    var messageId: String? = null
+        internal set
+
+    /** Host turn, independent of the local timeline identity. */
+    var ownerTurn: String? = null
+        internal set
+}
 
 /** Who holds the current turn. */
 enum class VoiceSpeaker {
@@ -75,7 +83,7 @@ internal class SpokenProgressTracker(
     private val speed: () -> SpeechSpeed,
 ) : SpeechAudioMeter {
     private val lock = SynchronizedObject()
-    private val texts = mutableMapOf<SpeechSegmentId, VoiceText>()
+    private val texts = mutableMapOf<SpeechSegmentId, SpeechSegment>()
     private val speeds = mutableMapOf<SpeechSegmentId, SpeechSpeed>()
     private var charactersPerSecond = DEFAULT_CHARACTERS_PER_SECOND
     private var calibrated = false
@@ -108,15 +116,19 @@ internal class SpokenProgressTracker(
     }
 
     private fun queued(segment: SpeechSegment) = synchronized(lock) {
-        texts[segment.id] = segment.text
+        texts[segment.id] = segment
         speeds[segment.id] = speed()
     }
 
     private fun started(id: SpeechSegmentId) = synchronized(lock) {
-        val text = texts.remove(id) ?: return@synchronized
+        val piece = texts.remove(id) ?: return@synchronized
+        val text = piece.text
         val index = mutableSegments.value.size
         indices[id] = index
-        mutableSegments.value += SpokenSegment(index, text, clock(), durationMs(text, id), finishedAtMs = null)
+        mutableSegments.value += SpokenSegment(index, text, clock(), durationMs(text, id), finishedAtMs = null).apply {
+            messageId = piece.messageId
+            ownerTurn = piece.turn?.value
+        }
     }
 
     private fun finished(id: SpeechSegmentId) = synchronized(lock) {
@@ -142,7 +154,7 @@ internal class SpokenProgressTracker(
 
     /** Learns the voice's rate at normal speed from segment [id], whose audio of [length] has fully arrived. */
     private fun learnRate(id: SpeechSegmentId, length: Duration) {
-        val text = texts[id] ?: indices[id]?.let { mutableSegments.value.getOrNull(it)?.text } ?: return
+        val text = texts[id]?.text ?: indices[id]?.let { mutableSegments.value.getOrNull(it)?.text } ?: return
         val seconds = length.inWholeMilliseconds / MILLIS_PER_SECOND
         if (seconds < MIN_CALIBRATION_SECONDS || text.value.isBlank()) return
         val atNormal = text.value.length / seconds / (speeds[id] ?: speed()).value
@@ -154,7 +166,13 @@ internal class SpokenProgressTracker(
     private fun edit(index: Int, change: (SpokenSegment) -> SpokenSegment) {
         val current = mutableSegments.value
         if (index !in current.indices) return
-        mutableSegments.value = current.toMutableList().also { it[index] = change(it[index]) }
+        mutableSegments.value = current.toMutableList().also {
+            val previous = it[index]
+            it[index] = change(previous).apply {
+                messageId = previous.messageId
+                ownerTurn = previous.ownerTurn
+            }
+        }
     }
 
     /** Exact once all audio arrived; before that the longer of the audio so far and the text's estimate. */

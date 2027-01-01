@@ -29,7 +29,9 @@ data class SpeechSegment(
      * a mouth that plays host-streamed speech takes the audio of that turn. Null for speech of no turn.
      */
     val turn: VoiceTurnRef? = null,
-)
+) {
+    internal var messageId: String? = null
+}
 
 /**
  * Speaking: speaks segments in the order given.

@@ -148,6 +148,7 @@ private class ReplyForwarder(
     private var segmented = false
     private val tones = ToneCueStream()
     private var tone: ToneCue? = null
+    private var messageId: String? = null
 
     suspend fun forward(event: VoiceReplyEvent) {
         when (event) {
@@ -169,6 +170,8 @@ private class ReplyForwarder(
 
     /** The first non-blank delta ends the thinking wait even before a sentence is complete. */
     private suspend fun text(event: VoiceReplyEvent.Text) {
+        if (messageId != null && messageId != event.messageId) flush()
+        messageId = event.messageId
         if (!started && !event.delta.isBlank) {
             started = true
             send(listOf(ReplySignal.TextStarted))
@@ -234,7 +237,7 @@ private class ReplyForwarder(
         if (batches.isNotEmpty()) segmented = true
         return batches.map {
             shape.add(it.value.length, tone)
-            ReplySignal.Segment(VoiceText(ToneCues.tag(tone, it.value)))
+            ReplySignal.Segment(VoiceText(ToneCues.tag(tone, it.value)), messageId)
         }
     }
 

@@ -72161,6 +72161,8 @@ public final class ca/oculair/baken/data/voice/output/SpokenSegment {
 	public final fun getAudioDurationMs ()Ljava/lang/Long;
 	public final fun getFinishedAtMs ()Ljava/lang/Long;
 	public final fun getIndex ()I
+	public final fun getMessageId ()Ljava/lang/String;
+	public final fun getOwnerTurn ()Ljava/lang/String;
 	public final fun getStartedAtMs ()J
 	public final fun getText-VgQ-2t0 ()Ljava/lang/String;
 	public fun hashCode ()I
