@@ -64,15 +64,10 @@ internal fun rememberUnifiedSearch(query: UnifiedSearchQuery, sources: UnifiedSe
     val asked = messageQueryFor(query, sources)
     val pages = remember(query, source, asked) { SearchPages() }
     val answer = pages.answer
-    LaunchedEffect(pages, pages.page) {
-        if (source == null || asked == null) return@LaunchedEffect
-        val generation = pages.start()
-        if (answer == null) delay(MESSAGE_SEARCH_DEBOUNCE_MILLIS)
-        pages.publish(generation, readMessages(source, asked, answer))
-    }
+    ReadPage(pages, source, asked)
     val pick = remember(query, source, asked) { PendingPick() }
     val metadata = rememberMetadata(query, sources)
-    val sections = remember(metadata, answer, sources, query) {
+    val sections = remember(metadata, pages.hits, sources, query) {
         val messages = query.copy(scopeId = UnifiedSearchKind.Messages.id)
         val rows = metadata.sections
         rows + UnifiedShellSearch.sections(messages, sources, pages.hits)
@@ -230,5 +225,16 @@ internal class SearchPages {
         hits = hits + result.hits
         answer = result
         loading = false
+    }
+}
+
+@Composable
+private fun ReadPage(pages: SearchPages, source: MessageSearchSource?, asked: MessageSearchQuery?) {
+    val answer = pages.answer
+    LaunchedEffect(pages, pages.page) {
+        if (source == null || asked == null) return@LaunchedEffect
+        val generation = pages.start()
+        if (answer == null) delay(MESSAGE_SEARCH_DEBOUNCE_MILLIS)
+        pages.publish(generation, readMessages(source, asked, answer))
     }
 }

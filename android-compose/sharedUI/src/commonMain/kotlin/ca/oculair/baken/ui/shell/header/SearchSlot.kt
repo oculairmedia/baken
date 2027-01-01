@@ -108,7 +108,7 @@ fun rememberShellSearchSlot(
     val status = results.status
     val sections = if (status == null) results.sections else results.sections + LettaSearchSection(status, emptyList())
     val more = results.more
-    val rows = if (more == null) sections else sections + moreSection()
+    val rows = sections.withMore(more)
     return SearchSlot(
         query = state.query,
         onQuery = search::updateQuery,
@@ -120,9 +120,12 @@ fun rememberShellSearchSlot(
         },
         sections = if (state.showsShellResults) rows else emptyList(),
         onRowSelected = SearchSelection(results.pending?.let { pending -> { action -> pending.open = action } }) { row ->
-            if (row.id == MORE_MESSAGES) return@SearchSelection more?.invoke() ?: Unit
-            search.resultOpened()
-            UnifiedShellSearch.hitOf(row)?.let(onOpen)
+            if (row.id == MORE_MESSAGES) {
+                more?.invoke()
+            } else {
+                search.resultOpened()
+                UnifiedShellSearch.hitOf(row)?.let(onOpen)
+            }
         },
         onDismiss = search::dismiss,
     ).also { it.window = sources.window }
@@ -175,7 +178,8 @@ private object NoHomePage : HomePageActions {
 private const val MORE_MESSAGES = "more-messages"
 
 @Composable
-private fun moreSection(): LettaSearchSection {
+private fun List<LettaSearchSection>.withMore(more: (() -> Unit)?): List<LettaSearchSection> {
+    if (more == null) return this
     val label = org.jetbrains.compose.resources.stringResource(ca.oculair.baken.sharedui.resources.Res.string.search_more_messages)
-    return LettaSearchSection("", listOf(ca.oculair.baken.ui.search.LettaSearchRow(MORE_MESSAGES, label)))
+    return this + LettaSearchSection("", listOf(ca.oculair.baken.ui.search.LettaSearchRow(MORE_MESSAGES, label)))
 }
