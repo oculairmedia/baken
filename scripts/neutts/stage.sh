@@ -43,6 +43,12 @@ build_native() {
     mkdir -p "$cache"
     cp "$bin/runtime/${libs[0]}" "$bin/${libs[1]}" "$cache/"
     if [[ $platform == desktop ]]; then cp "$bin/${libs[2]}" "$cache/"; fi
+    # Debug data is ten times the size of the code. The exported symbols stay.
+    if [[ $platform == android ]]; then
+        "$ANDROID_NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip" --strip-unneeded "$cache"/*.so
+    elif [[ $RUNNER_OS == Linux ]]; then
+        strip --strip-unneeded "$cache"/*.so
+    fi
 }
 for lib in "${libs[@]}"; do
     if [[ ! -s $cache/$lib ]]; then build_native; break; fi
