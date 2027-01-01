@@ -29,7 +29,7 @@ private class HostSearch(val transport: IChannelTransport) : MessageSearchSource
         repeat(5) {
             val page = page(query, hits.size)
             hits += page.hits
-            if (page.building || page.hits.size < 20) return RecentResult(hits).also { it.indexing = page.building }
+            if (page.building || page.hits.size < 20) return RecentResult(hits, building = page.building)
         }
         return RecentResult(hits)
     }
@@ -45,9 +45,10 @@ private class HostSearch(val transport: IChannelTransport) : MessageSearchSource
         val answer = transport.adminRpc(METHOD, "", params.toString())
         check(answer.success)
         val result = requireNotNull(answer.result).jsonObject
-        return RecentResult(result.getValue("hits").jsonArray.map { it.jsonObject.hit() }).also {
-            it.indexing = result.getValue("building").jsonPrimitive.content == "true"
-        }
+        return RecentResult(
+            result.getValue("hits").jsonArray.map { it.jsonObject.hit() },
+            building = result.getValue("building").jsonPrimitive.content == "true",
+        )
     }
 }
 

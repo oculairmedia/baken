@@ -113,9 +113,7 @@ data class UnifiedSearchQuery(
 }
 
 /** A picked row: what kind it is and the id of the thing to open (for a message, its conversation). */
-data class UnifiedSearchHit(val kind: UnifiedSearchKind, val id: String) {
-    internal var messageIdentity: String? = null
-}
+data class UnifiedSearchHit(val kind: UnifiedSearchKind, val id: String, val messageIdentity: String? = null)
 
 /**
  * The one search model behind the shell header's search and the command palette (was desktop's
@@ -148,9 +146,9 @@ object UnifiedShellSearch {
         // A message row opens its conversation; its own id only keeps rows apart.
         return when {
             // A settings row opens its group; its own id (the row's title) only keeps rows apart.
-            kind == UnifiedSearchKind.Messages -> UnifiedSearchHit(kind, id.substringBefore(ROW_ID_SEPARATOR)).apply {
-                messageIdentity = id.substringAfter(ROW_ID_SEPARATOR, "").ifBlank { null }
-            }
+            kind == UnifiedSearchKind.Messages -> UnifiedSearchHit(
+                kind, id.substringBefore(ROW_ID_SEPARATOR), id.substringAfter(ROW_ID_SEPARATOR, "").ifBlank { null },
+            )
             kind == UnifiedSearchKind.Settings -> UnifiedSearchHit(kind, id.substringBefore(ROW_ID_SEPARATOR))
             else -> UnifiedSearchHit(kind, id)
         }

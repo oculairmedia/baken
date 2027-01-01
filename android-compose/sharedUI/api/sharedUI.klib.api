@@ -3836,16 +3836,19 @@ final class ca.oculair.baken.ui.shell.header/UnifiedSearchDestination { // ca.oc
 }
 
 final class ca.oculair.baken.ui.shell.header/UnifiedSearchHit { // ca.oculair.baken.ui.shell.header/UnifiedSearchHit|null[0]
-    constructor <init>(ca.oculair.baken.ui.shell.header/UnifiedSearchKind, kotlin/String) // ca.oculair.baken.ui.shell.header/UnifiedSearchHit.<init>|<init>(ca.oculair.baken.ui.shell.header.UnifiedSearchKind;kotlin.String){}[0]
+    constructor <init>(ca.oculair.baken.ui.shell.header/UnifiedSearchKind, kotlin/String, kotlin/String? = ...) // ca.oculair.baken.ui.shell.header/UnifiedSearchHit.<init>|<init>(ca.oculair.baken.ui.shell.header.UnifiedSearchKind;kotlin.String;kotlin.String?){}[0]
 
     final val id // ca.oculair.baken.ui.shell.header/UnifiedSearchHit.id|{}id[0]
         final fun <get-id>(): kotlin/String // ca.oculair.baken.ui.shell.header/UnifiedSearchHit.id.<get-id>|<get-id>(){}[0]
     final val kind // ca.oculair.baken.ui.shell.header/UnifiedSearchHit.kind|{}kind[0]
         final fun <get-kind>(): ca.oculair.baken.ui.shell.header/UnifiedSearchKind // ca.oculair.baken.ui.shell.header/UnifiedSearchHit.kind.<get-kind>|<get-kind>(){}[0]
+    final val messageIdentity // ca.oculair.baken.ui.shell.header/UnifiedSearchHit.messageIdentity|{}messageIdentity[0]
+        final fun <get-messageIdentity>(): kotlin/String? // ca.oculair.baken.ui.shell.header/UnifiedSearchHit.messageIdentity.<get-messageIdentity>|<get-messageIdentity>(){}[0]
 
     final fun component1(): ca.oculair.baken.ui.shell.header/UnifiedSearchKind // ca.oculair.baken.ui.shell.header/UnifiedSearchHit.component1|component1(){}[0]
     final fun component2(): kotlin/String // ca.oculair.baken.ui.shell.header/UnifiedSearchHit.component2|component2(){}[0]
-    final fun copy(ca.oculair.baken.ui.shell.header/UnifiedSearchKind = ..., kotlin/String = ...): ca.oculair.baken.ui.shell.header/UnifiedSearchHit // ca.oculair.baken.ui.shell.header/UnifiedSearchHit.copy|copy(ca.oculair.baken.ui.shell.header.UnifiedSearchKind;kotlin.String){}[0]
+    final fun component3(): kotlin/String? // ca.oculair.baken.ui.shell.header/UnifiedSearchHit.component3|component3(){}[0]
+    final fun copy(ca.oculair.baken.ui.shell.header/UnifiedSearchKind = ..., kotlin/String = ..., kotlin/String? = ...): ca.oculair.baken.ui.shell.header/UnifiedSearchHit // ca.oculair.baken.ui.shell.header/UnifiedSearchHit.copy|copy(ca.oculair.baken.ui.shell.header.UnifiedSearchKind;kotlin.String;kotlin.String?){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.ui.shell.header/UnifiedSearchHit.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.ui.shell.header/UnifiedSearchHit.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.ui.shell.header/UnifiedSearchHit.toString|toString(){}[0]

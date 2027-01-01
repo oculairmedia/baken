@@ -15,6 +15,8 @@ import kotlin.test.assertTrue
 class UnifiedShellSearchTest {
     @Test
     fun exactBeyondTwenty() {
+        val first = ca.oculair.baken.data.search.RecentResult()
+        assertTrue(first != first.copy(building = true))
         val many = List(21) { MessageSearchHit("c", "a", "m-$it", "sample") }
         val section = UnifiedShellSearch.sections(UnifiedSearchQuery("sample"), UnifiedSearchSources(), many)
         assertEquals(21, section.single().rows.size)
@@ -86,7 +88,7 @@ class UnifiedShellSearchTest {
         val messages = wide.single { it.title == "Messages" }.rows
         assertEquals(listOf("Ask Emmanuel about it", "emmanuel said hi"), messages.map { it.label })
         assertEquals("Plan the release", messages.first().sublabel)
-        assertEquals(UnifiedSearchHit(UnifiedSearchKind.Messages, "c-1"), UnifiedShellSearch.hitOf(messages.first()))
+        assertEquals(UnifiedSearchHit(UnifiedSearchKind.Messages, "c-1", "m-1"), UnifiedShellSearch.hitOf(messages.first()))
         assertEquals("m-1", UnifiedShellSearch.hitOf(messages.first())?.messageIdentity)
 
         val scoped = UnifiedShellSearch.sections(UnifiedSearchQuery("emmanuel", filterToAgent = true), sources, hits)

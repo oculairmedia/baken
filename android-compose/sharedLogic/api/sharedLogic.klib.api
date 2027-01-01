@@ -55543,7 +55543,7 @@ final class ca.oculair.baken.data.search/MessageSearchSelection { // ca.oculair.
 }
 
 final class ca.oculair.baken.data.search/RecentResult { // ca.oculair.baken.data.search/RecentResult|null[0]
-    constructor <init>(kotlin.collections/List<ca.oculair.baken.data.search/MessageSearchHit> = ..., kotlin/Int = ..., kotlin/Int = ...) // ca.oculair.baken.data.search/RecentResult.<init>|<init>(kotlin.collections.List<ca.oculair.baken.data.search.MessageSearchHit>;kotlin.Int;kotlin.Int){}[0]
+    constructor <init>(kotlin.collections/List<ca.oculair.baken.data.search/MessageSearchHit> = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Boolean = ...) // ca.oculair.baken.data.search/RecentResult.<init>|<init>(kotlin.collections.List<ca.oculair.baken.data.search.MessageSearchHit>;kotlin.Int;kotlin.Int;kotlin.Boolean){}[0]
 
     final val attemptedReads // ca.oculair.baken.data.search/RecentResult.attemptedReads|{}attemptedReads[0]
         final fun <get-attemptedReads>(): kotlin/Int // ca.oculair.baken.data.search/RecentResult.attemptedReads.<get-attemptedReads>|<get-attemptedReads>(){}[0]
@@ -55559,7 +55559,8 @@ final class ca.oculair.baken.data.search/RecentResult { // ca.oculair.baken.data
     final fun component1(): kotlin.collections/List<ca.oculair.baken.data.search/MessageSearchHit> // ca.oculair.baken.data.search/RecentResult.component1|component1(){}[0]
     final fun component2(): kotlin/Int // ca.oculair.baken.data.search/RecentResult.component2|component2(){}[0]
     final fun component3(): kotlin/Int // ca.oculair.baken.data.search/RecentResult.component3|component3(){}[0]
-    final fun copy(kotlin.collections/List<ca.oculair.baken.data.search/MessageSearchHit> = ..., kotlin/Int = ..., kotlin/Int = ...): ca.oculair.baken.data.search/RecentResult // ca.oculair.baken.data.search/RecentResult.copy|copy(kotlin.collections.List<ca.oculair.baken.data.search.MessageSearchHit>;kotlin.Int;kotlin.Int){}[0]
+    final fun component4(): kotlin/Boolean // ca.oculair.baken.data.search/RecentResult.component4|component4(){}[0]
+    final fun copy(kotlin.collections/List<ca.oculair.baken.data.search/MessageSearchHit> = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Boolean = ...): ca.oculair.baken.data.search/RecentResult // ca.oculair.baken.data.search/RecentResult.copy|copy(kotlin.collections.List<ca.oculair.baken.data.search.MessageSearchHit>;kotlin.Int;kotlin.Int;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.search/RecentResult.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.search/RecentResult.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.search/RecentResult.toString|toString(){}[0]
