@@ -58,6 +58,7 @@ class AndroidVoiceAudio(
 
     override fun localRecognizer(): LocalSpeechRecognizer = select(recognizer)
 
+    /** Cached wake models run by ONNX Runtime; non-commercial models only in dev builds. */
     override fun wakeWords(): WakeWordEnvironment =
         WakeWordEnvironment(FileSystem.SYSTEM, models, AndroidOpenWakeWordInferenceFactory, allowDevOnly = devBuild)
 

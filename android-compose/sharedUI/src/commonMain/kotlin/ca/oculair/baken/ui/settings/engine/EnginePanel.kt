@@ -37,6 +37,7 @@ internal class EnginePanel(private val catalog: EngineCatalog, private val scope
     var busy by mutableStateOf<String?>(null)
     private var job: Job? = null
 
+    fun missing(choice: String?) = choice != null && entries.none { it.id == choice && it.installed }
     fun cancel() { job?.cancel() }
     fun choose(id: String?) = catalog.choose(id)
     fun restore() = runAction("") { catalog.restore() }
