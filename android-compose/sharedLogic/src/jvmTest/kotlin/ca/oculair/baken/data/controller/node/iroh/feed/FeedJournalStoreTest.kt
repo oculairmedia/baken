@@ -166,6 +166,29 @@ class FeedJournalStoreTest : FeedJournalTestBase() {
         assertEquals((1L..27L).toList(), pages.flatMap { it.seqs() }, "turn_open + 25 calls + turn_closed, once each, in order")
     }
 
+    /** Coalescing and retention leave holes in the seqs, and a viewer's cursor may stand on any of them. */
+    @Test
+    fun everyCursorContinuesAfterItselfAlsoWhereTheSeqIsGone() {
+        val store = start(directory())
+        val writer = store.writerFor(Conv.default, TurnName("cm-1"))
+        (1..6).forEach { round ->
+            (1..4).forEach { writer.append(Delta.assistant(Text("r$round ".repeat(it)))) }
+            writer.append(Delta.toolCall(CallId("t$round")))
+        }
+        writer.close(terminalObserved = false)
+        val all = store.pageOf(Conv.default, null, 500)
+        val held = all.seqs()
+        assertTrue(held.size < all.headSeq, "the journal has holes: ${held.size} entries up to ${all.headSeq}")
+
+        for (seq in all.baseSeq..all.headSeq) {
+            val page = store.pageOf(Conv.default, FeedCursor(all.cursor.epoch, seq), 2)
+            val rest = held.filter { it > seq }
+            assertEquals(ConversationFeedWire.MODE_REPLAY, page.mode, "cursor $seq")
+            assertEquals(rest.take(2), page.seqs(), "cursor $seq")
+            assertEquals(rest.size > 2, page.hasMore, "cursor $seq")
+        }
+    }
+
     @Test
     fun anIdleConversationEmitsZeroDeltas() {
         val store = start(directory())
