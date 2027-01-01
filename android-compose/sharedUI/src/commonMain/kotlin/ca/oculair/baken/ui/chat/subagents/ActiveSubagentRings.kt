@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.subagents
 
+import ca.oculair.baken.ui.theme.probeDraw
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -263,7 +264,7 @@ private fun ActivityRing(
             .testTag(ActiveSubagentRingsTags.ring(subagent.id)),
         contentAlignment = Alignment.Center,
     ) {
-        RingCanvas(color = color, sweep = drawSweep, modifier = Modifier.size(ringSize), strokeWidth = strokeWidth)
+        RingCanvas(color = color, sweep = drawSweep, modifier = Modifier.probeDraw("rings").size(ringSize), strokeWidth = strokeWidth)
     }
 }
 

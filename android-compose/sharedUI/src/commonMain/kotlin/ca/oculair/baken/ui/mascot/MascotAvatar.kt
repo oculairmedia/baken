@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.mascot
 
+import ca.oculair.baken.ui.theme.probeDraw
 import ca.oculair.baken.ui.mascot.motion.LocalSeatAppearance
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -226,7 +227,7 @@ internal fun MascotLive(
         },
         contentAlignment = Alignment.Center,
     ) {
-        host.Surface(entry, Modifier.matchParentSize(), playing = moving)
+        host.Surface(entry, Modifier.probeDraw("mascot").matchParentSize(), playing = moving)
         if (touch == MascotTouch.ANSWERS) MascotGestureArea(size, gestures)
     }
 }
@@ -252,6 +253,7 @@ private fun MascotClock(entry: MascotEntry, registry: MascotIdentityRegistry) {
     LaunchedEffect(entry) {
         while (true) {
             withFrameNanos {
+                ca.oculair.baken.ui.theme.countDraw?.invoke("clock")
                 entry.setKeystrokes(registry.composerKeystrokes)
                 entry.tickTo(it)
             }

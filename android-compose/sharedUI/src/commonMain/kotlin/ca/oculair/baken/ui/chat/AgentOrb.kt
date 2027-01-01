@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat
 
+import ca.oculair.baken.ui.theme.probeDraw
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
@@ -163,7 +164,7 @@ internal fun AgentActivityOrb(
     modifier: Modifier = Modifier,
 ) {
     val sphereSize = size * SphereFraction
-    Box(modifier = modifier.size(size), contentAlignment = Alignment.Center) {
+    Box(modifier = modifier.probeDraw("orb").size(size), contentAlignment = Alignment.Center) {
         if (activity != AgentActivity.Idle) {
             val color = activity.ringColor()
             val transition = if (ca.oculair.baken.ui.theme.decorationMoves()) rememberInfiniteTransition(label = "agentActivity") else null
