@@ -17,12 +17,16 @@ internal data class EngineEntry(
     val bytes: Long,
     val installed: Boolean,
     val name: String = id,
-    val details: String = "",
+    val presets: List<String> = emptyList(),
+    val details: Map<String, String> = emptyMap(),
+    val adjustableSpeed: Boolean = true,
+    val hint: String = "",
 )
 
 internal interface EngineCatalog {
     fun entries(): List<EngineEntry>
     fun choose(id: String?)
+    fun chooseSpeaker(id: String?) = Unit
     suspend fun restore()
     suspend fun install(id: String, progress: (Long) -> Unit)
     suspend fun remove(id: String)
@@ -50,6 +54,7 @@ internal class EnginePanel(private val catalog: EngineCatalog, private val scope
         failed = true
         false
     }
+    fun chooseSpeaker(id: String?) = catalog.chooseSpeaker(id)
     fun restore() = runAction("") { catalog.restore() }
     fun remove(id: String) = runAction(id) { catalog.remove(id) }
     fun install(id: String) = runAction(id) { catalog.install(id) { progress = it } }

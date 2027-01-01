@@ -58,6 +58,7 @@ internal data class Claims(
     val contextWords: Boolean = false,
     val externalVad: Boolean = false,
     val streaming: Boolean = false,
+    val adjustableSpeed: Boolean = false,
     val presets: List<String> = emptyList(),
     val clone: SampleRules? = null,
     val described: Boolean = false,

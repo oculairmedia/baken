@@ -2,6 +2,9 @@ package ca.oculair.baken.data.voice.plugin
 
 import ca.oculair.baken.data.voice.session.VoiceSetupStore
 import ca.oculair.baken.data.voice.local.LocalSpeechRecognizer
+import ca.oculair.baken.data.voice.audio.port.DeviceSpeech
+import ca.oculair.baken.data.voice.audio.port.VoiceAudio
+import kotlinx.coroutines.CoroutineScope
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,7 +30,7 @@ private val roots = ModelRoots()
 
 /**
  * Budget the highest measured peak (Linux x64, ORT 1.22, four threads: 1,469,420 KiB rounded
- * up to 1,435 MiB) plus 613 MiB for concurrent audio, heap growth and allocator variation.
+ * up to 1,435 MiB) plus 613 MiB: 160 MiB for NeuTTS and 453 MiB for audio and heap growth.
  * Use the same conservative estimate on Android and Windows pending measurements with that runtime.
  * Android already subtracts its low-memory threshold. Check only when opening the model.
  */
@@ -50,15 +53,13 @@ private fun parakeetAvailable(load: (String) -> Unit): Boolean = try {
 }
 
 internal fun SpeechHost.plugins(setup: VoiceSetupStore, load: (String) -> Unit): SpeechPlugins {
-    val pool = roots.shared(root)
     val catalog = buildList {
-        if (supported) add(miskal)
+        addAll(supportedEngines(supported, ::supportsSpeechCpu))
         if (supported && memory().supported) {
             if (parakeetAvailable(load)) add(parakeet)
         }
     }
-    val registry = SpeechRegistry(catalog, setup, pool.files) {}
-    return SpeechPlugins(setup, pool, registry, memory) { engine ->
+    return catalogPlugins(root, catalog, setup, memory) { engine ->
         if (engine == parakeet) {
             ParakeetJni
         } else {
@@ -68,12 +69,28 @@ internal fun SpeechHost.plugins(setup: VoiceSetupStore, load: (String) -> Unit):
     }
 }
 
+internal fun supportedEngines(supported: Boolean, cpu: () -> Boolean) =
+    listOf(miskal, mini).filter { supported && (it != mini || cpu()) }
+
+internal fun catalogPlugins(
+    root: File,
+    engines: List<SpeechManifest>,
+    setup: VoiceSetupStore,
+    memory: () -> SpeechMemory = { SpeechMemory(0, 0) },
+    load: (SpeechManifest) -> NativeBatchPort,
+): SpeechPlugins {
+    val pool = roots.shared(root)
+    val registry = SpeechRegistry(engines, setup, pool.files) {}
+    return SpeechPlugins(setup, pool, registry, memory, library = load)
+}
+
 /** Shared settings and session binding. Only explicit installation opens a network connection. */
 class SpeechPlugins internal constructor(
     private val setup: VoiceSetupStore,
     private val pool: ModelPool,
     private val registry: SpeechRegistry,
     private val memory: () -> SpeechMemory = { SpeechMemory(0, 0) },
+    private val speakerPort: NeuPort = NeuNative,
     private val library: (SpeechManifest) -> NativeBatchPort,
 ) {
     private val files = pool.files
@@ -85,10 +102,27 @@ class SpeechPlugins internal constructor(
 
     /** Installed or available listening engines, including their size and attribution. */
     fun catalog(visit: (String, String, String, Long, Boolean) -> Unit) {
-        registry.engines.forEach { engine ->
+        registry.engines.filter { it.kind == Role.LISTENING }.forEach { engine ->
             visit(engine.id, engine.languages.joinToString(), engine.license, engine.files.sumOf { it.size }, files.installed(engine))
         }
     }
+
+    /** Installation links and attribution for the selected catalog entry. */
+    fun speakerDetails(id: String): Map<String, String> = if (id == mini.id) miniDetails() else emptyMap()
+
+    /** Whether this speaker follows the playback speed control. */
+    fun adjustableSpeed(id: String): Boolean = registry.engines.single { it.id == id }.capabilities.adjustableSpeed
+
+    /** Speaking entries and their declared presets. */
+    fun speakers(visit: (String, String, String, Long, Boolean, List<String>) -> Unit) {
+        registry.engines.filter { it.kind == Role.SPEAKING }.forEach { item ->
+            visit(item.id, item.languages.joinToString(), item.license, item.files.sumOf { it.size },
+                files.installed(item), item.capabilities.presets)
+        }
+    }
+
+    /** Select an installed local speaker or return to the default. */
+    fun chooseSpeaker(id: String?) = registry.choose(Role.SPEAKING, id)
 
     /** Refresh local installation state without downloading anything. */
     suspend fun restore() = files.restore(registry.engines)
@@ -101,13 +135,34 @@ class SpeechPlugins internal constructor(
     /** Download and verify the selected catalog entry. */
     suspend fun install(id: String, progress: (Long) -> Unit) = withContext(Dispatchers.IO) {
         val engine = registry.engines.single { it.id == id }
-        files.resume(engine, progress) { weight, offset -> engine.download(weight, offset) }
+        files.resume(engine, progress) { weight, offset ->
+            if (engine == mini) miniDownload(weight, setup.downloadToken, offset)
+            else engine.download(weight, offset)
+        }
     }
 
     /** Remove the model and clear any preference for it. */
     suspend fun remove(id: String) = withContext(Dispatchers.IO) {
         pool.remove(registry.engines.single { it.id == id })
+        if (setup.speakingEngineId == id) chooseSpeaker(null)
         if (setup.listeningEngineId == id) choose(null)
+    }
+
+    /** Decorate device output without replacing endpoint routing. */
+    fun audio(base: VoiceAudio): VoiceAudio = CatalogAudio(base, this)
+
+    internal fun hasSpeaker() = registry.engines.any { it.kind == Role.SPEAKING && it.id == setup.speakingEngineId }
+
+    internal fun openSpeaker(owner: CoroutineScope, fallback: () -> DeviceSpeech?): DeviceSpeech? {
+        if (!hasSpeaker()) return fallback()
+        val preset = setup.speakingPreset
+        val speech = NeuSpeech(owner, speakerPort) {
+            check(files.verify(mini))
+            val path = files.directory(mini)
+            if (speakerPort === NeuNative) localSpeaker(path, preset == "Nora")
+            else speakerPort.open(path.absolutePath.encodeToByteArray(), preset == "Nora")
+        }
+        return CatalogSpeech(speech, fallback) { setup.speakerFailed.value = true }
     }
 
     /** Resolve the listener against the session microphone, retaining its decoder until ear release. */

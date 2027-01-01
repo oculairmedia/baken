@@ -580,6 +580,7 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 ### reference/contracts/speech-engine-v1
 
+- [NeuTTS Mini 1 distribution review](reference/contracts/speech-engine-v1/neutts-v1.md)
 - [Miskal \(Android ARM64 and Windows/Linux x64, opt-in\)](reference/contracts/speech-engine-v1/speech-engine-v1.md)
 
 ### reference/contracts/store

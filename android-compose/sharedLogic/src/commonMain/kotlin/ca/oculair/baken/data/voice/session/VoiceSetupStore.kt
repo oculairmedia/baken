@@ -218,6 +218,7 @@ class VoiceSetupStore(
     /** The stored setup, updated by every [save]. */
     val setup: StateFlow<VoiceSetup> = state.asStateFlow()
 
+    internal val speakerFailed = MutableStateFlow(false)
     private val phone = MutableStateFlow(settings.getString("voice.phone") == "true")
 
     /** Explicit phone override, independent of saved host and endpoint credentials. */
@@ -235,6 +236,23 @@ class VoiceSetupStore(
     var listeningEngineId: String?
         get() = settings.getString("voice.engine.listening")
         set(value) = settings.writeName("voice.engine.listening", value.orEmpty())
+
+    /** The last preset chosen for the speaking engine. */
+    var speakingPreset: String?
+        get() = settings.getString("voice.engine.preset")
+        set(value) = settings.writeName("voice.engine.preset", value.orEmpty())
+
+    internal val downloadToken get() = secrets?.getString(ca.oculair.baken.data.repository.SettingsSecureKeys.HUGGING_FACE_TOKEN)
+
+    /** Whether gated model downloads have a credential. */
+    val hasDownloadToken: Boolean get() = !downloadToken.isNullOrBlank()
+
+    /** Shared gated-download credential editor. */
+    val saveDownloadToken: (String) -> Unit = { value ->
+        val key = ca.oculair.baken.data.repository.SettingsSecureKeys.HUGGING_FACE_TOKEN
+        val store = checkNotNull(secrets)
+        if (value.isBlank()) store.remove(key) else store.putString(key, value.trim())
+    }
 
     /** Preferred local speaking plugin, or null for existing routing. */
     var speakingEngineId: String?

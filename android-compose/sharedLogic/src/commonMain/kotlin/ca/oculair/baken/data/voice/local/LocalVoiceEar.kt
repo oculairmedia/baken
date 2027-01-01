@@ -40,6 +40,9 @@ enum class LocalHandoverReason {
 
     /** The selected plugin failed; recognition remains on this device. */
     ENGINE_UNAVAILABLE,
+
+    /** The selected speaking engine failed. */
+    SPEAKER_UNAVAILABLE,
 }
 
 /**

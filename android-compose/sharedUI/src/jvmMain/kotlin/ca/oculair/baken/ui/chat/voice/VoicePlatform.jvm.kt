@@ -26,7 +26,7 @@ internal actual fun rememberVoiceAudio(): VoiceAudio? {
     val store = LocalVoiceSetup.current?.store ?: return DesktopVoiceAudio
     return remember(store) {
         val catalog = desktopPlugins(store)
-        object : VoiceAudio by DesktopVoiceAudio {
+        object : VoiceAudio by catalog.audio(DesktopVoiceAudio) {
             override fun localRecognizer() = catalog.listener(DesktopVoiceAudio.localRecognizer())
         }
     }

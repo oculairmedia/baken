@@ -38,11 +38,11 @@ internal actual fun rememberVoiceAudio(): VoiceAudio? {
     val decorator = LocalMicrophoneDecorator.current
     val store = LocalVoiceSetup.current?.store
     return remember(context, decorator, store) {
-        AndroidVoiceAudio(context, devBuild = dev, microphoneDecorator = decorator).apply {
-            if (store != null) {
-                val catalog by lazy { androidPlugins(context.applicationContext, store) }
-                bind { catalog.listener(it) }
-            }
+        val audio = AndroidVoiceAudio(context, devBuild = dev, microphoneDecorator = decorator)
+        val catalog = store?.let { androidPlugins(context.applicationContext, it) }
+        if (catalog == null) audio else {
+            audio.bind { catalog.listener(it) }
+            catalog.audio(audio)
         }
     }
 }

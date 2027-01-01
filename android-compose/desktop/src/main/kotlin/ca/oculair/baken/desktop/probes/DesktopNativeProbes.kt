@@ -48,6 +48,13 @@ internal class DesktopNativeProbes(private val clipboard: Clipboard) : NativePro
         })
         put("baken-core-identity", ::coreIdentity)
         put("parakeet-library", suspend { ca.oculair.baken.data.voice.plugin.probeDesktopParakeet() })
+        put("speaking-library", suspend {
+            val root = java.io.File(checkNotNull(System.getProperty("compose.application.resources.dir")))
+            for (name in listOf("neutts", "neutts_bridge")) {
+                System.load(root.resolve(System.mapLibraryName(name)).absolutePath)
+            }
+            "loaded"
+        })
         put("speech-library", suspend {
             ca.oculair.baken.data.voice.plugin.loadDesktopSpeech()
             "loaded"

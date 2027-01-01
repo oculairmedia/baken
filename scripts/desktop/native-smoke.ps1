@@ -68,6 +68,7 @@ try {
     if ($failed) { throw "native probes failed: $($failed -join '; ')" }
     if (-not ($report | Where-Object { $_ -like 'pass speech-library *' })) { throw 'speech library probe is missing' }
     if (-not ($report | Where-Object { $_ -like 'pass parakeet-library *' })) { throw 'Parakeet library probe is missing' }
+    if (-not ($report | Where-Object { $_ -like 'pass speaking-library *' })) { throw 'speaking library probe is missing' }
     if (-not ($report | Where-Object { $_ -like 'pass baken-core-identity *' })) { throw 'baken_core identity probe is missing' }
     $clip = @($report | Where-Object { $_ -like 'pass clipboard-text *' })
     if (-not $clip -or $clip[0] -notmatch '^pass clipboard-text read (\S*) wrote (\S+)$') { throw "no clipboard round-trip in the probe report" }

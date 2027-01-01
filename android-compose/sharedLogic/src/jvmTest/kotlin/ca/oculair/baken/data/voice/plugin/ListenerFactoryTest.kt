@@ -60,7 +60,7 @@ import kotlin.test.assertTrue
 class ListenerFactoryTest {
 
 
-    private class Audio(private val mic: AudioFrameSource, private val local: LocalSpeechRecognizer?) : VoiceAudio {
+    internal class Audio(private val mic: AudioFrameSource, private val local: LocalSpeechRecognizer?) : VoiceAudio {
         override fun microphone(format: AudioFrameFormat): AudioFrameSource = mic
 
         override fun deviceChanges(): Flow<Unit> = emptyFlow()
@@ -72,7 +72,7 @@ class ListenerFactoryTest {
         override fun localRecognizer(): LocalSpeechRecognizer? = local
     }
 
-    private object Session : VoiceChatSession {
+    internal object Session : VoiceChatSession {
         override val state: StateFlow<VoiceChatState> = MutableStateFlow(VoiceChatState())
 
         override suspend fun send(text: VoiceText): SentUtterance = SentUtterance(ClientMessageId("m1"))
@@ -80,7 +80,7 @@ class ListenerFactoryTest {
         override fun stopRun() = Unit
     }
 
-    private class Mic : AudioFrameSource, SharedEarMicrophone {
+    internal class Mic : AudioFrameSource, SharedEarMicrophone {
         override val format = AudioFrameFormat()
         override val echoCancelled = true
         var paced = false

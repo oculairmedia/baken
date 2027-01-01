@@ -45,7 +45,8 @@ internal fun SettingsScope.SpeechEngineRows(access: VoiceSetupAccess, server: Bo
     val default = stringResource(Res.string.voice_engine_default)
     val reset = ActionButton("engine-default", default, { select(null) }, enabled = choice != null)
     ActionRow("engine-default-row", listOf(reset))
-    panel.entries.forEach { EngineRow(it, panel, it.id == choice, select) }
+    panel.entries.filter { it.presets.isEmpty() }.forEach { EngineRow(it, panel, it.id == choice, select) }
+    SpeakingRows(store, panel, default)
     EngineProblem(panel, missing = panel.missing(choice))
 }
 
@@ -65,12 +66,12 @@ private fun SettingsScope.EngineProblem(panel: EnginePanel, missing: Boolean) {
 }
 
 @Composable
-private fun SettingsScope.EngineRow(entry: EngineEntry, panel: EnginePanel, selected: Boolean, select: (String?) -> Unit) {
+internal fun SettingsScope.EngineRow(entry: EngineEntry, panel: EnginePanel, selected: Boolean, select: (String?) -> Unit) {
     val id = entry.id
     val busy = panel.busy == id
     val percent = if (busy) " ${panel.progress * 100 / entry.bytes}%" else ""
     val mb = "${entry.bytes / 1_000_000}.${entry.bytes / 100_000 % 10}"
-    val detail = "${entry.name} / ${entry.languages} / $mb MB / ${entry.license}$percent / ${entry.details}"
+    val detail = "${entry.name} / ${entry.languages} / $mb MB / ${entry.license}$percent${entry.hint}"
     NoteRow(SettingsRow.Note("engine-$id", SettingsStatus(detail)))
     val discard = {
         if (selected) select(null)

@@ -1085,7 +1085,7 @@ val bakenCoreSource: File? = bakenCoreExplicit?.let(::File)
     ?: rootDir.resolve("../core/target/ffi-release/$bakenCoreFileName").takeIf { it.isFile }
 val stagedBakenCore = desktopAppResourcesDir.map { it.file("$desktopRuntimePlatform/$bakenCoreFileName") }
 val speechName = if (isWindowsHost) "miskal.dll" else "libmiskal.so"
-val recognizerNames = listOf("parakeet", "sherpa-onnx-c-api", "onnxruntime").map { System.mapLibraryName(it) }
+val speechCompanions = listOf("parakeet", "sherpa-onnx-c-api", "onnxruntime", "neutts", "neutts_bridge", "neutts_cpu").map { System.mapLibraryName(it) }
 val stagedSpeech = desktopAppResourcesDir.map { it.file("$desktopRuntimePlatform/$speechName") }
 val stageDesktopBakenCore = tasks.register("stageDesktopBakenCore") {
     val source = bakenCoreSource
@@ -1093,7 +1093,7 @@ val stageDesktopBakenCore = tasks.register("stageDesktopBakenCore") {
     val speech = source?.resolveSibling(speechName)?.takeIf { it.isFile }
     val speechTarget = stagedSpeech.get().asFile
     speech?.let { inputs.file(it) }
-    val companions = recognizerNames.associate { name ->
+    val companions = speechCompanions.associate { name ->
         speechTarget.resolveSibling(name) to source?.resolveSibling(name)?.takeIf { it.isFile }
     }
     inputs.files(companions.values.filterNotNull())
@@ -1144,7 +1144,7 @@ tasks.configureEach {
     }
     val stagedCore = stagedBakenCore
     val speechLibrary = stagedSpeech
-    val companions = recognizerNames
+    val companions = speechCompanions
     val allowMissingCore = providers.gradleProperty("allowMissingBakenCore").orNull.toBoolean()
     doFirst {
         if (!isDesktopRuntimeHost || allowMissingCore) return@doFirst

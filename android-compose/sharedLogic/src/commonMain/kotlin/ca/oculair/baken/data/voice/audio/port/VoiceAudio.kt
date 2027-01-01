@@ -20,6 +20,9 @@ interface VoiceAudio {
     /** Open one session's device synthesizer, if supported. */
     fun openSpeech(owner: CoroutineScope): DeviceSpeech? = null
 
+    /** Only an explicit local selection can replace the route's synthesizer. */
+    fun selectedSpeech(owner: CoroutineScope, server: ca.oculair.baken.data.voice.endpoint.StreamingSpeechSynthesizer): DeviceSpeech? = null
+
     /** A microphone frame source producing exactly [format]; nothing is opened until it is collected. */
     fun microphone(format: AudioFrameFormat): AudioFrameSource
 

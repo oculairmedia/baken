@@ -1,7 +1,6 @@
 package ca.oculair.baken.data.voice.plugin
 
 import java.io.File
-import java.net.HttpURLConnection
 import java.net.URL
 
 private const val REPO = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
@@ -24,16 +23,7 @@ internal val parakeet = SpeechManifest(
 internal fun SpeechManifest.download(weight: Weight, offset: Long): java.io.InputStream {
     val repo = if (id == parakeet.id) REPO else "freyavoice/miskal-en"
     val url = URL("https://huggingface.co/$repo/resolve/$version/${weight.name}")
-    val connection = url.openConnection() as HttpURLConnection
-    connection.connectTimeout = 15_000
-    connection.readTimeout = 30_000
-    connection.setRequestProperty("Accept-Encoding", "identity")
-    if (offset > 0) connection.setRequestProperty("Range", "bytes=$offset-")
-    if (offset > 0 && connection.getHeaderField("Content-Range") != "bytes $offset-${weight.size - 1}/${weight.size}") {
-        connection.disconnect()
-        error("Speech download did not resume")
-    }
-    return connection.inputStream
+    return modelStream(url, null, DownloadRange(weight.size, offset))
 }
 
 internal object ParakeetJni : NativeBatchPort {
