@@ -2,6 +2,8 @@ package ca.oculair.baken.data.voice.plugin
 
 import ca.oculair.baken.data.voice.session.VoiceSetupStore
 import java.io.File
+import com.sun.jna.Memory
+import com.sun.jna.NativeLibrary
 
 /** Use the packaged library only, never a DLL from the current directory. */
 fun loadDesktopSpeech() = loadSpeechLibrary("miskal")
@@ -21,8 +23,26 @@ internal fun desktopPlugins(setup: VoiceSetupStore, os: String, arch: String): S
     return SpeechHost(root, supported, ::desktopMemory).plugins(setup, ::loadSpeechLibrary)
 }
 
-private fun desktopMemory(): SpeechMemory {
-    val bean = java.lang.management.ManagementFactory.getOperatingSystemMXBean()
-    val system = bean as? com.sun.management.OperatingSystemMXBean ?: return SpeechMemory(0, 0)
-    return SpeechMemory(system.totalMemorySize, system.freeMemorySize)
+/** Avoid JVM management extensions, which native-image may omit. */
+private fun desktopMemory(): SpeechMemory = try {
+    if (System.getProperty("os.name") == "Linux") linuxMemory() else windowsMemory()
+} catch (_: java.io.IOException) {
+    SpeechMemory(0, 0)
+} catch (_: LinkageError) {
+    SpeechMemory(0, 0)
+}
+
+private fun linuxMemory(): SpeechMemory {
+    val lines = File("/proc/meminfo").readLines()
+    fun bytes(key: String) = lines.firstOrNull { it.startsWith("$key:") }
+        ?.substringAfter(':')?.trim()?.substringBefore(' ')?.toLongOrNull()?.times(1024L) ?: 0L
+    return SpeechMemory(bytes("MemTotal"), bytes("MemAvailable"))
+}
+
+/** MEMORYSTATUSEX: ullAvailPhys includes standby, free and zero lists, not virtual commit. */
+private fun windowsMemory(): SpeechMemory = Memory(64).use { status ->
+    status.setInt(0, 64)
+    val query = NativeLibrary.getInstance("kernel32").getFunction("GlobalMemoryStatusEx")
+    if (query.invokeInt(arrayOf(status)) == 0) SpeechMemory(0, 0)
+    else SpeechMemory(status.getLong(8), status.getLong(16))
 }
