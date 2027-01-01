@@ -1,6 +1,9 @@
 package ca.oculair.baken.data.timeline.session
 
 import ca.oculair.baken.data.chat.send.QueuedSendId
+import ca.oculair.baken.data.timeline.CanonicalPendingLocalStore
+import ca.oculair.baken.data.timeline.memory.InMemoryTimelineStore
+import ca.oculair.baken.data.timeline.snapshot.TimelineScope
 import ca.oculair.baken.data.runtime.AppServerQueueSnapshot
 import ca.oculair.baken.data.runtime.TurnRuntimeKey
 import ca.oculair.baken.data.transport.appserver.AppServerQueueItem
@@ -11,6 +14,18 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class HostQueueRowsTest {
+    @Test fun confirmedQueueRemovalSurvivesReopen() = runTest {
+        val ledger = InMemoryTimelineStore()
+        val pending = CanonicalPendingLocalStore(ledger)
+        val scope = TimelineScope("backend", "conversation")
+        val record = CanonicalPendingLocalStore.Record("removed", "same", emptyList(), "2026-09-08T00:00:00Z")
+        pending.save(scope, record)
+        pending.save(scope, record.copy(otid = "kept"))
+        pending.mark(scope, record.otid, CanonicalPendingLocalStore.Delivery.Sent)
+        pending.removeCancelled(scope, record.otid)
+        assertEquals(listOf("kept"), CanonicalPendingLocalStore(ledger).load(scope).map { it.otid })
+    }
+
     @Test fun snapshotAloneControlsWaitingAndPause() = runTest {
         val key = TurnRuntimeKey("agent", "conversation")
         val item = AppServerQueueItem("host", "client")
