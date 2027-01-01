@@ -37,8 +37,8 @@ class LettaSectionRailTest {
             MaterialTheme {
                 var accounts by remember { mutableStateOf(false) }
                 LettaSectionRail(Modifier.width(220.dp).background(MaterialTheme.colorScheme.surface)) {
-                    LettaSectionTab(LettaSectionLabel("Backend", LettaIcons.Server), !accounts, { accounts = false })
-                    LettaSectionTab(LettaSectionLabel("Accounts"), accounts, { accounts = true })
+                    LettaSectionTab(LettaSectionTabSpec("Backend", LettaIcons.Server), !accounts, { accounts = false })
+                    LettaSectionTab(LettaSectionTabSpec("Accounts"), accounts, { accounts = true })
                 }
             }
         }

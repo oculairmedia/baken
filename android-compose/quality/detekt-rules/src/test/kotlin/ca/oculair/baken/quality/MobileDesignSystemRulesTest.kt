@@ -22,7 +22,7 @@ class MobileInteractionRulesTest {
             fun b() = Surface(modifier = Modifier.selectable(selected = active, role = Role.Tab, onClick = open)) {}
             fun c() = Modifier.clickable(role = androidx.compose.ui.semantics.Role.Tab) {}
             fun d() = Modifier.selectable(selected = active, role = Role.RadioButton) {}
-            fun e() = LettaSectionTab(LettaSectionLabel("Section"), true, open)
+            fun e() = LettaSectionTab(LettaSectionTabSpec("Section"), true, open)
             fun f() = Tab(selected = true, onClick = open)
         """.trimIndent()
         assertEquals(3, RawSectionTab().lintAt(root, FEATURE, code).size)

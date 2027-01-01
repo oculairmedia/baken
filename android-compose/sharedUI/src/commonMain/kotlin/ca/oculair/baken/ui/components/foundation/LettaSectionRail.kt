@@ -37,7 +37,7 @@ internal fun LettaSectionRail(modifier: Modifier = Modifier, content: @Composabl
 
 /** Presentation of a section, independent of the screen's navigation state. */
 @Immutable
-internal data class LettaSectionLabel(
+internal data class LettaSectionTabSpec(
     val text: String,
     val icon: ImageVector? = null,
     val destructive: Boolean = false,
@@ -46,14 +46,14 @@ internal data class LettaSectionLabel(
 /** A destination in [LettaSectionRail]. Clip before selectable so all indications share the selection outline. */
 @Composable
 internal fun LettaSectionTab(
-    label: LettaSectionLabel,
+    spec: LettaSectionTabSpec,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val tint = when {
-        label.destructive -> colors.error
+        spec.destructive -> colors.error
         selected -> colors.onSecondaryContainer
         else -> colors.onSurfaceVariant
     }
@@ -68,9 +68,9 @@ internal fun LettaSectionTab(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(LettaSpaceTokens.md),
     ) {
-        label.icon?.let { LettaIcon(it, contentDescription = null, style = LettaIconStyle(tint = tint)) }
+        spec.icon?.let { LettaIcon(it, contentDescription = null, style = LettaIconStyle(tint = tint)) }
         Text(
-            text = label.text,
+            text = spec.text,
             style = if (selected) LettaTextStyles.labelSemibold else LettaTextAccents.labelLargeRegular,
             color = tint,
         )

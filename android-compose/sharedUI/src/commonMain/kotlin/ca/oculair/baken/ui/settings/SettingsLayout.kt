@@ -21,9 +21,9 @@ import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
 import ca.oculair.baken.ui.components.foundation.LettaSearchOptions
 import ca.oculair.baken.ui.components.foundation.LettaSearchField
-import ca.oculair.baken.ui.components.foundation.LettaSectionLabel
 import ca.oculair.baken.ui.components.foundation.LettaSectionRail
 import ca.oculair.baken.ui.components.foundation.LettaSectionTab
+import ca.oculair.baken.ui.components.foundation.LettaSectionTabSpec
 
 /**
  * The Settings page's three form factors. [Phone]: one scrolling list with
@@ -92,7 +92,7 @@ internal fun SettingsRail(groups: List<SettingsGroup>, active: SettingsGroup?,
     LettaSectionRail(modifier.testTag(SettingsPageTags.RAIL)) {
         groups.forEach { group ->
             LettaSectionTab(
-                label = LettaSectionLabel(group.title, group.icon, destructive = group == SettingsGroup.Danger),
+                spec = LettaSectionTabSpec(group.title, group.icon, destructive = group == SettingsGroup.Danger),
                 selected = group == active,
                 onClick = { onOpen(group) },
                 modifier = Modifier.testTag(SettingsPageTags.RAIL_PREFIX + group.name),

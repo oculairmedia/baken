@@ -36,9 +36,9 @@ import ca.oculair.baken.data.repository.modelcontrol.settingsLists
 import ca.oculair.baken.ui.components.LettaRefreshAction
 import ca.oculair.baken.ui.components.LettaRefreshable
 import ca.oculair.baken.ui.components.foundation.LettaBusyBar
-import ca.oculair.baken.ui.components.foundation.LettaSectionLabel
 import ca.oculair.baken.ui.components.foundation.LettaSectionRail
 import ca.oculair.baken.ui.components.foundation.LettaSectionTab
+import ca.oculair.baken.ui.components.foundation.LettaSectionTabSpec
 import ca.oculair.baken.ui.chat.voice.LocalVoiceProviderPage
 import ca.oculair.baken.ui.chat.voice.LocalVoiceSetup
 import ca.oculair.baken.ui.host.LocalHostTitlesPage
@@ -196,7 +196,7 @@ private fun SettingsNav(
         }
         pages.forEach { entry ->
             LettaSectionTab(
-                label = LettaSectionLabel(entry.label),
+                spec = LettaSectionTabSpec(entry.label),
                 selected = entry == page,
                 onClick = { onPageChange(entry) },
                 modifier = Modifier.testTag("${ProviderSettingsTags.NAV_PREFIX}${entry.name.lowercase()}"),
