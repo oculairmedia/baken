@@ -47,6 +47,7 @@ internal class DesktopNativeProbes(private val clipboard: Clipboard) : NativePro
             probeOpaqueAttachment(png.toByteArray())
         })
         put("baken-core-identity", ::coreIdentity)
+        put("parakeet-library", suspend { ca.oculair.baken.data.voice.plugin.probeDesktopParakeet() })
         put("speech-library", suspend {
             ca.oculair.baken.data.voice.plugin.loadDesktopSpeech()
             "loaded"

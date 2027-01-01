@@ -8,6 +8,14 @@ import com.sun.jna.NativeLibrary
 /** Use the packaged library only, never a DLL from the current directory. */
 fun loadDesktopSpeech() = loadSpeechLibrary("miskal")
 
+/** Exercise the packaged JNI dependencies and physical-memory query without downloading weights. */
+fun probeDesktopParakeet(): String {
+    listOf("onnxruntime", "sherpa-onnx-c-api", "parakeet").forEach(::loadSpeechLibrary)
+    val memory = desktopMemory()
+    check(memory.total > 0 && memory.available in 1L..memory.total)
+    return "loaded, available ${memory.available} of ${memory.total} bytes"
+}
+
 private fun loadSpeechLibrary(name: String) {
     val root = checkNotNull(System.getProperty("compose.application.resources.dir"))
     System.load(File(root, System.mapLibraryName(name)).absolutePath)
