@@ -1132,8 +1132,8 @@ class AppServerTurnEngine(
         val callId = approval.toolCallId ?: return
         val key = wiring.lease.slot.key
         // Never park a finished call again (replay), nor replace a control request's real id with this one.
-        if (callId in ledger.returned || approvals.approvalIdFor(callId) != null) return
-        if (!gatesStreamedApproval(approval, approvalMode(wiring.command))) return
+        val known = callId in ledger.returned || approvals.approvalIdFor(callId) != null
+        if (known || !gatesStreamedApproval(approval, approvalMode(wiring.command))) return
         approvals.park(key, PendingApprovalDetails(approval.requestId, callId, approval.toolName ?: "tool"))
         approvals.record(key, ApprovalRegistry.Gate(callId, approval.requestId))
     }
@@ -1440,6 +1440,7 @@ class AppServerTurnEngine(
             emitDraft,
             coroutineScope = this,
         )
+        val modeReading = readMode(command, scope, draftProcessor)
         val ledger = draftProcessor
         var turnEndReason: String? = null
         // lgns8.17(c): external-tool invocations run HERE, not on the collect loop.
@@ -1471,14 +1472,11 @@ class AppServerTurnEngine(
             collectorReady.complete(Unit)
             val projectionErrors = FrameProjectionErrorBudget()
             withContext(collection) {
-                val modeJob = learnHostMode(command, scope, draftProcessor)
                 // letta-mobile-qygvv.16 / by4vm.9: a torn-down stream ends the turn; an interrupted
                 // session gets SESSION_RECONNECT_GRACE_MS to come back first.
-                val cutoff = SessionLossCutOff(draftProcessor, command, lease, inboundSource.sessionLink)
-                cutoff.endOnDetach(inboundEvents).collect { received ->
-                    processAndAcknowledge(received, frameContext, projectionErrors)
-                }
-                modeJob?.cancel()
+                SessionLossCutOff(draftProcessor, command, lease, inboundSource.sessionLink)
+                    .endOnDetach(inboundEvents)
+                    .collect { received -> processAndAcknowledge(received, frameContext, projectionErrors) }
             }
             completion.complete(TurnOutcome.StreamEnded)
             completion.settledOutcome().also { turnEndReason = it.danglingToolCallReason() }
@@ -1499,6 +1497,7 @@ class AppServerTurnEngine(
             throw e
         } finally {
             collection.cancel()
+            modeReading?.cancel()
             // letta-mobile-oqfbj: settle any remaining dangling calls before cleanup
             turnEndReason?.let { settleDanglingToolCalls(command, ledger.emitted, ledger.returned, emitDraft, it) }
             draftProcessor.terminalSettleJob?.cancel()
@@ -1641,25 +1640,18 @@ class AppServerTurnEngine(
         return true
     }
 
+    /** Learns the mode this turn runs in, if nobody has reported it yet, and then judges the approvals held back for it. */
+    private fun CoroutineScope.readMode(command: TurnCommand, runtime: AppServerRuntimeScope, held: TurnDraftProcessor): Job? =
+        relayModes?.run { learnFor(command, runtime, { learn(runtime, client, requestIdFactory) }, held::releaseApprovals) }
+
+    private fun approvalMode(command: TurnCommand): AppServerPermissionMode =
+        permissionModeProvider(command) ?: AppServerPermissionMode.Standard
+
     /**
      * The started-runtime cache is KEYED. It used to be one
      * `runtime` field, so two concurrent conversations would evict each other's
      * scope on every turn (and an abort could be addressed to the wrong runtime).
      */
-    private fun CoroutineScope.learnHostMode(command: TurnCommand, runtime: AppServerRuntimeScope, processor: TurnDraftProcessor): Job? {
-        val relay = relayModes ?: return null
-        if (relay(command) != null) return null
-        return launch {
-            val fetch = launch { relay.learn(runtime, client, requestIdFactory) }
-            relay.registry?.awaitConfirmation(runtime)
-            fetch.cancel()
-            if (relay(command) != null) processor.releaseApprovals()
-        }
-    }
-
-    private fun approvalMode(command: TurnCommand): AppServerPermissionMode =
-        permissionModeProvider(command) ?: AppServerPermissionMode.Standard
-
     private suspend fun ensureRuntime(
         command: TurnCommand,
         turnPermissionMode: AppServerPermissionMode?,

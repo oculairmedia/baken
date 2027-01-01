@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.chat.surface.timeline.rows
 
+import ca.oculair.baken.data.chat.projection.classifyToolCallState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -112,7 +113,7 @@ private fun StepGroupLabel(toolCalls: List<UiToolCall>) {
 internal fun ToolStepList(calls: ToolRunCalls, row: RunRowScope, modifier: Modifier = Modifier) {
     val toolCalls: ImmutableList<UiToolCall> = calls.toolCalls
     val states = remember(toolCalls, calls.approvals) {
-        toolCalls.map { call -> call.runState(calls.approvals.requestFor(call), toolCalls) }
+        toolCalls.map { call -> classifyToolCallState(call, calls.approvals.requestFor(call)) }
     }
     val live = states.any { it == ToolTimelineState.Running }
     val scroll = rememberTailFollowingScroll(live)
