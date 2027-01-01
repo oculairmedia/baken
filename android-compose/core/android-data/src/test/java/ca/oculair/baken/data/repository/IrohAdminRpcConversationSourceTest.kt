@@ -8,6 +8,9 @@ import ca.oculair.baken.testutil.FakeChannelTransport
 import ca.oculair.baken.testutil.FakeSettingsRepository
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -118,6 +121,57 @@ class IrohAdminRpcConversationSourceTest {
         source(restored).setConversationArchived(ConversationId("c"), archived = false)
         assertEquals("conversation.restore", restored.adminRpcCalls.single().method)
         assertEquals("/v1/conversations/c", restored.adminRpcCalls.single().path)
+    }
+
+    /**
+     * The App Server's own list rule (letta.js `listLocalConversations`): newest first, rows behind `after`,
+     * and 20 rows when the request names no limit. Archived chats are in the list.
+     */
+    private fun listingHost(chats: Int, ignoresCursor: Boolean = false) = FakeChannelTransport().apply {
+        adminRpcHandler = { _, _, body ->
+            val params = Json.parseToJsonElement(body.orEmpty()).jsonObject
+            val after = params["after"]?.jsonPrimitive?.content.takeUnless { ignoresCursor }
+            val first = after?.removePrefix("c")?.toInt()?.plus(1) ?: 1
+            val limit = params["limit"]?.jsonPrimitive?.int ?: 20
+            ok((first..chats).take(limit).joinToString(",", "[", "]") { n ->
+                """{"id":"c$n","agent_id":"${params.getValue("agent_id").jsonPrimitive.content}","archived":${n == chats}}"""
+            })
+        }
+    }
+
+    @Test
+    fun `an agent's list has every chat, the oldest archived one too`() = runTest {
+        val transport = listingHost(chats = 120)
+        val rows = source(transport).listConversations(AgentId("agent-1"))
+
+        assertEquals((1..120).map { "c$it" }, rows.map { it.id.value })
+        assertEquals(listOf("c120"), rows.filter { it.archived == true }.map { it.id.value })
+        assertEquals("three pages for 120 chats", 3, transport.adminRpcCalls.size)
+    }
+
+    @Test
+    fun `a short list costs one request`() = runTest {
+        val transport = listingHost(chats = 7)
+        assertEquals(7, source(transport).listConversations(AgentId("agent-1")).size)
+        assertEquals(1, transport.adminRpcCalls.size)
+    }
+
+    @Test
+    fun `a host that ignores the cursor cannot keep the list reading`() = runTest {
+        val transport = listingHost(chats = 120, ignoresCursor = true)
+        assertEquals(50, source(transport).listConversations(AgentId("agent-1")).size)
+        assertEquals(2, transport.adminRpcCalls.size)
+    }
+
+    @Test
+    fun `a failed page fails the list instead of storing half of it`() = runTest {
+        val transport = listingHost(chats = 120)
+        val answer = transport.adminRpcHandler
+        transport.adminRpcHandler = { method, path, body ->
+            if ("after" in body.orEmpty()) AppServerInboundFrame.AdminRpcResponse("req", success = false, error = "boom")
+            else answer(method, path, body)
+        }
+        assertTrue(runCatching { source(transport).listConversations(AgentId("agent-1")) }.isFailure)
     }
 
     @Test

@@ -14,6 +14,7 @@ import ca.oculair.baken.data.repository.api.ISettingsRepository
 import ca.oculair.baken.data.serialization.LettaJson
 import ca.oculair.baken.data.timeline.TimelineTransportHttpException
 import ca.oculair.baken.data.transport.api.IChannelTransport
+import ca.oculair.baken.util.AGENT_CONVERSATION_PAGE_SIZE
 import ca.oculair.baken.util.reportSkippedConversationRows
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -32,9 +33,20 @@ class IrohAdminRpcConversationListSource(
     fun shouldUseIroh(): Boolean =
         settingsRepository.activeBackendUsesChannel()
 
-    /** One agent's conversations through the host's `conversation.list` (server default page and archive filter). */
-    suspend fun listConversations(agentId: AgentId): List<Conversation> =
-        conversationList(buildJsonObject { put("agent_id", agentId.value) }).visibleConversationsInLists()
+    /**
+     * All of one agent's conversations, archived ones too, read page by page. Without a limit the host
+     * answers its newest 20 only, and a caller that stores the answer as the agent's list loses the rest.
+     */
+    suspend fun listConversations(agentId: AgentId): List<Conversation> {
+        val rows = linkedMapOf<ConversationId, Conversation>()
+        do {
+            val known = rows.size
+            val page = listAgentConversations(agentId, rows.keys.lastOrNull(), AGENT_CONVERSATION_PAGE_SIZE)
+            page.forEach { rows[it.id] = it }
+            // A page without a new row ends it too, so a host that ignores the cursor cannot keep this going.
+        } while (page.size >= AGENT_CONVERSATION_PAGE_SIZE && rows.size > known)
+        return rows.values.toList().visibleConversationsInLists()
+    }
 
     /**
      * One page of an agent's conversations, newest first, as the host sent it: the shared list filters
