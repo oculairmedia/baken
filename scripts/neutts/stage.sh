@@ -30,7 +30,9 @@ build_native() {
         export ANDROID_NDK="$ANDROID_NDK_LATEST_HOME" ANDROID_API=26
         export ICU_WORK_DIR="$root/icu"
         # ICU's CMake path executes a target tool; upstream's cross build uses host tools instead.
-        bash "$src/runtime/src/runtime/text/icu/build_icu.sh" --target android-arm64 --jobs 4
+        if [[ ! -f $ICU_WORK_DIR/android-arm64-trimmed/BUILD.txt ]]; then
+            bash "$src/runtime/src/runtime/text/icu/build_icu.sh" --target android-arm64 --jobs 4
+        fi
         if ! command -v cmake >/dev/null; then
             export PATH="${ANDROID_NDK%/ndk/*}/cmake/3.22.1/bin:$PATH"
         fi
