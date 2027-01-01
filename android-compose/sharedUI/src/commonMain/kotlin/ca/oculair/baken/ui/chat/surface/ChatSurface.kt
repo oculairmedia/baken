@@ -158,7 +158,7 @@ fun ChatSurface(
     // WhileSubscribed flows (the composer projection) can stop with it.
     // Held as a State and read only where a value is used: the page itself never reads it, so a
     // streaming token recomposes the timeline and the few readers of run state, not every layer.
-    val uiState = viewedPort.uiState.collectForChatSurface()
+    val uiState = viewedPort.uiState.collectTranscript()
     val composer = viewedPort.composer.collectForChatSurface()
     val capabilities = viewedPort.capabilities.collectForChatSurface()
     val shareFailed = stringResource(Res.string.chat_surface_canvas_share_failed)
