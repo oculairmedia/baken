@@ -9,6 +9,7 @@ import kotlinx.coroutines.withContext
 private const val REVISION = "498b3147c4750e775a09d7de59778cbc600a9b82"
 internal val miskal = SpeechManifest(
     id = "miskal-en", displayName = "Miskal English", version = REVISION, kind = Role.LISTENING,
+    hint = "Small, fast",
     license = "Apache-2.0", credits = "Freya Voice AI", languages = listOf("en"),
     files = listOf(
         Weight("miskal-en.fry", 5_854_208, "4e33219daf775b16fc2ea7decd5d8c689e833d67d9ad525382e9876e75b1030e"),
@@ -66,6 +67,9 @@ class SpeechPlugins internal constructor(
     private val files = pool.files
     /** User-facing name from the manifest, falling back to the stable ID. */
     fun displayName(id: String): String = registry.engines.single { it.id == id }.displayName
+
+    /** Model tradeoff and source attribution for the settings row. */
+    fun details(id: String): String = registry.engines.single { it.id == id }.run { "$hint / $credits" }
 
     /** Installed or available listening engines, including their size and attribution. */
     fun catalog(visit: (String, String, String, Long, Boolean) -> Unit) {

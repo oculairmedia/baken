@@ -24,6 +24,7 @@ internal data class SpeechManifest(
     val files: List<Weight>,
     val capabilities: Claims = Claims(),
     val displayName: String = id,
+    val hint: String = "",
 ) {
     /** Whether this engine understands [language]: one of its own, or a region of one (en-CA for en). Null asks for no language. */
     fun speaks(language: String?): Boolean = language == null || languages.any {

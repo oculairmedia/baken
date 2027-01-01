@@ -8,6 +8,7 @@ private const val REPO = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
 
 internal val parakeet = SpeechManifest(
     id = "parakeet-v2", displayName = "Parakeet TDT 0.6B v2", kind = Role.LISTENING,
+    hint = "Large, more accurate",
     version = "c71fb9dd741f3f98f5149db796c59affd29341f3",
     license = "CC BY 4.0", credits = "NVIDIA, int8 export by sherpa-onnx", languages = listOf("en"),
     files = listOf(
