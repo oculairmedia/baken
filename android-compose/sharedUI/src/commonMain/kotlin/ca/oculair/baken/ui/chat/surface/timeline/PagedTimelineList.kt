@@ -380,7 +380,7 @@ internal fun PendingPromptActions(item: ChatRenderItem, presentation: CanonicalT
     val actions = rememberCoroutineScope()
     val message = (item as? ChatRenderItem.Single)?.message ?: return
     val identity = message.clientMessageId ?: return
-    presentation.hostQueue?.let { HostQueueActions(it, identity) }
+    presentation.hostQueue?.let { HostQueueActions(it.queue, identity, it::sendNow, it::cancel) }
     var rejected by remember(identity) { mutableStateOf<String?>(null) }
     var busy by remember(identity) { mutableStateOf(false) }
     val retryRejected = stringResource(Res.string.pending_retry_rejected)

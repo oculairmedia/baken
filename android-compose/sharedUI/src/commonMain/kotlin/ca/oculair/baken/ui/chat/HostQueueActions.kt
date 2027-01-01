@@ -8,7 +8,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import ca.oculair.baken.sharedui.resources.Res
-import ca.oculair.baken.ui.chat.session.ChatSendQueueSource
+import kotlinx.coroutines.flow.Flow
 import org.jetbrains.compose.resources.stringResource
 import ca.oculair.baken.sharedui.resources.rows_host_waiting
 import ca.oculair.baken.sharedui.resources.rows_host_resume
@@ -18,15 +18,20 @@ import ca.oculair.baken.data.chat.send.QueuedSendId
 
 /** Leave the prompt in the transcript while the remote host holds it. */
 @Composable
-internal fun HostQueueActions(source: ChatSendQueueSource, key: String) {
+internal fun HostQueueActions(
+    queue: Flow<ConversationSendQueue>,
+    key: String,
+    onSendNow: (QueuedSendId) -> Unit,
+    onRemove: (QueuedSendId) -> Unit,
+) {
     val identity = QueuedSendId(key)
-    val snapshot by source.queue.collectAsState(ConversationSendQueue())
+    val snapshot by queue.collectAsState(ConversationSendQueue())
     if (snapshot.positionOf(identity) == null) return
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(Res.string.rows_host_waiting))
         if (snapshot.paused) {
-            TextButton(onClick = { source.sendNow(identity) }) { Text(stringResource(Res.string.rows_host_resume)) }
+            TextButton(onClick = { onSendNow(identity) }) { Text(stringResource(Res.string.rows_host_resume)) }
         }
-        TextButton(onClick = { source.cancel(identity) }) { Text(stringResource(Res.string.rows_host_remove)) }
+        TextButton(onClick = { onRemove(identity) }) { Text(stringResource(Res.string.rows_host_remove)) }
     }
 }
