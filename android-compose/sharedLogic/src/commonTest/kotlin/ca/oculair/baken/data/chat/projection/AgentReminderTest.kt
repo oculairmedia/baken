@@ -6,12 +6,14 @@ import ca.oculair.baken.data.timeline.TimelineMessageType
 import ca.oculair.baken.data.timeline.parseTimelineInstant
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.test.assertNull
 
 class AgentReminderTest {
     private val sender = "agent-12345678-abcd-4321-8901-123456789abc"
-    private val reminder = """<system-reminder>
+    private val reminder = buildAgentSendReminderFixture()
+
+    private fun buildAgentSendReminderFixture() = """<system-reminder>
 This message is from agent $sender, conversation conv-abc.
 To reply, call SendAgentMessage with conversation_id conv-abc. """ +
         """Only if that tool is unavailable, run letta -p --conversation conv-abc --no-wait "your reply". """ +
@@ -34,7 +36,8 @@ To reply, call SendAgentMessage with conversation_id conv-abc. """ +
         assertEquals(sender, message.agentMessageProvenance?.fromAgentId)
         assertEquals("body", message.content)
         assertEquals("Agent 12345678", agentMessageDisplayLabel(sender, null))
-        assertFalse(messageActionAvailability(message, message.content, true).hasActions)
+        val actions = messageActionAvailability(message, message.content, true, BranchActionSupport(true, true, true))
+        assertEquals(MessageActionAvailability(true, true, false, canFork = true), actions)
         assertEquals("agent-old", row(reminder + "body", "a2a:v1:m:agent-old:agent-me")?.agentMessageProvenance?.fromAgentId)
     }
 
@@ -51,5 +54,24 @@ To reply, call SendAgentMessage with conversation_id conv-abc. """ +
         val task = "<task-notification><task-id>x</task-id><status>completed</status><summary>done</summary></task-notification>"
         assertEquals("body$task", row(reminder + "body" + task)?.content)
         assertEquals("$task body", row("$task $reminder".trimEnd() + "body")?.content)
+    }
+
+    @Test
+    fun leadingAutomaticBlocksOnly() {
+        val task = "<task-notification><summary>done</summary></task-notification>"
+        val prefix = "<system-reminder>context</system-reminder>\n$task\n"
+        val message = requireNotNull(row(prefix + reminder + "body"))
+        assertEquals(sender, message.agentMessageProvenance?.fromAgentId)
+        assertEquals("$task\n\n\nbody", message.content)
+        assertNull(row(prefix + "> " + reminder + "body")?.agentMessageProvenance)
+        assertNull(row("<task-notification>" + reminder + "body")?.agentMessageProvenance)
+        assertTrue(messageActionAvailability(requireNotNull(row("body")), "body", true).canSendAgain)
+    }
+
+    @Test
+    fun queuedInputsKeepBothBodies() {
+        val second = reminder.replace(sender, "agent-second")
+        assertEquals("one\n\n\ntwo", row(reminder + "one\n" + second + "two")?.content)
+        assertEquals("one\ntwo", row(reminder + "one\ntwo")?.content)
     }
 }
