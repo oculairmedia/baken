@@ -213,7 +213,7 @@ class ListenerFactoryTest {
             fun rows(os: String, arch: String) = buildList<String> {
                 desktopPlugins(f.setup, os, arch).catalog { id, _, _, _, _ -> add(id) }
             }
-            assertEquals(listOf("miskal-en"), rows("Windows 11", "amd64"))
+            assertEquals("miskal-en", rows("Windows 11", "amd64").first())
             assertTrue(rows("Linux", "arm64").isEmpty())
             assertTrue(rows("Mac OS X", "x86_64").isEmpty())
         }

@@ -7,7 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private const val REVISION = "498b3147c4750e775a09d7de59778cbc600a9b82"
-private val miskal = SpeechManifest(
+internal val miskal = SpeechManifest(
     id = "miskal-en", displayName = "Miskal English", version = REVISION, kind = Role.LISTENING,
     license = "Apache-2.0", credits = "Freya Voice AI", languages = listOf("en"),
     files = listOf(
@@ -24,10 +24,35 @@ private class ModelRoots {
 
 private val roots = ModelRoots()
 
-internal fun plugins(root: File, supported: Boolean, setup: VoiceSetupStore, load: () -> Unit): SpeechPlugins {
+/** Conservatively allow for the observed 1128 MiB native peak, app heap and simultaneous system activity. */
+internal class SpeechMemory(val total: Long, val available: Long) {
+    val supported get() = total >= 6_000_000_000L
+    fun requireRoom() = check(supported && available >= 3_000_000_000L) { "speech.memory" }
+}
+
+internal fun plugins(
+    root: File,
+    supported: Boolean,
+    setup: VoiceSetupStore,
+    memory: () -> SpeechMemory,
+    load: (String) -> Unit,
+): SpeechPlugins {
     val pool = roots.shared(root)
-    val registry = SpeechRegistry(listOfNotNull(miskal.takeIf { supported }), setup, pool.files) {}
-    return SpeechPlugins(setup, pool, registry) { load(); MiskalJni }
+    val catalog = buildList {
+        if (supported) add(miskal)
+        if (supported && memory().supported) add(parakeet)
+    }
+    val registry = SpeechRegistry(catalog, setup, pool.files) {}
+    return SpeechPlugins(setup, pool, registry, memory) { engine ->
+        if (engine == parakeet) {
+            memory().requireRoom()
+            listOf("onnxruntime", "sherpa-onnx-c-api", "parakeet").forEach(load)
+            ParakeetJni
+        } else {
+            load("miskal")
+            MiskalJni
+        }
+    }
 }
 
 /** Shared settings and session binding. Only explicit installation opens a network connection. */
@@ -35,6 +60,7 @@ class SpeechPlugins internal constructor(
     private val setup: VoiceSetupStore,
     private val pool: ModelPool,
     private val registry: SpeechRegistry,
+    private val memory: () -> SpeechMemory = { SpeechMemory(0, 0) },
     private val library: (SpeechManifest) -> NativeBatchPort,
 ) {
     private val files = pool.files
@@ -52,11 +78,15 @@ class SpeechPlugins internal constructor(
     suspend fun restore() = files.restore(registry.engines)
 
     /** Select a verified local listener, or null for the platform default. */
-    fun choose(id: String?) = registry.choose(Role.LISTENING, id)
+    fun choose(id: String?) {
+        if (id == parakeet.id) memory().requireRoom()
+        registry.choose(Role.LISTENING, id)
+    }
 
     /** Download and verify the selected catalog entry. */
     suspend fun install(id: String, progress: (Long) -> Unit) = withContext(Dispatchers.IO) {
         val engine = registry.engines.single { it.id == id }
+        if (engine == parakeet) memory().requireRoom()
         files.resume(engine, progress) { weight, offset -> engine.download(weight, offset) }
     }
 
