@@ -37,6 +37,7 @@ class GenerationTimelineTransport(
         owned { delegate.listConversationMessagePage(request, progress) }
     override suspend fun listAgentMessages(agentId: AgentId, limit: Int?, order: String?, conversationId: ConversationId?) =
         owned { delegate.listAgentMessages(agentId, limit, order, conversationId) }
+    /** Read under the generation that owns this transport, like every other call here. */
     override suspend fun originalImage(conversation: String, ref: OriginalImage) =
         owned { delegate.originalImage(conversation, ref) }
 

@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.timeline
 
+import ca.oculair.baken.data.timeline.api.CommittedPendingReservation
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.model.LettaMessage
 import ca.oculair.baken.data.model.AgentId
@@ -22,6 +23,7 @@ class CanonicalTimelineCoordinator(
 ) {
     internal val pendingStorage: TimelineBoundedStore get() = store
     private val mutex = kotlinx.coroutines.sync.Mutex()
+    internal var recoverPagedImages = false
     private val owners = mutableMapOf<TimelineScope, Owner>()
     // Mirrors [owners] for [queuedRetries]; written only under [mutex] alongside it.
     private val ownerState = kotlinx.coroutines.flow.MutableStateFlow<Map<TimelineScope, Owner>>(emptyMap())
@@ -48,21 +50,22 @@ class CanonicalTimelineCoordinator(
         }.distinctUntilChanged()
 
     // A failed prompt is never abandoned; its retry waits in the outbox as this process's own attempt.
-    internal suspend fun retryPending(owner: Owner, identity: MessageId): Boolean =
-        echoArrivedBeforeRetry(owner, identity) || queueRetry(owner, identity)
+    internal suspend fun retryPending(owner: Owner, identity: MessageId, immediate: Boolean = false): Boolean {
+        if (!isFailed(owner, identity)) return false
+        // Native coordinators queue behind the active turn and recheck the attempt at dispatch.
+        // Web dispatches immediately, so a deferred echo check cannot authorize a send.
+        val outcome = reconcileRecent(owner)
+        if (immediate && outcome != TimelineEnginePageOutcome.Applied) return false
+        return owner.session.pending.value.none { it.otid == identity.value } || queueRetry(owner, identity)
+    }
 
     /**
      * A failed prompt may have reached the host before contact was lost, and the App Server does
      * not deduplicate `client_message_id`, so a blind resend can post it twice. Recent history is
      * read first: when it holds the echo, the prompt is confirmed and there is nothing to resend.
      */
-    private suspend fun echoArrivedBeforeRetry(owner: Owner, identity: MessageId): Boolean {
-        val failed = owner.session.pending.value.any {
-            it.otid == identity.value && it.delivery == CanonicalPendingLocalStore.Delivery.Failed
-        }
-        if (!failed) return false
-        reconcileRecent(owner)
-        return owner.session.pending.value.none { it.otid == identity.value }
+    private fun isFailed(owner: Owner, identity: MessageId) = owner.session.pending.value.any {
+        it.otid == identity.value && it.delivery == CanonicalPendingLocalStore.Delivery.Failed
     }
 
     private suspend fun queueRetry(owner: Owner, identity: MessageId): Boolean = mutex.withLock {
@@ -72,11 +75,15 @@ class CanonicalTimelineCoordinator(
 
     internal suspend fun dismissPending(owner: Owner, identity: MessageId): Boolean = mutex.withLock {
         check(owners[owner.selection.scope] === owner) { "Stale canonical owner" }
-        owner.session.discardFailed(identity)
+        owner.session.discardPending(identity)
     }
 
     /** Runtime generation retirement, unlike viewport disposal, invalidates every owner. */
+    // Accepted turns belong to this connection, not the page which submitted them.
+    internal val inputLifetime = kotlinx.coroutines.SupervisorJob()
+
     suspend fun revoke() = mutex.withLock {
+        inputLifetime.cancel()
         revoked = true
         owners.values.forEach { it.session.close(it.selection) }
         owners.clear()
@@ -87,6 +94,7 @@ class CanonicalTimelineCoordinator(
         val session: CanonicalTimelineSession,
         val selection: TimelineEngineSelection,
     ) {
+        internal val localInput = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
         internal var liveFence: TimelineLiveFence? = null
         /**
          * The turn that settled last, kept until the next turn opens. Its overlay may already be
@@ -141,6 +149,8 @@ class CanonicalTimelineCoordinator(
         check(!revoked) { "Canonical runtime generation revoked" }
         owners[scope]?.let { return@withLock it }
         val session = CanonicalTimelineSession(store, transport, scope, enabled = true)
+        session.recoverPagedImages = recoverPagedImages
+        if (recoverPagedImages) session.engine.recentBudget = session.engine.budget.copy(maxMetadataRows = 250)
         val opened = session.open() as TimelineEngineOpen.Opened
         Owner(session, opened.selection).also {
             owners[scope] = it
@@ -154,6 +164,13 @@ class CanonicalTimelineCoordinator(
         check(owners[owner.selection.scope] === owner) { "Stale canonical owner" }
         owner.session.appendPending(record)
     }
+
+    internal suspend fun publishReservedPending(owner: Owner, reservation: CommittedPendingReservation) =
+        mutex.withLock {
+            val scope = owner.selection.scope
+            check(owners[scope] === owner && scope.storageKey == reservation.scopeKey) { "Stale canonical owner" }
+            owner.session.publishReservedPending(reservation)
+        }
 
     /** Apply an outcome only to the expected retry generation when one is supplied. */
     suspend fun markPending(
@@ -343,6 +360,7 @@ class CanonicalTimelineSession(
     enabled: Boolean = false,
     budget: TimelinePageBudget = TimelinePageBudget(64, 2L * 1024 * 1024),
 ) {
+    internal var recoverPagedImages = false
     val engine = CanonicalTimelineEngine(
         store, TimelineExactCanonicalWriter(scope, minOf(budget.maxDecodedBodyBytes, Int.MAX_VALUE.toLong()).toInt()),
         budget, enabled,
@@ -378,6 +396,11 @@ class CanonicalTimelineSession(
         mutablePending.value = pendingStore.load(scope)
     }
 
+    internal suspend fun publishReservedPending(reservation: CommittedPendingReservation) =
+        pendingMutex.withLock {
+            mutablePending.value = pendingStore.loadCommitted(scope, reservation)
+        }
+
     internal suspend fun markPending(
         otid: String, delivery: CanonicalPendingLocalStore.Delivery, expectedAttempt: Long? = null,
     ) = pendingMutex.withLock {
@@ -393,8 +416,11 @@ class CanonicalTimelineSession(
         retry
     }
 
-    internal suspend fun discardFailed(identity: MessageId): Boolean = pendingMutex.withLock {
-        val discarded = pendingStore.discardFailed(scope, identity.value)
+    internal suspend fun discardPending(identity: MessageId, cancelledByHost: Boolean = false): Boolean = pendingMutex.withLock {
+        val discarded = if (cancelledByHost) {
+            pendingStore.removeCancelled(scope, identity.value)
+            true
+        } else pendingStore.discardFailed(scope, identity.value)
         if (discarded) {
             recoveryCandidates -= identity
             mutablePending.value = pendingStore.load(scope)
@@ -412,7 +438,7 @@ class CanonicalTimelineSession(
         val streaming = streamingSince(lastFrameMillis.value)
         val covered = loaded.filter {
             MessageId(it.otid) in recoveryCandidates && it.delivery != CanonicalPendingLocalStore.Delivery.Failed &&
-                (historyPage?.hasMore == false || historyCovers(it.sentAt))
+                (historyPage?.hasMore == false || historyCovers(recoveryHistoryStart, it.sentAt))
         }
         // Read which sends this process still delivers only when history would otherwise fail one.
         val inFlight = if (covered.isEmpty()) emptySet() else pendingStore.inFlightHere(scope, streaming)
@@ -424,12 +450,6 @@ class CanonicalTimelineSession(
         recoveryCandidates = recoveryCandidates.intersect(loaded.map { MessageId(it.otid) }.toSet())
         val retired = pendingStore.retireLostEchoes(scope, loaded, streaming = streaming)
         mutablePending.value = if (abandoned.isNotEmpty() || retired > 0) pendingStore.load(scope) else loaded
-    }
-
-    private fun historyCovers(sentAt: String): Boolean {
-        val oldest = recoveryHistoryStart ?: return false
-        val sent = parseTimelineInstantOrNull(sentAt) ?: return false
-        return compareTimelineInstants(sent, oldest) >= 0
     }
 
     suspend fun loadOlder(selection: TimelineEngineSelection): TimelineEnginePageOutcome {
@@ -471,6 +491,12 @@ class CanonicalTimelineSession(
         engine.acknowledgeSettlement(fence, presented)
 
     suspend fun close(selection: TimelineEngineSelection) = engine.release(selection)
+}
+
+private fun historyCovers(oldest: TimelineInstant?, sentAt: String): Boolean {
+    if (oldest == null) return false
+    val sent = parseTimelineInstantOrNull(sentAt) ?: return false
+    return compareTimelineInstants(sent, oldest) >= 0
 }
 
 /** Whether a live frame accepted at [lastFrameMillis] (0: none) still marks its turn as streaming. */

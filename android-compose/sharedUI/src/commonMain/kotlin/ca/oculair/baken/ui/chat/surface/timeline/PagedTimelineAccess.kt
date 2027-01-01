@@ -9,6 +9,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.paging.CombinedLoadStates
 import androidx.paging.ItemSnapshotList
+import ca.oculair.baken.ui.chat.render.ChatUiState
+import ca.oculair.baken.data.chat.projection.withPendingApprovalDetails
 import androidx.paging.LoadState
 import androidx.paging.LoadStates
 import androidx.paging.PagingData
@@ -104,6 +106,7 @@ internal class PagedRows(
     val presented: Long = 0L,
     /** Snapshot positions of settled rows left out of the list, ascending. */
     private val hidden: List<Int> = emptyList(),
+    private val approvals: ChatUiState? = null,
 ) {
     val size: Int get() = leading + assembly.size
     val liveCount: Int get() = assembly.liveCount
@@ -116,7 +119,8 @@ internal class PagedRows(
     fun itemAt(index: Int): ChatRenderItem? {
         val i = index - leading
         if (i < 0) return null
-        return assembly.live.getOrNull(i) ?: settledRowAt(index)?.item
+        val item = assembly.live.getOrNull(i) ?: settledRowAt(index)?.item ?: return null
+        return if (approvals == null || approvals.parkedApprovals.isEmpty()) item else item.joinParked(approvals)
     }
 
     fun settledRowAt(index: Int): CanonicalTimelinePresentation.Row? =
@@ -138,18 +142,33 @@ internal class PagedRows(
     }
 }
 
+/** Apply host state at read time, without replacing the pager or changing its row keys. */
+private fun ChatRenderItem.joinParked(state: ChatUiState): ChatRenderItem {
+    val original = messagesInOrder()
+    val joined = withPendingApprovalDetails(original, state.parkedApprovals)
+    if (joined === original) return this
+    return when (this) {
+        is ChatRenderItem.Single -> copy(message = joined.single())
+        is ChatRenderItem.RunBlock -> copy(messages = messages.mapIndexed { i, entry -> joined[i] to entry.second })
+    }
+}
+
 /** Capture one presentation for keys, content and hints, including equal-content replacements. */
 @Composable
 internal fun rememberPagedRows(
     live: List<ChatRenderItem>,
     settled: PagedTimelineItems<CanonicalTimelinePresentation.Row>,
     leading: Int,
-    queued: Set<String> = emptySet(),
+    params: PagedTimelineParams? = null,
 ): PagedRows {
+    val queued = if (params == null) emptySet() else rememberUndrawnQueue(params, live)
+    val visible = remember(live, queued) { live.filterNot(queued::containsQueuedPrompt) }
+    val approvals = params?.state
     val presented = settled.presentedSnapshot
     val snapshot = presented.second
-    return remember(live, presented.first, leading, queued) {
-        pagedRowsOf(PagedRowSources(live, snapshot, presented.first), leading, queued)
+    // Event numbers are local to one presenter. A replacement can already be at the same number.
+    return remember(settled, visible, presented.first, leading, queued, approvals?.parkedApprovals) {
+        pagedRowsOf(PagedRowSources(visible, snapshot, presented.first), leading, queued, approvals)
     }
 }
 
@@ -161,7 +180,12 @@ internal class PagedRowSources(
 )
 
 /** [sources] as the list's rows, a settled prompt still owned by the send queue ([queued]) left out. */
-internal fun pagedRowsOf(sources: PagedRowSources, leading: Int, queued: Set<String> = emptySet()): PagedRows {
+internal fun pagedRowsOf(
+    sources: PagedRowSources,
+    leading: Int,
+    queued: Set<String> = emptySet(),
+    approvals: ChatUiState? = null,
+): PagedRows {
     val snapshot = sources.snapshot
     val hidden = if (queued.isEmpty()) {
         emptyList()
@@ -170,7 +194,7 @@ internal fun pagedRowsOf(sources: PagedRowSources, leading: Int, queued: Set<Str
     }
     val shown = if (hidden.isEmpty()) snapshot else snapshot.filterIndexed { position, _ -> position !in hidden }
     val assembly = CanonicalTimelinePresentation.assemble(sources.live, shown)
-    return PagedRows(leading, assembly, identity = sources.live to snapshot, presented = sources.presented, hidden = hidden)
+    return PagedRows(leading, assembly, sources.live to snapshot, sources.presented, hidden, approvals)
 }
 
 private const val ARCHIVE_LOOKAHEAD_ROWS = 8
@@ -198,7 +222,7 @@ internal fun PagedSlot(
         }
     }
     val row = if (live == null) rows.settledRowAt(index) else null
-    content(live ?: row?.item, row)
+    content(rows.itemAt(index), row)
 }
 
 /** Resident rows only: an identity not paged in yet has no index (desktop canonicalRowIndex). */

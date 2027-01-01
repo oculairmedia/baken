@@ -5,9 +5,11 @@ const env = process.env;
 const arg = name => process.argv[process.argv.indexOf(name) + 1];
 const token = fs.readFileSync(arg('--ws-token-file'), 'utf8');
 const port = Number(new URL(arg('--listen')).port);
+if (port !== 0) {
 const grandchild = require('node:child_process').spawn(process.execPath, ['-e','setInterval(()=>{},10000)'], {stdio:'ignore',env:{SystemRoot:env.SystemRoot}});
 fs.writeFileSync('grandchild', String(grandchild.pid));
 fs.writeFileSync('isolated', String(process.cwd() === env.HOME && env.HOME !== env.LETTA_LOCAL_BACKEND_DIR && env.TEMP !== env.HOME && env.DISABLE_AUTOUPDATER === '1' && env.PATH && env.PATHEXT && env.ComSpec && !env.LETTA_CONFIG_DIR.startsWith(env.LETTA_LOCAL_BACKEND_DIR) && !env.LETTA_API_KEY));
+}
 const server = http.createServer((req,res) => {
   res.writeHead(req.url === '/readyz' && !fs.existsSync('stall') ? 200 : 503);
   res.end('ok');
@@ -158,4 +160,4 @@ server.on('upgrade',(req,socket,first)=>{
   if (first.length) socket.unshift(first);
   observe(socket);
 });
-server.listen(port,'127.0.0.1',()=>console.log(`Listening on ws://127.0.0.1:${port}`));
+server.listen(port,'127.0.0.1',()=>console.log(`Listening on ws://127.0.0.1:${server.address().port}`));

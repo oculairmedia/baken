@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.controller.node.iroh
 
 import ca.oculair.baken.util.attr
+import ca.oculair.baken.data.compaction.CompactLedger
 import ca.oculair.baken.data.compaction.CompactCommandOutput
 import ca.oculair.baken.data.compaction.CompactionMode
 import ca.oculair.baken.data.compaction.CompactionPath
@@ -62,7 +63,12 @@ internal object ConversationCompactHandlers {
             CapabilityUnavailable.register(router, methods, "native App Server client")
             return
         }
-        router.register(ConversationCompactRpc.METHOD) { params -> compact(nativeClient, store, CompactRequest.from(params)) }
+        val ledger = CompactLedger()
+        router.register(ConversationCompactRpc.METHOD) { params ->
+            ledger.answer(requireNotNull(params) { "agent_id required" }) {
+                compact(nativeClient, store, CompactRequest.from(params))
+            }
+        }
     }
 
     internal suspend fun compact(client: AppServerClient, store: LocalBackendAdminStore?, request: CompactRequest): JsonElement {

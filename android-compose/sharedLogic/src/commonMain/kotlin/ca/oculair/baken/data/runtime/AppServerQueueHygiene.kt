@@ -78,6 +78,16 @@ internal class AppServerQueueHygiene(
     private class SentInput(val key: TurnRuntimeKey, val command: TurnCommand)
 
     private val lock = SynchronizedObject()
+    // Relayed follow-ups have user-facing queue controls on the initiating peer.
+    private val parked = LinkedHashMap<String, TurnRuntimeKey>()
+
+    fun preserveOnStop(key: TurnRuntimeKey, identity: String) {
+        synchronized(lock) {
+            parked[identity] = key
+            if (parked.size > maxTrackedInputs) parked.remove(parked.keys.first())
+        }
+    }
+
     private val sentInputs = LinkedHashMap<String, SentInput>()
 
     /** Per runtime, the scope to clean up and the inputs that existed when its abort was requested. */
@@ -158,7 +168,7 @@ internal class AppServerQueueHygiene(
         }
         // An item that left the queue is no longer ours to clean up.
         val left = frame.removed.mapNotNull { it.clientMessageId }
-        if (left.isNotEmpty()) synchronized(lock) { left.forEach(sentInputs::remove) }
+        if (left.isNotEmpty()) synchronized(lock) { left.forEach { sentInputs.remove(it); parked.remove(it) } }
     }
 
     private fun observeTurnFinished(frame: AppServerInboundFrame.TurnFinished) {
@@ -173,8 +183,12 @@ internal class AppServerQueueHygiene(
     private suspend fun settleAfterAbort(runtime: AppServerRuntimeScope, inputs: Map<String, SentInput>) {
         val key = runtime.key()
         val queued = _snapshots.value[key]?.items.orEmpty()
+        val protected = synchronized(lock) { queued.filter { parked[it.clientMessageId] == key } }
+        // resume_queue is runtime-wide. Never strand an unrelated paused user behind a managed one.
+        val unmanaged = queued.filterNot { it in protected }
+        if (protected.isNotEmpty() && unmanaged.none { it.paused }) return
         val own = synchronized(lock) {
-            queued.filter { item ->
+            unmanaged.filter { item ->
                 val id = item.clientMessageId
                 id != null && inputs[id]?.let { it === sentInputs[id] } == true
             }

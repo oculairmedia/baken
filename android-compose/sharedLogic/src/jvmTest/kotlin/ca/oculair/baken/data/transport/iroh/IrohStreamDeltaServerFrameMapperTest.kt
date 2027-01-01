@@ -2,8 +2,10 @@ package ca.oculair.baken.data.transport.iroh
 
 import ca.oculair.baken.data.transport.ServerFrame
 import ca.oculair.baken.runtime.RuntimeEventPayload
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -12,6 +14,27 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 class IrohStreamDeltaServerFrameMapperTest {
+    @Test
+    fun parsedFeedEntriesMatchStringFramesAcrossAWholeTurn() {
+        val stages = listOf(
+            """{"message_type":"user_message","client_message_id":"send","content":[""" +
+                """{"type":"text","text":"View µ"},{"type":"image","base64":"aGVsbG8="}]}""",
+            """{"message_type":"assistant_message","logical_message_id":"reply","turn_id":"wire","text_seq":2,"content":"first\nsecond"}""",
+            """{"message_type":"approval_request_message","id":"approval","tool_call":""" +
+                """{"tool_call_id":"call","name":"Bash","arguments":"{}"}}""",
+            """{"message_type":"stop_reason","stop_reason":"requires_approval"}""",
+            """{"message_type":"tool_return_message","tool_call_id":"call","tool_return":{"status":"success","result":"done"}}""",
+            """{"message_type":"stop_reason","stop_reason":"end_turn"}""",
+        )
+        val fallbacks = RuntimeEventPayload.RemoteStreamFrame("frame-fallback", null, null, body = "")
+        stages.forEach { raw ->
+            val parsed = Json.parseToJsonElement(raw).jsonObject
+            val fromWire = map(raw)
+            assertTrue(fromWire.isNotEmpty(), raw)
+            assertEquals(fromWire, IrohStreamDeltaServerFrameMapper.mapObject(parsed, fallbacks, context))
+        }
+    }
+
     @Test
     fun mapsAssistantStreamDeltaWithoutFlatteningEnvelopeMetadata() {
         val frames = map(
@@ -52,7 +75,8 @@ class IrohStreamDeltaServerFrameMapperTest {
     @Test
     fun rotatingDeltaIdsOfOneLogicalMessageShareOneRowId() {
         fun assistant(id: String, content: String) = assertIs<ServerFrame.AssistantMessage>(map(
-            """{"type":"stream_delta","idempotency_key":"$id","delta":{"id":"$id","logical_message_id":"lm-1","text_seq":1,"message_type":"assistant_message","content":"$content"}}""",
+            """{"type":"stream_delta","idempotency_key":"$id","delta":{"id":"$id",""" +
+                """"logical_message_id":"lm-1","text_seq":1,"message_type":"assistant_message","content":"$content"}}""",
         ).single())
 
         val first = assistant("delivery-1", "not a prefix")
@@ -65,7 +89,8 @@ class IrohStreamDeltaServerFrameMapperTest {
     @Test
     fun aBlankLogicalIdIsNotAnIdentity() {
         val frames = map(
-            """{"type":"stream_delta","delta":{"id":"delivery","message_id":"m-1","otid":"stable-otid","logical_message_id":" ","message_type":"assistant_message","content":"x"}}""",
+            """{"type":"stream_delta","delta":{"id":"delivery","message_id":"m-1","otid":"stable-otid",""" +
+                """"logical_message_id":" ","message_type":"assistant_message","content":"x"}}""",
         )
         assertTrue(frames.isEmpty())
     }

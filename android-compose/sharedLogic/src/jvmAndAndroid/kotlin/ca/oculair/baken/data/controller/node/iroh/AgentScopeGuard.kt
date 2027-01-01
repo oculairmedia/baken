@@ -25,7 +25,7 @@ import kotlinx.serialization.json.contentOrNull
 object AgentScopeGuard {
     const val DENIED = "forbidden: agent not in this device's scope"
 
-    private val AGENT_ID_KEYS = listOf("agent_id", "agentId")
+    private val AGENT_ID_KEYS = listOf("agent_id", "agentId", ca.oculair.baken.data.compaction.CHECK)
     // `tasks` is cron.list's rows and `scheduled_messages` schedule.list's: each row names its agent.
     private val LIST_KEYS = listOf("agents", "conversations", "items", "data", "tasks", "scheduled_messages")
 

@@ -1077,6 +1077,9 @@ data class AppServerQueueItem(
     @SerialName("enqueued_at") val enqueuedAt: String? = null,
     val paused: Boolean = false,
 ) {
+    /** Optional bounded text or content parts from the host, preserved on viewer replay. */
+    internal var content: JsonElement? = null
+
     companion object {
         fun decodeOrNull(raw: JsonObject): AppServerQueueItem? =
             runCatching { AppServerProtocol.json.decodeFromJsonElement(serializer(), raw) }.getOrNull()

@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * modes rather than copied between them.
  */
 interface ChatSessionPort {
+    /** The full-size picture behind the preview [ref] of a row in [conversation]; null when it cannot be read. */
     suspend fun originalImage(conversation: String, ref: OriginalImage): UiMediaAttachment? = null
 
     /** The conversation timeline and run state. */

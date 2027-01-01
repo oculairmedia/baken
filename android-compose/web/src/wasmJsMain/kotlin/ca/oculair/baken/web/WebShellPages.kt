@@ -6,6 +6,7 @@ import ca.oculair.baken.ui.chat.subagents.rememberSubagentDualView
 import ca.oculair.baken.ui.chat.subagents.rememberSubagentDualViewHost
 import ca.oculair.baken.ui.shell.workspace.ShellChatLook
 import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import ca.oculair.baken.data.desktopshell.ShellLayoutEvent
 import ca.oculair.baken.data.model.AgentId
@@ -167,7 +168,6 @@ private fun webChatPage(shell: WebShell, page: WebPageInputs, port: WebChatSessi
     ShellPageContent<ShellDestination> { _, modifier ->
     val target = port.target
     val agentNames = shell.backend.roster.toMap()
-    // letta-mobile-zxk2n.8: subagents open in the dual view; the web has no registry, so a row opens its child's default conversation.
     val subagentViews = rememberSubagentDualView(ConversationId(target.conversationId), webSubagentViewSessions(page))
     val modelPicker = rememberOpenConversationChat(webContextSession(shell, page), port.openConversation(), port::updateContextUsage)
     val base = remember(agentNames, shell, modelPicker) {
@@ -184,7 +184,7 @@ private fun webChatPage(shell: WebShell, page: WebPageInputs, port: WebChatSessi
         ),
         presentation = rememberShellChatPresentation(page.canvas.openOnCanvas, session = port),
         modifier = modifier,
-        look = ShellChatLook(subagentViews = subagentViews),
+        look = ShellChatLook(subagentViews = subagentViews, pagedTimeline = port.presentation.collectAsState().value),
     )
 }
 

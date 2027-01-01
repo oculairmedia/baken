@@ -136,3 +136,9 @@ object TimelineOpenTrace {
 
     internal fun clearForTest() = ledger.clear()
 }
+
+/** Why the first screen counted as usable: an event, and a trace section while open tracing is on. */
+fun Telemetry.firstUsable(reason: String) {
+    if (isTimelineOpenTraceEnabled()) measure("FirstUsable", reason) {}
+    event("FirstUsable", "drawn", "reason" attr reason)
+}

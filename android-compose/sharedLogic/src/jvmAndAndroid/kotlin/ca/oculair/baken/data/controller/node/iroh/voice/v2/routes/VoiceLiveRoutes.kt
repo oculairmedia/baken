@@ -122,6 +122,7 @@ internal class VoiceLiveRoutes(
         val conversation = CompletableDeferred<ConversationId>()
         val attached = AtomicBoolean(false)
         @Volatile var context: LiveContextSlot? = null
+        var missingChatContext: Boolean = false
         /** The manifest a contract backend's context was sized against; null for the legacy adapter or an unread manifest. */
         @Volatile var manifest: PluginManifest? = null
         /**
@@ -343,7 +344,13 @@ internal class VoiceLiveRoutes(
         current.get()?.let { openPreparedSession(it, it.conversation.await(), refuse) }
 
     private suspend fun openPreparedSession(call: Call, conversation: ConversationId, stream: FrameSink): BackendCall? {
+        val waiting = TimeSource.Monotonic.markNow()
         val result = call.context?.take()
+        val outcome = if (result is LiveContextResult.Ready) "ready" else (result as? LiveContextResult.Unavailable)?.reason ?: "absent"
+        Telemetry.event(
+            TAG, "live.context.waited", "callId" attr call.id.value, "backend" attr backend.name.value,
+            "reason" attr outcome, "waitMs" attr waiting.elapsedNow().inWholeMilliseconds,
+        )
         if (result is LiveContextResult.Unavailable) {
             if (!result.degradable) {
                 reportContextFailure(stream, call.id, result.reason)
@@ -356,6 +363,7 @@ internal class VoiceLiveRoutes(
             )
         }
         val context = (result as? LiveContextResult.Ready)?.context
+        call.missingChatContext = context?.hasChatSnapshot != true
         return openBackendCall(call, conversation, context, stream)
     }
 
@@ -365,7 +373,8 @@ internal class VoiceLiveRoutes(
         // A contract plugin is told what may go out when its session.open is sent, after its handshake; asked once here too,
         // so a peer that is no longer authorized costs no handshake.
         val release = if (backend.isLegacyRealtime) null else contractRelease(call.authorized, context)
-        if (release?.invoke() == ContextRelease.NOTHING) {
+        val mayOpen = release?.invoke()?.let { it != ContextRelease.NOTHING } ?: (call.authorized?.invoke() != false)
+        if (!mayOpen) {
             reportContextFailure(stream, call.id, "expired_revoked_or_enqueue_failed")
             return null
         }
@@ -384,8 +393,7 @@ internal class VoiceLiveRoutes(
             release = release,
         )
         val refused: BackendErrorCode = try {
-            val opened = withTimeoutOrNull(OPEN_TIMEOUT_MS) { backend.open(request) }
-            if (opened != null) return opened
+            backend.openWithTiming(request)?.let { return it }
             BackendErrorCode.SETUP_TIMEOUT
         } catch (_: PreambleRejected) {
             reportContextFailure(stream, call.id, "expired_revoked_or_enqueue_failed")
@@ -453,9 +461,11 @@ internal class VoiceLiveRoutes(
             val followUps = followUpsFor(frames, call.readsChat) { feed, mayRead ->
                 LiveFollowUps(backendCall, call.agent, conversation, feed, mayRead)
             }
-            val relay = BackendCallRelay(backendCall, target, this, turns, ::toDevice, outgoing::admit, judge, heard, followUps) {
-                started.elapsedNow().inWholeMilliseconds
-            }
+            val relay = BackendCallRelay(
+                backendCall, target, this, turns, ::toDevice, outgoing::admit, judge, heard, followUps,
+                missingChatContext = { call.missingChatContext && call.readsChat?.invoke() == true },
+                hostMs = { started.elapsedNow().inWholeMilliseconds },
+            )
             val upload = launch { uploadAudio(stream, relay, backendCall) }
             try {
                 backendCall.events.collect { relay.fromBackend(it) }
@@ -469,6 +479,16 @@ internal class VoiceLiveRoutes(
             }
         }
     }
+}
+
+private suspend fun ActiveVoiceBackend.openWithTiming(request: SessionOpen): BackendCall? {
+    val opening = TimeSource.Monotonic.markNow()
+    val opened = withTimeoutOrNull(OPEN_TIMEOUT_MS) { open(request) } ?: return null
+    Telemetry.event(
+        TAG, "live.backend.opened", "callId" attr request.binding.callId, "backend" attr name.value,
+        "openMs" attr opening.elapsedNow().inWholeMilliseconds, "seeded" attr (request.opening != null),
+    )
+    return opened
 }
 
 private fun LiveContextSlot.fail() {

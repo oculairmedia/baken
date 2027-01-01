@@ -203,6 +203,7 @@ class WasmAppServerClientGateway(
     fun chatBinding(target: TimelineChatTarget, agentModel: String?, conversations: TimelineConversationChat?): WebChatBinding? {
         val session = activeSession ?: return null
         return WebChatBinding(
+            coordinator = session.timelines { timelineTransport(session) { session.appServerAdmin.getConversation(it).agentId } },
             target = target,
             beginHistory = session.graphClient::begin,
             slashCommands = { sessionGraphProvider.current.takeIf { activeSession === session }?.slashCommands?.let { api ->
@@ -247,7 +248,7 @@ class WasmAppServerClientGateway(
                 admin = { method, params -> session.admin(method.value, params, ::nextRequestId) },
                 agentIdFor = agentIdFor,
                 backendId = BackendId(WEB_BACKEND_ID),
-            ),
+            ), session.client,
         )
 
     private fun monitor(session: WasmAppServerSession) {

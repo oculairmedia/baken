@@ -19,6 +19,9 @@ import ca.oculair.baken.data.runtime.attachTurnStack
 import ca.oculair.baken.data.transport.appserver.AppServerCommand
 import ca.oculair.baken.data.transport.appserver.AppServerTransport
 import ca.oculair.baken.data.transport.appserver.AppServerWebSocketDial
+import ca.oculair.baken.data.timeline.CanonicalTimelineCoordinator
+import ca.oculair.baken.data.timeline.memory.memoryTimelineCoordinator
+import ca.oculair.baken.data.transport.appserver.AppServerTimelineTransport
 import ca.oculair.baken.data.transport.appserver.DefaultAppServerClient
 import ca.oculair.baken.data.transport.appserver.openAppServerWebSocket
 import ca.oculair.baken.web.iroh.IrohWasmAppServerTransport
@@ -39,6 +42,14 @@ internal class WasmAppServerSession(
     private val link: WasmAppServerLink,
     services: WasmAppServerServices,
 ) {
+    private var coordinator: CanonicalTimelineCoordinator? = null
+    private var disconnected = false
+
+    fun timelines(transport: () -> AppServerTimelineTransport): CanonicalTimelineCoordinator {
+        check(!disconnected) { "Session ended" }
+        return coordinator ?: memoryTimelineCoordinator(transport()).also { coordinator = it }
+    }
+
     val client: DefaultAppServerClient get() = link.client
     val graphClient = HistoryFirstClient(link.client)
     val isConnected: Flow<Boolean> get() = link.isConnected
@@ -124,6 +135,9 @@ internal class WasmAppServerSession(
     /** Lets go of everything this session holds over its link; [close] also ends the link. */
     internal suspend fun onTransportDisconnected() {
         withContext(NonCancellable) {
+            disconnected = true
+            coordinator?.revoke()
+            coordinator = null
             graphClient.retire()
             link.iroh?.retireSibling()
             releaseIrohChat()
@@ -166,7 +180,7 @@ internal suspend fun connectWasmAppServerSession(
     val link = if (iroh) openIrohLink(config, scope) else openWebSocketLink(config, httpClient, scope)
     val router = AppServerRuntimeEventRouter()
     try {
-        val services = attachServices(link, router, scope, TurnStackOptions(modes.takeIf { !iroh }, nextRequestId))
+        val services = attachServices(link, router, scope, TurnStackOptions(modes, nextRequestId, iroh))
         return WasmAppServerSession(link, services)
     } catch (error: Throwable) {
         withContext(NonCancellable) {
@@ -222,10 +236,10 @@ private suspend fun openWebSocketLink(config: LettaConfig, httpClient: HttpClien
 }
 
 /**
- * How a session's turn stack is built: [modes] (the persisted registry; ws:// only, as on desktop)
+ * How a session's turn stack is built: [modes] (shared with the relay on Iroh)
  * governs its turns and gives the composer a mode chip.
  */
-private class TurnStackOptions(val modes: PermissionModeRegistry?, val nextRequestId: (String) -> String)
+private class TurnStackOptions(val modes: PermissionModeRegistry, val nextRequestId: (String) -> String, val iroh: Boolean)
 
 /** The turn stack over [link], routed by [router]. */
 private fun attachServices(
@@ -235,7 +249,7 @@ private fun attachServices(
     options: TurnStackOptions,
 ): WasmAppServerServices {
     val nextRequestId = options.nextRequestId
-    val modes = options.modes
+    val modes = options.modes.takeUnless { options.iroh }
     val engine = router.attachTurnStack(
         link.client,
         scope,
@@ -243,7 +257,7 @@ private fun attachServices(
             modes,
             requestIdFactory = { nextRequestId("turn") },
             durableDelivery = DurableTurnDelivery.chat(webTabTerminalConsumerId()),
-        ),
+        ).let { if (options.iroh) it.forIroh(options.modes) else it },
     )
     return WasmAppServerServices(
         engine = engine,
@@ -269,7 +283,7 @@ internal const val FRAME_PART_CAPABILITY = "frame_part"
  */
 internal fun authCapabilitiesFor(serverUrl: String): List<String>? =
     if (isIrohBackendUrl(serverUrl)) {
-        listOf(FRAME_PART_CAPABILITY, ca.oculair.baken.data.transport.ServerFrame.ConversationActivity.CAPABILITY)
+        listOf(FRAME_PART_CAPABILITY, ca.oculair.baken.data.transport.ServerFrame.ConversationActivity.CAPABILITY, "queue_controls_v1")
     } else {
         null
     }

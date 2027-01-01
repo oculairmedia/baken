@@ -156,6 +156,14 @@ class LocalAppServerHost(
      */
     suspend fun acquire(): LocalAppServerLease = acquireChecked {}
 
+    // Borrow the current generation without acquiring a lease (which could start a new writer).
+    internal fun <T> currentConnection(open: (String, String, () -> Boolean) -> T): T? {
+        val current = server ?: return null
+        return open(current.serverUrl, current.bearerToken) {
+            current === server && current.process.isAlive && !current.stoppedByUs
+        }
+    }
+
     internal val runningLaunch: LocalAppServerLaunch? get() = server?.takeIf { it.process.isAlive }?.launch
 
     /** Validate the exact process backing the lease, including when another caller won the launch race. */

@@ -83,6 +83,38 @@ class TimelineImageRecoveryTest {
         }
     }
 
+    @Test
+    fun evictedImagesReturnOncePerPageShowingWithoutLedgerWrites() = runTest {
+        val page = listOf(textRow("a", 1.0), placeholderRow("b", 2.0, 18_000), placeholderRow("c", 3.0, 15_000))
+        val transport = PageTransport { after, _ ->
+            if (after == "a") listOf(serverImageMessage("b", image)) else listOf(serverImageMessage("c", otherImage))
+        }
+        repeat(2) {
+            val restored = TimelineImageRecovery.pageImages("conv", transport, page)
+            assertEquals(image, restored.getValue("b").single().base64)
+            assertEquals(otherImage, restored.getValue("c").single().base64)
+        }
+        assertEquals(listOf("b", "a", "b", "a"), transport.requests.map { it.first })
+    }
+
+    @Test
+    fun firstImageInMiddlePageUsesNextRowAsExclusiveBeforeCursor() = runTest {
+        val transport = object : TimelineTransport by EmptyTimelineTransport {
+            override suspend fun listConversationMessagesBefore(
+                conversationId: ConversationId,
+                limit: Int,
+                before: String,
+                order: String,
+            ): List<LettaMessage> {
+                assertEquals("next", before)
+                assertEquals("desc", order)
+                return listOf(serverImageMessage("middle", image))
+            }
+        }
+        val page = listOf(placeholderRow("middle", 10.0, 18_000), textRow("next", 11.0))
+        assertEquals(image, TimelineImageRecovery.pageImages("conv", transport, page).getValue("middle").single().base64)
+    }
+
     // ---- shared merge helpers ----
 
     @Test

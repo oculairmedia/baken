@@ -13,6 +13,8 @@ class TimelineLedgerPagingSource(
     private val ownAgentId: String? = selection.scope.agentId,
     private val settledProjectionAdapter: TimelineSettledProjectionAdapter = DefaultTimelineSettledProjectionAdapter,
 ) : PagingSource<TimelinePageKey, TimelineSettledRecord>() {
+    internal var imageTransport: TimelineTransport? = null
+
     /** The durable revision this source reads; any later one makes it obsolete. */
     internal val revision = engine.publication.value.durableRevision
 
@@ -50,7 +52,8 @@ class TimelineLedgerPagingSource(
             }
             val conversation = ConversationId(selection.scope.conversationId)
             TimelineOpenTrace.mark(conversation, TimelineOpenTrace.Stage.CacheReadStart)
-            val page = engine.preparePage(selection, position, params.loadSize, ownAgentId, settledProjectionAdapter)
+            val cached = engine.preparePage(selection, position, params.loadSize, ownAgentId, settledProjectionAdapter)
+            val page = imageTransport?.let { cached.restoreImages(it, settledProjectionAdapter) } ?: cached
             if (isObsolete()) return LoadResult.Invalid()
             TimelineOpenTrace.mark(conversation, TimelineOpenTrace.Stage.CacheReadEnd, count = page.records.size)
             LoadResult.Page(
@@ -64,4 +67,30 @@ class TimelineLedgerPagingSource(
             if (isObsolete()) LoadResult.Invalid() else LoadResult.Error(failure)
         }
     }
+}
+
+/** Network work runs after the snapshot and engine lock are released. */
+private suspend fun TimelinePreparedPage.restoreImages(
+    transport: TimelineTransport,
+    adapter: TimelineSettledProjectionAdapter,
+): TimelinePreparedPage {
+    val rows = projectionInput.records.filterNot { it.excluded }.mapNotNull { it.event }
+    if (rows.none { row -> row.attachments.any { it.isSizeOnlyPlaceholder } }) return this
+    val images = TimelineImageRecovery.pageImages(projectionInput.context.scope.conversationId, transport, rows)
+    if (images.isEmpty()) return this
+    val updated = projectionInput.records.map { row ->
+        val event = row.event ?: return@map row
+        val parts = images[event.serverId] ?: return@map row
+        row.copy(event = event.copy(attachments = event.attachments.fillSizeOnlyPlaceholders(parts).toTimelinePersistentList()))
+    }
+    return projectionInput.copy(records = updated).preparedPage(metadata, adapter)
+}
+
+internal fun TimelinePageProjectionInput.preparedPage(
+    metadata: TimelineMetadataPage,
+    adapter: TimelineSettledProjectionAdapter,
+): TimelinePreparedPage {
+    val prepared = withoutVoiceCallAcknowledgements(project(adapter), complete = metadata.newer == null)
+    val runs = aggregatePreparedRuns(foldMonitorEventsOnPage(prepared))
+    return TimelinePreparedPage(metadata, attachSkillInstructions(runs), this)
 }

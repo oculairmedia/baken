@@ -39,7 +39,12 @@ import kotlinx.serialization.json.contentOrNull
  */
 internal class FeedRowProjector(private val agent: AgentId, conversation: ConversationId) {
     private val empty = TimelineReducerState(Timeline(conversationId = conversation.value))
+    private var byteEstimate: Long? = null
     private var reduction = empty
+        set(value) {
+            if (value !== field) byteEstimate = null
+            field = value
+        }
     private var projectedEvents = mutableMapOf<String, Triple<TimelineEvent.Confirmed, List<CanvasArtifactReceipt>, UiMessage?>>()
     private val conversationId = conversation.value
 
@@ -142,12 +147,13 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
         fun all(): Set<String> = plain + approvals
     }
 
-    private fun messagesOf(entry: FeedDelta, payload: JsonObject): List<LettaMessage> = RuntimeEventServerFrameMapper.map(
-        payload = RuntimeEventPayload.RemoteStreamFrame(
+    private fun messagesOf(entry: FeedDelta, payload: JsonObject): List<LettaMessage> = RuntimeEventServerFrameMapper.mapStreamObject(
+        envelope = payload,
+        fallbacks = RuntimeEventPayload.RemoteStreamFrame(
             frameId = "feed-${entry.epoch}-${entry.seq}",
             messageId = payload.text("id"),
             messageType = payload.text("message_type"),
-            body = payload.toString(),
+            body = "",
         ),
         context = RuntimeEventServerFrameMapper.Context(
             agentId = agent.value, conversationId = conversationId, turnId = entry.turn, runId = "feed-run-${entry.turn}",
@@ -159,7 +165,10 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
 
     /** The rows now, newest first (what the chat list takes). */
     // Charge the current projection, not the cumulative stream of superseded deltas.
-    fun estimatedBytes(): Long = reduction.timeline.events.sumOf { 4096L + 2L * it.toString().length } +
+    fun estimatedBytes(): Long = byteEstimate ?: currentBytes().also { byteEstimate = it }
+
+    /** Charge the same bound after a changed reduction; repeat releases of a quiet chat reuse it. */
+    private fun currentBytes(): Long = reduction.timeline.events.sumOf { 4096L + 2L * it.toString().length } +
         reduction.pendingToolReturnsByCallId.entries.sumOf { (id, result) -> 512L + 2L * (id.length + result.toString().length) }
 
     val pendingReturns get() = reduction.pendingToolReturnsByCallId

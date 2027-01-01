@@ -4,6 +4,9 @@ import ca.oculair.baken.data.context.ContextTokenReadings
 import ca.oculair.baken.data.transport.ServerFrame
 import ca.oculair.baken.runtime.CompactionStats
 import ca.oculair.baken.runtime.RuntimeEventPayload
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,6 +33,8 @@ class CompactionController(
     private val repository: CompactionRepository,
     private val readings: ContextTokenReadings? = null,
 ) {
+    private val recovering = MutableStateFlow(emptySet<CompactionKey>())
+    val checking: StateFlow<Set<CompactionKey>> = recovering.asStateFlow()
     private val running = MutableStateFlow(emptySet<CompactionKey>())
     val compacting: StateFlow<Set<CompactionKey>> = running.asStateFlow()
 
@@ -42,11 +47,13 @@ class CompactionController(
         val key = request.key
         if (!claim(key)) return CompactionOutcome.Busy
         return try {
-            repository.compact(request).also { outcome ->
+            val progress = CheckingCompact { recovering.update { it + key } }
+            withContext(progress) { repository.compact(request) }.also { outcome ->
                 support.value = outcome !is CompactionOutcome.Unsupported
                 applyToReading(key, outcome)
             }
         } finally {
+            recovering.update { it - key }
             running.update { it - key }
         }
     }
@@ -96,4 +103,8 @@ class CompactionController(
     private companion object {
         const val MANUAL_TRIGGER = "manual"
     }
+}
+
+internal class CheckingCompact(val notifyLost: () -> Unit) : AbstractCoroutineContextElement(Key) {
+    companion object Key : CoroutineContext.Key<CheckingCompact>
 }

@@ -49,6 +49,7 @@ internal class FeedWindow {
 
     private var split: ChatRenderItem.RunBlock? = null
     private var older = emptyList<ChatRenderItem>()
+    private var byteEstimate: Long? = null
     var disconnected = false
         private set
 
@@ -62,11 +63,16 @@ internal class FeedWindow {
         disconnected = false
         if (snapshot.replaced) {
             older = if (snapshot.compacted) prefix(previous, projected, fresh.lastOrNull()) else emptyList()
+            byteEstimate = null
             disconnected = (older.lastOrNull() ?: projected.lastOrNull())?.key != previous.lastOrNull()?.key
         }
         if (older.isEmpty()) return projected
         val keys = projected.mapTo(HashSet()) { it.key }
-        older = older.filterNot { it.key in keys }
+        val retained = older.filterNot { it.key in keys }
+        if (retained.size != older.size) {
+            older = retained
+            byteEstimate = null
+        }
         return projected + older
     }
 
@@ -88,9 +94,11 @@ internal class FeedWindow {
         return fresh.dropLast(1) + completed
     }
 
-    fun estimatedBytes(): Long = (older + listOfNotNull(split)).sumOf { row ->
-        4096L + row.messagesInOrder().sumOf { 2L * it.toString().length }
-    }
+    fun estimatedBytes(): Long = byteEstimate ?: (older.sumOf { it.estimatedBytes() } + (split?.estimatedBytes() ?: 0L))
+        .also { byteEstimate = it }
+
+    private fun ChatRenderItem.estimatedBytes(): Long =
+        4096L + messagesInOrder().sumOf { 2L * it.toString().length }
 
     private fun hasSplitOverlap(tail: ChatRenderItem?): Boolean {
         val old = split?.messagesInOrder()?.map { it.id } ?: return false

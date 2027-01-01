@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.timeline
 
+import ca.oculair.baken.data.timeline.api.CommittedPendingReservation
 import ca.oculair.baken.data.model.MessageContentPart
 import ca.oculair.baken.data.timeline.api.OutboxAdmission
 import ca.oculair.baken.data.timeline.api.OutboxEntry
@@ -10,14 +11,10 @@ import ca.oculair.baken.data.timeline.api.OUTBOX_MAX_BYTES
 import ca.oculair.baken.data.timeline.api.confirmOutboxEcho
 import ca.oculair.baken.data.timeline.api.OutboxTransition
 import ca.oculair.baken.data.timeline.api.OutboxTransitions
-import ca.oculair.baken.data.timeline.api.PendingSendReservation
 import ca.oculair.baken.data.timeline.api.readOutbox
 import ca.oculair.baken.data.timeline.api.replacing
 import ca.oculair.baken.data.timeline.api.toOutboxEntry
-import ca.oculair.baken.data.timeline.api.writeOutbox
 import ca.oculair.baken.data.timeline.snapshot.TimelineScope
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.encoding.Decoder
@@ -67,6 +64,9 @@ class CanonicalPendingLocalStore(
     suspend fun load(scope: TimelineScope): List<Record> =
         store.read(scope) { readOutbox(timelineCurrentTimeMillis()).map { it.toRecord() } }
 
+    internal suspend fun loadCommitted(scope: TimelineScope, reservation: CommittedPendingReservation): List<Record> =
+        store.loadReservedPending(scope, reservation)
+
     /** Persistence failure propagates to the caller before a transport send may be accepted. */
     suspend fun save(scope: TimelineScope, record: Record) {
         require(record.otid.isNotBlank())
@@ -84,74 +84,15 @@ class CanonicalPendingLocalStore(
      * reservation when the transport refuses or throws, so a slow transport never holds the store.
      * A process death after the reservation leaves a Dispatching prompt, which recovery resolves.
      */
-    internal suspend fun accept(scope: TimelineScope, record: Record, accept: () -> Boolean): Boolean {
-        require(record.otid.isNotBlank())
-        val reservation = reserve(scope, record)
-        var accepted = false
-        try {
-            if (accept is PendingSendReservation) {
-                val held = reservation ?: return false
-                accept.capture { event -> release(scope, held, event) }
-            }
-            accepted = accept()
-        } finally {
-            // Runs for a refusal and for a throw alike; a throw still propagates unchanged.
-            if (!accepted) releaseQuietly(scope, reservation)
-        }
-        return accepted
-    }
+    internal suspend fun accept(scope: TimelineScope, record: Record, accept: () -> Boolean): Boolean =
+        store.acceptPendingRecord(scope, record, null, accept)
 
-    /**
-     * Cleanup runs even if the caller is cancelled, and its own failure never replaces the
-     * transport's outcome; a reservation it cannot undo is resolved like any lost send.
-     */
-    private suspend fun releaseQuietly(scope: TimelineScope, reservation: Pair<OutboxEntry?, OutboxEntry>?) {
-        withContext(NonCancellable) { runCatching { release(scope, reservation) } }
-    }
-
-    /**
-     * Admits a new prompt as Dispatching, or dispatches a queued retry, within the budgets checked
-     * before the transport is called. Returns the entry before and after; null when an existing
-     * prompt is not queued, which a repeat acceptance leaves unchanged.
-     */
-    private suspend fun reserve(scope: TimelineScope, record: Record): Pair<OutboxEntry?, OutboxEntry>? =
-        store.transaction(scope) {
-            val now = timelineCurrentTimeMillis()
-            val previous = readOutbox(now)
-            val candidate = record.toOutboxEntry(now).stampedHere()
-            if (admitted(previous, candidate)) {
-                commit(previous + candidate, OUTBOX_ADMISSION_MAX_BYTES)
-                return@transaction null to candidate
-            }
-            val existing = previous.first { it.otid == candidate.otid }
-            val dispatched = existing.after(listOf(OutboxEvent.DispatchStart), now)?.sinceAttemptStart(existing)
-                ?.stampedHere() ?: return@transaction null
-            commit(previous.replacing(existing.otid, dispatched))
-            existing to dispatched
-        }
-
-    /** Restore a refusal or record uncertain delivery only while the exact reservation remains. */
-    private suspend fun release(
+    internal suspend fun accept(
         scope: TimelineScope,
-        reservation: Pair<OutboxEntry?, OutboxEntry>?,
-        outcome: OutboxEvent = OutboxEvent.TransportRejected,
-    ) {
-        val (before, written) = reservation ?: return
-        store.transaction(scope) {
-            val now = timelineCurrentTimeMillis()
-            val previous = readOutbox(now)
-            if (previous.none { it == written }) return@transaction
-            val restored = when {
-                outcome == OutboxEvent.Disconnected -> {
-                    val unknown = written.after(listOf(outcome), now) ?: return@transaction
-                    previous.replacing(written.otid, unknown)
-                }
-                before == null -> previous.filterNot { it.otid == written.otid }
-                else -> previous.replacing(written.otid, before)
-            }
-            commit(restored)
-        }
-    }
+        record: Record,
+        onCommitted: ((CommittedPendingReservation) -> Unit)?,
+        accept: () -> Boolean,
+    ): Boolean = store.acceptPendingRecord(scope, record, onCommitted, accept)
 
     /**
      * Mark overdue unconfirmed sends as failed, retaining every prompt for explicit Retry or
@@ -250,14 +191,20 @@ class CanonicalPendingLocalStore(
         }
     }
 
+    /** Only the host's successful remove response authorizes dropping an accepted queued prompt. */
+    internal suspend fun removeCancelled(scope: TimelineScope, otid: String) = store.transaction(scope) {
+        val previous = readOutbox(timelineCurrentTimeMillis())
+        val retained = previous.filterNot { it.otid == otid }
+        if (retained.size != previous.size) commit(retained)
+    }
+
     /** Called inside the same transaction that durably confirms the server echo. */
     internal suspend fun confirm(transaction: TimelineStoreTransaction, otid: String) {
         confirmEcho(transaction, otid)
     }
 
     private suspend fun TimelineStoreTransaction.commit(entries: List<OutboxEntry>, limit: Int = OUTBOX_MAX_BYTES) {
-        writeOutbox(entries, limit)
-        nextRevision()
+        commitPendingOutbox(entries, limit)
     }
 
     companion object {
@@ -284,7 +231,7 @@ private fun mayBeStale(record: CanonicalPendingLocalStore.Record, now: TimelineI
 }
 
 /** Refuses a conflicting or over-budget prompt; false when the same prompt is already pending. */
-private fun admitted(previous: List<OutboxEntry>, candidate: OutboxEntry): Boolean {
+internal fun admitted(previous: List<OutboxEntry>, candidate: OutboxEntry): Boolean {
     val admission = OutboxTransitions.admit(previous, candidate, CanonicalPendingLocalStore.MAX_RECORDS)
     require(admission != OutboxAdmission.IdentityConflict) { "Pending identity already belongs to another message" }
     require(admission != OutboxAdmission.OverBudget) { "Pending row budget exceeded" }
@@ -292,7 +239,7 @@ private fun admitted(previous: List<OutboxEntry>, candidate: OutboxEntry): Boole
 }
 
 /** The entry after [events] in order, or null when there are none or the table refuses one. */
-private fun OutboxEntry.after(events: List<OutboxEvent>, now: Long): OutboxEntry? {
+internal fun OutboxEntry.after(events: List<OutboxEvent>, now: Long): OutboxEntry? {
     if (events.isEmpty()) return null
     return events.fold<OutboxEvent, OutboxEntry?>(this) { entry, event ->
         entry?.let { (OutboxTransitions.next(it, event, now, it.attempt) as? OutboxTransition.Applied)?.entry }
@@ -303,10 +250,10 @@ private fun OutboxEntry.after(events: List<OutboxEvent>, now: Long): OutboxEntry
  * A transport outcome is about the current attempt, so the lost-echo horizon keeps counting from
  * when that attempt began: the first send, or the retry that started it.
  */
-private fun OutboxEntry.sinceAttemptStart(before: OutboxEntry): OutboxEntry =
+internal fun OutboxEntry.sinceAttemptStart(before: OutboxEntry): OutboxEntry =
     if (state == OutboxState.Failed) this else copy(stateSinceMillis = before.stateSinceMillis)
 
-private fun OutboxEntry.toRecord(): CanonicalPendingLocalStore.Record = CanonicalPendingLocalStore.Record(
+internal fun OutboxEntry.toRecord(): CanonicalPendingLocalStore.Record = CanonicalPendingLocalStore.Record(
     otid = otid,
     content = content,
     attachments = attachments,

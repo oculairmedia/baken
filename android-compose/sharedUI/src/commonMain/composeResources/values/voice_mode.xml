@@ -185,6 +185,7 @@
     <string name="voice_routing_sensitivity">Sensitivity for %1$s</string>
     <string name="voice_routing_sensitivity_help">Applies only to this device.</string>
     <string name="voice_mode_state_connecting">Connecting</string>
+    <string name="voice_card_missing_chat_context">This call started without the chat context. You can still talk.</string>
     <string name="voice_device_engine">No voice engine is installed. Install a text-to-speech engine in phone settings.</string>
     <string name="voice_device_language">No voice is installed for this language. Download a voice to hear replies.</string>
     <string name="voice_device_speaking">Your phone couldn’t speak the reply. Try speaking again.</string>

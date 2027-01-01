@@ -81,3 +81,10 @@ internal fun CompactionRepository.orElse(fallback: CompactionRepository): Compac
 /** Maps a successful result onto [CompactionOutcome.Compacted] or [CompactionOutcome.AlreadyCompact]. */
 internal fun ConversationCompactResult.toOutcome(): CompactionOutcome =
     if (noChange) CompactionOutcome.AlreadyCompact(this) else CompactionOutcome.Compacted(this)
+
+internal fun String?.compactReason(): String {
+    val reason = this?.trim().orEmpty()
+    return if (diagnostic.containsMatchIn(reason)) "" else reason
+}
+
+private val diagnostic = Regex("""Exception|NodeLinkClosure|Closed\(|\w+Error:|\n\s*at |Unreachable\(|AuthRejected\(""")

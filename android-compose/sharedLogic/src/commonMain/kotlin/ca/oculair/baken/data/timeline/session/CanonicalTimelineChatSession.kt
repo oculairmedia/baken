@@ -16,11 +16,14 @@ import ca.oculair.baken.data.timeline.snapshot.TimelineScope
 import ca.oculair.baken.data.timeline.toPendingTimelineEvent
 import ca.oculair.baken.ui.chat.session.TimelineChatSession
 import ca.oculair.baken.ui.chat.session.TimelineChatSessionPort
+import ca.oculair.baken.data.runtime.TurnInputAcknowledgementListener
 import ca.oculair.baken.ui.chat.session.TimelineSend
+import ca.oculair.baken.data.model.MessageId
 import kotlinx.atomicfu.AtomicRef
 import kotlinx.atomicfu.atomic
 import kotlinx.collections.immutable.toPersistentList
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -136,29 +139,77 @@ internal class CanonicalTimelineChatSession(
      * send path.
      */
     override suspend fun send(text: String, attachments: List<MessageContentPart.Image>) {
+        dispatch(TimelineSend(text, attachments))
+    }
+
+    override suspend fun sendTracked(send: TimelineSend, receipt: CompletableDeferred<Unit>, handedOver: () -> Unit) {
+        val accepted = atomic(false)
+        fun accept() {
+            if (accepted.compareAndSet(false, true)) {
+                handedOver()
+                receipt.complete(Unit)
+            }
+        }
+        val listener = TurnInputAcknowledgementListener { if (it.accepted) accept() }
+        val failure = try {
+            kotlinx.coroutines.withContext(listener) { dispatch(send) { accepted.value } }
+        } catch (cancelled: CancellationException) {
+            receipt.cancel(cancelled)
+            throw cancelled
+        }
+        if (failure != null) {
+            receipt.completeExceptionally(IllegalStateException(failure))
+            return
+        }
+        accept()
+    }
+
+    /** Only an explicit retry may resubmit. Check the host echo first and reuse the same identity. */
+    internal suspend fun retryInPlace(identity: MessageId): Boolean {
+        if (!coordinator.retryPending(owner, identity, immediate = true)) return false
+        val pending = owner.session.pending.value.singleOrNull { it.otid == identity.value } ?: return true
+        val failure = deliver(pending.otid, TimelineSend(pending.content, pending.attachments), pending.attempt)
+        return failure == null
+    }
+
+    private suspend fun dispatch(send: TimelineSend, accepted: () -> Boolean = { false }): String? {
         check(job.isActive) { "Session closed" }
         val otid = newOtid()
         mintedOtid.value = otid
         writer.appendExternalTransportLocal(
             agentId = conversationScope.agentId,
             conversationId = conversationId,
-            content = text,
+            content = send.text,
             otid = otid,
-            attachments = attachments,
+            attachments = send.attachments,
         )
+        return deliver(otid, send, 0, accepted)
+    }
+
+    private suspend fun deliver(
+        otid: String, send: TimelineSend, attempt: Long, accepted: () -> Boolean = { false },
+    ): String? {
         try {
-            transport.send(otid, TimelineSend(text, attachments))
+            transport.send(otid, send)
+            if (attempt > 0) coordinator.markPending(owner, otid, CanonicalPendingLocalStore.Delivery.Sent, attempt)
+            return null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (expectedFailure: Exception) {
-            writer.markExternalTransportLocalFailed(
+            if (accepted()) {
+                writer.markExternalTransportLocalSent(conversationScope.agentId, conversationId, otid)
+                mutableEvents.emit(TimelineSyncEvent.StreamError("model", "The model answered with an error."))
+                return null
+            }
+            if (attempt > 0) coordinator.markPending(owner, otid, CanonicalPendingLocalStore.Delivery.Failed, attempt)
+            else writer.markExternalTransportLocalFailed(
                 agentId = conversationScope.agentId,
                 conversationId = conversationId,
                 otid = otid,
             )
-            mutableEvents.emit(
-                TimelineSyncEvent.StreamError(SEND_ERROR_TYPE, expectedFailure.message ?: SEND_ERROR_MESSAGE),
-            )
+            val message = expectedFailure.message ?: SEND_ERROR_MESSAGE
+            mutableEvents.emit(TimelineSyncEvent.StreamError(SEND_ERROR_TYPE, message))
+            return message
         }
     }
 

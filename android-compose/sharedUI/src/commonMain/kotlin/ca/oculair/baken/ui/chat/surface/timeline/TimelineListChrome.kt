@@ -20,7 +20,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,10 +70,14 @@ internal object ChatTimelineTags {
 }
 
 /** Animated strengths for the two viewport edges. */
-@Immutable
-internal data class TimelineFadeAlphas(val top: Float, val bottom: Float) {
+@Stable
+internal class TimelineFadeAlphas(top: State<Float>, bottom: State<Float>) {
+    constructor(top: Float, bottom: Float) : this(mutableStateOf(top), mutableStateOf(bottom))
+
+    val top by top
+    val bottom by bottom
     /** Some band draws: the mask is skipped altogether when none does. */
-    val anyShown: Boolean get() = top > 0f || bottom > 0f
+    val anyShown by derivedStateOf { this.top > 0f || this.bottom > 0f }
 }
 
 /**
@@ -81,17 +89,17 @@ internal fun rememberTimelineFadeAlphas(
     canScrollTowardOlder: Boolean,
     canScrollTowardNewer: Boolean,
 ): TimelineFadeAlphas {
-    val top by animateFloatAsState(
+    val top = animateFloatAsState(
         targetValue = if (canScrollTowardOlder) 1f else 0f,
         animationSpec = tween(ChatTimelineDimens.fadeAnimationMillis),
         label = "timelineTopFade",
     )
-    val bottom by animateFloatAsState(
+    val bottom = animateFloatAsState(
         targetValue = if (canScrollTowardNewer) 1f else 0f,
         animationSpec = tween(ChatTimelineDimens.fadeAnimationMillis),
         label = "timelineBottomFade",
     )
-    return TimelineFadeAlphas(top, bottom)
+    return remember(top, bottom) { TimelineFadeAlphas(top, bottom) }
 }
 
 /**
@@ -109,11 +117,14 @@ internal fun Modifier.timelineFadingEdges(
     sticky: PinnedPrompt? = null,
     chrome: Dp = 0.dp,
 ): Modifier {
-    if (!alphas.anyShown) return this
+    // Keep the glide and lazy row layers attached across first overflow; isolate only active masks.
     return this
-        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .graphicsLayer {
+            compositingStrategy = if (alphas.anyShown) CompositingStrategy.Offscreen else CompositingStrategy.Auto
+        }
         .drawWithContent {
             drawContent()
+            if (!alphas.anyShown) return@drawWithContent
             val guard = sticky?.ridingPromptTopPx?.toFloat() ?: Float.MAX_VALUE
             val grade = ChatTimelineDimens.coveredEdgeGradeLength.toPx()
             // Under floating chrome the rows clear behind it and are back in just below it.

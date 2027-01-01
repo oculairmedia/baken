@@ -97,17 +97,14 @@ fun classifyToolCallState(
         ?: toolCall.settledStateWithoutStatus()
 }
 
-/**
- * A call is awaiting approval only while it has no decision, no status and no result, and the
- * owning request actually references it (by id, or by name when the call carries no id).
- *
- * Ordinary calls may retain an `approval_request_message` after the runtime has auto-allowed
- * them. Only canonical runtime user-input tools can remain parked without a decision.
- */
+/** A ledger row can be settled while the host still holds its call. A request alone is not proof. */
 private fun UiToolCall.isAwaitingApproval(request: UiApprovalRequest?): Boolean {
-    if (request == null) return false
-    if (!RuntimeUserInputTools.requiresUserInput(name)) return false
-    if (approvalDecision != null || result != null || status != null) return false
+    if (request == null || approvalDecision != null || result != null) return false
+    if (request.details?.toolCallId == toolCallId && toolCallId != null) return true
+    return status == null && RuntimeUserInputTools.requiresUserInput(name) && matchesQuestion(request)
+}
+
+private fun UiToolCall.matchesQuestion(request: UiApprovalRequest): Boolean {
     // Match on ID whenever IDs are available on BOTH sides. Falling back to the name
     // marked sibling calls pending too: parallel same-name calls where the request lists
     // only one id had every sibling reported as AwaitingApproval. Name matching is only

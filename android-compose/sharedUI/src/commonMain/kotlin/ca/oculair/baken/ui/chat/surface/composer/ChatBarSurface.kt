@@ -81,6 +81,7 @@ private fun barTag(surface: BarSurface, touch: Boolean): String = when {
 internal fun TouchBarSurface(
     model: ComposerModel,
     surface: BarSurface,
+    menus: BarMenus,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -88,12 +89,12 @@ internal fun TouchBarSurface(
     val state = field.state()
     val touch = touchStyle()
     val landing = if (!touch) null else keyboardLanding(
-        field.focused, model.holdsDraft, LocalChatSurfaceImeInsets.current, LocalReducedMotion.current,
+        field.focused, menus.keepsOpen(model.holdsDraft), LocalChatSurfaceImeInsets.current, LocalReducedMotion.current,
     )
     val tracking = landing.isTracking()
     val look = if (tracking) {
         TouchBarLook(TouchComposerDimens.restingElevation, scheme.surfaceContainerLow)
-    } else animatedTouchBarLook(model, field.focused)
+    } else animatedTouchBarLook(model, menus.keepsOpen(field.focused))
     val padding = TouchComposerDimens.barPadding to TouchComposerDimens.barPadding
     val shape = barShape(surface)
     val page = LocalBarTravel.current ?: { if (surface.placement == BarPlacement.Card) 0f else 1f }
