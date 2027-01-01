@@ -9,6 +9,9 @@ import ca.oculair.baken.data.voice.local.LocalRecognitionRequest
 import ca.oculair.baken.data.voice.local.LocalRecognizerSession
 import ca.oculair.baken.data.voice.local.LocalSpeechAvailability
 import ca.oculair.baken.data.voice.local.PreparedRecognizer
+import ca.oculair.baken.data.voice.local.LanguageSupport
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import ca.oculair.baken.data.voice.session.turnPolicy
 import kotlin.time.TimeSource
 import android.content.Context
@@ -35,7 +38,15 @@ class AndroidSpeechPlugins(
     private val setup: VoiceSetupStore,
     notice: (String) -> Unit,
 ) {
-    private val files = SpeechFiles(speechModelCache(context))
+    private val files = synchronized(ownership) {
+        shared ?: SpeechFiles(speechModelCache(context)).also { shared = it }
+    }
+
+    private companion object {
+        val ownership = Mutex()
+        var shared: SpeechFiles? = null
+        var users = 0
+    }
     private val supported = Process.is64Bit() && Build.SUPPORTED_64_BIT_ABIS.firstOrNull() == "arm64-v8a"
     private val registry = SpeechRegistry(if (supported) listOf(miskal) else emptyList(), setup, files, notice)
     private val sources = miskal.files.associateWith { weight ->
@@ -70,30 +81,64 @@ class AndroidSpeechPlugins(
 
     /** Remove the model and clear any preference for it. */
     suspend fun remove(id: String) = withContext(Dispatchers.IO) {
-        files.remove(registry.engines.single { it.id == id })
+        ownership.withLock {
+            check(users == 0)
+            files.remove(registry.engines.single { it.id == id })
+        }
         if (setup.listeningEngineId == id) choose(null)
     }
 
-    internal fun listener(original: LocalSpeechRecognizer, source: AudioFrameSource): LocalSpeechRecognizer =
-        object : PreparedRecognizer, LocalSpeechRecognizer by original {
-            override val echoCancelled = source.echoCancelled
-            override fun availability(language: String?) = LocalSpeechAvailability.ON_DEVICE
-            override suspend fun prepare(
-                request: LocalRecognitionRequest,
-                output: () -> Boolean,
-                loaded: (Long) -> Unit,
-            ): LocalRecognizerSession {
-                restore()
-                return registry.resolve(Role.LISTENING, { original.open(request) }) { engine ->
-                    val decoder = preload(engine, loaded)
-                    val frames = { source.frames().map { Frame(it.samples, output()) } }
-                    val policy = setup.setup.value.tuning.turnPolicy(source.echoCancelled)
-                    PluginRecognizer(engine, frames, policy, echoCancelled = source.echoCancelled, batch = { decoder }) {
-                        _, _ -> error("Batch decoder required")
-                    }.open(request)
+    /** Resolve the listener against the session microphone, retaining its decoder until ear release. */
+    fun listener(original: LocalSpeechRecognizer): LocalSpeechRecognizer = Listener(original)
+
+    private inner class Listener(private val original: LocalSpeechRecognizer) :
+        PreparedRecognizer, LanguageSupport, LocalSpeechRecognizer by original {
+        private lateinit var source: AudioFrameSource
+        private var decoder: MiskalDecoder? = null
+        override var fellBack = false
+        override val echoCancelled get() = this::source.isInitialized && source.echoCancelled && !fellBack
+        override fun attach(source: AudioFrameSource) { this.source = source }
+        override fun supports(language: String?) = language == null || miskal.languages.any {
+            language.equals(it, true) || language.startsWith("$it-", true)
+        }
+        override fun availability(language: String?) =
+            if (supports(language)) LocalSpeechAvailability.ON_DEVICE else LocalSpeechAvailability.UNAVAILABLE
+
+        override suspend fun prepare(
+            request: LocalRecognitionRequest,
+            output: () -> Boolean,
+            loaded: (Long) -> Unit,
+        ): LocalRecognizerSession {
+            if (fellBack) return original.open(request)
+            val running = decoder ?: acquire(loaded)
+            if (running == null) {
+                fellBack = true
+                return original.open(request)
+            }
+            val frames = { source.frames().map { Frame(it.samples, output()) } }
+            val policy = setup.setup.value.tuning.turnPolicy(source.echoCancelled)
+            val borrowed = object : BatchDecoder by running { override fun close() = Unit }
+            return PluginRecognizer(miskal, frames, policy, echoCancelled = source.echoCancelled, batch = { borrowed }) {
+                _, _ -> error("Batch decoder required")
+            }.open(request)
+        }
+
+        private suspend fun acquire(loaded: (Long) -> Unit): MiskalDecoder? = ownership.withLock {
+            restore()
+            registry.resolve<MiskalDecoder?>(Role.LISTENING, { null }) { engine ->
+                preload(engine, loaded).also {
+                    synchronized(ownership) { users++ }
+                    decoder = it
                 }
             }
         }
+
+        override fun release() {
+            decoder?.close() ?: return
+            decoder = null
+            synchronized(ownership) { users-- }
+        }
+    }
 
     private suspend fun preload(engine: SpeechManifest, loaded: (Long) -> Unit): MiskalDecoder {
         val mark = TimeSource.Monotonic.markNow()

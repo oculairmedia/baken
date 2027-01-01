@@ -79,7 +79,7 @@ internal interface LanguageSupport {
  * paused while the app speaks, until cancelled or the recogniser cannot go on ([run] returns why).
  */
 internal class LocalListenSession(private val parts: LocalListenParts, private val out: ProducerScope<VoiceEarEvent>) {
-    private val config = parts.config
+    private var config = parts.config
     private val memory = parts.memory
 
     /**
@@ -96,9 +96,14 @@ internal class LocalListenSession(private val parts: LocalListenParts, private v
 
     private suspend fun openSession(): LocalRecognizerSession {
         val prepared = parts.recognizer as? PreparedRecognizer ?: return parts.recognizer.open(request)
-        return prepared.prepare(request, { memory.output.value }) { elapsed ->
+        val session = prepared.prepare(request, { memory.output.value }) { elapsed ->
             (config.observer as? LocalResultObserver)?.loaded(elapsed)
         }
+        if (prepared.fellBack) {
+            config = config.copy(pauseDuringOutput = true)
+            memory.handover.value = LocalHandoverReason.SERVER_UNAVAILABLE
+        }
+        return session
     }
 
     suspend fun run(): LocalGiveUp {
@@ -307,6 +312,9 @@ private class LocalTurn(
 }
 
 internal interface PreparedRecognizer : LocalSpeechRecognizer {
+    val fellBack: Boolean get() = false
+    fun attach(source: ca.oculair.baken.data.voice.audio.AudioFrameSource) = Unit
+    fun release() = Unit
     suspend fun prepare(request: LocalRecognitionRequest, output: () -> Boolean, loaded: (Long) -> Unit): LocalRecognizerSession
 }
 

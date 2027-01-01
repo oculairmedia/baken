@@ -14,8 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
-import ca.oculair.baken.sharedui.resources.Res
-import ca.oculair.baken.sharedui.resources.voice_engine_fallback
+import ca.oculair.baken.data.voice.plugin.AndroidSpeechPlugins
 import ca.oculair.baken.data.voice.audio.android.AndroidVoiceAudio
 import ca.oculair.baken.data.voice.endpoint.SpeechHttpEngines
 import ca.oculair.baken.data.voice.session.MicrophoneAccess
@@ -38,11 +37,11 @@ internal actual fun rememberVoiceAudio(): VoiceAudio? {
     val dev = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     val decorator = LocalMicrophoneDecorator.current
     val store = LocalVoiceSetup.current?.store
-    val fallback = org.jetbrains.compose.resources.stringResource(Res.string.voice_engine_fallback)
-    return remember(context, decorator, store, fallback) {
+    return remember(context, decorator, store) {
         AndroidVoiceAudio(context, devBuild = dev, microphoneDecorator = decorator).apply {
-            if (store != null) bind(store) {
-                android.widget.Toast.makeText(context, fallback, android.widget.Toast.LENGTH_LONG).show()
+            if (store != null) {
+                val catalog by lazy { AndroidSpeechPlugins(context.applicationContext, store) {} }
+                bind { platform -> if (store.listeningEngineId == null) platform else catalog.listener(platform) }
             }
         }
     }

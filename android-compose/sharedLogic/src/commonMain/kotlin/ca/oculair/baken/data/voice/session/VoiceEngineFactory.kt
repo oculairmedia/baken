@@ -268,6 +268,7 @@ class EndpointVoiceEngineFactory(
 
     private fun deviceEngines(request: VoiceEngineRequest): VoiceEngineSet {
         val local = audio.localRecognizer() ?: UnavailableRecognizer
+        (local as? ca.oculair.baken.data.voice.local.PreparedRecognizer)?.attach(microphone(request))
         val ear = LocalVoiceEar(local, config = LocalEarConfig(pauseDuringOutput = true))
         val controls = request.controls
         val speaker = controls.speaker(audio.speaker(request.scope))
@@ -364,6 +365,7 @@ class EndpointVoiceEngineFactory(
         val ear = serverEar(request, speech, microphone, halfDuplex = !bargeInByVoice)
         if (fallback == null) return Hearing(ear, echoCancelled, bargeInByVoice, null)
         val config = LocalEarConfig(pauseDuringOutput = true, observer = LocalEarTelemetry(request.telemetry))
+        (fallback as? ca.oculair.baken.data.voice.local.PreparedRecognizer)?.attach(microphone)
         val local = LocalVoiceEar(fallback, config = config)
         val switched = ServerFirstEar(ear, local, request.telemetry, request.route.localReason())
         return Hearing(switched, false, bargeInByVoice, switched.handover)
@@ -380,6 +382,7 @@ class EndpointVoiceEngineFactory(
         local: LocalSpeechRecognizer,
         route: ListeningRoute,
     ): Hearing {
+        (local as? ca.oculair.baken.data.voice.local.PreparedRecognizer)?.attach(microphone(request))
         val echoCancelled = local.echoCancelled
         val fallback = if (route == ListeningRoute.LOCAL_WITH_FALLBACK) {
             VoiceEarFallback { serverEar(request, speech, microphone(request), halfDuplex = !echoCancelled) }
@@ -395,7 +398,7 @@ class EndpointVoiceEngineFactory(
      * The microphone, reopened when a device goes away and silent while muted: the wake standby's shared
      * one (in its own frame format) when the wake phrase is on, else the platform's.
      */
-    private fun microphone(request: VoiceEngineRequest): RecoveringFrameSource {
+    internal fun microphone(request: VoiceEngineRequest): RecoveringFrameSource {
         val standby = wake()
         val shared = standby?.takeIf { it.format == format }
         standby?.earShares(shared != null)

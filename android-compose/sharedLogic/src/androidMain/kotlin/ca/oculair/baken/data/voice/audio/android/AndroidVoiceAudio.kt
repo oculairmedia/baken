@@ -11,8 +11,6 @@ import ca.oculair.baken.data.voice.local.nucleus.androidLocalSpeechRecognizer
 import ca.oculair.baken.data.voice.session.choice.WakeWordEnvironment
 import ca.oculair.baken.data.voice.audio.port.DeviceSpeech
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
-import ca.oculair.baken.data.voice.plugin.AndroidSpeechPlugins
-import ca.oculair.baken.data.voice.session.VoiceSetupStore
 import ca.oculair.baken.data.voice.speaker.AndroidSpeakerModels
 import ca.oculair.baken.data.voice.speaker.SpeakerModelEnvironment
 import ca.oculair.baken.data.voice.wake.openwakeword.AndroidOpenWakeWordInferenceFactory
@@ -53,21 +51,13 @@ class AndroidVoiceAudio(
     override val deviceSpeech: Boolean get() = true
     override fun openSpeech(owner: CoroutineScope): DeviceSpeech = AndroidDeviceSpeech(appContext, owner)
 
-    private var setup: VoiceSetupStore? = null
-    private var catalog: Lazy<AndroidSpeechPlugins>? = null
+    private var select: (LocalSpeechRecognizer) -> LocalSpeechRecognizer = { it }
 
-    /** Bind the local preference without touching files until the user chooses an engine. */
-    fun bind(store: VoiceSetupStore, notice: (String) -> Unit) {
-        setup = store
-        catalog = lazy { AndroidSpeechPlugins(appContext, store, notice) }
-    }
+    /** Resolve a local listener when a session is built. */
+    fun bind(listener: (LocalSpeechRecognizer) -> LocalSpeechRecognizer) { select = listener }
 
-    override fun localRecognizer(): LocalSpeechRecognizer {
-        if (setup?.listeningEngineId == null) return recognizer
-        return checkNotNull(catalog).value.listener(recognizer, microphone(AudioFrameFormat()))
-    }
+    override fun localRecognizer(): LocalSpeechRecognizer = select(recognizer)
 
-    /** Cached wake models run by ONNX Runtime; non-commercial models only in dev builds. */
     override fun wakeWords(): WakeWordEnvironment =
         WakeWordEnvironment(FileSystem.SYSTEM, models, AndroidOpenWakeWordInferenceFactory, allowDevOnly = devBuild)
 

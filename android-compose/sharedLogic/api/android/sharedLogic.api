@@ -67652,7 +67652,7 @@ public final class ca/oculair/baken/data/voice/audio/android/AndroidCaptureMode 
 public final class ca/oculair/baken/data/voice/audio/android/AndroidVoiceAudio : ca/oculair/baken/data/voice/audio/port/VoiceAudio {
 	public fun <init> (Landroid/content/Context;ZLca/oculair/baken/data/voice/audio/android/MicrophoneDecorator;)V
 	public synthetic fun <init> (Landroid/content/Context;ZLca/oculair/baken/data/voice/audio/android/MicrophoneDecorator;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public final fun bind (Lca/oculair/baken/data/voice/session/VoiceSetupStore;Lkotlin/jvm/functions/Function1;)V
+	public final fun bind (Lkotlin/jvm/functions/Function1;)V
 	public fun deviceChanges ()Lkotlinx/coroutines/flow/Flow;
 	public fun getDeviceSpeech ()Z
 	public fun localRecognizer ()Lca/oculair/baken/data/voice/local/LocalSpeechRecognizer;
@@ -70509,6 +70509,7 @@ public final class ca/oculair/baken/data/voice/plugin/AndroidSpeechPlugins {
 	public final fun catalog (Lkotlin/jvm/functions/Function5;)V
 	public final fun choose (Ljava/lang/String;)V
 	public final fun install (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun listener (Lca/oculair/baken/data/voice/local/LocalSpeechRecognizer;)Lca/oculair/baken/data/voice/local/LocalSpeechRecognizer;
 	public final fun remove (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun restore (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
