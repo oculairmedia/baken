@@ -212,7 +212,9 @@ private fun CastLayer(actors: CastActors, modifier: Modifier) {
     val registry = LocalMascotRegistry.current
     val members = lineupMembers(actors.cast.agents, registry, LocalBrandMarkHost.current.available)
     val reduced = LocalReducedMotion.current
-    SideEffect { stage.motion.snap = reduced }
+    // In a window that is not in use the cast stands at its places in one frame instead of walking there.
+    val snap = reduced || !ca.oculair.baken.ui.theme.LocalDecorationActive.current
+    SideEffect { stage.motion.snap = snap }
     CastInputs(actors, members)
     CastDriver(stage)
     CastFrames(stage.motion)
@@ -281,7 +283,6 @@ private fun CastDriver(stage: CastStage) {
 /** Frames for the motion only while a mascot moves; none at all once the cast has settled. */
 @Composable
 private fun CastFrames(motion: CastMotion) {
-    if (!ca.oculair.baken.ui.theme.decorationMoves()) return
     LaunchedEffect(motion) {
         while (true) {
             motion.awaitMotion()

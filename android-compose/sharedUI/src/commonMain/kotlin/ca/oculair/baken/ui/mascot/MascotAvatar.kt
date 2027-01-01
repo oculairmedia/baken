@@ -185,7 +185,8 @@ internal fun MascotLive(
     val gestures = rememberMascotGestureEffects(entry, onClick, MotionPreference(reducedMotion))
     val engaged = mascotEngaged(presence) || gestures.petting || LocalMascotLoading.current
     val awake = identity.rememberMascotMoving(engaged, gestures.touches + wake, pointer = cursor, wake = mascotPresenceWake(presence))
-    val moving = ca.oculair.baken.ui.theme.decorationMoves(awake)
+    // Only the window rests it here; the director answers reduced motion itself ([MascotPlatformFacts]).
+    val moving = awake && ca.oculair.baken.ui.theme.LocalDecorationActive.current
     if (!moving) SettleMascot(entry, presence, awake)
     // At rest the clock leaves composition and asks for no frames.
     if (moving) MascotClock(entry, registry)

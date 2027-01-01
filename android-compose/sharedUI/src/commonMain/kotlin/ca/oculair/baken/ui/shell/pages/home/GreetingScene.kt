@@ -72,7 +72,7 @@ internal fun rememberGreetingScene(): GreetingScene = remember { GreetingScene(s
  */
 @Composable
 internal fun GreetingClock(scene: GreetingScene) {
-    if (!ca.oculair.baken.ui.theme.decorationMoves()) return
+    if (!ca.oculair.baken.ui.theme.LocalDecorationActive.current) return
     LaunchedEffect(scene) {
         snapshotFlow { scene.state.active }.collectLatest { active ->
             // At rest: a quiet moment now and then, until something plays (which cancels this).
