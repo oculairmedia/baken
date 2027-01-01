@@ -45,7 +45,10 @@ class SpeakingFactoryTest {
         override fun release(handle: Long) = Unit
         override fun speak(handle: Long, text: ByteArray, sink: AudioSink): Boolean {
             val word = text.decodeToString()
-            return word != "fail" && sink.accept(shortArrayOf(1)).also { words.add(word) }
+            if (word == "fail") return false
+            // Recorded before the sound goes out: playing the last chunk ends the test.
+            words.add(word)
+            return sink.accept(shortArrayOf(1))
         }
     }
 
