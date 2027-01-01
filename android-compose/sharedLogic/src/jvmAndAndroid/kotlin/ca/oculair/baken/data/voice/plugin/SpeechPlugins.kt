@@ -18,10 +18,15 @@ private val miskal = SpeechManifest(
     capabilities = Claims(externalVad = true),
 )
 
-private val pools = mutableMapOf<File, ModelPool>()
+private class ModelRoots {
+    private val pools = mutableMapOf<File, ModelPool>()
+    @Synchronized fun shared(root: File) = pools.getOrPut(root) { ModelPool(SpeechFiles(root)) }
+}
+
+private val roots = ModelRoots()
 
 internal fun plugins(root: File, supported: Boolean, setup: VoiceSetupStore, load: () -> Unit): SpeechPlugins {
-    val pool = synchronized(pools) { pools.getOrPut(root) { ModelPool(SpeechFiles(root)) } }
+    val pool = roots.shared(root)
     val registry = SpeechRegistry(listOfNotNull(miskal.takeIf { supported }), setup, pool.files) {}
     return SpeechPlugins(setup, pool, registry) { load(); MiskalJni }
 }

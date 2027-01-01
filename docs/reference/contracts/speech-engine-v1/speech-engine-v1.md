@@ -12,6 +12,13 @@ Listening flags: partials, punctuation, endOfTurn, contextWords and externalVad
 clone (inclusive minSeconds/maxSeconds, formats, transcript required if true),
 described and wordTimes. Never infer a capability from an ID.
 
+The JVM and Android share SpeechPlugins, native bindings and settings. Desktop requires baseline
+x86-64 (SSE2); runtime dispatch selects faster kernels. Other desktops list no models.
+
+For a future speaker register a speaking manifest and native factory in the same shared catalog.
+Expose role-specific rows and selection, then resolve PluginSpeech before DeviceSpeech on both
+platforms. Package the same bridge with JNI metadata and test cancellation and fallback.
+
 Platform integration
 
 1. Bundle a manifest and register its native factory with the platform catalog.
@@ -43,7 +50,7 @@ rules (show limits and request speaker consent), Describe only with described.
 
 The optional `displayName` is the readable catalog name. Missing means `id`.
 
-## Miskal (Android ARM64, opt-in)
+## Miskal (Android ARM64 and Windows/Linux x64, opt-in)
 
 The [pinned model](https://huggingface.co/freyavoice/miskal-en/blob/498b3147c4750e775a09d7de59778cbc600a9b82/README.md) is Apache 2.0. Download only, 5,870,142 bytes with vocabulary. JNI measured 1,002,344 bytes with four 16 KiB-aligned LOADs (NDK 28.2.13676358).
 
