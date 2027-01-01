@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.markdown
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.compositionLocalOf
@@ -68,3 +69,17 @@ internal fun blockEdges(clean: String, spoken: String, rendered: String, start: 
         }
     }
 }
+
+/** A silent Markdown block shares the preceding paragraph's playback boundary. */
+@Composable
+fun SpeechAside(model: MarkdownComponentModel, content: @Composable () -> Unit) {
+    val ink = LocalSpeechInk.current
+    val boundary = remember(ink, model.content, model.node.startOffset) {
+        ink?.cleanPrefix?.invoke(model.content.take(model.node.startOffset))?.length ?: 0
+    }
+    Box(Modifier.graphicsLayer {
+        alpha = if (ink == null || asideReached(ink.edge.value, boundary)) 1f else 0.45f
+    }) { content() }
+}
+
+internal fun asideReached(edge: Int, boundary: Int): Boolean = edge >= boundary
