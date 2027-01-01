@@ -29,3 +29,7 @@ letta-mobile-design-system:
     active: true
   RawMaterialCard:
     active: true
+  RawSectionTab:
+    active: true
+  UnclippedSurfaceInteraction:
+    active: true

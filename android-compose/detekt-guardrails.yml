@@ -727,3 +727,7 @@ letta-mobile-design-system:
   # rule checks the file whenever it changes, so it migrates with that change.
   RawMaterialCard:
     active: true
+  RawSectionTab:
+    active: true
+  UnclippedSurfaceInteraction:
+    active: true

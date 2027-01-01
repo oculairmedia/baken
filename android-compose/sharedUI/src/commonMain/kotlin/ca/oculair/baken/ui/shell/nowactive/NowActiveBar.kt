@@ -32,6 +32,8 @@ import ca.oculair.baken.ui.components.foundation.LettaButtonIcon
 import ca.oculair.baken.ui.components.foundation.LettaIconButton
 import ca.oculair.baken.ui.components.foundation.LettaIconStyle
 import ca.oculair.baken.ui.components.foundation.LettaStatusDot
+import ca.oculair.baken.ui.components.foundation.lettaClickable
+import ca.oculair.baken.ui.components.foundation.lettaInlineTarget
 import ca.oculair.baken.ui.theme.tokens.LettaStatusTone
 import ca.oculair.baken.ui.theme.tokens.LettaTextStyles
 import ca.oculair.baken.data.presence.ActiveTurnPhase
@@ -208,10 +210,13 @@ private fun StatusDot(status: NowActiveStatus) {
 
 @Composable
 private fun BackgroundWorkChip(agentName: String, onClick: () -> Unit) {
+    val shape = MaterialTheme.shapes.small
     Surface(
-        shape = MaterialTheme.shapes.small,
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        modifier = Modifier.clickable(role = Role.Button, onClick = onClick).testTag(NowActiveBarTags.BACKGROUND_WORK),
+        modifier = Modifier
+            .lettaClickable(role = Role.Button, target = lettaInlineTarget(shape), onClick = onClick)
+            .testTag(NowActiveBarTags.BACKGROUND_WORK),
     ) {
         Row(
             modifier = Modifier.padding(horizontal = LettaDimens.Space.md, vertical = LettaDimens.Space.sm),

@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.modelcontrol
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -10,14 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
@@ -28,9 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import ca.oculair.baken.data.repository.modelcontrol.ConnectableProvider
@@ -42,6 +36,9 @@ import ca.oculair.baken.data.repository.modelcontrol.settingsLists
 import ca.oculair.baken.ui.components.LettaRefreshAction
 import ca.oculair.baken.ui.components.LettaRefreshable
 import ca.oculair.baken.ui.components.foundation.LettaBusyBar
+import ca.oculair.baken.ui.components.foundation.LettaSectionRail
+import ca.oculair.baken.ui.components.foundation.LettaSectionTab
+import ca.oculair.baken.ui.components.foundation.LettaSectionTabSpec
 import ca.oculair.baken.ui.chat.voice.LocalVoiceProviderPage
 import ca.oculair.baken.ui.chat.voice.LocalVoiceSetup
 import ca.oculair.baken.ui.host.LocalHostTitlesPage
@@ -188,10 +185,7 @@ private fun SettingsNav(
     onPageChange: (ProviderSettingsPage) -> Unit,
     modifier: Modifier,
 ) {
-    Column(
-        modifier = modifier.padding(vertical = LettaDimens.Space.md, horizontal = LettaDimens.Space.sm).selectableGroup(),
-        verticalArrangement = Arrangement.spacedBy(LettaDimens.Space.hair),
-    ) {
+    LettaSectionRail(modifier.padding(vertical = LettaDimens.Space.md, horizontal = LettaDimens.Space.lg)) {
         // A window header that already names the page is its only title; without one the column names it.
         if (!LocalHostTitlesPage.current) {
             Text(
@@ -200,26 +194,14 @@ private fun SettingsNav(
                 modifier = Modifier.padding(horizontal = LettaDimens.Space.md, vertical = LettaDimens.Space.sm).semantics { heading() },
             )
         }
-        pages.forEach { entry -> NavEntry(entry, selected = entry == page, onClick = { onPageChange(entry) }) }
-    }
-}
-
-@Composable
-private fun NavEntry(entry: ProviderSettingsPage, selected: Boolean, onClick: () -> Unit) {
-    Surface(
-        color = if (selected) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-        contentColor = if (selected) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        shape = MaterialTheme.shapes.small,
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .testTag("${ProviderSettingsTags.NAV_PREFIX}${entry.name.lowercase()}"),
-    ) {
-        Text(
-            text = entry.label,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(horizontal = LettaDimens.Space.md, vertical = LettaDimens.Space.sm),
-        )
+        pages.forEach { entry ->
+            LettaSectionTab(
+                spec = LettaSectionTabSpec(entry.label),
+                selected = entry == page,
+                onClick = { onPageChange(entry) },
+                modifier = Modifier.testTag("${ProviderSettingsTags.NAV_PREFIX}${entry.name.lowercase()}"),
+            )
+        }
     }
 }
 
