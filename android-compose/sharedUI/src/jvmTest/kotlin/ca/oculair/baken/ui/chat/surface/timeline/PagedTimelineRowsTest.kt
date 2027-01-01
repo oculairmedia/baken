@@ -36,7 +36,7 @@ class PagedTimelineRowsTest {
         val live = PagedRowSources(listOf(run), ItemSnapshotList(0, 0, emptyList()))
         val history = PagedRowSources(emptyList(), ItemSnapshotList(0, 0, listOf(stored)))
         for (source in listOf(live, history)) {
-            val waiting = pagedRowsOf(source, 0, approvals = state.parkedApprovals)
+            val waiting = pagedRowsOf(source, 0, approvals = state)
             val answered = pagedRowsOf(source, 0)
             assertEquals(parked, waiting.itemAt(0)?.messagesInOrder()?.single()?.approvalRequest?.details)
             assertEquals(waiting.key(0), answered.key(0))
