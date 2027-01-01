@@ -86,20 +86,15 @@ internal class HeldFeeds(scope: kotlinx.coroutines.CoroutineScope) : Synchronize
     }
 
     private fun trim() {
-        var count = 0
-        var bytes = 0L
-        for (lease in slots.values) {
-            val image = lease.image ?: continue
-            count++
-            bytes += image.bytes
-        }
-        val oldest = slots.values.iterator()
-        while (count > COUNT || bytes > BYTES) {
-            val image = oldest.next().image ?: continue
+        val idle = slots.values.filter { it.image != null }
+        var count = idle.size
+        var bytes = idle.sumOf { checkNotNull(it.image).bytes }
+        for (lease in idle) {
+            if (count <= COUNT && bytes <= BYTES) break
             dropped(if (count > COUNT) "count" else "bytes")
             count--
-            bytes -= image.bytes
-            oldest.remove()
+            bytes -= checkNotNull(lease.image).bytes
+            slots.remove(lease.key)
         }
     }
 
