@@ -1,6 +1,6 @@
 package ca.oculair.baken.data.voice.loop
 
-import ca.oculair.baken.data.voice.responder.VoiceRowKey
+import ca.oculair.baken.data.voice.VoiceTimelineId
 import ca.oculair.baken.data.voice.VoiceError
 import ca.oculair.baken.data.voice.VoiceErrorCode
 import ca.oculair.baken.data.voice.VoicePort
@@ -149,7 +149,7 @@ private class ReplyForwarder(
     private var segmented = false
     private val tones = ToneCueStream()
     private var tone: ToneCue? = null
-    private var messageId: VoiceRowKey? = null
+    private var messageId: VoiceTimelineId? = null
 
     suspend fun forward(event: VoiceReplyEvent) {
         when (event) {
