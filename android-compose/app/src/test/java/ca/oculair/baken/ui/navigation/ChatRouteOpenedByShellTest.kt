@@ -6,7 +6,7 @@ import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.shell.ShellDestination
 import ca.oculair.baken.data.shell.ShellRoute
 import ca.oculair.baken.data.shell.ShellWorkspaceNavigator
-import ca.oculair.baken.data.shell.backFromProvidersOrHome
+import ca.oculair.baken.data.shell.backOrHome
 import ca.oculair.baken.data.shell.ShellWorkspaceState
 import ca.oculair.baken.feature.chat.route.AgentChatRoute
 import org.junit.Assert.assertEquals
@@ -46,9 +46,36 @@ class ChatRouteOpenedByShellTest {
         val first = ShellWorkspaceNavigator(workspace, port)
         first.openConversation(conversation)
         first.navigate(ShellDestination.Providers.ApiKeys)
-        ShellWorkspaceNavigator(workspace, port).backFromProvidersOrHome()
+        ShellWorkspaceNavigator(workspace, port).backOrHome()
         assertEquals(ShellDestination.Chat(agent.value, conversation.value), workspace.destination)
         assertEquals(conversation.value, openedRoute().conversationId)
+    }
+
+    @Test
+    fun `system back from a second agent returns to the first agent's chat, then Home`() {
+        val other = AgentId("agent-2")
+        val otherChat = ConversationId("c-2")
+        val both = fleet + Conversation(id = otherChat, agentId = other)
+        val port = AndroidShellChatPort(workspace, { both }, { listOf(agent, other) }, clock = { 7L })
+        val navigator = ShellWorkspaceNavigator(workspace, port)
+        navigator.openConversation(conversation)
+        navigator.openAgent(other)
+        assertEquals(ShellDestination.Chat(other.value, otherChat.value), workspace.destination)
+
+        navigator.backOrHome()
+        assertEquals(ShellDestination.Chat(agent.value, conversation.value), workspace.destination)
+        assertEquals(conversation, port.opening?.conversation)
+        assertEquals(agent, port.opening?.agent)
+
+        navigator.backOrHome()
+        assertEquals(ShellDestination.Home, workspace.destination)
+    }
+
+    @Test
+    fun `system back with nothing behind goes Home`() {
+        val start = ShellWorkspaceState(ShellDestination.Chat(agent.value, conversation.value))
+        ShellWorkspaceNavigator(start, AndroidShellChatPort(start, { fleet }, { listOf(agent) }, clock = { 7L })).backOrHome()
+        assertEquals(ShellDestination.Home, start.destination)
     }
 
     @Test

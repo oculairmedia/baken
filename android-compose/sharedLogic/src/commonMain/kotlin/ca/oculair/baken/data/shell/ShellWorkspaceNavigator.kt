@@ -160,7 +160,7 @@ class ShellWorkspaceNavigator(
             chat.stageComposerText(text)
             return
         }
-        val target = homeConversation(prompt.focusedAgent)
+        val target = chat.homeConversation(prompt.focusedAgent)
         if (target != null) {
             openConversation(target)
             if (state.selectedConversationId == target) chat.send(target, text)
@@ -191,16 +191,6 @@ class ShellWorkspaceNavigator(
         if (active && next.agentId != null) next.conversationId?.let(chat::selectConversation)
     }
 
-    private fun homeConversation(agent: AgentId?): ConversationId? {
-        val conversations = chat.conversations().filter {
-            it.agent != null && it.lane.isHumanFallback
-        }
-        return when (agent) {
-            null -> newest(conversations)
-            else -> newest(conversations.filter { it.agent == agent })
-        }
-    }
-
     private fun startConversation(text: String, agent: AgentId?) {
         if (!state.selectFocus(CurrentFocus("chat", agent, chatMode = CurrentFocusChatMode.New))) return
         val token = state.requestToken()
@@ -214,13 +204,22 @@ class ShellWorkspaceNavigator(
     }
 }
 
+private fun ShellChatPort.homeConversation(agent: AgentId?): ConversationId? {
+    val conversations = conversations().filter {
+        it.agent != null && it.lane.isHumanFallback
+    }
+    return when (agent) {
+        null -> newest(conversations)
+        else -> newest(conversations.filter { it.agent == agent })
+    }
+}
+
 /** The newest home-lane conversation, or the newest of all when none is a home lane. */
 private fun newest(conversations: List<ShellConversationRef>): ConversationId? =
     (conversations.filter { it.lane.purpose == ConversationPurpose.HOME }
         .ifEmpty { conversations }).maxByOrNull { conversationRecency(it.updatedAtLabel) }?.id
 
-/** Preserve Android's Home fallback, but return from provider settings to the triggering chat. */
-fun ShellWorkspaceNavigator.backFromProvidersOrHome() {
-    if (state.page is ShellDestination.Providers && back()) return
-    navigate(ShellDestination.Home)
+/** The system Back: the place shown before this one, and Home only when there is none. */
+fun ShellWorkspaceNavigator.backOrHome() {
+    if (!back()) navigate(ShellDestination.Home)
 }
