@@ -211,7 +211,8 @@ internal fun TimelineRow.timestampOrNull(): String? = when (this) {
  * a send to follow.
  */
 internal fun ChatRenderItem.isUserPrompt(): Boolean =
-    this is ChatRenderItem.Single && message.role == "user" && message.voiceCall == null
+    this is ChatRenderItem.Single && message.role == "user" && message.voiceCall == null &&
+        message.agentMessageProvenance == null
 
 internal fun TimelineRow.isUserPrompt(): Boolean = this is TimelineRow.Item && item.isUserPrompt()
 

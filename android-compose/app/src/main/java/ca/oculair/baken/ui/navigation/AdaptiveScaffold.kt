@@ -23,7 +23,7 @@ import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaConfig
 import ca.oculair.baken.data.shell.ShellDestination
 import ca.oculair.baken.data.shell.ShellWorkspaceNavigator
-import ca.oculair.baken.data.shell.backFromProvidersOrHome
+import ca.oculair.baken.data.shell.backOrHome
 import ca.oculair.baken.data.shell.ShellWorkspaceState
 import ca.oculair.baken.feature.chat.screen.SharedNavDrawerViewModel
 import ca.oculair.baken.feature.chat.screen.WorkspaceChatStoreOwner
@@ -34,7 +34,7 @@ import ca.oculair.baken.ui.shell.workspace.ProvideShellPairing
 import ca.oculair.baken.ui.shell.ShellDrawerConversations
 import ca.oculair.baken.ui.shell.ShellDrawerLibrary
 import ca.oculair.baken.ui.shell.ReportShellFirstUsable
-import ca.oculair.baken.ui.shell.pages.ShellHomeBackendFleetEffect
+import ca.oculair.baken.ui.shell.pages.ShellHomeBackendFleetEffect as HomeFleet
 import ca.oculair.baken.ui.shell.pages.ShellLibraryControllers
 import ca.oculair.baken.ui.shell.pages.rememberShellLibraryControllers
 import ca.oculair.baken.ui.shell.rememberShellWorkspaceState
@@ -47,7 +47,7 @@ import ca.oculair.baken.ui.shell.shortcuts.ShortcutStepping
 import ca.oculair.baken.ui.shell.shortcuts.WorkspaceShortcuts
 import ca.oculair.baken.ui.shell.shortcuts.handleShortcut
 import ca.oculair.baken.ui.settings.rememberUnifiedSearchOptions
-import ca.oculair.baken.ui.shell.workspace.fleetSearchSources
+import ca.oculair.baken.ui.shell.workspace.search.sessionFleet
 import ca.oculair.baken.ui.shell.workspace.fleetTabFor
 import ca.oculair.baken.ui.shell.workspace.LettaShellWorkspace
 import ca.oculair.baken.ui.shell.workspace.LettaShellWorkspaceHost
@@ -127,11 +127,11 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     LaunchedEffect(graph.id) { drawerModel.refresh(workspace.focusedAgentId) }
     LaunchedEffect(shell.drawer.open, workspace.focusedAgentId) { if (shell.drawer.open) drawerModel.refresh(workspace.focusedAgentId) }
     AndroidShellLaunchEffect(shell, launch)
-    ShellHomeBackendFleetEffect(shell.controllers.home, fleet, agents)
+    HomeFleet(shell.controllers.home.apply { bindRecentPage(graph.allConversationsRepository::advanceRecent) }, fleet, agents)
     val context = LocalContext.current
     LaunchedEffect(drawerModel) { drawerModel.failures.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
     BackHandler(enabled = shell.drawer.open || workspace.page != ShellDestination.Home) {
-        if (shell.drawer.open) shell.drawer.open = false else shell.navigator.backFromProvidersOrHome()
+        if (shell.drawer.open) shell.drawer.open = false else shell.navigator.backOrHome()
     }
     val pairing: PairingViewModel = hiltViewModel()
     val choices by pairing.agents.collectAsStateWithLifecycle()
@@ -147,17 +147,17 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     }
 }
 @Composable
-private fun androidState(shell: WorkspaceShell, agents: List<Agent>, fleet: List<Conversation>): LettaShellWorkspaceState {
+private fun androidState(shell: WorkspaceShell, agents: List<Agent>, fleet: List<Conversation>) = with(shell) {
     val header = rememberShellWorkspaceHeader(
         ShellWorkspaceHeaderBinding(
             navigator = shell.navigator,
             layout = shell.layout,
-            search = ShellWorkspaceSearch(shell.controllers.home, fleetSearchSources(agents, fleet, shell.workspace.focusedAgentId)
+            search = ShellWorkspaceSearch(controllers.home, sessionFleet(agents, fleet, workspace, drawerModel.sources.sessions)
                 .copy(settings = rememberUnifiedSearchOptions(shell.config, shell.exits.settings.onProviders))),
             tabFor = fleetTabFor(fleet),
         ),
     )
-    return LettaShellWorkspaceState(
+    LettaShellWorkspaceState(
         header = header,
         navigation = rememberAndroidNavigation(shell, agents),
         layout = ShellWorkspaceLayout(

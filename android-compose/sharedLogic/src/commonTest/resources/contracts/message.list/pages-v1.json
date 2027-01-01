@@ -723,7 +723,7 @@
         "type": "admin_rpc_response",
         "request_id": "contract",
         "success": false,
-        "error": "app_server_error: message.list native command unsuccessful"
+        "error": "app_server_error: message.list failed: Conversation local-conv-missing not found"
       }
     }
   ]

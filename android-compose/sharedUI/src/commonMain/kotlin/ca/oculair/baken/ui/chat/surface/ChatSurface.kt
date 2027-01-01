@@ -170,6 +170,7 @@ fun ChatSurface(
     val effectiveHost = rememberPageHost(stableHost, canvas != null, canvasActions, stableOnIntent)
     // One scroll position per conversation (and paged presentation), kept across mode changes.
     val conversation by remember(uiState) { derivedStateOf { uiState.value.conversationState } }
+    if (missingChat(conversation)) return ChatOpenError(modifier)
     val conversationId = (conversation as? ConversationState.Ready)?.conversationId
     AcknowledgeLaneTranscript(uiState)
     ReleaseImagesOnConversationChange(conversationId)
@@ -198,8 +199,6 @@ fun ChatSurface(
     )
     BindChatMoves(session, conversation)
     val focusHandoff = rememberFocusHandoff(listState.interactionSource, appSelection != null)
-    // The thinking glow's shader, compiled once for the page rather than at every run's start.
-    val glowShaders = rememberAmbientGlowShaders()
     // letta-mobile-ckmub.3.15 (S13): the page's messages go to the window's overlay queue (its own
     // when composed without a window root); its snackbar slot draws them above the composer.
     ProvideOverlayHost { overlays ->
@@ -209,7 +208,8 @@ fun ChatSurface(
             LocalComposerImageAttacher provides imageAttacher,
             LocalCompanionSeatAnchors provides frame.companionAnchors,
             LocalComposerFocusHandoff provides focusHandoff,
-            LocalAmbientGlowShaders provides glowShaders,
+            // The thinking glow's shader, compiled once for the page rather than at every run's start.
+            LocalAmbientGlowShaders provides rememberAmbientGlowShaders(),
             LocalThinkingGlowStyle provides appearance.displayOptions.thinkingGlow,
             LocalOriginalImage provides rememberOriginalLoader(viewedPort, conversation),
             LocalChatImageActions provides stablePlatform.imageActions,

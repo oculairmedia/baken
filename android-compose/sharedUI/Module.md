@@ -68,6 +68,10 @@ Drawing handoff waits for the session's durable save result. Repeated identical 
 
 JVM clipboard reads for image and file paste. Transfer data comes from the AWT system clipboard while AWT is headful and from the window's Compose clipboard where AWT runs headless (the Linux native image under Tao); what a paste does with the content stays with the composer.
 
+# Package ca.oculair.baken.ui.host.back
+
+The Android activity for which one press of the system Back is one step.
+
 # Package ca.oculair.baken.ui.perf
 
 Desktop performance harness for unattended native runs: frame-interval statistics, the first frame, memory and CPU per phase, written as a perf transcript that CI gates as a ratchet. JVM only; it measures the running app and never changes what it renders.
@@ -479,6 +483,10 @@ Shared navigation controls and URL validation for embedded browser panes.
 
 The workspace mounted by desktop/browser hosts. LettaShellWorkspaceState and LettaShellWorkspaceHost connect product layout to hosts; native windows, backend repositories and transport lifecycles stay outside workspace composition.
 
+# Package ca.oculair.baken.ui.shell.workspace.search
+
+Connection bindings for the shared header and palette. The transport selects the host index or a recent-message reader; updates to the conversation catalog refresh that reader without restarting the active search.
+
 # Package ca.oculair.baken.ui.text
 
 Touch text-selection and menu-density adaptation. Provide toolbar/quote-sink bindings and selection locals; clipboard/platform menu effects remain host bindings, while transport or message mutations stay outside selection handling.
@@ -556,3 +564,7 @@ Keeps the delay and minimum display time for the shared timeline loading placeho
 
 List fling policy and optional desktop touchpad event observation.
 Each host can opt into touchpad fling detection when it receives unphased wheel events instead of native pan gestures.
+
+# Package ca.oculair.baken.ui.shell.workspace.lookup
+
+Exact chat lookup and failure classification for ownerless workspace routes.

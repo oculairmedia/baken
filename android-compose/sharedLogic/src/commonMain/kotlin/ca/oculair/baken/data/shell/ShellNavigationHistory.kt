@@ -32,6 +32,12 @@ class ShellNavigationHistory(private val limit: Int = DEFAULT_LIMIT) {
         ahead = emptyList()
     }
 
+    /** A resume can settle back on the exact place we just left, without another leave event. */
+    internal fun settled(current: ShellLocation) {
+        if (behind.lastOrNull() == current) behind = behind.dropLast(1)
+        if (ahead.lastOrNull() == current) ahead = ahead.dropLast(1)
+    }
+
     /** The location before [current], which goes ahead of it; null when there is none. */
     fun back(current: ShellLocation): ShellLocation? {
         val target = behind.lastOrNull() ?: return null

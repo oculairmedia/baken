@@ -170,6 +170,15 @@ data class RecentResult(
     val hits: List<MessageSearchHit> = emptyList(),
     val failedReads: Int = 0,
     val attemptedReads: Int = 0,
+    val building: Boolean = false,
 ) {
+    internal var nextPage: (suspend () -> RecentResult)? = null
+
+    /** True when the host returned a full page and is ready for another request. */
+    fun hasMore(): Boolean = nextPage != null
+
+    /** Fetch the following page only on explicit demand. */
+    suspend fun more(): RecentResult = requireNotNull(nextPage).invoke()
+
     val unavailable: Boolean get() = failedReads > 0 && failedReads == attemptedReads
 }

@@ -27,14 +27,18 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * What an embedded node is built from. [config], [tools] and [appServer] are read again for every generation, so a
@@ -214,6 +218,7 @@ class EmbeddedNodeHost(
         node.startLocal(endpoint, connection)
         // Paired devices come after this process: binding waits on the network, and the shell must not.
         peering?.let { generationScope.launch { it.offer(node, endpoint) } }
+        connection.client?.let { awaitEmbeddedStartup(it.isConnected) }
         return node.inProcessCarrier(endpoint, NODE_IDENTITY)
     }
 
@@ -231,3 +236,9 @@ class EmbeddedNodeHost(
 /** The same turn admission gate applies before and after the node is offered to paired devices. */
 internal fun EmbeddedNodePeering?.endpointParts(placement: AgentPlacementGate): NodeEndpointParts =
     NodeEndpointParts(authPolicy = IrohAuthPolicy.PairedPeersOnly, pairingService = this?.pairing, placement = placement)
+
+// Runtime Ready follows management recovery. Bound only initial carrier publication:
+// on timeout expose the normal RPC error and keep the reconnecting node alive for Retry.
+internal suspend fun awaitEmbeddedStartup(connected: Flow<Boolean>) {
+    withTimeoutOrNull(5.seconds) { connected.first { it } }
+}

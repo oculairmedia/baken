@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.shell.pages.home
 
+import ca.oculair.baken.data.home.HomePageController
 import ca.oculair.baken.ui.shell.pages.home.cast.castGuard
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -35,7 +36,7 @@ import kotlinx.datetime.toLocalDateTime
  * block shows.
  */
 internal fun LazyListScope.homeRecents(page: HomePageScope) {
-    val limit = if (page.wide) WIDE_RECENT_LIMIT else COMPACT_RECENT_LIMIT
+    val limit = if (page.wide) Int.MAX_VALUE else COMPACT_RECENT_LIMIT
     val shown = page.state.fleet.recent.take(limit)
     if (shown.isEmpty()) return
     val total = maxOf(page.state.fleet.recent.size, page.state.fleet.summary.totalConversations)
@@ -47,6 +48,8 @@ internal fun LazyListScope.homeRecents(page: HomePageScope) {
             RecentRow(conversation, page)
         }
     }
+    val home = page.actions as? HomePageController ?: return
+    if (page.wide) item(key = "recent-page") { RecentPageEnd(home, shown.size) }
 }
 
 /** The RECENT caption; its "See all" link only when there is more than the block shows. */
@@ -128,7 +131,6 @@ private fun recentDay(daysAgo: Int): RecentDay = when {
 
 private const val RECENT_LABEL = "Recent"
 private const val COMPACT_RECENT_LIMIT = 6
-private const val WIDE_RECENT_LIMIT = 12
 private const val DAYS_PER_WEEK = 7
 
 /** Recent's heading is guarded: the greeting's mascots never stand over it. */
