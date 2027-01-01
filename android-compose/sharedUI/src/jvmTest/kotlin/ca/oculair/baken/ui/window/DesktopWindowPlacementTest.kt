@@ -7,6 +7,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.ui.theme.tokens.desktop.DesktopWindowTokens
+import dev.nucleusframework.window.tao.TaoMonitor
 import dev.nucleusframework.window.tao.v2.Screen
 import dev.nucleusframework.window.tao.v2.WindowGeometryProviderScope
 import dev.nucleusframework.window.tao.v2.WindowMetrics
@@ -44,9 +45,11 @@ class DesktopWindowPlacementTest {
             every { defaultScreen } returns primary
             every { primaryScreen } returns primary
         }
+        val connected = mockk<TaoMonitor> { every { id } returns "owner" }
+        val unplugged = mockk<TaoMonitor> { every { id } returns "unplugged" }
         assertEquals(primary, with(desktopScreen(null)) { monitors.getScreen() })
-        assertEquals(owner, with(desktopScreen("owner")) { monitors.getScreen() })
-        assertEquals(primary, with(desktopScreen("unplugged")) { monitors.getScreen() })
+        assertEquals(owner, with(desktopScreen(connected)) { monitors.getScreen() })
+        assertEquals(primary, with(desktopScreen(unplugged)) { monitors.getScreen() })
     }
 
     @Test

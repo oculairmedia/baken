@@ -16,6 +16,7 @@ import ca.oculair.baken.ui.theme.tokens.desktop.DesktopWindowTokens
 import dev.nucleusframework.application.DecoratedDialog
 import dev.nucleusframework.application.NucleusWindow
 import dev.nucleusframework.window.windowDragArea
+import dev.nucleusframework.window.tao.TaoMonitor
 import dev.nucleusframework.window.tao.TaoMonitors
 import dev.nucleusframework.window.styling.DecoratedWindowColors
 import dev.nucleusframework.window.styling.DecoratedWindowMetrics
@@ -38,12 +39,12 @@ private fun rememberInitialScreen(): WindowScreenProvider {
     val owner = LocalDesktopWindowOwner.current
     return remember(owner) {
         val window = owner?.unsafe?.taoWindow
-        desktopScreen(window?.let { TaoMonitors.forWindow(it).id })
+        desktopScreen(window?.let { TaoMonitors.forWindow(it) })
     }
 }
 
-internal fun desktopScreen(ownerId: String?): WindowScreenProvider =
-    if (ownerId == null) WindowScreenProvider.Primary else WindowScreenProvider.ById(ownerId)
+internal fun desktopScreen(owner: TaoMonitor?): WindowScreenProvider =
+    if (owner == null) WindowScreenProvider.Primary else WindowScreenProvider.ById(owner.id)
 
 /**
  * Centers the requested initial bounds on the initiating screen where the compositor permits it. A side
