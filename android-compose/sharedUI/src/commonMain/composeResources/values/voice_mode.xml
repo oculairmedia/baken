@@ -195,4 +195,13 @@
     <string name="voice_phone_title">This device</string>
     <string name="voice_phone_help">Uses your phone's speech recognition and voice. No server needed.</string>
     <string name="voice_phone_network">Your phone may use the internet for this.</string>
+    <string name="voice_engine_fallback">Listening engine unavailable. Using the device default.</string>
+    <string name="voice_engine_title">On-device listening</string>
+    <string name="voice_engine_default">Default</string>
+    <string name="voice_engine_install">Install</string>
+    <string name="voice_engine_remove">Remove</string>
+    <string name="voice_engine_select">Select</string>
+    <string name="voice_engine_selected">Selected</string>
+    <string name="voice_engine_cancel">Cancel</string>
+    <string name="voice_engine_failed">Installation failed. Check storage and connection, then retry.</string>
 </resources>

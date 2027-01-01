@@ -14,6 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import ca.oculair.baken.sharedui.resources.Res
+import ca.oculair.baken.sharedui.resources.voice_engine_fallback
 import ca.oculair.baken.data.voice.audio.android.AndroidVoiceAudio
 import ca.oculair.baken.data.voice.endpoint.SpeechHttpEngines
 import ca.oculair.baken.data.voice.session.MicrophoneAccess
@@ -35,7 +37,15 @@ internal actual fun rememberVoiceAudio(): VoiceAudio? {
     // A debuggable build is a dev build: the host's non-commercial wake models are offered there only.
     val dev = (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
     val decorator = LocalMicrophoneDecorator.current
-    return remember(context, decorator) { AndroidVoiceAudio(context, devBuild = dev, microphoneDecorator = decorator) }
+    val store = LocalVoiceSetup.current?.store
+    val fallback = org.jetbrains.compose.resources.stringResource(Res.string.voice_engine_fallback)
+    return remember(context, decorator, store, fallback) {
+        AndroidVoiceAudio(context, devBuild = dev, microphoneDecorator = decorator).apply {
+            if (store != null) bind(store) {
+                android.widget.Toast.makeText(context, fallback, android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+    }
 }
 
 /** `RECORD_AUDIO`, read from the context and asked for through the Activity Result API. */
