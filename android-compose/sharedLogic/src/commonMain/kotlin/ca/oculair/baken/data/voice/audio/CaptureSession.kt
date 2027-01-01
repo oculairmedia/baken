@@ -6,13 +6,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -38,18 +37,30 @@ internal class CaptureSession(
 
     private fun mailbox() = Channel<AudioFrame>(capacity, onUndeliveredElement = { it.samples.fill(0) })
 
-    fun start(scope: CoroutineScope) {
+    fun start(scope: CoroutineScope, onFirst: suspend () -> Unit = {}) {
         check(producer == null)
-        val pending = mailbox()
+        var pending = mailbox()
+        var ended = false
         queue = pending
         producer = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             muted.collectLatest { off ->
-                if (off) drain(pending) else capture(pending)
+                if (off) {
+                    drain(pending)
+                    if (ended) {
+                        pending = mailbox()
+                        queue = pending
+                    }
+                } else {
+                    ended = false
+                    capture(pending, onFirst)
+                    ended = true
+                }
             }
         }
     }
 
-    private suspend fun capture(pending: Channel<AudioFrame>) {
+    private suspend fun capture(pending: Channel<AudioFrame>, onFirst: suspend () -> Unit) {
+        var first = true
         var tail = 0
         source.frames().catch { pending.close(it) }.collect { frame ->
             val epoch = generation.value
@@ -62,6 +73,8 @@ internal class CaptureSession(
             val copy = AudioFrame(frame.samples.copyOf(), frame.start)
             copy.outputAtCapture = active
             copy.muteGeneration = epoch
+            if (first) onFirst()
+            first = false
             enqueue(pending, copy)
         }
         pending.close()
@@ -102,14 +115,17 @@ internal class CaptureSession(
 
 /** Bind capture to collection, before the selected ear performs model preparation. */
 internal class CapturingEar(private val target: VoiceEar, private val capture: CaptureSession) : VoiceEar by target, AutoCloseable {
-    override fun listen(): Flow<VoiceEarEvent> = flow {
-        coroutineScope {
-            capture.start(this)
-            try {
-                emitAll(target.listen())
-            } finally {
-                capture.stop()
+    override fun listen(): Flow<VoiceEarEvent> = channelFlow {
+        val announced = MutableStateFlow(false)
+        capture.start(this) {
+            if (announced.compareAndSet(false, true)) send(VoiceEarEvent.ListeningStarted)
+        }
+        try {
+            target.listen().collect { event ->
+                if (event != VoiceEarEvent.ListeningStarted || announced.compareAndSet(false, true)) send(event)
             }
+        } finally {
+            capture.stop()
         }
     }
 

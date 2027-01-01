@@ -32,6 +32,28 @@ class CaptureSessionTest {
     }
 
     @Test
+    fun unmuteAfterNormalEnd() = runTest {
+        val muted = MutableStateFlow(false)
+        val mic = object : AudioFrameSource {
+            override val format = AudioFrameFormat()
+            var opens = 0
+            override fun frames() = flow {
+                emit(AudioFrame(ShortArray(512) { (opens + 1).toShort() }, SamplePosition(0)))
+                opens++
+            }
+        }
+        val session = CaptureSession(mic, muted) {}
+        session.start(backgroundScope)
+        runCurrent()
+        muted.value = true
+        runCurrent()
+        muted.value = false
+        runCurrent()
+        assertEquals(2, session.frames().first().samples.first().toInt())
+        session.stop()
+    }
+
+    @Test
     fun loadingAndHandoverKeepUnconsumedFrames() = runTest {
         val mic = Mic()
         val session = CaptureSession(mic, MutableStateFlow(false)) {}
