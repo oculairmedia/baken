@@ -306,6 +306,7 @@ class CanonicalTimelinePresentation private constructor(
         belongsToWindow: (List<ChatRenderItem>) -> Boolean,
     ): Flow<List<ChatRenderItem>> =
         combine(rows.filterNotNull().filter(belongsToWindow), owner.session.pending) { feedItems, pending ->
+            if (pending.isEmpty()) return@combine feedItems
             val echoed = feedItems.flatMapTo(HashSet()) { item -> item.messagesInOrder().mapNotNull { it.clientMessageId } }
             val sending = pending.filterNot { it.otid in echoed }.map { it.toRenderItem(owner.selection.scope.agentId) }
             positionPendingInLive(feedItems, sending.asReversed())
@@ -434,6 +435,7 @@ class CanonicalTimelinePresentation private constructor(
     /** Each prompt the feed echoes leaves the pending store, as a ledger echo would take it out. */
     private suspend fun confirmFeedEchoes(rows: StateFlow<List<ChatRenderItem>?>) {
         combine(rows.filterNotNull(), owner.session.pending) { feedItems, pending ->
+            if (pending.isEmpty()) return@combine emptySet<String>()
             val sent = pending.mapTo(HashSet()) { it.otid }
             feedItems.flatMapTo(HashSet()) { item -> item.messagesInOrder().mapNotNull { it.clientMessageId } }.intersect(sent)
         }.distinctUntilChanged().collect { echoed -> coordinator.confirmFeedEchoes(owner, echoed) }
