@@ -96,6 +96,17 @@ class NucleusLocalSpeechRecognizerTest : LocalSpeechRecognizerContract() {
     }
 
     @Test
+    fun cancellationCannotPromoteAPartialEvenWhenCancelCallsBack() = runTest {
+        engine.stopOnCancel = true
+        val session = recognizer().open(LocalRecognitionRequest())
+        val results = mutableListOf<LocalRecognitionEvent>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { session.recognize().events.toList(results) }
+        engine.emit(SpeechEvent.Transcript("draft", isFinal = false))
+        session.close()
+        assertEquals(listOf<LocalRecognitionEvent>(LocalRecognitionEvent.Partial(VoiceText("draft"))), results)
+    }
+
+    @Test
     fun aStopEndsWithTheWordsHeardElseSilenceElseAFailure() {
         fun endOf(vararg before: SpeechEvent, finishing: Boolean = false): LocalRecognitionEvent {
             val events = RecognitionEvents()
@@ -170,6 +181,7 @@ class NucleusLocalSpeechRecognizerTest : LocalSpeechRecognizerContract() {
  */
 internal class ScriptedSpeechEngine(private val supported: Boolean = true) : SpeechEngine {
     val starts = mutableListOf<SpeechRecognitionOptions>()
+    var stopOnCancel = false
     var failure: SpeechException? = null
     var active: Session? = null
         private set
@@ -198,6 +210,7 @@ internal class ScriptedSpeechEngine(private val supported: Boolean = true) : Spe
         override fun stop() = deliver(SpeechEvent.Stopped)
 
         override fun cancel() {
+            if (stopOnCancel) stop()
             if (active === this) active = null
         }
     }
