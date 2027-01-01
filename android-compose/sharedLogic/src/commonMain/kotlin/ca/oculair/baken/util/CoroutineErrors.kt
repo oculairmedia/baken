@@ -32,3 +32,8 @@ internal suspend fun <T : Any> Deferred<T>.awaitUnlessAbandoned(): T? = try {
     if (!isCancelled) throw cancelled
     null
 }
+
+/** Typed indication for callers that should reconcile an interrupted operation. */
+internal interface LinkFailure {
+    val lostLink: Boolean
+}

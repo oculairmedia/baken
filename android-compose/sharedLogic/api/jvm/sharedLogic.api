@@ -16599,6 +16599,7 @@ public final class ca/oculair/baken/data/compaction/CompactionController {
 	public fun <init> (Lca/oculair/baken/data/compaction/CompactionRepository;Lca/oculair/baken/data/context/ContextTokenReadings;)V
 	public synthetic fun <init> (Lca/oculair/baken/data/compaction/CompactionRepository;Lca/oculair/baken/data/context/ContextTokenReadings;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun compact (Lca/oculair/baken/data/compaction/CompactionRequest;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getChecking ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getCompacting ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getSupported ()Lkotlinx/coroutines/flow/StateFlow;
 }

@@ -35976,6 +35976,8 @@ final class ca.oculair.baken.data.compaction/CommandAnswer { // ca.oculair.baken
 final class ca.oculair.baken.data.compaction/CompactionController { // ca.oculair.baken.data.compaction/CompactionController|null[0]
     constructor <init>(ca.oculair.baken.data.compaction/CompactionRepository, ca.oculair.baken.data.context/ContextTokenReadings? = ...) // ca.oculair.baken.data.compaction/CompactionController.<init>|<init>(ca.oculair.baken.data.compaction.CompactionRepository;ca.oculair.baken.data.context.ContextTokenReadings?){}[0]
 
+    final val checking // ca.oculair.baken.data.compaction/CompactionController.checking|{}checking[0]
+        final fun <get-checking>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/Set<ca.oculair.baken.data.compaction/CompactionKey>> // ca.oculair.baken.data.compaction/CompactionController.checking.<get-checking>|<get-checking>(){}[0]
     final val compacting // ca.oculair.baken.data.compaction/CompactionController.compacting|{}compacting[0]
         final fun <get-compacting>(): kotlinx.coroutines.flow/StateFlow<kotlin.collections/Set<ca.oculair.baken.data.compaction/CompactionKey>> // ca.oculair.baken.data.compaction/CompactionController.compacting.<get-compacting>|<get-compacting>(){}[0]
     final val supported // ca.oculair.baken.data.compaction/CompactionController.supported|{}supported[0]

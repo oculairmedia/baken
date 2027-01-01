@@ -7,6 +7,8 @@ import androidx.compose.runtime.getValue
 import ca.oculair.baken.data.context.ContextWindowUsage
 import ca.oculair.baken.ui.context.LocalCompaction
 import ca.oculair.baken.sharedui.resources.composer_compact_wait
+import ca.oculair.baken.ui.context.checkingResult
+import ca.oculair.baken.sharedui.resources.composer_compact_checking
 import ca.oculair.baken.sharedui.resources.composer_compact_running
 
 import androidx.compose.runtime.remember
@@ -56,6 +58,7 @@ internal fun contextWarning(usage: ContextWindowUsage?, agent: String?): LettaAt
     val fraction = usage?.usedFraction ?: 0f
     if (state?.hidden(fraction) == true) return null
     val message = when {
+        state?.checkingResult() == true -> stringResource(Res.string.composer_compact_checking)
         state?.waiting == true -> stringResource(Res.string.composer_compact_wait)
         state?.running == true -> stringResource(Res.string.composer_compact_running)
         state?.outcome != null -> compactMessage(requireNotNull(state.outcome), usage?.maxTokens)
