@@ -43,9 +43,17 @@ internal class FeedPager(private val epoch: FeedEpoch) {
 
     /** The first entries after [after] that fit the limit and the page byte budget, and whether more follow. */
     private fun takeEntries(log: FeedLog?, after: FeedSeq, limit: Int): Taken {
+        val journal = log ?: return Taken(emptyList(), more = false)
+        if (after >= journal.headSeq) return Taken(emptyList(), more = false)
+
+        // Retained seqs increase but coalescing leaves holes. Resume at the insertion point for a missing cursor.
+        val entries = journal.entries
+        val cursorIndex = entries.binarySearch { it.seq.compareTo(after) }
+        val start = if (cursorIndex >= 0) cursorIndex + 1 else -(cursorIndex + 1)
         val taken = ArrayList<FeedEntry>()
         var bytes = NO_BYTES
-        for (entry in log?.entries.orEmpty().filter { it.seq > after }) {
+        for (index in start until entries.size) {
+            val entry = entries[index]
             if (pageIsFull(taken.size, limit, bytes + entry.bytes)) return Taken(taken, more = true)
             taken += entry
             bytes += entry.bytes

@@ -1,7 +1,8 @@
 package ca.oculair.baken.macrobenchmark
 
-import androidx.benchmark.macro.CompilationMode
 import android.content.Intent
+import android.util.Log
+import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.ExperimentalMacrobenchmarkApi
 import androidx.benchmark.macro.ExperimentalMetricApi
 import androidx.benchmark.macro.MacrobenchmarkScope
@@ -142,7 +143,7 @@ class TimelineOpenBenchmark {
         require(sourceMarker != targetMarker) { "Use distinct messages visible at the tail of each chat" }
         benchmarkRule.measureRepeated(
             packageName = targetPackage(),
-            metrics = listOf(StageMetric()),
+            metrics = listOf(StageMetric(reportCachedSwitchAlarm = true)),
             iterations = interactiveIterations(),
             compilationMode = CompilationMode.Ignore(),
             setupBlock = {
@@ -294,7 +295,7 @@ class TimelineOpenBenchmark {
      * milliseconds since that `open.requested`. Stages that did not occur in an iteration report
      * nothing for it, so a sample count below the iteration count means the stage was missed.
      */
-    private class StageMetric : TraceMetric() {
+    private class StageMetric(private val reportCachedSwitchAlarm: Boolean = false) : TraceMetric() {
         override fun getMeasurements(
             captureInfo: Metric.CaptureInfo,
             traceSession: TraceProcessor.Session,
@@ -304,8 +305,15 @@ class TimelineOpenBenchmark {
             val start = checkNotNull(slices.filter { it.name == "${SECTION_PREFIX}open.requested" }.maxOfOrNull { it.ts }) {
                 "The app did not record an open request in this capture"
             }
-            check(slices.any { it.name == "${SECTION_PREFIX}first.frame.with.rows" && it.ts >= start }) {
-                "The app did not draw a frame with timeline rows for this capture"
+            val firstFrame = checkNotNull(
+                slices.filter { it.name == "${SECTION_PREFIX}first.frame.with.rows" && it.ts >= start }.minOfOrNull { it.ts },
+            ) { "The app did not draw a frame with timeline rows for this capture" }
+            val firstFrameMs = (firstFrame - start) / NANOS_PER_MILLI
+            if (reportCachedSwitchAlarm && firstFrameMs >= CACHED_SWITCH_ALARM_MS) {
+                Log.w(
+                    "TimelineOpenBenchmark",
+                    "Cached switch drew rows after $firstFrameMs ms (alarm at $CACHED_SWITCH_ALARM_MS ms)",
+                )
             }
             return STAGES.mapNotNull { stage ->
                 val first = slices.filter { it.name == "$SECTION_PREFIX$stage" && it.ts >= start }.minOfOrNull { it.ts }
@@ -319,6 +327,7 @@ class TimelineOpenBenchmark {
         const val MAIN_ACTIVITY = "ca.oculair.baken.MainActivity"
         const val SECTION_PREFIX = "TimelineOpen/"
         const val NANOS_PER_MILLI = 1_000_000.0
+        const val CACHED_SWITCH_ALARM_MS = 100.0
         const val COMPOSER_HINT = "Type a message…"
         const val LIST_WAIT_MS = 5_000L
         const val CONVERSATION_WAIT_MS = 30_000L
