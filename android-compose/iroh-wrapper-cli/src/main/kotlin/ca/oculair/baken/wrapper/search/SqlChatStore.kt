@@ -84,7 +84,7 @@ internal class SqlChatStore(private val directory: File) : ChatStore {
         put("building", !complete || !file.exists())
         val filter = SearchFilter(params, agents, chats)
         put("hits", buildJsonArray {
-            if (ready && file.exists() && filter.words.isNotEmpty()) connect().use { db ->
+            if (answers(filter)) connect().use { db ->
                 db.prepare(filter.sql).use { q ->
                     filter.args.forEachIndexed { i, value -> q.bindText(i + 1, value) }
                     while (q.step()) add(buildJsonObject {
@@ -93,6 +93,12 @@ internal class SqlChatStore(private val directory: File) : ChatStore {
                 }
             }
         })
+    }
+
+    /** Whether there is an index to ask and a word to ask for. */
+    private fun answers(filter: SearchFilter): Boolean {
+        val indexed = ready && file.exists()
+        return indexed && filter.words.isNotEmpty()
     }
 }
 
@@ -122,7 +128,8 @@ private fun File.protect(mode: String) {
 
 private fun revision(folder: File): String? {
     val files = listOf(folder.resolve("conversation.json"), folder.resolve("messages.jsonl"))
-    if (Files.isSymbolicLink(folder.toPath()) || files.any { !it.isFile || Files.isSymbolicLink(it.toPath()) }) return null
+    if ((files + folder).any { Files.isSymbolicLink(it.toPath()) }) return null
+    if (!files.all(File::isFile)) return null
     return files.joinToString { "${it.length()}:${Files.getLastModifiedTime(it.toPath())}" }
 }
 
