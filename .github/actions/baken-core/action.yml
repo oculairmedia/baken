@@ -175,6 +175,12 @@ runs:
         cd "$RUNNER_TEMP/speech-check"
         bash "$verify"
 
+    - name: Cache recognizer-only CPU build
+      if: inputs.cache == 'true' && (inputs.abi == '' || inputs.abi == 'arm64-v8a')
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/parakeet-libs
+        key: parakeet-${{ runner.os }}-${{ inputs.abi }}-${{ hashFiles('scripts/parakeet/**') }}
     - name: Stage Parakeet recognizer and JNI
       if: inputs.abi == '' || inputs.abi == 'arm64-v8a'
       shell: bash
@@ -184,4 +190,8 @@ runs:
       run: |
         target="$RUNNER_OS"
         if [[ -n $ABI ]]; then target=android; export ANDROID_NDK_HOME="$ANDROID_NDK_LATEST_HOME"; fi
-        bash scripts/parakeet/build.sh "$target" "$(dirname "$CORE")"
+        dest="$RUNNER_TEMP/parakeet-libs"
+        if [[ ! -d $dest ]]; then bash scripts/parakeet/build.sh "$target" "$dest"; fi
+        cp "$dest"/* "$(dirname "$CORE")/"
+        wc -c "$dest"/*
+        gzip -9c "$dest"/* | wc -c

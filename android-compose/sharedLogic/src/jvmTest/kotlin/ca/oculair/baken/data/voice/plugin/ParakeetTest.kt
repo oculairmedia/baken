@@ -19,6 +19,15 @@ class ParakeetTest {
     private val setup = VoiceSetupStore(InMemorySecureSettingsStore(), null)
     private val ample = SpeechMemory(8_000_000_000, 4_000_000_000)
 
+    @Test fun missingLibraryHidesOnlyParakeet() {
+        val host = SpeechHost(File("."), true) { ample }
+        val catalog = host.plugins(setup) { throw UnsatisfiedLinkError(it) }
+        val ids = buildList { catalog.catalog { id, _, _, _, _ -> add(id) } }
+        assertEquals(listOf(miskal.id), ids)
+        val original = FakeLocalRecognizer()
+        assertTrue(original === catalog.listener(original))
+    }
+
     @Test fun spaceAndResume() = runBlocking {
         val root = createTempDirectory().toFile()
         try {

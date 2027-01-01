@@ -33,17 +33,29 @@ internal class SpeechMemory(val total: Long, val available: Long) {
 
 internal class SpeechHost(val root: File, val supported: Boolean, val memory: () -> SpeechMemory)
 
+private fun parakeetAvailable(load: (String) -> Unit): Boolean = try {
+    listOf("onnxruntime", "sherpa-onnx-c-api", "parakeet").forEach(load)
+    true
+} catch (_: LinkageError) {
+    false
+} catch (_: SecurityException) {
+    false
+} catch (_: IllegalStateException) {
+    false
+}
+
 internal fun SpeechHost.plugins(setup: VoiceSetupStore, load: (String) -> Unit): SpeechPlugins {
     val pool = roots.shared(root)
     val catalog = buildList {
         if (supported) add(miskal)
-        if (supported && memory().supported) add(parakeet)
+        if (supported && memory().supported) {
+            if (parakeetAvailable(load)) add(parakeet)
+        }
     }
     val registry = SpeechRegistry(catalog, setup, pool.files) {}
     return SpeechPlugins(setup, pool, registry, memory) { engine ->
         if (engine == parakeet) {
             memory().requireRoom()
-            listOf("onnxruntime", "sherpa-onnx-c-api", "parakeet").forEach(load)
             ParakeetJni
         } else {
             load("miskal")
