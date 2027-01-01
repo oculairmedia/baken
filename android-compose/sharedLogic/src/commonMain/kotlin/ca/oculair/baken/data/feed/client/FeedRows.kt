@@ -147,12 +147,13 @@ internal class FeedRowProjector(private val agent: AgentId, conversation: Conver
         fun all(): Set<String> = plain + approvals
     }
 
-    private fun messagesOf(entry: FeedDelta, payload: JsonObject): List<LettaMessage> = RuntimeEventServerFrameMapper.map(
-        payload = RuntimeEventPayload.RemoteStreamFrame(
+    private fun messagesOf(entry: FeedDelta, payload: JsonObject): List<LettaMessage> = RuntimeEventServerFrameMapper.mapStreamObject(
+        envelope = payload,
+        fallbacks = RuntimeEventPayload.RemoteStreamFrame(
             frameId = "feed-${entry.epoch}-${entry.seq}",
             messageId = payload.text("id"),
             messageType = payload.text("message_type"),
-            body = payload.toString(),
+            body = "",
         ),
         context = RuntimeEventServerFrameMapper.Context(
             agentId = agent.value, conversationId = conversationId, turnId = entry.turn, runId = "feed-run-${entry.turn}",

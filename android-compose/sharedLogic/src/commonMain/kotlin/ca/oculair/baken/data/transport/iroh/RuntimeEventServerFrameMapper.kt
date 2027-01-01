@@ -19,6 +19,7 @@ import kotlin.time.Clock
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonObject
 
 /**
  * Shared payload -> [ServerFrame] projection used by BOTH the initiator send
@@ -51,13 +52,7 @@ object RuntimeEventServerFrameMapper {
     fun map(payload: RuntimeEventPayload, context: Context): List<ServerFrame> = when (payload) {
         is RuntimeEventPayload.RemoteStreamFrame -> IrohStreamDeltaServerFrameMapper.map(
             payload = payload,
-            context = IrohStreamDeltaServerFrameMapper.Context(
-                agentId = context.agentId,
-                conversationId = context.conversationId,
-                turnId = context.turnId,
-                runId = context.runId,
-                timestamp = nowIso(),
-            ),
+            context = context.streamContext(),
         )
         // Non-chat App Server frames (update_device_status, update_queue,
         // update_subagent_state, etc.) are side-channel runtime events, not
@@ -99,6 +94,16 @@ object RuntimeEventServerFrameMapper {
         -> listOf(runActivity(payload, context))
         else -> emptyList()
     }
+
+    /** Feed entries have already been decoded by the wire reader. */
+    internal fun mapStreamObject(
+        envelope: JsonObject,
+        fallbacks: RuntimeEventPayload.RemoteStreamFrame,
+        context: Context,
+    ): List<ServerFrame> = IrohStreamDeltaServerFrameMapper.mapObject(envelope, fallbacks, context.streamContext())
+
+    private fun Context.streamContext() =
+        IrohStreamDeltaServerFrameMapper.Context(agentId, conversationId, turnId, runId, nowIso())
 
     private fun runActivity(payload: RuntimeEventPayload, context: Context): ServerFrame.RunActivity =
         ServerFrame.RunActivity(
