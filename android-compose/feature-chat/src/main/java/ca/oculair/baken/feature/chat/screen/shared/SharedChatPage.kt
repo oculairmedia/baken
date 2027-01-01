@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.NonRestartableComposable
 import androidx.compose.runtime.SideEffect
@@ -126,8 +125,8 @@ internal data class SharedChatPageParams(
  * With the app's canvas ([LocalChatCanvasSlot]) the conversation opens on its canvas with the
  * chat docked under it; expanding the dock gives the full-screen page, and swipe up on its
  * prompt (or Back) returns to the canvas. A conversation that opened on the full-screen page
- * leaves on Back until the person has been on its canvas: Back never shows a canvas they did not
- * open. Without a canvas slot the page opens full-screen and "open canvas" uses the canvas route.
+ * leaves on Back; from a canvas opened on the way, Back returns to the full page first. Without a
+ * canvas slot the page opens full-screen and "open canvas" uses the canvas route.
  */
 @Composable
 internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = Modifier) {
@@ -139,13 +138,10 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
     val app = rememberShellApp()
     val presentation = app.presentationOr(presentationState.value)
     val target = params.session.target
-    // Whether the person has been on the canvas: only then does Back from the full page return to it.
-    // Keyed by the conversation — the scaffold keeps one composition across conversation switches, so
-    // a canvas seen in one conversation must not make Back collapse another's full page onto a
-    // canvas nobody opened.
-    val canvasSeen = rememberSaveable(target.agentId, target.conversationId) {
-        mutableStateOf(presentationState.value.canvasVisible)
-    }
+    // Which view this conversation opened on: Back leads there first, and leaves from there.
+    // Keyed by the conversation: the scaffold keeps one composition across conversation switches, so
+    // one conversation's view must not decide where Back leads in the next.
+    val openedOnCanvas = rememberSaveable(target.agentId, target.conversationId) { presentationState.value.canvasVisible }
     // Where the docked panel sits; it opens as a full-width bottom panel on a phone.
     var dockGeometry by rememberSaveable(stateSaver = DockGeometrySaver) { mutableStateOf(ChatDockGeometry.Default) }
     val subagentSheet = rememberSharedChatSubagentSheetState(params.subagents.source)
@@ -170,13 +166,9 @@ internal fun SharedChatPage(params: SharedChatPageParams, modifier: Modifier = M
     val hasCanvasSlot = canvasSlot != null
     val boardIntent = rememberSurfaceIntentHandler(presentationState, hasCanvasSlot, host)
     val onIntent = app.intentsOr(boardIntent)
-    LaunchedEffect(presentationState.value.canvasVisible) {
-        if (presentationState.value.canvasVisible) canvasSeen.value = true
-    }
-    // Back from the full-screen page returns to the canvas the person came from; otherwise the host takes it.
-    BackHandler(enabled = hasCanvasSlot && backCollapsesToCanvas(presentation.mode, canvasSeen.value)) {
-        onIntent(ChatSurfaceIntent.Collapse)
-    }
+    // Back returns to the view the conversation opened on; from there the host takes it.
+    val backIntent = backToOpeningView(presentation, openedOnCanvas).takeIf { hasCanvasSlot }
+    BackHandler(enabled = backIntent != null) { backIntent?.let(onIntent) }
     // Registered last, so an open app takes Back first.
     BackHandler(enabled = app != null) { app?.back() }
     val boardCanvas = canvasContent(canvasSlot, target, params.topChromeInset)
@@ -305,12 +297,14 @@ private fun rememberSharedChatDisplayOptions(): ChatDisplayOptions {
 }
 
 /**
- * Whether the system Back on the page goes back to its canvas: only from the full-screen page, and
- * only once the person has been on the canvas ([canvasSeen]). A conversation opened straight onto
- * the full page leaves it on Back instead, so Back never passes through a canvas nobody opened.
+ * The step the system Back takes inside the page, or null when Back leaves it. A conversation has one
+ * opening view, its full page or its canvas: from the other view Back returns to it, and from the opening
+ * view it leaves. So Back never shows a canvas nobody opened, and never goes round in a circle.
  */
-internal fun backCollapsesToCanvas(mode: ChatSurfaceMode, canvasSeen: Boolean): Boolean {
-    return mode == ChatSurfaceMode.FullScreen && canvasSeen
+internal fun backToOpeningView(presentation: ChatSurfacePresentation, openedOnCanvas: Boolean): ChatSurfaceIntent? = when {
+    presentation.canvasVisible == openedOnCanvas -> null
+    openedOnCanvas -> ChatSurfaceIntent.Collapse
+    else -> ChatSurfaceIntent.Expand
 }
 
 /** The board with an open [app] on top; null when the page has neither. */

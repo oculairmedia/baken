@@ -119,6 +119,7 @@ private fun ConversationsRosterList(
 ) {
     val verbs = LocalObjectVerbs.current
     val panel = actions.conversations
+    val last = state.groups.lastOrNull()?.rows?.lastOrNull() ?: state.pinned.lastOrNull()
     RosterList(
         RosterSpec(
             sections = sections,
@@ -138,7 +139,14 @@ private fun ConversationsRosterList(
         modifier = Modifier.fillMaxSize(),
     ) { model, row ->
         val rowActions = conversationRowActions(model, panel).copy(allowArchive = !actions.browseOnly)
-        ShellConversationRow(model, rowActions, row, ui)
+        if (model == last && actions.pageEnd != null) {
+            Column {
+                ShellConversationRow(model, rowActions, row, ui)
+                actions.pageEnd.invoke()
+            }
+        } else {
+            ShellConversationRow(model, rowActions, row, ui)
+        }
     }
 }
 

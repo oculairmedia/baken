@@ -215,7 +215,7 @@ private fun runningToolNameOf(activity: ActiveRunActivity, state: ChatUiState, b
     (activity.runningToolName ?: state.pendingTools.lastOrNull()?.name).takeIf { busy }
 
 
-private fun UiMessage.isPrompt(): Boolean = role == "user" && subagentNotification == null
+private fun UiMessage.isPrompt(): Boolean = role == "user" && subagentNotification == null && agentMessageProvenance == null
 
 private fun UiMessage.isNarration(): Boolean =
     content.isNotBlank() && !isReasoning && subagentNotification == null

@@ -84,7 +84,7 @@ private fun runsPage(graph: SessionRepositoryGraph, host: ShellPageHost, slots: 
         val agentNames = rememberAgentNames(graph)
         val router = host.navigator
         val actions = remember(controller, router) {
-            controller.runsPageActions { _, conversationId -> router.openConversation(ConversationId(conversationId)) }
+            controller.runsPageActions { agent, id -> router.openConversation(ConversationId(id), AgentId(agent)) }
         }
         val state = RunsPageState(monitor = monitor, agentNames = agentNames, canManageRuns = controller.canManageRuns)
         shellRunsPage(state, actions, slots).Content(destination, modifier)

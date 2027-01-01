@@ -434,7 +434,8 @@ object ChatSessionReducer {
         }
 
     private fun List<UiMessage>.lastPreviewOr(fallback: String): String =
-        lastOrNull { it.content.isNotBlank() }?.content?.lineSequence()?.firstOrNull()?.take(140) ?: fallback
+        lastOrNull { it.agentMessageProvenance == null && it.content.isNotBlank() }
+            ?.content?.lineSequence()?.firstOrNull()?.take(140) ?: fallback
 
     private fun List<UiMessage>.lastTimestampOr(fallback: String): String =
         lastOrNull { it.timestamp.isNotBlank() }?.timestamp ?: fallback

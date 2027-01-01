@@ -78,10 +78,10 @@ class CanonicalTimelineCoordinator(
         owner.session.discardPending(identity)
     }
 
-    /** Runtime generation retirement, unlike viewport disposal, invalidates every owner. */
     // Accepted turns belong to this connection, not the page which submitted them.
     internal val inputLifetime = kotlinx.coroutines.SupervisorJob()
 
+    /** Runtime generation retirement, unlike viewport disposal, invalidates every owner. */
     suspend fun revoke() = mutex.withLock {
         inputLifetime.cancel()
         revoked = true

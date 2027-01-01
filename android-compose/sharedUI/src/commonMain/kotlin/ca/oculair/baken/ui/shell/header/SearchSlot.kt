@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.shell.header
 
+import ca.oculair.baken.sharedui.resources.search_more_messages
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,7 +40,9 @@ class SearchSlot(
     val onDismiss: () -> Unit = {},
     /** Opens the pane from outside the field (Android chat's `/search` command); null: only the field opens it. */
     val openRequest: LettaSearchOpenRequest? = null,
-)
+) {
+    internal var window: ca.oculair.baken.ui.shell.header.SearchWindow? = null
+}
 
 /**
  * The header search of a page that filters itself (a block library, a model list, an archive): each
@@ -104,6 +107,8 @@ fun rememberShellSearchSlot(
     val results = rememberUnifiedSearch(query, sources)
     val status = results.status
     val sections = if (status == null) results.sections else results.sections + LettaSearchSection(status, emptyList())
+    val more = results.more
+    val rows = sections.withMore(more)
     return SearchSlot(
         query = state.query,
         onQuery = search::updateQuery,
@@ -113,13 +118,17 @@ fun rememberShellSearchSlot(
         } else {
             HomeSearchConfig
         },
-        sections = if (state.showsShellResults) sections else emptyList(),
+        sections = if (state.showsShellResults) rows else emptyList(),
         onRowSelected = SearchSelection(results.pending?.let { pending -> { action -> pending.open = action } }) { row ->
-            search.resultOpened()
-            UnifiedShellSearch.hitOf(row)?.let(onOpen)
+            if (row.id == MORE_MESSAGES) {
+                more?.invoke()
+            } else {
+                search.resultOpened()
+                UnifiedShellSearch.hitOf(row)?.let(onOpen)
+            }
         },
         onDismiss = search::dismiss,
-    )
+    ).also { it.window = sources.window }
 }
 
 private fun unifiedSearchConfig(
@@ -164,4 +173,13 @@ private object NoHomePage : HomePageActions {
     override fun setShortcutPinned(shortcut: HomeShortcut, pinned: Boolean) = Unit
 
     override fun setAgentPinned(agentId: String, pinned: Boolean) = Unit
+}
+
+internal const val MORE_MESSAGES = "more-messages"
+
+@Composable
+internal fun List<LettaSearchSection>.withMore(more: (() -> Unit)?): List<LettaSearchSection> {
+    if (more == null) return this
+    val label = org.jetbrains.compose.resources.stringResource(ca.oculair.baken.sharedui.resources.Res.string.search_more_messages)
+    return this + LettaSearchSection("", listOf(ca.oculair.baken.ui.search.LettaSearchRow(MORE_MESSAGES, label)))
 }

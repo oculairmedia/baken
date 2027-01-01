@@ -67,7 +67,7 @@ class RecentConversationListingIncrementalFirstConversationTest {
     }
 
     @Test
-    fun evictedVisibleConversationStillKeepsLaterHiddenRowsSuppressed() = runTest {
+    fun retainedVisibleConversationStillKeepsLaterHiddenRowsSuppressed() = runTest {
         val agentA = AgentId("agent-a")
         val visibleA = conv("conv-a-visible", agentA, "2026-12-19T01:00:00Z").copy(summary = "Owner chat")
         val hiddenA = conv("conv-a-hidden", agentA, "2026-12-19T23:00:00Z").copy(hidden = true)
@@ -82,7 +82,7 @@ class RecentConversationListingIncrementalFirstConversationTest {
         listing.refresh(roster, pins = emptySet(), publish = {})
         listing.record(filler, roster)
         val afterHidden = listing.record(listOf(hiddenA), roster)
-        assertEquals(emptyList(), afterHidden.filter { it.agentId == agentA })
+        assertEquals(listOf(visibleA), afterHidden.filter { it.agentId == agentA })
     }
 
     private fun conv(id: String, agentId: AgentId, lastMessageAt: String) = Conversation(

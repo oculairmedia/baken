@@ -3,6 +3,8 @@ package ca.oculair.baken.ui.shell.workspace
 import ca.oculair.baken.data.objectverbs.binding.PinBinding
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import ca.oculair.baken.ui.shell.sidebar.ShellConversationRowModel
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -187,4 +189,10 @@ private fun (() -> Unit).then(after: () -> Unit): () -> Unit = {
 private fun <T> ((T) -> Unit).then(after: () -> Unit): (T) -> Unit = { value ->
     this(value)
     after()
+}
+
+/** What each listed conversation is for, by its id; rows without a lane are left out. */
+@Composable
+internal fun rememberConversationPurposes(conversations: List<ShellConversationRowModel>) = remember(conversations) {
+    conversations.mapNotNull { row -> row.lane?.let { row.id to it } }.toMap()
 }

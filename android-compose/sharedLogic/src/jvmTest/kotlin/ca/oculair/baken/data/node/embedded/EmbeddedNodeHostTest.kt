@@ -17,6 +17,13 @@ import ca.oculair.baken.data.node.carrier.NodeSession
 import ca.oculair.baken.data.node.host.AppServerProcessSource
 import ca.oculair.baken.data.runtime.host.LocalAppServerLease
 import ca.oculair.baken.data.transport.appserver.AppServerConnectionState
+import io.ktor.server.application.createApplicationPlugin
+import io.ktor.server.application.install
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.routing.routing
+import io.ktor.server.websocket.WebSockets
+import io.ktor.server.websocket.webSocket
 import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicInteger
@@ -28,6 +35,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
@@ -37,6 +45,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.job
@@ -44,12 +53,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The embedded node's lifecycle, driven through the shell's own session: it starts on the first dial, a restart loses
  * the links to its generation and releases that generation's App Server lease, and a closed node refuses dials. The
- * App Server lease points nowhere: the node's controller only reconnects in the background, which these checks never
- * wait on.
+ * default lease points nowhere; the startup check controls the WebSocket upgrade on a loopback fake.
  */
 class EmbeddedNodeHostTest {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -86,6 +95,45 @@ class EmbeddedNodeHostTest {
             scope.coroutineContext.job.cancelAndJoin()
         }
         stateDir.deleteRecursively()
+    }
+
+    @Test
+    fun dialWaitsForAppServerUpgradeThenPublishesBeforeTimeout() = scenario {
+        val connecting = CompletableDeferred<Unit>()
+        val permit = CompletableDeferred<Unit>()
+        val server = embeddedServer(CIO, host = "127.0.0.1", port = 0) {
+            install(createApplicationPlugin("HoldUpgrade") {
+                onCall {
+                    connecting.complete(Unit)
+                    permit.await()
+                }
+            })
+            install(WebSockets)
+            routing { webSocket("/ws") { incoming.consumeEach { Unit } } }
+        }.start(wait = false)
+        val port = server.engine.resolvedConnectors().first().port
+        val local = host { lease(port) }
+        try {
+            val dial = async { local.dial(EmbeddedNodeHost.ADDRESS) }
+            connecting.await()
+            assertEquals(null, withTimeoutOrNull(500L) { dial.await() })
+            assertFalse(local.running.value)
+            permit.complete(Unit)
+            withTimeout(3.seconds) { dial.await() }
+            assertTrue(local.running.value)
+        } finally {
+            permit.complete(Unit)
+            local.stopAndJoin()
+            server.stop(0, 0)
+        }
+    }
+
+    @Test
+    fun dialPublishesAtStartupBoundWhenAppServerNeverConnects() = scenario {
+        val start = TimeSource.Monotonic.markNow()
+        withTimeout(8.seconds) { node.dial(EmbeddedNodeHost.ADDRESS) }
+        assertTrue(start.elapsedNow() >= 5.seconds)
+        assertTrue(node.running.value)
     }
 
     @Test
@@ -241,10 +289,10 @@ class EmbeddedNodeHostTest {
     private suspend fun open(): NodeSession =
         NodeSession.open(node, NodeOpenRequest(EmbeddedNodeHost.ADDRESS, NodeCredential.CarrierIdentity), scope)
 
-    private fun lease(): LocalAppServerLease {
+    private fun lease(port: Int = 9): LocalAppServerLease {
         leases.incrementAndGet()
         return object : LocalAppServerLease {
-            override val serverUrl: String = "ws://127.0.0.1:9"
+            override val serverUrl: String = "ws://127.0.0.1:$port"
             override val bearerToken: String = "unused"
 
             override fun close() {

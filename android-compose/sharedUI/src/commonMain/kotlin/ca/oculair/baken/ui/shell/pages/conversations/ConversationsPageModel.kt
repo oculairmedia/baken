@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.shell.pages.conversations
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import ca.oculair.baken.data.chat.runtime.ChatConversationSummary
 import ca.oculair.baken.ui.components.foundation.LettaMenuItem
@@ -51,6 +52,7 @@ internal data class ConversationsPageActions(
     val onCreateAgent: (() -> Unit)? = null,
     val rowMenu: (ShellConversationRowModel) -> List<LettaMenuItem> = { emptyList() },
     val browseOnly: Boolean = false,
+    val pageEnd: (@Composable () -> Unit)? = null,
 )
 
 /** What a host knows about the fleet's conversations, in platform-neutral terms. */

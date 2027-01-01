@@ -29,6 +29,8 @@ fixtures and union counts from the installed package, regenerates
 `docs/reference/current-app-server-protocol.md` and runs `verify-contract-baseline.mjs`. History
 lines (for example "restart-replay re-captured at 0.34.14") are not version sites and stay as they are.
 
+Compare `buildAgentSendReminder` with `AgentReminderTest.buildAgentSendReminderFixture` and the shared `AgentReminder.kt` parser.
+
 ## What the command cannot do
 
 1. **Read the release notes** (`gh release view v<X> -R letta-ai/letta-code` for each release since the

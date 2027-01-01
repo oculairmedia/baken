@@ -52,6 +52,8 @@ import ca.oculair.baken.ui.shell.header.UnifiedSearchKind
 import ca.oculair.baken.ui.shell.header.UnifiedSearchQuery
 import ca.oculair.baken.ui.shell.header.UnifiedSearchSources
 import ca.oculair.baken.ui.shell.header.UnifiedSearchSurface
+import ca.oculair.baken.ui.shell.header.MORE_MESSAGES
+import ca.oculair.baken.ui.shell.header.withMore
 import ca.oculair.baken.ui.shell.header.UnifiedShellSearch
 import ca.oculair.baken.ui.shell.header.rememberUnifiedSearch
 import ca.oculair.baken.ui.theme.LettaDimens
@@ -89,7 +91,14 @@ internal class PaletteResults(
     val searchingMessages: Boolean,
     val status: String?,
     val pending: PendingPick?,
+    private val more: (() -> Unit)? = null,
 ) {
+    fun loadMore(row: LettaSearchRow): Boolean {
+        if (row.id != MORE_MESSAGES) return false
+        more?.invoke()
+        return true
+    }
+
     fun deferEnter(event: KeyEvent, open: (LettaSearchRow) -> Unit): Boolean {
         if (event.type != KeyEventType.KeyDown || event.key !in ENTER_KEYS) return false
         if (event.isCtrlPressed) return true
@@ -109,8 +118,9 @@ internal fun rememberPaletteResults(
 ): PaletteResults {
     val asked = UnifiedSearchQuery(query, filterToAgent = false, surface = UnifiedSearchSurface.Palette, message = message)
     val unified = rememberUnifiedSearch(asked, sources)
-    val sections = remember(unified.sections, recent, sources) { paletteSections(unified.sections, recent, sources) }
-    return PaletteResults(sections, unified.searchingMessages, unified.status, unified.pending)
+    val rows = unified.sections.withMore(unified.more)
+    val sections = remember(rows, recent, sources) { paletteSections(rows, recent, sources) }
+    return PaletteResults(sections, unified.searchingMessages, unified.status, unified.pending, unified.more)
 }
 
 /** [sections] as picker sections; with [recent] the first agents also head the list while nothing is typed. */
@@ -158,8 +168,10 @@ internal fun CommandPalettePane(sources: UnifiedSearchSources, onOpen: (UnifiedS
     val results = rememberPaletteResults(sources, query, message = message)
     val chips = messageSearchChipRows(sources.messageCapabilities, message) { message = it }
     val open: (LettaSearchRow) -> Unit = { row ->
-        UnifiedShellSearch.hitOf(row)?.let(onOpen)
-        onDismiss()
+        if (!results.loadMore(row)) {
+            UnifiedShellSearch.hitOf(row)?.let(onOpen)
+            onDismiss()
+        }
     }
     val pointer = LocalLettaHost.current.input == LettaInput.Pointer
     LettaPicker(
