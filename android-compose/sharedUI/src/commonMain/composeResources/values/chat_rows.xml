@@ -294,4 +294,7 @@
         <item quantity="other">%1$d events</item>
     </plurals>
     <string name="rows_original_failed">Showing preview because the original is unavailable.</string>
+    <string name="rows_host_waiting">Waiting</string>
+    <string name="rows_host_resume">Send now</string>
+    <string name="rows_host_remove">Remove</string>
 </resources>
