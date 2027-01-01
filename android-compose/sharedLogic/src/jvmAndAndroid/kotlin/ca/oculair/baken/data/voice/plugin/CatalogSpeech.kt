@@ -1,0 +1,62 @@
+package ca.oculair.baken.data.voice.plugin
+
+import ca.oculair.baken.data.voice.VoiceText
+import ca.oculair.baken.data.voice.audio.port.DeviceSpeech
+import ca.oculair.baken.data.voice.audio.port.VoiceAudio
+import ca.oculair.baken.data.voice.endpoint.SpeechSpeed
+import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.onEach
+
+/** Retire a failed engine once. Only retry a sentence before its first PCM was delivered. */
+internal class CatalogSpeech(
+    private val selected: DeviceSpeech,
+    private val fallback: () -> DeviceSpeech?,
+    private val notice: () -> Unit,
+) : DeviceSpeech {
+    private var failed = false
+    private val original = lazy(fallback)
+
+    override fun stream(text: VoiceText, speed: SpeechSpeed) = flow {
+        if (failed) return@flow emitAll(checkNotNull(original.value).stream(text, speed))
+        var started = false
+        emitAll(selected.stream(text, speed).onEach { started = true }.catch { failure ->
+            failed = true
+            selected.close()
+            notice()
+            if (!started) emitAll((original.value ?: throw failure).stream(text, speed))
+        })
+    }
+
+    override fun close() {
+        selected.close()
+        if (original.isInitialized()) original.value?.close()
+    }
+}
+
+internal fun localSpeaker(directory: File, nora: Boolean): Long {
+    val resources = System.getProperty("compose.application.resources.dir")
+    try {
+        for (name in listOf("neutts", "neutts_bridge")) {
+            if (resources == null) System.loadLibrary(name)
+            else System.load(File(resources, System.mapLibraryName(name)).absolutePath)
+        }
+    } catch (failure: LinkageError) {
+        throw IllegalStateException("Speech library unavailable", failure)
+    }
+    for (language in listOf("base", "english")) {
+        val dest = directory.resolve("neutts-data/$language")
+        dest.mkdirs()
+        directory.resolve("$language.txt").copyTo(dest.resolve("acronyms.txt"), overwrite = true)
+    }
+    return NeuNative.open(directory.absolutePath.encodeToByteArray(), nora)
+}
+
+/** Decorate the existing audio port, leaving the default path lazy. */
+internal class CatalogAudio(private val base: VoiceAudio, private val catalog: SpeechPlugins) : VoiceAudio by base {
+    override val deviceSpeech get() = base.deviceSpeech || catalog.hasSpeaker()
+    override fun openSpeech(owner: CoroutineScope) = catalog.openSpeaker(owner) { base.openSpeech(owner) }
+}

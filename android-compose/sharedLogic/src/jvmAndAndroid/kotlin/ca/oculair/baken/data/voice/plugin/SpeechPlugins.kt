@@ -2,6 +2,9 @@ package ca.oculair.baken.data.voice.plugin
 
 import ca.oculair.baken.data.voice.session.VoiceSetupStore
 import ca.oculair.baken.data.voice.local.LocalSpeechRecognizer
+import ca.oculair.baken.data.voice.audio.port.DeviceSpeech
+import ca.oculair.baken.data.voice.audio.port.VoiceAudio
+import kotlinx.coroutines.CoroutineScope
 import java.io.File
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
@@ -89,6 +92,21 @@ class SpeechPlugins internal constructor(
         pool.remove(registry.engines.single { it.id == id })
         if (setup.speakingEngineId == id) chooseSpeaker(null)
         if (setup.listeningEngineId == id) choose(null)
+    }
+
+    /** Decorate device output without replacing endpoint routing. */
+    fun audio(base: VoiceAudio): VoiceAudio = CatalogAudio(base, this)
+
+    internal fun hasSpeaker() = registry.engines.any { it.kind == Role.SPEAKING && it.id == setup.speakingEngineId }
+
+    internal fun openSpeaker(owner: CoroutineScope, fallback: () -> DeviceSpeech?): DeviceSpeech? {
+        if (!hasSpeaker()) return fallback()
+        val preset = setup.speakingPreset
+        val speech = NeuSpeech(owner, NeuNative) {
+            check(files.verify(mini))
+            localSpeaker(files.directory(mini), preset == "Nora")
+        }
+        return CatalogSpeech(speech, fallback) { setup.speakingEngineId = null }
     }
 
     /** Resolve the listener against the session microphone, retaining its decoder until ear release. */
