@@ -1434,8 +1434,7 @@ class AppServerTurnEngine(
             emitDraft,
             coroutineScope = this,
         )
-        val reading = CoroutineScope(coroutineContext + collection)
-        relayModes?.run { reading.learnFor(command, scope, client, requestIdFactory, draftProcessor::releaseApprovals) }
+        val modeReading = readMode(command, scope, draftProcessor)
         val ledger = draftProcessor
         var turnEndReason: String? = null
         // lgns8.17(c): external-tool invocations run HERE, not on the collect loop.
@@ -1492,6 +1491,7 @@ class AppServerTurnEngine(
             throw e
         } finally {
             collection.cancel()
+            modeReading?.cancel()
             // letta-mobile-oqfbj: settle any remaining dangling calls before cleanup
             turnEndReason?.let { settleDanglingToolCalls(command, ledger.emitted, ledger.returned, emitDraft, it) }
             draftProcessor.terminalSettleJob?.cancel()
@@ -1633,6 +1633,10 @@ class AppServerTurnEngine(
         submitApprovalResponse(approval.autoAllowSubmission(scope), claimGeneration = claimGeneration)
         return true
     }
+
+    /** Learns the mode this turn runs in, if nobody has reported it yet, and then judges the approvals held back for it. */
+    private fun CoroutineScope.readMode(command: TurnCommand, runtime: AppServerRuntimeScope, held: TurnDraftProcessor): Job? =
+        relayModes?.run { learnFor(command, runtime, { learn(runtime, client, requestIdFactory) }, held::releaseApprovals) }
 
     private fun approvalMode(command: TurnCommand): AppServerPermissionMode =
         permissionModeProvider(command) ?: AppServerPermissionMode.Standard

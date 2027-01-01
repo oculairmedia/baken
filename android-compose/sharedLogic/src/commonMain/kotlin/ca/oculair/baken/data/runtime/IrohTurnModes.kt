@@ -26,17 +26,16 @@ internal class IrohTurnModes(val registry: PermissionModeRegistry?) : (TurnComma
     }
 
     /**
-     * While the mode of [command]'s conversation is unknown: asks the host once, then waits for whichever report comes first
+     * While the mode of [command]'s conversation is unknown: [ask]s the host once, then waits for whichever report comes first
      * and calls [known]. Null when the mode is known already. The caller cancels the job with its turn.
      */
     fun CoroutineScope.learnFor(
         command: TurnCommand,
         runtime: AppServerRuntimeScope,
-        client: AppServerClient,
-        requestId: () -> String,
+        ask: suspend () -> Unit,
         known: suspend () -> Unit,
     ): Job? = if (invoke(command) != null) null else launch {
-        val fetch = launch { learn(runtime, client, requestId) }
+        val fetch = launch { ask() }
         registry?.awaitConfirmation(runtime)
         fetch.cancel()
         if (invoke(command) != null) known()
