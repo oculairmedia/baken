@@ -36,8 +36,8 @@ internal class MiskalDecoder(private val directory: File, private val port: Misk
         worker.execute {
             try {
                 if (result.isActive) result.complete(transcribe(samples))
-            } catch (failure: Exception) {
-                result.completeExceptionally(failure)
+            } catch (expectedFailure: Exception) {
+                result.completeExceptionally(expectedFailure)
             } catch (failure: LinkageError) {
                 result.completeExceptionally(IllegalStateException(failure))
             } finally {
@@ -57,8 +57,8 @@ internal class MiskalDecoder(private val directory: File, private val port: Misk
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 ready.cancel(cancel)
                 throw cancel
-            } catch (failure: Exception) {
-                ready.completeExceptionally(failure)
+            } catch (expectedFailure: Exception) {
+                ready.completeExceptionally(expectedFailure)
             } catch (failure: LinkageError) {
                 ready.completeExceptionally(IllegalStateException(failure))
             }

@@ -66,6 +66,10 @@ private fun SettingsScope.EngineRow(entry: EngineEntry, panel: EnginePanel, sele
     val mb = "${entry.bytes / 1_000_000}.${entry.bytes / 100_000 % 10}"
     val detail = "${entry.name} / ${entry.languages} / $mb MB / ${entry.license}$percent"
     NoteRow(SettingsRow.Note("engine-$id", SettingsStatus(detail)))
+    val discard = {
+        if (selected) select(null)
+        panel.remove(id)
+    }
     val actions = when {
         busy -> listOf(ActionButton("cancel-$id", stringResource(Res.string.voice_engine_cancel), panel::cancel))
         entry.installed -> {
@@ -73,7 +77,7 @@ private fun SettingsScope.EngineRow(entry: EngineEntry, panel: EnginePanel, sele
             val remove = stringResource(Res.string.voice_engine_remove)
             listOf(
                 ActionButton("select-$id", label, { select(id) }, enabled = !selected),
-                ActionButton("remove-$id", remove, { if (selected) select(null); panel.remove(id) }),
+                ActionButton("remove-$id", remove, discard),
             )
         }
         else -> listOf(ActionButton("install-$id", stringResource(Res.string.voice_engine_install), { panel.install(id) }))
