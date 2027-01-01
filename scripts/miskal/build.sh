@@ -14,8 +14,15 @@ if [[ $1 == android ]]; then
     export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="${ANDROID_NDK_HOME:?}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
     # Enable the intrinsic API only. ISA selection stays runtime guarded in kernels.rs.
     export RUSTFLAGS='-Zcrate-attr=feature(stdarch_neon_dotprod) -C link-arg=-Wl,-z,max-page-size=16384 -C strip=symbols'
-    cargo-slot build --target aarch64-linux-android --locked --lib --release
-    so=target/aarch64-linux-android/release/liblct_engine.so
+    if [[ -n ${CI:-} ]]; then
+        cargo build --target aarch64-linux-android --locked --lib --release
+    else
+        cargo-slot build --target aarch64-linux-android --locked --lib --release
+    fi
+    so=libmiskal.so
+    "$CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER" -shared -fPIC -Os -s -Iinclude "$here/bridge.c" \
+        target/aarch64-linux-android/release/liblct_engine.a -Wl,--exclude-libs,ALL,--gc-sections,-z,max-page-size=16384 \
+        -Wl,--no-undefined -ldl -lm -llog -o "$so"
     readelf -lW "$so" | awk '$1=="LOAD" {n++; if ($NF!="0x4000") exit 1} END {if(!n) exit 1}'
     wc -c "$so"
     mkdir -p ../arm64-v8a

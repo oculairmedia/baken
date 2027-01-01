@@ -131,7 +131,7 @@ val bakenCoreJniLibsSource: File = providers.gradleProperty("bakenCoreJniLibs").
 val bakenCoreStagedJniLibs = layout.buildDirectory.dir("bakenCoreJniLibs")
 val allowMissingBakenCore = providers.gradleProperty("allowMissingBakenCore").orNull.toBoolean()
 val stageBakenCoreJniLibs = tasks.register<Sync>("stageBakenCoreJniLibs") {
-    from(bakenCoreJniLibsSource) { include("*/libbaken_core.so") }
+    from(bakenCoreJniLibsSource) { include("*/libbaken_core.so", "arm64-v8a/libmiskal.so") }
     into(bakenCoreStagedJniLibs)
 }
 val verifyBakenCoreJniLibs = tasks.register("verifyBakenCoreJniLibs") {
@@ -141,6 +141,9 @@ val verifyBakenCoreJniLibs = tasks.register("verifyBakenCoreJniLibs") {
     val allowMissing = allowMissingBakenCore
     doLast {
         if (allowMissing) return@doLast
+        check(required.get().asFile.resolveSibling("libmiskal.so").isFile) {
+            "Missing arm64-v8a/libmiskal.so: run bash scripts/miskal/build.sh android $source"
+        }
         check(required.get().asFile.isFile) {
             "No arm64-v8a/libbaken_core.so in $source: this release APK would ship without the Rust core. " +
                 "Build it from core/ with `cargo ndk --platform 26 -t arm64-v8a -o <dir> build -p core-ffi --lib " +

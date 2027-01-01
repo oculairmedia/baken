@@ -119,3 +119,27 @@ runs:
         test -s "$library" || { echo "::error::baken_core was not built at $library"; exit 1; }
         echo "library=$library" >> "$GITHUB_OUTPUT"
         echo "baken_core ${ABI:-$RUNNER_OS}: $(stat -c %s "$library" 2>/dev/null || wc -c < "$library") bytes at $library"
+
+    - name: Cache pinned Miskal JNI
+      if: inputs.abi == 'arm64-v8a' && inputs.cache == 'true'
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/miskal/arm64-v8a/libmiskal.so
+        key: miskal-28-nightly-20260422-${{ hashFiles('scripts/miskal/**') }}
+    - name: Stage Miskal for Android
+      if: inputs.abi == 'arm64-v8a'
+      shell: bash
+      env:
+        OUT: ${{ steps.build.outputs.jni-libs }}
+      run: |
+        set -eu
+        dest="$RUNNER_TEMP/miskal"
+        if [[ ! -s $dest/arm64-v8a/libmiskal.so ]]; then
+          rustup toolchain install nightly-2026-04-22 --profile minimal --target aarch64-linux-android
+          export RUSTUP_TOOLCHAIN=nightly-2026-04-22
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/28.2.13676358"
+          if [[ ! -d $ANDROID_NDK_HOME ]]; then sdkmanager 'ndk;28.2.13676358'; fi
+          bash scripts/miskal/build.sh android "$dest"
+        fi
+        cp "$dest/arm64-v8a/libmiskal.so" "$OUT/arm64-v8a/"
+        wc -c "$OUT/arm64-v8a/libmiskal.so"

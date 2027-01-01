@@ -212,6 +212,12 @@ jobs:
                   if core not in names:
                       sys.exit(f"Missing shipped native library: {core}")
                   aligned.append(core)
+                  miskal = "lib/arm64-v8a/libmiskal.so"
+                  if os.path.isfile("scripts/miskal/bridge.c"):
+                      if miskal not in names:
+                          sys.exit(f"Missing shipped native library: {miskal}")
+                      aligned.append(miskal)
+                      print(miskal, apk.getinfo(miskal).file_size)
               for entry in aligned:
                   data = apk.read(entry)
                   if data[:4] != b"\x7fELF" or data[5] != 1 or data[4] not in (1, 2):
