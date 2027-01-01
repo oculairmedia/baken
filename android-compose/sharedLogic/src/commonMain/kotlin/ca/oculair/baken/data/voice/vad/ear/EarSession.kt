@@ -21,10 +21,7 @@ import ca.oculair.baken.data.voice.endpoint.SpeechEndpointException
 import ca.oculair.baken.data.voice.endpoint.SpeechTranscript
 import ca.oculair.baken.data.voice.endpoint.TranscriptionPurpose
 import ca.oculair.baken.data.voice.engine.VoiceEarEvent
-import ca.oculair.baken.data.voice.vad.CaptureRecorder
 import ca.oculair.baken.data.voice.vad.Hop
-import ca.oculair.baken.data.voice.vad.HopObservation
-import ca.oculair.baken.data.voice.vad.HopSplitter
 import ca.oculair.baken.data.voice.vad.SpeechDetector
 import ca.oculair.baken.data.voice.vad.TurnDiscardReason
 import ca.oculair.baken.data.voice.vad.TurnEndReason
@@ -197,14 +194,14 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
     private val memory = parts.memory
     private val format = parts.config.format
     private val detector = parts.config.detectorFactory().create(format)
-    private val tracker = TurnTracker(parts.config.policy, format, detector.hop)
-    private val splitter = HopSplitter(detector.hop)
-    private val guardedHistory = samplesOf(CaptureRecorder.GUARDED_HISTORY, format)
-    private val recorder = CaptureRecorder(samplesOf(parts.config.policy.preRoll, format), limit())
+    private val capture = ListeningCore(format, parts.config.policy, detector, parts.config.outputTail, parts.config.halfDuplex)
+    private val tracker = capture.tracker
+    private val recorder = capture.recorder
+    private val guardedHistory = capture.guardedHistory
     private val pending = PendingTurns()
     private val observer = parts.config.observer
     private val halfDuplex = parts.config.halfDuplex
-    private val gate = OutputGate(samplesOf(parts.config.outputTail, format), limit())
+    private val gate = capture.output
     private val partials = PartialTranscripts(parts.config.partials, format, parts.transcriber, out)
     private val offers = EarlyOffers(parts, out, HeardSoFar())
     private val bargeIn = BargeInCheck(parts.config, format)
@@ -219,7 +216,7 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
         out.launch { TranscriptionWorker(parts, out, pending.turns).run() }
         val frames = parts.source.frames()
             // The source may reuse a frame's array once emit returns, and produceIn buffers: copy first.
-            .map<AudioFrame, FrameItem> { FrameItem.Frame(AudioFrame(it.samples.copyOf(), it.start)) }
+            .map<AudioFrame, FrameItem> { FrameItem.Frame(it.snapshot()) }
             .catch { emit(FrameItem.Failed(it)) }
             .produceIn(out)
         try {
@@ -236,8 +233,7 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
         } finally {
             partials.turnEnded()
             offers.discard()
-            recorder.wipe()
-            splitter.wipe()
+            capture.wipe()
             pending.discard()
         }
     }
@@ -259,20 +255,12 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
         }
         val ignored = halfDuplex && gate.closed(memory.outputActive.value)
         out.send(VoiceEarEvent.InputLevel(if (ignored) AudioLevel.Silent else PcmLevels.level(frame.samples)))
-        splitter.split(frame).forEach { hop -> onHop(hop) }
+        capture.accept(frame, { frame.outputAtCapture ?: memory.outputActive.value }, { muteForOutput() }) { signal, hop, guarded ->
+            onHop(signal, hop, guarded)
+        }
     }
 
-    private suspend fun onHop(hop: Hop) {
-        val outputActive = memory.outputActive.value
-        val verdict = gate.judge(hop.end.value, hop.samples.size, outputActive)
-        if (halfDuplex && verdict == GateVerdict.MUTE_STARTED) muteForOutput()
-        if (halfDuplex && verdict != GateVerdict.OPEN) return
-        // Full duplex: the echo guard stays up through the tail after the output, which may still be heard.
-        val guarded = verdict != GateVerdict.OPEN
-        recorder.guard(guarded)
-        detector.setOutputActive(guarded)
-        val probability = detector.probability(hop.samples)
-        val signal = tracker.onHop(HopObservation(probability, hop.end, guarded))
+    private suspend fun onHop(signal: TurnSignal, hop: Hop, guarded: Boolean) {
         peakDb = updatePeak(peakDb, signal, tracker.recording, hop)
         // Full duplex over the output: a confirmed barge-in is first checked against the enrolled voice.
         val canBargeIn = !halfDuplex && guarded
@@ -282,7 +270,6 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
         partials.heard(hop.end.value, tracker.voicedSamples, recorder::tail)
         // Within a confirmed turn: voice withdraws an early offer, a long enough pause makes one.
         offers.heard(hop.end.value)
-        recorder.remember(signal, hop, guardedHistory)
     }
 
     private suspend fun apply(signal: TurnSignal, hop: Hop?) {
@@ -431,12 +418,9 @@ internal class EarSession(private val parts: EarParts, private val out: Producer
         is VoiceAudioException -> error.code
         else -> VoiceErrorCode.ENGINE_FAILED
     }
-
-    private fun limit(): Long =
-        samplesOf(parts.config.policy.maxTurn, format) + samplesOf(parts.config.policy.preRoll, format) + detector.hop.samples
 }
 
-private fun samplesOf(duration: Duration, format: AudioFrameFormat): Long =
+internal fun samplesOf(duration: Duration, format: AudioFrameFormat): Long =
     (duration.toDouble(DurationUnit.SECONDS) * format.sampleRateHz).toLong()
 
 /** Where the check of one proposed barge-in stands. */
