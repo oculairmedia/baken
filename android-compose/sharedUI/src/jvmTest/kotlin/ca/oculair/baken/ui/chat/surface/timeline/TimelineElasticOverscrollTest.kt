@@ -112,6 +112,22 @@ class TimelineElasticOverscrollTest {
     }
 
     @Test
+    fun pagingBoundaryStopsBounceOnNextTickWithoutRecomposition() = runTest {
+        var complete = true
+        val effect = TimelineElasticOverscroll(canBouncePastNegativeEdge = { complete }).apply { maxOffsetPx = 40f }
+        val frames = TestFrameClock()
+        val fling = launch(frames) { effect.applyToFling(Velocity(0f, -1_200f)) { Velocity.Zero } }
+        frames.advanceUntil { effect.offsetPx < 0f }
+        assertTrue(effect.offsetPx < 0f)
+
+        complete = false
+        frames.advance()
+        runCurrent()
+        assertEquals(0f, effect.offsetPx)
+        assertTrue(fling.isCancelled)
+    }
+
+    @Test
     fun disableDuringFlingClearsAndReenableCannotResurrectIt() = runTest {
         val effect = effect()
         val frames = TestFrameClock()
