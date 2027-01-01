@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.runtime.Frame
+
 import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.audio.AudioFrameFormat
 import ca.oculair.baken.data.voice.local.LocalRecognition
@@ -37,7 +39,6 @@ internal interface NativeTurn : AutoCloseable {
     fun finish()
 }
 
-internal class Frame(val samples: ShortArray, val outputActive: Boolean = false)
 
 internal class PluginRecognizer(
     private val engine: SpeechManifest,

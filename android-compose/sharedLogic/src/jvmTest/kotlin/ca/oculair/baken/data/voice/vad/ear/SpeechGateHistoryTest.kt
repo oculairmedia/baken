@@ -1,6 +1,6 @@
 package ca.oculair.baken.data.voice.vad.ear
 
-import ca.oculair.baken.data.voice.plugin.Frame
+import ca.oculair.baken.data.voice.plugin.runtime.Frame
 import ca.oculair.baken.data.voice.plugin.NativeTurn
 import ca.oculair.baken.data.voice.plugin.SpeechGate
 import ca.oculair.baken.data.voice.vad.EndOfTurnPolicy

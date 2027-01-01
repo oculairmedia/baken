@@ -102,11 +102,10 @@ internal class LocalListenSession(private val parts: LocalListenParts, private v
             parts.beforePlatformOpen()
             return parts.recognizer.open(request)
         }
-        val session = prepared.prepare(request, { memory.output.value }) { elapsed ->
+        val session = prepared.prepare(request, { memory.output.value }, parts.beforePlatformOpen) { elapsed ->
             (config.observer as? LocalResultObserver)?.loaded(elapsed.milliseconds)
         }
         if (prepared.fellBack) {
-            parts.beforePlatformOpen()
             config = config.copy(pauseDuringOutput = true)
             memory.handover.value = LocalHandoverReason.ENGINE_UNAVAILABLE
         }
@@ -324,7 +323,12 @@ internal interface PreparedRecognizer : LocalSpeechRecognizer {
     val fellBack: Boolean get() = false
     fun attach(source: ca.oculair.baken.data.voice.audio.AudioFrameSource) = Unit
     fun release() = Unit
-    suspend fun prepare(request: LocalRecognitionRequest, output: () -> Boolean, loaded: (Long) -> Unit): LocalRecognizerSession
+    suspend fun prepare(
+        request: LocalRecognitionRequest,
+        output: () -> Boolean,
+        beforePlatformOpen: suspend () -> Unit = {},
+        loaded: (Long) -> Unit,
+    ): LocalRecognizerSession
 }
 
 internal fun interface LocalResultObserver {

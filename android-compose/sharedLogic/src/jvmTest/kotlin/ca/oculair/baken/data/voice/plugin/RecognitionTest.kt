@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.runtime.Frame
+
 import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.local.LocalEarConfig
 import ca.oculair.baken.data.voice.local.LocalEarObserver

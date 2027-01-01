@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.runtime.Frame
+
 import ca.oculair.baken.data.voice.plugin.runtime.SessionFallback
 import ca.oculair.baken.data.voice.local.LocalSpeechRecognizer
 import ca.oculair.baken.data.voice.session.VoiceSetupStore
@@ -63,12 +65,13 @@ internal class CatalogListener(
     override suspend fun prepare(
         request: LocalRecognitionRequest,
         output: () -> Boolean,
+        beforePlatformOpen: suspend () -> Unit,
         loaded: (Long) -> Unit,
     ): LocalRecognizerSession {
-        if (fellBack) return original.open(request)
-        val running = decoder ?: acquire(loaded)
+        val running = if (fellBack) null else decoder ?: acquire(loaded)
         if (running == null) {
             handover.enter()
+            beforePlatformOpen()
             return original.open(request)
         }
         val frames = { source.frames().map { Frame(it.samples, it.outputAtCapture ?: output()) } }

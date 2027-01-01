@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.runtime.Frame
+
 import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.audio.AudioFrame
 import ca.oculair.baken.data.voice.audio.AudioFrameFormat
@@ -81,7 +83,7 @@ class LostSpeechTest {
         }
     }
 
-    private class Timeline(val offset: Int, val reply: Boolean, val second: Boolean) {
+    internal class Timeline(val offset: Int, val reply: Boolean, val second: Boolean) {
         var ready: Long? = null
         var final: Long? = null
         val spoken = mutableSetOf<Int>()
@@ -135,6 +137,7 @@ class LostSpeechTest {
         val repeated = probe.received.filter { it in line.spoken }.groupingBy { it }.eachCount().values.sumOf { it - 1 } * 32
         val latency = line.final?.minus(line.end)
         println("$route ${line.offset} $lost $repeated ${line.ready} $latency")
+        assertEquals(0L, line.ready)
         assertEquals(0, lost + repeated)
         assertTrue(line.spoken.isNotEmpty() && latency != null && latency in 0..1200)
     }

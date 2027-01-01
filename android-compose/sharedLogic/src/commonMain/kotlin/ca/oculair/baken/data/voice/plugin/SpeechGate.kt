@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.runtime.Frame
+
 import ca.oculair.baken.data.voice.vad.ear.EarTurnReport
 import ca.oculair.baken.data.voice.audio.pcm.PcmLevels
 import ca.oculair.baken.data.voice.audio.AudioFrame

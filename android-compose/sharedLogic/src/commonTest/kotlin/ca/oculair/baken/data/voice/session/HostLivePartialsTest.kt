@@ -128,7 +128,8 @@ class HostLivePartialsTest {
         PreparedRecognizer, LocalSpeechRecognizer by original {
         override val fellBack = true
         override suspend fun start(loaded: (Long) -> Unit) = false
-        override suspend fun prepare(request: LocalRecognitionRequest, output: () -> Boolean, loaded: (Long) -> Unit) =
+        override suspend fun prepare(request: LocalRecognitionRequest, output: () -> Boolean, beforePlatformOpen: suspend () -> Unit,
+            loaded: (Long) -> Unit) =
             original.open(request)
     }
 
