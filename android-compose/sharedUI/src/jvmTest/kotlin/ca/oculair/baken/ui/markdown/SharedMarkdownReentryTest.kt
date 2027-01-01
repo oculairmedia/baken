@@ -29,6 +29,43 @@ import kotlin.test.assertTrue
  */
 class SharedMarkdownReentryTest {
     @Test
+    fun plainRemountBuildsOneDocument() = runComposeUiTest {
+        val parses = SettledMarkdownParses()
+        val documents = mutableSetOf<StreamingMarkdownDocument>()
+        var shown by mutableStateOf(true)
+        var misses = 0
+        val renderer = SharedRichMarkdownRenderer { body, _, _, _ ->
+            val source = MarkdownSource(body)
+            assertEquals(null, LocalMessageReferenceDefinitions.current)
+            if (parses.document(source) == null) misses++
+            documents.add(rememberStreamingMarkdownDocument(source, StreamingMarkdownDocumentState(), false))
+        }
+        setContent {
+            CompositionLocalProvider(LocalSettledMarkdownParses provides parses, LocalSharedRichMarkdownRenderer provides renderer) {
+                if (shown) SharedMarkdownText(text = NEW)
+            }
+        }
+        runOnIdle { shown = false }
+        runOnIdle { shown = true }
+        waitForIdle()
+        assertEquals(1, misses)
+        assertEquals(1, documents.size)
+    }
+
+    @Test
+    fun identicalPartsKeepDistinctTargets() {
+        val parses = SettledMarkdownParses()
+        val source = MarkdownSource("[link][p]")
+        val first = ParseKey(source, mapOf("[p]" to "https://first"))
+        val second = ParseKey(source, mapOf("[p]" to "https://second"))
+        parses.keepDocument(first, StreamingMarkdownDocument(emptyList(), first.inherited.orEmpty()))
+        parses.keepDocument(second, StreamingMarkdownDocument(emptyList(), second.inherited.orEmpty()))
+        assertEquals(first.inherited, parses.document(first)?.referenceDefinitions)
+        assertEquals(second.inherited, parses.document(second)?.referenceDefinitions)
+        assertEquals(null, parses.document(source))
+    }
+
+    @Test
     fun aSettledTextBackInCompositionIsAtItsFinalHeightOnItsFirstFrame() = runComposeUiTest {
         var shown by mutableStateOf(true)
         val parses = SettledMarkdownParses()
