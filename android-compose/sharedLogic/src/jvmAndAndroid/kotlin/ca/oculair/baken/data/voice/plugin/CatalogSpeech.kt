@@ -66,3 +66,19 @@ internal class CatalogAudio(private val base: VoiceAudio, private val catalog: S
 
     override fun openSpeech(owner: CoroutineScope) = catalog.openSpeaker(owner) { base.openSpeech(owner) }
 }
+
+internal object SpeechCpu {
+    external fun supported(): Boolean
+}
+
+/** Android arm64 uses baseline kernels. Never load x86 inference code to check CPU support. */
+internal fun supportsSpeechCpu(): Boolean {
+    if (System.getProperty("os.arch") !in listOf("amd64", "x86_64")) return true
+    val root = System.getProperty("compose.application.resources.dir") ?: return false
+    return try {
+        System.load(File(root, System.mapLibraryName("neutts_cpu")).absolutePath)
+        SpeechCpu.supported()
+    } catch (_: LinkageError) {
+        false
+    }
+}

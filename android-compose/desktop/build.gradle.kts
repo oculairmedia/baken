@@ -1085,7 +1085,7 @@ val bakenCoreSource: File? = bakenCoreExplicit?.let(::File)
     ?: rootDir.resolve("../core/target/ffi-release/$bakenCoreFileName").takeIf { it.isFile }
 val stagedBakenCore = desktopAppResourcesDir.map { it.file("$desktopRuntimePlatform/$bakenCoreFileName") }
 val speechName = if (isWindowsHost) "miskal.dll" else "libmiskal.so"
-val speakingNames = listOf("neutts", "neutts_bridge").map { speechName.replace("miskal", it) }
+val speakingNames = listOf("neutts", "neutts_bridge", "neutts_cpu").map { speechName.replace("miskal", it) }
 val stagedSpeech = desktopAppResourcesDir.map { it.file("$desktopRuntimePlatform/$speechName") }
 val stageDesktopBakenCore = tasks.register("stageDesktopBakenCore") {
     val source = bakenCoreSource

@@ -28,6 +28,7 @@ cmake --build "$bin" --target neutts_bridge --parallel 4
 cp "$bin/runtime/$name.$suffix" "$bin/${name}_bridge.$suffix" "$dest/"
 wc -c "$dest/$name.$suffix" "$dest/${name}_bridge.$suffix"
 if [[ $platform == desktop ]]; then
+    cp "$bin/${name}_cpu.$suffix" "$dest/"
     javac -d "$bin" scripts/neutts/NeuNative.java
     java -Djava.library.path="$dest" -cp "$bin" ca.oculair.baken.data.voice.plugin.NeuNative
 fi

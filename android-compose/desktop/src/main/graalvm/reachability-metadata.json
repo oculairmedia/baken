@@ -1,6 +1,11 @@
 {
     "reflection": [
         {
+            "type": "ca.oculair.baken.data.voice.plugin.SpeechCpu",
+            "jniAccessible": true,
+            "methods": [{"name": "supported", "parameterTypes": []}]
+        },
+        {
             "type": "ca.oculair.baken.data.voice.plugin.NeuNative",
             "jniAccessible": true,
             "methods": [
