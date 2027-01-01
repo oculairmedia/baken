@@ -120,6 +120,24 @@ runs:
         echo "library=$library" >> "$GITHUB_OUTPUT"
         echo "baken_core ${ABI:-$RUNNER_OS}: $(stat -c %s "$library" 2>/dev/null || wc -c < "$library") bytes at $library"
 
+    - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+      if: inputs.abi == '' && runner.os == 'Windows'
+    - name: Identify speaking compiler
+      id: speaking-toolchain
+      if: inputs.abi == 'arm64-v8a' || inputs.abi == ''
+      shell: bash
+      env:
+        platform: ${{ inputs.abi == 'arm64-v8a' && 'android' || 'desktop' }}
+      run: |
+        set -euo pipefail
+        bash scripts/neutts/compiler.sh | tee "$RUNNER_TEMP/speaking-compiler.txt"
+        printf 'id=%s\n' "$(sha256sum "$RUNNER_TEMP/speaking-compiler.txt" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+    - name: Cache pinned speaking libraries
+      uses: actions/cache@v4
+      if: inputs.cache == 'true' && (inputs.abi == 'arm64-v8a' || inputs.abi == '')
+      with:
+        path: ${{ runner.temp }}/neutts-lib
+        key: neutts-${{ runner.os }}-${{ runner.arch }}-${{ inputs.abi }}-${{ steps.speaking-toolchain.outputs.id }}-${{ hashFiles('scripts/neutts/**') }}
     - name: Cache pinned Miskal JNI
       if: inputs.abi == 'arm64-v8a' && inputs.cache == 'true'
       uses: actions/cache@v4
@@ -145,8 +163,6 @@ runs:
         cp "$dest/arm64-v8a/libmiskal.so" "$OUT/arm64-v8a/"
         wc -c "$OUT/arm64-v8a/libmiskal.so"
 
-    - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
-      if: inputs.abi == '' && runner.os == 'Windows'
     - name: Cache desktop speech bridge
       if: inputs.abi == '' && inputs.cache == 'true'
       uses: actions/cache@v4
