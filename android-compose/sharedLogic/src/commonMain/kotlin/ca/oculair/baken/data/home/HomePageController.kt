@@ -186,6 +186,16 @@ class HomePageController(
     private val scope: CoroutineScope,
     config: HomePageConfig = HomePageConfig(),
 ) : HomePageActions, AutoCloseable {
+    private var nextPage: suspend () -> Boolean = { false }
+
+    /** Bind the current session's visible conversation continuation. */
+    fun bindRecentPage(read: suspend () -> Boolean) {
+        nextPage = read
+    }
+
+    /** Read one older page and return whether a continuation remains. */
+    suspend fun nextRecent() = nextPage()
+
     /** The hosted shell's binding; fake/custom Home stores may have no object-verb provider. */
     val objectPins: ca.oculair.baken.data.objectverbs.binding.PinBinding?
         get() = (pins as? SettingsStoreHomePinStore)?.binding
@@ -203,7 +213,9 @@ class HomePageController(
             scope.launch { source.catalog.collect { catalog -> stateFlow.update { HomePageReducer.withCatalog(it, catalog) } } },
             scope.launch { source.stats.collect { stats -> stateFlow.update { HomePageReducer.withStats(it, stats) } } },
             scope.launch { pins.pinnedKeys.collect { keys -> stateFlow.update { HomePageReducer.withPins(it, keys) } } },
-            scope.launch { pins.persistedAgentNames.collect { names -> stateFlow.update { HomePageReducer.withPersistedAgentNames(it, names) } } },
+            scope.launch {
+                pins.persistedAgentNames.collect { names -> stateFlow.update { HomePageReducer.withPersistedAgentNames(it, names) } }
+            },
         )
     }
 

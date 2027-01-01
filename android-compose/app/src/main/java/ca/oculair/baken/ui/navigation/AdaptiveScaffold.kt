@@ -34,7 +34,7 @@ import ca.oculair.baken.ui.shell.workspace.ProvideShellPairing
 import ca.oculair.baken.ui.shell.ShellDrawerConversations
 import ca.oculair.baken.ui.shell.ShellDrawerLibrary
 import ca.oculair.baken.ui.shell.ReportShellFirstUsable
-import ca.oculair.baken.ui.shell.pages.ShellHomeBackendFleetEffect
+import ca.oculair.baken.ui.shell.pages.ShellHomeBackendFleetEffect as HomeFleet
 import ca.oculair.baken.ui.shell.pages.ShellLibraryControllers
 import ca.oculair.baken.ui.shell.pages.rememberShellLibraryControllers
 import ca.oculair.baken.ui.shell.rememberShellWorkspaceState
@@ -127,7 +127,7 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
     LaunchedEffect(graph.id) { drawerModel.refresh(workspace.focusedAgentId) }
     LaunchedEffect(shell.drawer.open, workspace.focusedAgentId) { if (shell.drawer.open) drawerModel.refresh(workspace.focusedAgentId) }
     AndroidShellLaunchEffect(shell, launch)
-    ShellHomeBackendFleetEffect(shell.controllers.home, fleet, agents)
+    HomeFleet(shell.controllers.home.apply { bindRecentPage(graph.allConversationsRepository::advanceRecent) }, fleet, agents)
     val context = LocalContext.current
     LaunchedEffect(drawerModel) { drawerModel.failures.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() } }
     BackHandler(enabled = shell.drawer.open || workspace.page != ShellDestination.Home) {

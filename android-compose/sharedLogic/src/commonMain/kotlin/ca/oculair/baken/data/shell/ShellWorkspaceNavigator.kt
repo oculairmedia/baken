@@ -89,11 +89,18 @@ class ShellWorkspaceNavigator(
 
     /** Commit exact identity before asking a port to load it. An unknown owner stays unresolved. */
     fun openConversation(conversation: ConversationId) {
+        state.knownOwner(conversation)?.let { return openConversation(conversation, it) }
         val references = chat.conversations().filter { it.id == conversation }
         val owners = references.mapNotNull { it.agent }.distinct()
         val agent = owners.singleOrNull()
         if (!state.selectFocus(CurrentFocus("chat", agent, conversation, CurrentFocusChatMode.Exact))) return
         if (agent != null) loadConversation(conversation, agent, references)
+    }
+
+    /** Open an owned row directly, including when the global recent window excludes it. */
+    fun openConversation(conversation: ConversationId, agent: AgentId) {
+        if (!state.selectFocus(CurrentFocus("chat", agent, conversation, CurrentFocusChatMode.Exact))) return
+        if (state.completeFocus(state.requestToken(), conversation, agent)) chat.selectConversation(conversation)
     }
 
     /** Resume this agent only. No eligible conversation means unresolved/empty, never implicit creation. */
@@ -118,7 +125,7 @@ class ShellWorkspaceNavigator(
         val agent = focus.agentId ?: return
         val conversation = focus.conversationId
         when {
-            conversation != null -> loadConversation(conversation, agent, chat.conversations().filter { it.id == conversation })
+            conversation != null -> loadConversation(conversation, agent, emptyList())
             focus.chatMode == CurrentFocusChatMode.Resume -> resumeAgent(agent)
             else -> Unit
         }

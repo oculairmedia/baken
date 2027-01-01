@@ -46,6 +46,20 @@ class AndroidShellChatPortTest {
     }
 
     @Test
+    fun drawerChatOutsideFleetOpensAndSendsWithoutLookup() {
+        val old = ConversationId("old-drawer-chat")
+        val exact = AndroidShellChatPort(workspace, { error("no fleet lookup") }, { listOf(agent) })
+        val router = ShellWorkspaceNavigator(workspace, exact)
+        workspace.selectFocus(CurrentFocus("chat", agent))
+        router.openConversation(old, agent)
+        assertEquals(agent, workspace.focusedAgentId)
+        assertEquals(old, exact.opening?.conversation)
+        exact.send(old, "hello")
+        assertEquals(agent, exact.opening?.agent)
+        assertEquals("hello", exact.opening?.firstMessage)
+    }
+
+    @Test
     fun openingAnAgentShowsItsNewestConversation() {
         navigator.openAgent(agent)
         assertEquals(ConversationId("c-new"), port.opening?.conversation)

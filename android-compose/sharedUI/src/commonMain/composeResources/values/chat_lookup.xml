@@ -1,0 +1,5 @@
+<resources>
+    <string name="chat_lookup_missing">This chat was not found.</string>
+    <string name="chat_lookup_failed">Could not load this chat.</string>
+    <string name="chat_lookup_retry">Retry</string>
+</resources>

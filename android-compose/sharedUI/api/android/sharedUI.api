@@ -5841,6 +5841,7 @@ public final class ca/oculair/baken/ui/shell/workspace/ShellChatWaiting {
 }
 
 public final class ca/oculair/baken/ui/shell/workspace/ShellChatWaitingKt {
+	public static final fun ShellChatLookup (Lca/oculair/baken/data/shell/ShellWorkspaceState;Lca/oculair/baken/data/shell/ShellChatPort;Lca/oculair/baken/data/repository/api/IConversationRepository;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;I)V
 	public static final fun ShellChatWaitingPage (Lca/oculair/baken/ui/shell/workspace/ShellChatWaiting;Lca/oculair/baken/ui/settings/BackendConnectionNoticeActions;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 }
 
