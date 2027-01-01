@@ -159,7 +159,7 @@ internal class VoiceModeHandle internal constructor(
 ) {
     /** Only the currently playing message owns the highlight. */
     internal val spokenMessage = kotlinx.coroutines.flow.combine(state, cardFeed.spokenSegments) { phase, pieces ->
-        val playing = pieces.lastOrNull()?.takeIf { phase == VoiceModeState.Speaking && it.finishedAtMs == null }
+        val playing = playbackPiece(phase, pieces)
         playing?.messageId?.let { id -> SpokenMessage(id, pieces.filter { it.messageId == id }) }
     }
 
@@ -228,3 +228,7 @@ internal data class SpokenMessage(
     val id: String,
     val segments: List<ca.oculair.baken.data.voice.output.SpokenSegment>,
 )
+
+/** Gaps between audio pieces do not end a speaking turn. */
+internal fun playbackPiece(phase: VoiceModeState, pieces: List<ca.oculair.baken.data.voice.output.SpokenSegment>) =
+    pieces.lastOrNull()?.takeIf { phase == VoiceModeState.Speaking }
