@@ -1,6 +1,20 @@
 {
     "reflection": [
         {
+            "type": "ca.oculair.baken.data.voice.plugin.NeuNative",
+            "jniAccessible": true,
+            "methods": [
+                {"name": "open", "parameterTypes": ["byte[]", "boolean"]},
+                {"name": "speak", "parameterTypes": ["long", "byte[]", "ca.oculair.baken.data.voice.plugin.AudioSink"]},
+                {"name": "release", "parameterTypes": ["long"]}
+            ]
+        },
+        {
+            "type": "ca.oculair.baken.data.voice.plugin.AudioSink",
+            "jniAccessible": true,
+            "methods": [{"name": "accept", "parameterTypes": ["short[]"]}]
+        },
+        {
             "type": "ca.oculair.baken.data.voice.plugin.MiskalJni",
             "jniAccessible": true,
             "methods": [
