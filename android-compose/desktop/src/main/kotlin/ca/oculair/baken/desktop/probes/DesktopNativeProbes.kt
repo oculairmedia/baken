@@ -56,6 +56,8 @@ internal class DesktopNativeProbes(private val clipboard: Clipboard) : NativePro
             ca.oculair.baken.data.voice.plugin.loadDesktopSpeech()
             "loaded"
         })
+        // A native image knows only the URL protocols its metadata names. Opens nothing.
+        put("https-url", suspend { java.net.URI("https://example.invalid/").toURL().protocol })
         put("live-call-opus", suspend { opusRoundTrip() })
         if (Platform.Current == Platform.Windows) put("awt-clipboard-flavors", suspend { awtClipboardFlavors() })
     }

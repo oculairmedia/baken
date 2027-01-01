@@ -66,6 +66,7 @@ try {
     $report | ForEach-Object { Write-Host "  probe: $_" }
     $failed = @($report | Where-Object { $_ -like 'fail *' })
     if ($failed) { throw "native probes failed: $($failed -join '; ')" }
+    if (-not ($report | Where-Object { $_ -like 'pass https-url *' })) { throw 'https URL probe is missing' }
     if (-not ($report | Where-Object { $_ -like 'pass speech-library *' })) { throw 'speech library probe is missing' }
     if (-not ($report | Where-Object { $_ -like 'pass recognition-library *' })) { throw 'Recognition library probe is missing' }
     if (-not ($report | Where-Object { $_ -like 'pass speaking-library *' })) { throw 'speaking library probe is missing' }

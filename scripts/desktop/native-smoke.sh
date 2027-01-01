@@ -47,6 +47,7 @@ while :; do
           fi
           sed 's/^/  probe: /' "$probes"
           if grep -q '^fail ' "$probes"; then echo "native probes failed:" >&2; grep '^fail ' "$probes" >&2; exit 1; fi
+          if ! grep -q '^pass https-url ' "$probes"; then echo "https URL probe is missing" >&2; exit 1; fi
           if ! grep -q '^pass speech-library ' "$probes"; then echo "speech library probe is missing" >&2; exit 1; fi
           if ! grep -q '^pass recognition-library ' "$probes"; then echo "Recognition library probe is missing" >&2; exit 1; fi
           if ! grep -q '^pass speaking-library ' "$probes"; then echo "speaking library probe is missing" >&2; exit 1; fi

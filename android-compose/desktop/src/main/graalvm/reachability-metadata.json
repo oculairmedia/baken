@@ -922,6 +922,17 @@
             ]
         },
         {
+            "type": "sun.net.www.protocol.https.Handler",
+            "methods": [
+                {
+                    "name": "<init>",
+                    "parameterTypes": [
+                        
+                    ]
+                }
+            ]
+        },
+        {
             "type": "sun.text.resources.cldr.FormatData_en"
         },
         {
