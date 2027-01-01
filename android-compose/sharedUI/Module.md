@@ -556,3 +556,7 @@ Keeps the delay and minimum display time for the shared timeline loading placeho
 
 List fling policy and optional desktop touchpad event observation.
 Each host can opt into touchpad fling detection when it receives unphased wheel events instead of native pan gestures.
+
+# Package ca.oculair.baken.ui.shell.workspace.lookup
+
+Exact chat lookup and failure classification for ownerless workspace routes.

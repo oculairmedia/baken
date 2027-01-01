@@ -1,5 +1,23 @@
 package ca.oculair.baken.ui.shell.workspace
 
+import ca.oculair.baken.ui.shell.workspace.lookup.ChatLookup
+import ca.oculair.baken.ui.shell.workspace.lookup.resolveExactChat
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import ca.oculair.baken.data.repository.api.IConversationRepository
+import ca.oculair.baken.data.shell.ShellChatPort
+import ca.oculair.baken.data.shell.ShellWorkspaceState
+import ca.oculair.baken.sharedui.resources.Res
+import ca.oculair.baken.sharedui.resources.chat_lookup_failed
+import ca.oculair.baken.sharedui.resources.chat_lookup_missing
+import ca.oculair.baken.sharedui.resources.chat_lookup_retry
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -32,6 +50,26 @@ fun ShellChatWaitingPage(waiting: ShellChatWaiting, actions: BackendConnectionNo
                 error = waiting.error ?: (waiting.connection as? BackendConnectionStatus.Failed)?.message,
                 actions = actions,
             )
+        }
+    }
+}
+
+/** Resolve an exact route independently of the connection status; retry only this chat. */
+@Composable
+fun ShellChatLookup(workspace: ShellWorkspaceState, port: ShellChatPort, repository: IConversationRepository, modifier: Modifier) {
+    var attempt by remember { mutableStateOf(0) }
+    val result by produceState(ChatLookup.Loading, workspace.sourceGeneration, workspace.focusRevision, attempt) {
+        value = ChatLookup.Loading
+        value = resolveExactChat(workspace, port, repository::getConversation)
+    }
+    Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        when (result) {
+            ChatLookup.Loading -> LettaSpinner(size = LettaDimens.Control.spinnerLg)
+            ChatLookup.Opened -> Unit
+            else -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(stringResource(if (result == ChatLookup.Missing) Res.string.chat_lookup_missing else Res.string.chat_lookup_failed))
+                TextButton(onClick = { attempt++ }) { Text(stringResource(Res.string.chat_lookup_retry)) }
+            }
         }
     }
 }

@@ -50,10 +50,7 @@ internal fun AndroidShellPage(shell: WorkspaceShell, modifier: Modifier) {
     val graph by shell.drawerModel.sources.sessions.currentGraph.collectAsStateWithLifecycle()
     val workspace = shell.workspace
     if (shell.port.needsChatOwner) {
-        val status by androidx.compose.runtime.produceState<BackendConnectionStatus>(
-            BackendConnectionStatus.Connecting, graph, workspace.focusRevision,
-        ) { value = shell.port.resolveExactChat { shell.drawerModel.sources.conversations.getConversation(it) } }
-        return androidWaitingPage(shell, status).Content(workspace.destination, modifier)
+        return ca.oculair.baken.ui.shell.workspace.ShellChatLookup(workspace, shell.port, shell.drawerModel.sources.conversations, modifier)
     }
     val deps = rememberShellPageDeps(graph, shell.controllers, androidPageHost(shell))
     ShellPage(destination = workspace.destination, deps = deps, modifier = modifier)

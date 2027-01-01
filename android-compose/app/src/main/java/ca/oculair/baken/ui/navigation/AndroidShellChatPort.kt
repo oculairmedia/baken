@@ -1,6 +1,5 @@
 package ca.oculair.baken.ui.navigation
 
-import ca.oculair.baken.data.model.BackendConnectionStatus
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -165,19 +164,6 @@ class AndroidShellChatPort(
                 .digest(binding.toByteArray(Charsets.UTF_8))
             return "android-focus-v1:" + digest.joinToString("") { "%02x".format(it) }
         }
-    }
-
-    /** Resolve only an ownerless exact route, rejecting a late answer from another session or selection. */
-    internal suspend fun resolveExactChat(read: suspend (ConversationId) -> Conversation): BackendConnectionStatus {
-        val token = workspace.requestToken()
-        val id = workspace.selectedConversationId ?: return BackendConnectionStatus.Connecting
-        val row = ca.oculair.baken.util.runCatchingCancellable { read(id) }.getOrNull()
-        if (!workspace.accepts(token)) return BackendConnectionStatus.Connecting
-        if (row?.id != id || !workspace.completeFocus(token, id, row.agentId)) {
-            return BackendConnectionStatus.Failed("Conversation unavailable")
-        }
-        selectConversation(id)
-        return BackendConnectionStatus.Connecting
     }
 
     internal val needsChatOwner: Boolean get() = workspace.run {
