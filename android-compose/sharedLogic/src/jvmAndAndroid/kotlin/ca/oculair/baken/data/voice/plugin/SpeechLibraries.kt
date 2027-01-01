@@ -1,7 +1,7 @@
 package ca.oculair.baken.data.voice.plugin
 
-internal class SpeechMemory(val total: Long, val available: Long)
-
+import ca.oculair.baken.data.voice.plugin.runtime.NativeRequirements
+import ca.oculair.baken.data.voice.plugin.runtime.SpeechMemory
 /** One cached dependency check per definition; a transient shortage is never cached. */
 internal class SpeechLibraries(
     private val load: (String) -> Unit,

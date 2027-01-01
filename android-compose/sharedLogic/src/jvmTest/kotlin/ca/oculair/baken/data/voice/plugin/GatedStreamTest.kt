@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.runtime.DownloadRange
+import ca.oculair.baken.data.voice.plugin.runtime.gatedStream
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.test.Test

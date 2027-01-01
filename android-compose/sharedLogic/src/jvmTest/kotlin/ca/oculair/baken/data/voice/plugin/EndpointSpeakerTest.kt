@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.runtime.SpeechMemory
 import ca.oculair.baken.data.storage.InMemorySecureSettingsStore
 import ca.oculair.baken.data.voice.SpeechEndpointUrl
 import ca.oculair.baken.data.voice.VoiceEndpointSettings

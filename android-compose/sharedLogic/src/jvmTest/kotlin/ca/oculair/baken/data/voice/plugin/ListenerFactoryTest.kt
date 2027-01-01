@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.runtime.SpeechMemory
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
 import ca.oculair.baken.data.voice.audio.AudioFrame
 import ca.oculair.baken.data.voice.audio.SamplePosition

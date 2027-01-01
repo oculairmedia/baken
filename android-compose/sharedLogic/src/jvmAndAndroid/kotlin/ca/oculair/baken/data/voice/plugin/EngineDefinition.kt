@@ -1,5 +1,10 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.runtime.DownloadRange
+import ca.oculair.baken.data.voice.plugin.runtime.NativeBatchPort
+import ca.oculair.baken.data.voice.plugin.runtime.NativeRequirements
+import ca.oculair.baken.data.voice.plugin.runtime.gatedStream
+import ca.oculair.baken.data.voice.plugin.runtime.modelStream
 import ca.oculair.baken.data.voice.audio.port.DeviceSpeech
 import ca.oculair.baken.data.voice.local.LocalRecognitionRequest
 import java.io.File
@@ -27,15 +32,6 @@ internal class WeightSource(private val gated: Boolean = false, private val addr
 internal fun hubWeights(repo: String, model: SpeechManifest) = WeightSource {
     URL("https://huggingface.co/$repo/resolve/${model.version}/${it.name}")
 }
-
-/** Total RAM is in bytes, working set in MiB. Dependencies precede JNI. */
-internal data class NativeRequirements(
-    val libraries: List<String>,
-    val total: Long = 0,
-    val peak: Long = 0,
-    val immediate: Boolean = false,
-    val cpu: () -> Boolean = { true },
-)
 
 internal sealed interface EngineFactory
 internal sealed interface ListenerFactory : EngineFactory

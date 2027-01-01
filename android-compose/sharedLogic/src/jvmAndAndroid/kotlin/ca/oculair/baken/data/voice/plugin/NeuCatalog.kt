@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.runtime.NativeRequirements
 import java.io.File
 import java.net.URL
 

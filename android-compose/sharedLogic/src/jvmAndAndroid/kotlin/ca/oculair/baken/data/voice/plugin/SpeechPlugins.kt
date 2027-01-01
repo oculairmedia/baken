@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.runtime.SpeechMemory
 import ca.oculair.baken.data.voice.session.VoiceSetupStore
 import ca.oculair.baken.data.voice.local.LocalSpeechRecognizer
 import ca.oculair.baken.data.voice.audio.port.DeviceSpeech

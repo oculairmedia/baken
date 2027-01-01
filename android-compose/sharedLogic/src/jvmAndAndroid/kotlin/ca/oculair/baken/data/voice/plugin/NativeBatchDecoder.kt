@@ -1,17 +1,11 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.runtime.NativeBatchPort
 import ca.oculair.baken.data.voice.VoiceText
 import java.io.File
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
-
-/** All batch engines share worker lifetime, cancellation, wiping and release. */
-internal interface NativeBatchPort {
-    fun open(directory: File): Long
-    fun decode(handle: Long, samples: ShortArray): String?
-    fun release(handle: Long)
-}
 
 /** Only the worker touches the handle. Cancellation detaches the waiter, never frees a busy handle. */
 internal class NativeBatchDecoder(private val directory: File, private val port: NativeBatchPort) : BatchDecoder {

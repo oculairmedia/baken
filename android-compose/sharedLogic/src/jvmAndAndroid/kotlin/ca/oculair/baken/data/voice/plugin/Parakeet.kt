@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.voice.plugin
 
+import ca.oculair.baken.data.voice.plugin.runtime.NativeBatchPort
+import ca.oculair.baken.data.voice.plugin.runtime.NativeRequirements
 import java.io.File
 
 private const val REPO = "csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
