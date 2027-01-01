@@ -1,6 +1,8 @@
 package ca.oculair.baken.data.timeline.session
 
 import ca.oculair.baken.data.model.AgentId
+import ca.oculair.baken.data.timeline.queueReceipt
+import ca.oculair.baken.data.timeline.timelineNow
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.LettaMessage
 import ca.oculair.baken.data.model.MessageContentPart
@@ -68,6 +70,7 @@ private class MemoryChat(
         val transport = owner.session.transport
         val conversation = ConversationId(target.conversationId)
         val sender = CanonicalTimelineSend { key, send ->
+            queueReceipt(target.storageKey + key, timelineNow().toString())
             kotlinx.coroutines.withContext(coordinator.inputLifetime) {
                 receiver.deliver(transport, target, key, send)
                 writer.markExternalTransportLocalSent(target.agentId, target.conversationId, key)
@@ -86,7 +89,9 @@ private class MemoryChat(
         presentation.value = CanonicalTimelinePresentation.open(coordinator, owner, scope).also { view ->
             if (transport is AppServerTimelineTransport) scope.launch {
                 transport.replayed.collect { snapshots ->
-                    view.replayedQueue.value = snapshots[target.conversationId].orEmpty().mapNotNull { it.clientMessageId }
+                    view.replayedQueue.value = snapshots[target.conversationId].orEmpty().mapNotNull { item ->
+                        item.replayedPrompt(queueReceipt(target.storageKey + item.clientMessageId, null))
+                    }
                 }
             }
             view.retryInPlace = chat::retryInPlace

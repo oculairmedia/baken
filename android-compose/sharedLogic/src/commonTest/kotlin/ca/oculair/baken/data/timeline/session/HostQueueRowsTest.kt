@@ -78,4 +78,14 @@ class HostQueueRowsTest {
         testScheduler.advanceUntilIdle()
         assertEquals("Resume failed.", failures.last())
     }
+
+    @Test fun replayRequiresOwnReceiptAndUsesHostContent() {
+        val item = AppServerQueueItem("q", "client", "message", "user", "2026-12-31T20:00:00Z")
+        item.content = kotlinx.serialization.json.JsonPrimitive("shellprobe")
+        assertEquals(null, item.replayedPrompt(null))
+        val own = checkNotNull(item.replayedPrompt("2026-12-31T19:59:00Z"))
+        assertEquals("shellprobe", own.content)
+        assertEquals(item.enqueuedAt, own.sentAt)
+        assertEquals(null, item.copy(source = "agent").replayedPrompt(own.sentAt))
+    }
 }
