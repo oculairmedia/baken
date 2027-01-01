@@ -1587,6 +1587,7 @@ class AppServerTurnEngine(
         command: TurnCommand,
         draft: RuntimeEventDraft,
     ): RuntimeEventPayload.ToolCallObserved? {
+        if (relayModes != null && draft.payload is RuntimeEventPayload.ApprovalRequested) return null
         if (!autoApproveIfAllowed(scope, command, draft)) return null
         val approval = draft.toApprovalAutoAllowRequest() ?: return null
         return RuntimeEventPayload.ToolCallObserved(
@@ -1606,7 +1607,6 @@ class AppServerTurnEngine(
         // letta-mobile-vilsn: runtime user-input tools (AskUserQuestion, ExitPlanMode) are NEVER
         // auto-approved (that closes them with no answer and the agent stalls); jna0o.7: an
         // allow-listed `meridian` CLI call is approved in every mode, like the tool it replaces.
-        if (relayModes != null && draft.payload is RuntimeEventPayload.ApprovalRequested) return false
         if (!autoAllowApprovals || !approval.autoAllowPermitted(approvalMode(command))) return false
         Telemetry.event(
             "IrohTurn", "approval.auto_allow",

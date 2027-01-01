@@ -44,7 +44,8 @@ internal class TurnDraftProcessor(
 
     suspend fun releaseApprovals() = policyLock.withLock {
         held.forEach { (call, draft) ->
-            if (call !in returned && !isTurnOver() && !emitAutoApproved(draft)) {
+            if (call in returned || isTurnOver()) return@forEach
+            if (!emitAutoApproved(draft)) {
                 callbacks.track(draft, this)
                 callbacks.emit(draft)
             }
