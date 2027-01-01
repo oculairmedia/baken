@@ -10,6 +10,9 @@ from pathlib import Path
 
 from virtual_pointer import Pointer
 
+# The output scale wayland-click.sh gives sway: pictures are in real pixels, clicks in logical ones.
+SCALE = 1.78
+
 
 def seed_chat(home):
     """Write desktop LOCAL settings and the local backend's base64url-keyed records."""
@@ -65,6 +68,34 @@ def verdict(before, opened, closed):
     return 'pass'
 
 
+def word_centres(shot):
+    """Each word tesseract reads on the picture, with the middle of its box in logical pixels."""
+    centres = {}
+    for row in read_text(shot, 'tsv').splitlines()[1:]:
+        cells = row.split('\t')
+        x, y, w, h = map(int, cells[6:10])
+        centres[cells[-1]] = (round((x + w / 2) / SCALE), round((y + h / 2) / SCALE))
+    return centres
+
+
+def open_chat(out, click):
+    """Home also has a Message field, so open the seeded chat by its title. Returns the screen's text if it never shows."""
+    deadline = time.monotonic() + 45
+    while True:
+        time.sleep(1)
+        shot = sp.check_output(['grim', '-'])
+        (out / 'home.png').write_bytes(shot)
+        centres = word_centres(shot)
+        if 'lighthouse' in centres:
+            click(*centres['lighthouse'])
+            time.sleep(2)
+            return None
+        if time.monotonic() > deadline:
+            return read_text(shot)
+        if 'retry' in centres:
+            click(*centres['retry'])
+
+
 def run(out):
     pointer = Pointer()
 
@@ -72,23 +103,9 @@ def run(out):
         pointer.click(x, y)
         time.sleep(1.2)
 
-    # Home also has a Message field. Open the actual recent chat by title.
-    deadline = time.monotonic() + 45
-    while time.monotonic() < deadline:
-        time.sleep(1)
-        shot = sp.check_output(['grim', '-'])
-        (out / 'home.png').write_bytes(shot)
-        rows = read_text(shot, 'tsv').splitlines()
-        words = {line.split('\t')[-1]: line for line in rows}
-        match = words.get('lighthouse') or words.get('retry')
-        if match:
-            x, y, w, h = map(int, match.split('\t')[6:10])
-            click(round((x + w / 2) / 1.78), round((y + h / 2) / 1.78))
-            if 'lighthouse' in words:
-                time.sleep(2)
-                break
-    else:
-        print('environment: Lighthouse chat not found; saw:', read_text(shot))
+    seen = open_chat(out, click)
+    if seen is not None:
+        print('environment: Lighthouse chat not found; saw:', seen)
         return 2
     results = []
     for name, x in [('wide', 557), ('narrow', 131)]:
