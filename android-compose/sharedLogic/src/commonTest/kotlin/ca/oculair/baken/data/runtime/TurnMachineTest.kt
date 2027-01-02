@@ -3,6 +3,10 @@ package ca.oculair.baken.data.runtime
 import ca.oculair.baken.data.runtime.TurnMachine.Effect
 import ca.oculair.baken.data.runtime.TurnMachine.Event
 import ca.oculair.baken.data.runtime.TurnMachine.State
+import ca.oculair.baken.data.runtime.TurnMachine.Kind
+import ca.oculair.baken.data.runtime.TurnMachine.Policy
+import ca.oculair.baken.data.runtime.TurnMachine.Received
+import ca.oculair.baken.data.runtime.TurnMachine.Timer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -18,8 +22,9 @@ class TurnMachineTest {
 
     @Test
     fun foreignBindingCannotReplaceOwnedRun() {
-        val owned = TurnMachine.reduce(active, Event.Bound(1, "a")).state
-        assertEquals(owned, TurnMachine.reduce(owned, Event.Bound(1, "b")).state)
+        val owned = TurnMachine.reduce(active, Event.Frame(1, Received(Kind.Delta, 2, runId = "a"), 0)).state
+        val foreign = Event.Frame(1, Received(Kind.Delta, 2, runId = "b"), 1)
+        assertEquals(TurnMachine.Step(owned, listOf(Effect.Skip("foreign_run"))), TurnMachine.reduce(owned, foreign))
     }
 
     @Test
@@ -35,19 +40,23 @@ class TurnMachineTest {
 
     @Test
     fun idlePausedByApproval() {
-        val held = TurnMachine.reduce(active, Event.Approval(1, "a", "tool")).state
-        assertEquals(held, TurnMachine.reduce(held, Event.Idle(1)).state)
-        val clear = TurnMachine.reduce(held, Event.Approval(1, "a", null)).state
-        assertEquals<TurnOutcome?>(TurnOutcome.IdleTimedOut, TurnMachine.reduce(clear, Event.Idle(1)).state.outcome)
+        val held = TurnMachine.reduce(active.copy(policy = Policy(idleMs = 1)), approval(Kind.ApprovalRequest)).state
+        assertEquals(held, TurnMachine.reduce(held, Event.TimerFired(1, Timer.Idle, 2)).state)
+        val clear = TurnMachine.reduce(held, approval(Kind.ApprovalResponse)).state
+        assertEquals<TurnOutcome?>(TurnOutcome.IdleTimedOut, TurnMachine.reduce(clear, Event.TimerFired(1, Timer.Idle, 2)).state.outcome)
     }
+
+    private fun approval(kind: Kind) = Event.Frame(1, Received(kind, 2, toolId = "tool", requestId = "a"), 1)
 
     @Test
     fun terminalFirstWins() {
-        val outcomes = listOf(TurnOutcome.Completed, TurnOutcome.StreamEnded, TurnOutcome.IdleTimedOut)
+        val outcomes = listOf(Event.Frame(1, Received(Kind.TurnFinished, 2), 0), Event.StreamClosed(1))
         for (first in outcomes) for (second in outcomes) {
-            val done = TurnMachine.reduce(active, Event.End(1, first))
-            assertEquals(listOf<Effect>(Effect.StopCollection), done.effects)
-            assertEquals(TurnMachine.Step(done.state), TurnMachine.reduce(done.state, Event.End(1, second)))
+            val done = TurnMachine.reduce(active, first)
+            assertEquals(1, done.effects.count { it == Effect.StopCollection })
+            val late = TurnMachine.reduce(done.state, second)
+            assertEquals(done.state, late.state)
+            assertEquals(0, late.effects.count { it !is Effect.Skip })
         }
     }
 
