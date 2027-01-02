@@ -1533,6 +1533,11 @@ function currentConversationBindings(source) {
 }
 CONVERSATION_LIST_MTIME_VARIANTS.push(mapSite(CONVERSATION_LIST_MTIME_VARIANTS[1], currentConversationBindings));
 
+CONVERSATION_LIST_MTIME_VARIANTS.push(mapSite(CONVERSATION_LIST_MTIME_VARIANTS.at(-1), source => source
+  .replaceAll("readFileSync26", "readFileSync24").replaceAll("join81", "join88")
+  .replaceAll("statSync14", "statSync13").replaceAll("existsSync32", "existsSync30")
+  .replaceAll("readdirSync13", "readdirSync10")));
+
 function conversationListMtime(state) {
   let { patched, appliedPatches, skippedPatches } = state;
   const { path, warn } = state;
@@ -2719,6 +2724,8 @@ function release145Site(site) {
     };
   }
   return mapSite(site, text => text
+    .replaceAll("path33", "path34").replaceAll("openSync5", "openSync4")
+    .replaceAll("readSync4", "readSync3").replaceAll("closeSync5", "closeSync4")
     .replace("turnFinishedMessage && preparedTurnFinished && !options.teleportHandoff) {", "turnFinishedMessage)")
     .replaceAll("isRuntimeScope(c.runtime)", "isRuntimeScope2(c.runtime)"));
 }
