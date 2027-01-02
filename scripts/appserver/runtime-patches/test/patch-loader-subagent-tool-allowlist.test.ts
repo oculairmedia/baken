@@ -102,9 +102,16 @@ function childComposition(source: string) {
     extract(source, "function getServerToolName("),
     extract(source, "function getInternalToolName("),
     extract(source, "function matchesClientToolAllowlistEntry("),
+    ...(source.includes("function selectBuiltInTools(") ? [
+      extract(source, "function selectBuiltInTools("),
+      extract(source, "function filterNamedClientTools("),
+      extract(source, "function excludedClientTools("),
+      extract(source, "function parseToolNames("),
+    ] : [
     extract(source, "function filterExternalToolsByClientAllowlist("),
     extract(source, "function filterToolRegistryByClientAllowlist("),
     extract(source, "function filterModToolsByClientAllowlist("),
+    ]),
     extract(source, "function filterExternalToolsByRuntimeContext("),
     extract(source, "function filterMemoryToolByMemoryFormat("),
     extract(source, "function serializeFunctionOnlyToolPayload("),
@@ -126,7 +133,7 @@ function childComposition(source: string) {
   // capturePreparedToolExecutionContext reads the module-level toolFilter (the --tools store the
   // CLI populates), so hand the factory a real ToolFilterManager instance as that binding.
   const ToolFilterManager = new Function(
-    `${extract(source, "class ToolFilterManager")}\nreturn ToolFilterManager;`,
+    `${source.includes("function parseToolNames(") ? extract(source, "function parseToolNames(") : ""}\n${extract(source, "class ToolFilterManager")}\nreturn ToolFilterManager;`,
   )();
   const toolFilter = new ToolFilterManager();
   const api = new Function(
@@ -294,7 +301,10 @@ test("the allowlist wiring is intact in the deployed bundle", () => {
   assert.equal(result.skippedPatches, 0);
   assert.equal(source.split(ALLOWLIST_WIRING).length, 2, "exactly one allowlist wiring");
   const capture = extract(source, "function capturePreparedToolExecutionContext(");
-  for (const filter of [
+  for (const filter of source.includes("function selectBuiltInTools(") ? [
+    "selectBuiltInTools(snapshot2.toolRegistry,", "filterNamedClientTools(filterExternalToolsByRuntimeContext(",
+    "filterNamedClientTools(snapshot2.modTools,",
+  ] : [
     "filterToolRegistryByClientAllowlist(",
     "filterExternalToolsByClientAllowlist(",
     "filterModToolsByClientAllowlist(",
