@@ -22,7 +22,8 @@ permissions:
 
 concurrency:
   # Each merge queue entry has its own head_ref, so entries never share a group.
-  group: core-${{ github.event.pull_request.number || github.event.merge_group.head_ref || github.ref }}
+  # Called from nightly.yml, github.workflow is the caller: the nightly never shares a group with main pushes.
+  group: core-${{ github.workflow }}-${{ github.event.pull_request.number || github.event.merge_group.head_ref || github.ref }}
   # letta-mobile-2frn5: match the repo convention (android.yml): a newer PR
   # head supersedes the stale one's run, but a main run is never cancelled
   # mid-flight — a burst of merges must not drop a pending main verdict.

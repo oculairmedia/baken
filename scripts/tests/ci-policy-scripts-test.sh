@@ -256,18 +256,13 @@ shared_ui_job="$(
     in_job { print }
   ' "$android_workflow"
 )"
-# letta-mobile-viidn: the nightly schedule run builds only the play-release APK, so every other
-# android.yml job carries exactly this one job-level gate. It is not a green-skip hole: required-test
-# is gated the same way, and on every other event (PR, merge_group, push, dispatch) the job still
-# runs and is judged by required-test. Any other job-level `if:` stays forbidden by the asserts below.
-SCHEDULE_SKIP_LINE=$'\n    if: github.event_name != \'schedule\''
-without_schedule_skip() { printf '%s' "${1//"$SCHEDULE_SKIP_LINE"/}"; }
+# The nightly run (nightly.yml) calls android.yml and must execute every job, so no job may skip itself on a schedule
+# event. On every event the job runs and is judged by required-test: any job-level `if:` stays forbidden by the asserts below.
 # ci-speedup-pr2: the additive :sharedUI:jvmTest / :desktop:test suites run in a
 # parallel job, not serially on the Android test runner. It is part of required
 # `test`: green-skip semantics only, never a job-level `if:`.
 assert_contains "$shared_ui_job" 'name: shared-ui-desktop-tests'
-assert_contains "$shared_ui_job" "$SCHEDULE_SKIP_LINE"
-assert_not_contains "$(without_schedule_skip "$shared_ui_job")" $'\n    if:'
+assert_not_contains "$shared_ui_job" $'\n    if:'
 assert_contains "$shared_ui_job" $'\n    timeout-minutes: '
 assert_contains "$shared_ui_job" 'java-version: 26'
 # Every heavy step rides the resolve step's output; a PR that touches neither
@@ -518,7 +513,7 @@ for path in jvmMain:node/joinwriter/turn commonMain:node/carrier jvmAndAndroid:c
   grep -Eq "$host_pattern" <<<"$sample" || fail "missing core host coverage: $sample"
 done
 assert_contains "$core_workflow_text" $'\n  merge_group:\n    types: [checks_requested]\n'
-assert_contains "$core_workflow_text" 'group: core-${{ github.event.pull_request.number || github.event.merge_group.head_ref || github.ref }}'
+assert_contains "$core_workflow_text" 'group: core-${{ github.workflow }}-${{ github.event.pull_request.number || github.event.merge_group.head_ref || github.ref }}'
 assert_contains "$core_workflow_text" "cancel-in-progress: \${{ github.event_name != 'merge_group' && github.ref != 'refs/heads/main' }}"
 assert_contains "$core_workflow_text" 'base="${{ github.event.merge_group.base_sha }}"'
 # A queue commit may never land: no signing secrets or release build in merge_group.
@@ -673,8 +668,7 @@ assert_contains "$win_api_job" "- name: Check Windows public API contracts
 assert_not_contains "$win_api_job" 'gradle-home-cache-strict-match: true'
 assert_contains "$win_api_job" "if: success() && github.ref == 'refs/heads/main' && github.event_name == 'push' && steps.konan.outputs.cache-hit != 'true' && steps.win_api.outputs.run == 'true'
         uses: actions/cache/save@v4"
-assert_contains "$win_api_job" "$SCHEDULE_SKIP_LINE"
-assert_not_contains "$(without_schedule_skip "$win_api_job")" $'\n    if:'
+assert_not_contains "$win_api_job" $'\n    if:'
 
 # ci-speedup-pr1: web-wasm splits in two scopes. cargo fmt/test/clippy on
 # native/iroh-wasm run on non-PR events or when the crate changed; the heavy
@@ -700,8 +694,7 @@ assert_contains "$web_wasm_job" "grep -Eq '^android-compose/(web|sharedUI|shared
 assert_contains "$web_wasm_job" 'cargo-iroh-wasm-v1-${{ hashFiles('
 assert_not_contains "$web_wasm_job" $'- name: Test browser Iroh identity store\n        if:'
 assert_not_contains "$web_wasm_job" $'- name: Build and test Compose web client\n        timeout-minutes:'
-assert_contains "$web_wasm_job" "$SCHEDULE_SKIP_LINE"
-assert_not_contains "$(without_schedule_skip "$web_wasm_job")" $'\n    if:'
+assert_not_contains "$web_wasm_job" $'\n    if:'
 
 # One Pages deployment must contain both the app and generated API reference.
 # Uploading each site independently would let one replace the other.
@@ -875,8 +868,7 @@ detekt_job="$(
 # The required scan starts independently. Match the executable line exactly:
 # the summary repeats the command, and a suffix such as `|| true` must fail.
 assert_not_contains "$detekt_job" 'needs:'
-assert_contains "$detekt_job" "$SCHEDULE_SKIP_LINE"
-assert_not_contains "$(without_schedule_skip "$detekt_job")" $'\n    if:'
+assert_not_contains "$detekt_job" $'\n    if:'
 assert_contains "$detekt_job" $'\n    name: detekt\n'
 assert_contains "$detekt_job" $'\n          java-version: 21\n'
 assert_contains "$detekt_job" $'\n        run: ./gradlew detekt --continue -Parchitecture.strict=true\n'
