@@ -65245,13 +65245,15 @@ final class ca.oculair.baken.data.voice.output/VoiceSessionControls { // ca.ocul
 }
 
 final class ca.oculair.baken.data.voice.output/VoiceSwitches { // ca.oculair.baken.data.voice.output/VoiceSwitches|null[0]
-    constructor <init>(kotlin/Boolean, kotlin/Boolean, kotlin/Function1<kotlin/Boolean, kotlin/Unit>, kotlin/Function1<kotlin/Boolean, kotlin/Unit>) // ca.oculair.baken.data.voice.output/VoiceSwitches.<init>|<init>(kotlin.Boolean;kotlin.Boolean;kotlin.Function1<kotlin.Boolean,kotlin.Unit>;kotlin.Function1<kotlin.Boolean,kotlin.Unit>){}[0]
     final val microphoneOff // ca.oculair.baken.data.voice.output/VoiceSwitches.microphoneOff|{}microphoneOff[0]
         final fun <get-microphoneOff>(): kotlin/Boolean // ca.oculair.baken.data.voice.output/VoiceSwitches.microphoneOff.<get-microphoneOff>|<get-microphoneOff>(){}[0]
     final val readAloud // ca.oculair.baken.data.voice.output/VoiceSwitches.readAloud|{}readAloud[0]
         final fun <get-readAloud>(): kotlin/Boolean // ca.oculair.baken.data.voice.output/VoiceSwitches.readAloud.<get-readAloud>|<get-readAloud>(){}[0]
+
     final fun microphoneTurned(kotlin/Boolean) // ca.oculair.baken.data.voice.output/VoiceSwitches.microphoneTurned|microphoneTurned(kotlin.Boolean){}[0]
     final fun readAloudTurned(kotlin/Boolean) // ca.oculair.baken.data.voice.output/VoiceSwitches.readAloudTurned|readAloudTurned(kotlin.Boolean){}[0]
+
+    final object Companion // ca.oculair.baken.data.voice.output/VoiceSwitches.Companion|null[0]
 }
 
 final class ca.oculair.baken.data.voice.output/VoiceTurnClock { // ca.oculair.baken.data.voice.output/VoiceTurnClock|null[0]
@@ -65771,6 +65773,8 @@ final class ca.oculair.baken.data.voice.session/VoiceSetupStore { // ca.oculair.
         final fun <get-saveDownloadToken>(): kotlin/Function1<kotlin/String, kotlin/Unit> // ca.oculair.baken.data.voice.session/VoiceSetupStore.saveDownloadToken.<get-saveDownloadToken>|<get-saveDownloadToken>(){}[0]
     final val setup // ca.oculair.baken.data.voice.session/VoiceSetupStore.setup|{}setup[0]
         final fun <get-setup>(): kotlinx.coroutines.flow/StateFlow<ca.oculair.baken.data.voice.session/VoiceSetup> // ca.oculair.baken.data.voice.session/VoiceSetupStore.setup.<get-setup>|<get-setup>(){}[0]
+    final val switches // ca.oculair.baken.data.voice.session/VoiceSetupStore.switches|{}switches[0]
+        final fun <get-switches>(): ca.oculair.baken.data.voice.output/VoiceSwitches // ca.oculair.baken.data.voice.session/VoiceSetupStore.switches.<get-switches>|<get-switches>(){}[0]
 
     final var listeningEngineId // ca.oculair.baken.data.voice.session/VoiceSetupStore.listeningEngineId|{}listeningEngineId[0]
         final fun <get-listeningEngineId>(): kotlin/String? // ca.oculair.baken.data.voice.session/VoiceSetupStore.listeningEngineId.<get-listeningEngineId>|<get-listeningEngineId>(){}[0]

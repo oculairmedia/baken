@@ -175,7 +175,15 @@ class VoiceChatResponderTest {
             add(reply(Keys.M1, VoiceText("First."), Runs.R1), reply(Keys.M2, VoiceText("Second."), Runs.R1))
         }
         settle { end(Runs.R1) }
-        assertEquals(listOf("First.", "\nSecond."), texts(events))
+        val messages = events.filterIsInstance<VoiceReplyEvent.Text>()
+        assertEquals(
+            listOf(
+                VoiceReplyEvent.Text(VoiceText("First."), Keys.M1.timelineIdentity()),
+                VoiceReplyEvent.Text(VoiceText("\nSecond."), Keys.M2.timelineIdentity()),
+            ),
+            messages,
+        )
+        assertEquals("First.\nSecond.", messages.joinToString("") { it.delta.value })
     }
 
     @Test

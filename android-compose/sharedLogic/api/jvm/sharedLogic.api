@@ -72223,8 +72223,14 @@ public final class ca/oculair/baken/data/voice/output/VoiceSpeaker : java/lang/E
 }
 
 public final class ca/oculair/baken/data/voice/output/VoiceSwitches {
-	public fun microphoneTurned (Z)V
-	public fun readAloudTurned (Z)V
+	public static final field Companion Lca/oculair/baken/data/voice/output/VoiceSwitches$Companion;
+	public final fun getMicrophoneOff ()Z
+	public final fun getReadAloud ()Z
+	public final fun microphoneTurned (Z)V
+	public final fun readAloudTurned (Z)V
+}
+
+public final class ca/oculair/baken/data/voice/output/VoiceSwitches$Companion {
 }
 
 public final class ca/oculair/baken/data/voice/output/VoiceTurnClock {
@@ -73000,6 +73006,7 @@ public final class ca/oculair/baken/data/voice/session/VoiceSetupStore {
 	public final fun getSetup ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getSpeakingEngineId ()Ljava/lang/String;
 	public final fun getSpeakingPreset ()Ljava/lang/String;
+	public final fun getSwitches ()Lca/oculair/baken/data/voice/output/VoiceSwitches;
 	public final fun keyAfter (Lca/oculair/baken/data/voice/session/VoiceSetupDraft;)Ljava/lang/String;
 	public final fun save (Lca/oculair/baken/data/voice/session/VoiceSetupDraft;)Lca/oculair/baken/data/voice/VoiceErrorCode;
 	public final fun setDeviceOnly (Z)V
