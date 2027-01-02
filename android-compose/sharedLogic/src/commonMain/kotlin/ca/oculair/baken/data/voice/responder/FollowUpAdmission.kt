@@ -58,14 +58,7 @@ internal class FollowUpAdmission(
     private val maxCharacters: Int = DEFAULT_MAX_CHARACTERS,
 ) {
     private val conversation = start.conversation
-    private val historical = start.startedRuns.keys
     private val decided = start.rows.mapTo(mutableSetOf()) { it.key }
-
-    /** The runs of the messages the person sent before this admission started: their rows are the replies read as they stream. */
-    private val typed: Set<VoiceRunId> = start.startedRuns.values.flatten().toSet()
-
-    /** The sentences already taken from each typed reply's row, in order. */
-    private val read = mutableMapOf<VoiceRunId, List<String>>()
 
     /** The plain text of every assistant row seen at the start or offered: a row re-keyed on confirmation is not offered again. */
     private val promptedText = mutableMapOf<VoiceRowKey, String>()
@@ -80,42 +73,7 @@ internal class FollowUpAdmission(
         decided += unattributed.answerSpan(state)
         val prompted = notePrompted(state, unattributed.runs)
         val last = state.rows.lastIndex
-        val spoken = mutableListOf<VoiceText>()
-        for (index in state.rows.indices) {
-            val row = state.rows[index]
-            val typedRun: VoiceRunId? = row.runId
-            val theirs = typedRun != null && typed.contains(typedRun)
-            if (theirs) {
-                val sentence = rowSentences(row)
-                if (sentence != null) spoken.add(sentence)
-            } else if (index <= last) {
-                val complete = settled || index < last
-                val piece = decide(row, prompted, complete)
-                if (piece != null) spoken.add(piece)
-            }
-        }
-        return spoken
-    }
-
-    /**
-     * What a reply the person typed says now: the sentence its row has that was not said yet, so a
-     * typed reply is read sentence by sentence as it streams, like a spoken turn's answer, through
-     * the loop's own speech queue (never two at once); one sentence is offered per pass. The row is read again whole once its run is
-     * over, to say anything that never arrived as a sentence; a sentence is said once, and the same
-     * reply is never said twice, whatever its row is re-keyed to.
-     */
-    private fun rowSentences(row: VoiceChatRow): VoiceText? {
-        val run = row.runId ?: return null
-        val text = plain(row.text)
-        if (text.isBlank() || decided.contains(row.key) || !candidate(row) || repeats(text)) return null
-        val sentences = sentencesOf(text)
-        val said = read[run].orEmpty()
-        val streamed = sentences.size >= said.size && sentences.subList(0, said.size) == said
-        val fresh = if (streamed) sentences.subList(said.size, sentences.size) else sentences
-        if (fresh.isEmpty()) return null
-        // Only what has streamed is remembered: a row that lost text (re-keyed) is read again from its start.
-        if (streamed) read[run] = sentences
-        return fresh.first().takeIf { it.isNotBlank() }?.let(::VoiceText)
+        return state.rows.mapIndexedNotNull { index, row -> decide(row, prompted, complete = settled || index < last) }
     }
 
     /**
@@ -123,7 +81,7 @@ internal class FollowUpAdmission(
      * ([unattributed]); the plain text of their assistant rows is remembered.
      */
     private fun notePrompted(state: VoiceChatState, unattributed: Set<VoiceRunId>): Set<VoiceRunId> {
-        val prompted = state.startedRuns.filterKeys { it in historical }.values.flatten().toSet() + unattributed
+        val prompted = state.startedRuns.values.flatten().toSet() + unattributed
         state.rows
             .filter { it.kind == VoiceRowKind.ASSISTANT_TEXT && it.runId in prompted }
             .forEach { promptedText[it.key] = plain(it.text) }

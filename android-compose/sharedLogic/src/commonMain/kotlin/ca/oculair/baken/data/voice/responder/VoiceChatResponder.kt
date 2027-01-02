@@ -225,7 +225,7 @@ private class VoiceChatReply(
             }
         }
         // The exclusion and the gate opening are one atomic update: no snapshot shows the gate open without it.
-        val excluded = if (delivered == null) tracker.unattributed(last) else Unattributed(runs = tracker.ownRuns(last))
+        val excluded = if (delivered == null) tracker.unattributed(last) else Unattributed()
         gate.update { it.copy(waiting = it.waiting - this@VoiceChatReply, unattributed = it.unattributed + excluded) }
         when {
             delivered == null -> finish(failure(if (tracker.anchored(last)) VoiceErrorCode.UNATTRIBUTED else VoiceErrorCode.NOT_DELIVERED))
