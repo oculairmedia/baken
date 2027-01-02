@@ -81,9 +81,11 @@ internal suspend fun AppServerTurnEngine.collectFrames(
             val step = if (delivery.event is Event.TimerFired && (approvals.hasOutstanding(lease.key) || lease.queuedInput.isWatchdogPaused(isConnectionGenerationSuperseded(lease)))) {
                 TurnMachine.Step(state).arm(Timer.Idle, nowMs() + minOf(turnIdleTimeoutMs, AppServerTurnEngine.WATCHDOG_PAUSE_RECHECK_MS))
             } else TurnMachine.reduce(state, delivery.event)
+            val armed = state.deadlines
             state = step.state
             for (effect in step.effects) when (effect) {
                 is Effect.StartTimer -> {
+                    if (armed[effect.kind] == effect.at && timers[effect.kind]?.isActive == true) continue
                     timers.remove(effect.kind)?.cancel()
                     timers[effect.kind] = launch {
                         delay((effect.at - nowMs()).coerceAtLeast(0))

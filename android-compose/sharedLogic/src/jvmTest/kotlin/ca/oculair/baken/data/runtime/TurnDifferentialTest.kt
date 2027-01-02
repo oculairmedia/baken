@@ -14,6 +14,12 @@ class TurnDifferentialTest : AppServerTurnEngineFixture() {
     }
 
     @Test
+    fun equalIdleDeadlinesKeepRegistrationOrder() = runTest {
+        val moves = listOf(Move.Start, Move.Parallel, Move.Call, Move.Idle)
+        check(replay(moves, legacy = true) == replay(moves, legacy = false))
+    }
+
+    @Test
     fun replayBothEngines() = runTest(timeout = 15.minutes) {
         val count = Integer.getInteger("turn.seeds", 44)
         println("Replay $count seeds")
