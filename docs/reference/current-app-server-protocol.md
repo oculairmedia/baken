@@ -26,7 +26,7 @@ The upstream source commit is distinct from the Git blob identities below. Hashe
 | Authoritative fixture | SHA-256 (LF-normalized bytes) | Git blob SHA-1 (LF-normalized bytes) |
 | --- | --- | --- |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json | 834c64902e863f4f55f53c6f6b8e0ee4db8d92049b784ff5260ef576bef30402 | 2b6893d0a7ce7c96582632d8106a8a4ceea2d130 |
-| android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json | ebb7a18090549ef7f66965b74856242f41f878be11d96b6d4f7a2c3542d346f7 | 6bd602f8ec7878e81352fb23756b850cb99307c8 |
+| android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json | ac3d29346ced48a06277a208cc08c43ae6c2bf7817a43cacceb667e720353ff5 | e4bf288e76cef92ddcaaab09e39d0c8cdbcda79d |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json | a26ff6ed9f90eda757df8f414b7179bda60f33be880e3b286d62d325879e044b | bca407c5d6c27cbbeeefb2dd20f7fd4e097336ad |
 
 Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json), [admin ownership matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json) and [contract matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json). These source files may contain dated annotations; this generator does not upgrade their evidence dates.
@@ -299,7 +299,7 @@ Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jv
 | write&#95;file&#95;response |
 | write&#95;memory&#95;file&#95;response |
 
-## Admin ownership (212 methods)
+## Admin ownership (213 methods)
 
 These are declared ownership decisions, not newly observed production execution. Method-registration parity remains enforced by [IrohAdminOwnershipMatrixTest](../../android-compose/sharedLogic/src/jvmTest/kotlin/ca/oculair/baken/data/controller/node/iroh/IrohAdminOwnershipMatrixTest.kt); the generator does not parse Kotlin or replace that test.
 
@@ -308,14 +308,14 @@ These are declared ownership decisions, not newly observed production execution.
 | app&#95;server&#95;v2 | 63 |
 | beads&#95;service | 21 |
 | capability&#95;gated&#95;unsupported | 17 |
-| controller&#95;native | 83 |
+| controller&#95;native | 84 |
 | local&#95;backend&#95;store | 9 |
 | plugin&#95;host | 11 |
 | vibesync&#95;service | 8 |
 
 | Fallback | Method count |
 | --- | --- |
-| deny&#95;fail&#95;closed | 93 |
+| deny&#95;fail&#95;closed | 94 |
 | none | 119 |
 
 | Method | Owner | Fallback | Authorization | Handler | Public contract |
@@ -480,6 +480,7 @@ These are declared ownership decisions, not newly observed production execution.
 | secret.request | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;write | SecretRequestFeature.kt | docs/reference/contracts/secret-request-v1.md |
 | secret.request.cancel | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;write | SecretRequestFeature.kt | docs/reference/contracts/secret-request-v1.md |
 | secret.request.get | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;read | SecretRequestFeature.kt | docs/reference/contracts/secret-request-v1.md |
+| secret.request.give | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;write | SecretRequestFeature.kt | docs/reference/contracts/secret-request-v1.md |
 | secret.request.list | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;read | SecretRequestFeature.kt | docs/reference/contracts/secret-request-v1.md |
 | secret.request.status | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;read | SecretRequestFeature.kt | docs/reference/contracts/secret-request-v1.md |
 | secret.request.submit | controller&#95;native | deny&#95;fail&#95;closed | admin&#95;write | SecretRequestFeature.kt | docs/reference/contracts/secret-request-v1.md |
