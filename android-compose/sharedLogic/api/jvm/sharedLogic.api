@@ -72221,6 +72221,11 @@ public final class ca/oculair/baken/data/voice/output/VoiceSpeaker : java/lang/E
 	public static fun values ()[Lca/oculair/baken/data/voice/output/VoiceSpeaker;
 }
 
+public final class ca/oculair/baken/data/voice/output/VoiceSwitches {
+	public fun microphoneTurned (Z)V
+	public fun readAloudTurned (Z)V
+}
+
 public final class ca/oculair/baken/data/voice/output/VoiceTurnClock {
 	public fun <init> (Lca/oculair/baken/data/voice/output/VoiceSpeaker;J)V
 	public final fun component1 ()Lca/oculair/baken/data/voice/output/VoiceSpeaker;

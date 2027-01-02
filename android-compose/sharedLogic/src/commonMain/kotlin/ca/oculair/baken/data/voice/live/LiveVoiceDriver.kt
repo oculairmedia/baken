@@ -149,6 +149,8 @@ data class LiveVoiceConfig(
  * count it, reported dropped, and not played.
  *
  * The microphone follows [microphoneMuted]: muted, silence is sent so the host's clock keeps running.
+ * Read aloud is the speaker the driver is given: a driver handed a silent one plays none of the
+ * call's sound and still counts it, so a call started with read aloud off is simply not heard.
  */
 class LiveVoiceDriver(
     private val session: LiveVoiceSession,
@@ -264,7 +266,7 @@ class LiveVoiceDriver(
             capture, CaptureFormat(format, config.blockSamples),
             CaptureEncoding({ codec.newEncoder(config.sampleRateHz, config.frameMs) }, codecDispatcher),
             CaptureSink(
-                muted = { microphoneMuted.value },
+                muted = microphoneMuted,
                 onLevel = { level -> mutableState.update { it.copy(inputLevel = if (microphoneMuted.value) 0f else level) } },
                 send = { commands.trySend(LiveVoiceCommand.AppendAudio(it)) },
                 onFailed = { code, failure ->

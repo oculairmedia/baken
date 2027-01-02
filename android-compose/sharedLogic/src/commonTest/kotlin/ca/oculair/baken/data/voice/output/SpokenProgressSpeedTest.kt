@@ -54,7 +54,7 @@ class SpokenProgressSpeedTest {
 
     /** Plays one reply of [SEGMENTS] segments at [speed] through the controls on a fake clock. */
     private class Reply(private val speed: SpeechSpeed, private val clock: TestTimeSource) {
-        val controls = VoiceSessionControls(clock, MutableStateFlow(speed)) {}
+        val controls = VoiceSessionControls(clock, MutableStateFlow(speed), {})
         val inner = Mouth()
         val mouth = controls.engines(Ear, inner).second
         val gaps = Gaps()

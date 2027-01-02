@@ -31,14 +31,14 @@
     <string name="voice_card_status_thinking">Thinking…</string>
     <string name="voice_card_status_speaking">Speaking</string>
     <string name="voice_card_status_failed">Voice issue</string>
-    <string name="voice_card_status_muted">Muted</string>
+    <string name="voice_card_status_muted">Microphone off</string>
     <string name="voice_card_options">Voice options</string>
     <string name="voice_action_type_message">Type a message</string>
     <string name="voice_card_you">You</string>
     <string name="voice_card_agent">Agent</string>
     <string name="voice_card_elapsed">%1$s on this turn</string>
-    <string name="voice_card_mic_mute">Mute microphone</string>
-    <string name="voice_card_speaker_mute">Mute speaker</string>
+    <string name="voice_card_mic_mute">Microphone</string>
+    <string name="voice_card_speaker_mute">Read aloud</string>
     <string name="voice_card_toggle_on">On</string>
     <string name="voice_card_toggle_off">Off</string>
     <string name="voice_card_speed">Speaking speed</string>

@@ -41,7 +41,6 @@ import ca.oculair.baken.data.voice.session.VoiceModeState
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.voice_action_type_message
 import ca.oculair.baken.sharedui.resources.voice_card_options
-import ca.oculair.baken.sharedui.resources.voice_card_status_muted
 import ca.oculair.baken.sharedui.resources.voice_card_speed_value
 import ca.oculair.baken.sharedui.resources.voice_settings_pipeline_cascade
 import ca.oculair.baken.sharedui.resources.voice_settings_pipeline_host
@@ -129,8 +128,9 @@ private fun CallClock(handle: VoiceModeHandle) {
 
 @Composable
 private fun VoiceActivity(handle: VoiceModeHandle, state: VoiceModeState, modifier: Modifier) {
+    // With the microphone off the bar says so, in place of "Listening", and shows no live waveform.
     val muted = handle.cardFeed.microphoneMute?.on?.collectAsState()?.value == true && state != VoiceModeState.Speaking
-    val label = if (muted) stringResource(Res.string.voice_card_status_muted) else stringResource(statusOf(state))
+    val label = stringResource(statusOf(state, microphoneOff = muted))
     val tint = when {
         muted -> MaterialTheme.colorScheme.onSurfaceVariant
         state == VoiceModeState.Connecting -> MaterialTheme.colorScheme.tertiary

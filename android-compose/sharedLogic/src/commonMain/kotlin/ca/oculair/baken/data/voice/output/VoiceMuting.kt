@@ -1,9 +1,8 @@
 package ca.oculair.baken.data.voice.output
 
 import ca.oculair.baken.data.voice.AudioLevel
-import ca.oculair.baken.data.voice.audio.AudioFrame
-import ca.oculair.baken.data.voice.audio.AudioFrameFormat
-import ca.oculair.baken.data.voice.audio.AudioFrameSource
+import ca.oculair.baken.data.voice.VoiceText
+import ca.oculair.baken.data.voice.VoiceUtterance
 import ca.oculair.baken.data.voice.audio.AudioPlayer
 import ca.oculair.baken.data.voice.audio.PcmChunk
 import ca.oculair.baken.data.voice.audio.PlaybackProgress
@@ -13,8 +12,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 
 /**
@@ -22,7 +21,7 @@ import kotlinx.coroutines.launch
  * own pace ([AudioPlayer.setMuted]), so segments still start and finish when they would have and
  * spoken progress keeps moving.
  */
-internal class MutedSpeaker(private val player: AudioPlayer, private val muted: StateFlow<Boolean>) : AudioPlayer {
+internal class LivePlayback(private val player: AudioPlayer, private val muted: StateFlow<Boolean>) : AudioPlayer {
     override suspend fun play(chunks: Flow<PcmChunk>, onLevel: (AudioLevel) -> Unit) = coroutineScope {
         val follower = launch(start = CoroutineStart.UNDISPATCHED) { muted.collect { player.setMuted(it) } }
         try {
@@ -49,70 +48,52 @@ internal class MutedSpeaker(private val player: AudioPlayer, private val muted: 
 }
 
 /**
- * A microphone whose frames are silence while [muted]: nothing the person says then reaches the
- * ear, is transcribed or leaves the device. Frames keep flowing, so positions and timing hold.
- */
-internal class MutedFrameSource(private val source: AudioFrameSource, private val muted: StateFlow<Boolean>) : AudioFrameSource {
-    override val format: AudioFrameFormat get() = source.format
-
-    override val echoCancelled: Boolean get() = source.echoCancelled
-
-    override fun frames(): Flow<AudioFrame> = source.frames().map { frame ->
-        if (muted.value) AudioFrame(ShortArray(frame.samples.size), frame.start) else frame
-    }
-}
-
-/**
- * An ear that ignores the person while [muted]: a turn that starts while muted is dropped whole
- * (its partial words, any words offered early, its end and its utterance), and the input level reads silent. A turn that
- * started before the mute goes through, so the loop never waits on a turn that cannot end.
+ * An ear that hears nothing while [muted]: while the microphone is off, [ear] is not collected at
+ * all, which releases its recognition pipeline (the device's recogniser, the on-device model, the
+ * speech server connection) and keeps every word said then out of voice mode.
  *
- * Every turn that goes through calls [turnStarted] when it starts (its speech start, or its first
- * partial words from an ear that reports no start), whatever the loop makes of it: a loop still
- * finishing a reply may not count speech that its half-duplex ear heard after the audio ended.
+ * Nothing the ear says while the switch is turned off reaches the loop: it is no longer collected,
+ * so a turn that was open cannot end with words that were never heard. That turn ends at once as an
+ * empty end of turn, which the loop closes without sending anything and without waiting for an
+ * answer, so what the agent says next is still read aloud. The loop hears an input level of silence
+ * instead. The ear opens again when the switch goes back on; [restarted] is told
+ * each time, so a new session starts a new spoken progress rather than joining the last one.
+ *
+ * A turn the ear started without reporting [VoiceEarEvent.SpeechStarted] is started by its first
+ * partial words ([turnStarted]): a loop still finishing a reply may not count speech its
+ * half-duplex ear heard after the audio ended.
  */
-internal class MutedEar(
+internal class ListeningGate(
     private val ear: VoiceEar,
     private val muted: StateFlow<Boolean>,
-    private val turnStarted: () -> Unit,
+    private val turnStarted: () -> Unit = {},
+    private val restarted: () -> Unit = {},
 ) : VoiceEar by ear {
-    override fun listen(): Flow<VoiceEarEvent> = flow {
-        val filter = TurnFilter()
-        ear.listen().collect { event -> filter.pass(event)?.let { emit(it) } }
-    }
-
-    /** Decides, event by event, what of one listen goes through. */
-    private inner class TurnFilter {
-        private var dropping = false
-        private var inTurn = false
-
-        /** What to emit for [event], or null to drop it. */
-        fun pass(event: VoiceEarEvent): VoiceEarEvent? {
-            if (event == VoiceEarEvent.SpeechStarted) dropping = muted.value
-            if (event is VoiceEarEvent.InputLevel) return if (muted.value) VoiceEarEvent.InputLevel(AudioLevel.Silent) else event
-            val suppressed = dropping && event.belongsToTurn()
-            if (!suppressed) noteStart(event)
-            if (event.endsTurn()) {
-                dropping = false
-                inTurn = false
+    override fun listen(): Flow<VoiceEarEvent> = channelFlow {
+        var inTurn = false
+        // Opened for the switch as it is now, then again at every change: a switch already off opens
+        // nothing, and one turned off closes what was open before anything else is collected.
+        muted.collectLatest { off ->
+            val open = inTurn
+            inTurn = false
+            if (off) {
+                send(VoiceEarEvent.InputLevel(AudioLevel.Silent))
+                // A turn the ear had open ends now with no words: the loop closes it (nothing to send)
+                // instead of waiting forever for an end of turn nothing is listening for.
+                if (open) send(VoiceEarEvent.EndOfTurn(VoiceUtterance(VoiceText.Empty)))
+            } else {
+                restarted()
+                ear.listen().collect { event ->
+                    if (muted.value) return@collect
+                    if (!inTurn && event.starts()) turnStarted()
+                    inTurn = (inTurn || event.starts()) && !event.endsTurn()
+                    send(event)
+                }
             }
-            return event.takeUnless { suppressed }
-        }
-
-        private fun noteStart(event: VoiceEarEvent) {
-            val starts = event == VoiceEarEvent.SpeechStarted || event is VoiceEarEvent.PartialTranscript
-            if (!starts || inTurn) return
-            inTurn = true
-            turnStarted()
         }
     }
 
-    private fun VoiceEarEvent.endsTurn(): Boolean = this is VoiceEarEvent.EndOfTurn || this is VoiceEarEvent.Failed
+    private fun VoiceEarEvent.starts() = this == VoiceEarEvent.SpeechStarted || this is VoiceEarEvent.PartialTranscript
 
-    private fun VoiceEarEvent.belongsToTurn(): Boolean = when (this) {
-        VoiceEarEvent.SpeechStarted, VoiceEarEvent.SpeechEnded, is VoiceEarEvent.PartialTranscript, is VoiceEarEvent.EndOfTurn,
-        is VoiceEarEvent.TentativeEndOfTurn, VoiceEarEvent.TentativeWithdrawn,
-        -> true
-        else -> false
-    }
+    private fun VoiceEarEvent.endsTurn() = this is VoiceEarEvent.EndOfTurn || this is VoiceEarEvent.Failed
 }

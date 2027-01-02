@@ -41,6 +41,7 @@ import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.voice_card_agent
 import ca.oculair.baken.sharedui.resources.voice_card_label
 import ca.oculair.baken.sharedui.resources.voice_card_missing_chat_context
+import ca.oculair.baken.sharedui.resources.voice_card_status_muted
 import ca.oculair.baken.sharedui.resources.voice_card_status_failed
 import ca.oculair.baken.sharedui.resources.voice_card_status_hearing
 import ca.oculair.baken.sharedui.resources.voice_card_status_listening
@@ -106,6 +107,7 @@ internal fun VoiceModeCard(
     // The live state whenever voice mode runs; [leaving] only once it has stopped, while the card folds away.
     val state = live.takeIf { it.active } ?: leaving ?: return
     val reducedMotion = LocalReducedMotion.current
+    val muted = handle.cardFeed.microphoneMute?.on?.collectAsState()?.value == true
     val speaker = voiceSpeaker(state)
     val now = rememberCardClock(handle.cardFeed)
     val turnStart = remember(speaker) { handle.cardFeed.now() }
@@ -140,7 +142,7 @@ internal fun VoiceModeCard(
                     speaker = speaker,
                     name = speakerName(speaker, conversation.name),
                     tint = speakerTint(speaker),
-                    status = stringResource(statusOf(state)),
+                    status = stringResource(statusOf(state, microphoneOff = muted)),
                     thinking = state == VoiceModeState.WaitingForReply,
                     speaking = state == VoiceModeState.Speaking,
                     elapsedMs = elapsedMs,
@@ -208,13 +210,14 @@ private fun DrawScope.drawSeamGlow(tint: Color) {
     )
 }
 
-/** What voice mode is doing in [state], as the header says it. */
-internal fun statusOf(state: VoiceModeState): StringResource = when (state) {
-    VoiceModeState.Connecting -> Res.string.voice_mode_state_connecting
-    VoiceModeState.Hearing -> Res.string.voice_card_status_hearing
-    VoiceModeState.WaitingForReply -> Res.string.voice_card_status_thinking
-    VoiceModeState.Speaking -> Res.string.voice_card_status_speaking
-    is VoiceModeState.TurnFailed -> Res.string.voice_card_status_failed
+/** What voice mode is doing in [state], as the header says it: with the microphone off, it says so instead of listening. */
+internal fun statusOf(state: VoiceModeState, microphoneOff: Boolean = false): StringResource = when {
+    microphoneOff && state == VoiceModeState.Listening -> Res.string.voice_card_status_muted
+    state == VoiceModeState.Connecting -> Res.string.voice_mode_state_connecting
+    state == VoiceModeState.Hearing -> Res.string.voice_card_status_hearing
+    state == VoiceModeState.WaitingForReply -> Res.string.voice_card_status_thinking
+    state == VoiceModeState.Speaking -> Res.string.voice_card_status_speaking
+    state is VoiceModeState.TurnFailed -> Res.string.voice_card_status_failed
     else -> Res.string.voice_card_status_listening
 }
 

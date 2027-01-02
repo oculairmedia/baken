@@ -19,6 +19,7 @@ import ca.oculair.baken.data.voice.endpoint.SpeechEndpointLocality
 import ca.oculair.baken.data.voice.endpoint.SpeechSpeed
 import ca.oculair.baken.data.voice.endpoint.SpeechTransportPolicy
 import ca.oculair.baken.data.voice.host.client.VoiceRoute
+import ca.oculair.baken.data.voice.output.VoiceSwitches
 import ca.oculair.baken.data.voice.session.choice.VoicePipeline
 import ca.oculair.baken.data.voice.speaker.SpeakerGate
 import ca.oculair.baken.data.voice.vad.EndOfTurnPolicy
@@ -327,6 +328,17 @@ class VoiceSetupStore(
         settings.putString(KEY_SPEECH_SPEED, speed.value.toString())
         state.value = readVoiceSetup(settings, storedKey != null)
     }
+
+    /**
+     * The two switches as stored, read now and written through the store: the person's alone, kept
+     * with the rest of the setup, so they outlive a session and a restart.
+     */
+    val switches: VoiceSwitches get() = VoiceSwitches(
+        microphoneOff = settings.getString(VoiceSwitches.KEY_MICROPHONE_OFF) == "true",
+        readAloud = settings.getString(VoiceSwitches.KEY_READ_ALOUD_OFF) != "true",
+        saveMicrophoneOff = { off -> settings.putString(VoiceSwitches.KEY_MICROPHONE_OFF, off.toString()) },
+        saveReadAloud = { on -> settings.putString(VoiceSwitches.KEY_READ_ALOUD_OFF, (!on).toString()) },
+    )
 
     /** Whether the server ear shows the person's words live; see [VoiceSetup.livePartials]. */
     val livePartials: Boolean get() = state.value.livePartials
