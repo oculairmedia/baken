@@ -262,8 +262,8 @@ item, field, purpose, path or value.
 ## Routes
 
 Owner extension: `secret.request.give` takes exactly `{agentId, fieldName}` from a paired human admin.
-The target agent must be in device scope. The host derives the item as `<agent-root>/<fieldName>`
-and returns the pending record. Values are accepted only by the regular submit route.
+The target agent must be in device scope. The host derives the item as `<agent-root>/<NAME>` with the
+normalized name, uses the field `value` and returns the pending record. Values are accepted only by the regular submit route.
 
 **Stage 4 store (2026-01-02): the App Server's own agent store.** The JVM wrapper offers the routes
 under paired-only policy with no opt-in property and nothing to create by hand. A value is written
