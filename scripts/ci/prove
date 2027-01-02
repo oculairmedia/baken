@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+set -eu
+export PYTHON=${PYTHON:-$(command -v python3 || command -v python)}
+exec "$PYTHON" "$(dirname "$0")/prove.py" "$@"
