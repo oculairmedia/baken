@@ -1,5 +1,6 @@
 package ca.oculair.baken.cli.commands
 
+import ca.oculair.baken.cli.commands.a2a.MailboxWakePlacement
 import ca.oculair.baken.data.controller.capability.RemoteCapabilities
 import ca.oculair.baken.data.controller.extras.AgentDiscoveryTool
 import ca.oculair.baken.data.controller.extras.CustomIrohMessagingTool
@@ -13,7 +14,6 @@ import ca.oculair.baken.data.controller.node.iroh.auth.IrohAuthPolicy
 import ca.oculair.baken.data.controller.node.iroh.secrets.HostSecretRequests
 import ca.oculair.baken.data.controller.node.iroh.secrets.hostSecretRequests
 import ca.oculair.baken.data.mailbox.AgentMailboxStore
-import ca.oculair.baken.data.node.host.MailboxWakePlacement
 import ca.oculair.baken.data.node.host.StoreAuthorizedMailboxPort
 import ca.oculair.baken.data.transport.appserver.AppServerClient
 import java.nio.file.Path

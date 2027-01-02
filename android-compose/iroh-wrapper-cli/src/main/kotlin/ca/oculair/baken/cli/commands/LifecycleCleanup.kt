@@ -5,6 +5,7 @@ import ca.oculair.baken.data.controller.node.iroh.IrohPairingService
 import ca.oculair.baken.data.node.NodeAppServerConnection
 import ca.oculair.baken.data.node.NodeComposition
 import ca.oculair.baken.cli.commands.runtime.WrapperHostResources
+import ca.oculair.baken.cli.commands.runtime.announceNearby
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext

@@ -778,10 +778,11 @@ class AppServerServeIrohCommand : CliktCommand(
                 binary = messaging?.binary.orEmpty(),
                 identityDir = a2aPaths?.identityDir?.path ?: a2aIdentityDir,
                 addressStore = a2aPaths?.addressBook?.path ?: a2aAddressBook,
-                localBackendDir = localBackendDir,
                 hostTools = hostToolsOf(secretTools),
                 runner = messaging?.runner,
-                mailbox = a2a?.mailboxStore?.let { store -> WakingMailbox(store, a2a.wakePlacement.takeIf { coreOptions.enabled }) },
+                mailbox = a2a?.mailboxStore?.let { store ->
+                    WakingMailbox(store, a2a.wakePlacement.takeIf { coreOptions.enabled }, localBackendDir)
+                },
             ),
         )
     }
