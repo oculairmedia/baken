@@ -329,8 +329,11 @@ class VoiceSetupStore(
         state.value = readVoiceSetup(settings, storedKey != null)
     }
 
-    /** The two switches' stored values, kept with the rest of the setup. */
-    val switches: VoiceSwitches = VoiceSwitches(
+    /**
+     * The two switches as stored, read now and written through the store: the person's alone, and
+     * kept with the rest of the setup, so they outlive a session and a restart.
+     */
+    fun switches(): VoiceSwitches = VoiceSwitches(
         microphoneOff = settings.getString(VoiceSwitches.KEY_MICROPHONE_OFF) == "true",
         readAloud = settings.getString(VoiceSwitches.KEY_READ_ALOUD_OFF) != "true",
         saveMicrophoneOff = { off -> settings.putString(VoiceSwitches.KEY_MICROPHONE_OFF, off.toString()) },
