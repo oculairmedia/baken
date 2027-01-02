@@ -93,17 +93,25 @@ internal object TurnMachine {
     data class Step(val state: State, val effects: List<Effect> = emptyList())
 
     fun reduce(state: State, event: Event): Step {
-        if (event is Event.AcquireLease) return state.acquire(event)
-        if (event is Event.ScopeChanged && event.token == state.token) return Step(state.copy(cachedScope = event.scope))
-        if (event is Event.Start) return state.admit(event)
-        if (!state.accepts(event)) return Step(state)
-        // Cleanup still needs queue identities and in-flight abort replies. Never reopen a settled tool.
-        if (state.outcome != null && event.closesOrProjects()
-        ) {
-            return if (event is Event.Frame) state.skip("late_frame") else Step(state)
+        when (event) {
+            is Event.AcquireLease -> return state.acquire(event)
+            is Event.ScopeChanged -> return state.cache(event)
+            is Event.Start -> return state.admit(event)
+            else -> return state.reduceHeld(event)
         }
-        return state.transition(event)
     }
+
+    private fun State.reduceHeld(event: Event): Step {
+        if (!accepts(event)) return Step(this)
+        // Cleanup still needs queue identities and in-flight abort replies. Never reopen a settled tool.
+        if (outcome != null && event.closesOrProjects()) {
+            return if (event is Event.Frame) skip("late_frame") else Step(this)
+        }
+        return transition(event)
+    }
+
+    private fun State.cache(event: Event.ScopeChanged) =
+        if (event.token == token) Step(copy(cachedScope = event.scope)) else Step(this)
 
     private fun State.accepts(event: Event) = event.token == token && phase != TurnLeasePhase.Terminal
 

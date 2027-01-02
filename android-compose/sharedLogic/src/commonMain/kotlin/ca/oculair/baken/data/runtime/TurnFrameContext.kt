@@ -31,8 +31,7 @@ internal suspend fun AppServerTurnEngine.completeAbruptTurn(context: TurnFrameCo
     val ledger = context.draftProcessor
     settleDanglingToolCalls(
         context.command,
-        ledger.emitted,
-        ledger.returned,
+        ledger,
         context.emit,
         ending.reason,
     )
@@ -50,7 +49,7 @@ internal suspend fun AppServerTurnEngine.completeScopeRejectedTurn(
         else -> "Tool execution interrupted by mismatched-scope failure"
     }
     val ledger = context.draftProcessor
-    settleDanglingToolCalls(context.command, ledger.emitted, ledger.returned, context.emit, reason)
+    settleDanglingToolCalls(context.command, ledger, context.emit, reason)
     context.draftProcessor.flushTail()
     context.emit(context.command.draftForScopeRejectedTerminal(status))
     context.completion.complete(TurnOutcome.Completed)
@@ -60,9 +59,7 @@ internal fun AppServerTurnEngine.handleScopeRejectedFrame(
     scope: AppServerRuntimeScope,
     lease: LeaseRef,
 ): RuntimeRunStatus? {
-    if (!received.carriesLifecycleTerminal()) return null
-    if (lease.slot.bindRun(received, lease.token) == RunOwnership.Foreign) return null
-    if (!lease.slot.runIdGate.accepts(received, lease.token)) return null
+    if (!lease.acceptsTerminal(received)) return null
     noteOwnerScopeDecision(
         scopeMatched = false,
         source = "scope_rejected_terminal",
@@ -93,4 +90,10 @@ internal fun AppServerTurnEngine.handleScopeRejectedFrame(
 internal fun AppServerTurnEngine.isConnectionGenerationSuperseded(lease: LeaseRef): Boolean {
     val current = lease.current ?: return false
     return current.isBehind(connectionGenerationProvider())
+}
+
+private fun LeaseRef.acceptsTerminal(received: AppServerReceivedFrame): Boolean {
+    if (!received.carriesLifecycleTerminal()) return false
+    if (slot.bindRun(received, token) == RunOwnership.Foreign) return false
+    return slot.runIdGate.accepts(received, token)
 }

@@ -87,17 +87,14 @@ internal class TurnShell(private val engine: AppServerTurnEngine) {
         scope: AppServerRuntimeScope,
         collectorReady: CompletableDeferred<Unit>,
     ): Job = launch {
-        try {
+        runCatching {
             run.lease.slot.apply(Event.PhaseChanged(run.lease.token, TurnLeasePhase.Streaming))
             val outcome = engine.collectFrames(run, scope, collectorReady)
             finishCollectedTurn(run, outcome)
-        } catch (cancellation: CancellationException) {
-            run.release.record(TurnReleaseReason.CANCELLATION, cancellation)
-            throw cancellation
-        } catch (error: Throwable) {
-            run.release.record(TurnReleaseReason.STREAM_ERROR, error)
-            throw error
-        }
+        }.onFailure { error ->
+            val reason = if (error is CancellationException) TurnReleaseReason.CANCELLATION else TurnReleaseReason.STREAM_ERROR
+            run.release.record(reason, error)
+        }.getOrThrow()
     }
     private suspend fun finishCollectedTurn(run: TurnRun, outcome: TurnOutcome) {
         run.release.record(outcome.releaseReason())
@@ -111,7 +108,7 @@ internal class TurnShell(private val engine: AppServerTurnEngine) {
     }
     private suspend fun CoroutineScope.startRuntimeOrFail(run: TurnRun): AppServerRuntimeScope? {
         val command = run.command
-        return try {
+        return runCatching {
             val refusal = checkPlacement(command)
             if (refusal == null) {
                 startRuntime(command, run.lease)
@@ -121,7 +118,7 @@ internal class TurnShell(private val engine: AppServerTurnEngine) {
                 run.emit(command.failedDraft(refusal.toString()))
                 null
             }
-        } catch (error: Throwable) {
+        }.getOrElse { error ->
             if (error is CancellationException && !isActive) throw error
             failStart(run, error)
             null
@@ -162,9 +159,9 @@ internal class TurnShell(private val engine: AppServerTurnEngine) {
         scope: AppServerRuntimeScope,
         collector: Job,
     ): InputAcceptance.Failure? {
-        return try {
+        return runCatching {
             untilCollectorEnds(collector) { engine.inputSender.sendInput(run.command, scope, run.lease, run.emit) }
-        } catch (error: Throwable) {
+        }.getOrElse { error ->
             if (error is CancellationException && !isActive) throw error
             InputAcceptance.SendFailed(error.message ?: error::class.simpleName ?: "unknown error")
         }

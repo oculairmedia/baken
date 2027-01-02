@@ -4,8 +4,6 @@ import ca.oculair.baken.data.turn.TurnMachine.Event
 
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.runtime.RunId
-import ca.oculair.baken.runtime.ConversationId
-import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ModelCatalogNormalizer
 import ca.oculair.baken.runtime.RuntimeEventDraft
 import ca.oculair.baken.runtime.RuntimeEventPayload
@@ -55,43 +53,35 @@ internal fun AppServerTurnEngine.recordTerminalLifecycle(
     if (lifecycle.status == RuntimeRunStatus.Failed ||
         lifecycle.status == RuntimeRunStatus.Cancelled
     ) {
-        logSanitizedTerminalFailure(
-            owner = lease.slot.owner,
-            status = lifecycle.status,
-            reason = lifecycle.reason,
-            runId = draft.runId,
-            agentId = command.agentId,
-            conversationId = command.conversationId,
-            modelHandle = command.metadata["model"]
-                ?: command.metadata["handle"]
-                ?: command.metadata["model_handle"],
-        )
+        logSanitizedTerminalFailure(lease.slot.owner, lifecycle, draft.runId, command)
     }
 }
-internal fun AppServerTurnEngine.logSanitizedTerminalFailure(
+
+private fun logSanitizedTerminalFailure(
     owner: AppServerTurnEngine.ActiveTurnOwner?,
-    status: RuntimeRunStatus,
-    reason: String?,
+    lifecycle: RuntimeEventPayload.RunLifecycleChanged,
     runId: RunId?,
-    agentId: AgentId,
-    conversationId: ConversationId,
-    modelHandle: String? = null,
+    command: TurnCommand,
 ) {
-    val handle = modelHandle?.takeIf { it.isNotBlank() }
+    val reason = lifecycle.reason
+    val handle = command.modelForTelemetry()
     val provider = handle?.let { ModelCatalogNormalizer.providerPrefix(it) }?.ifBlank { null }
     Telemetry.event(
         "AppServerTurnEngine",
         "terminal.failure",
-        "status" attr status.name,
+        "status" attr lifecycle.status.name,
         "hasReason" attr !reason.isNullOrBlank(),
         "reasonKind" attr (terminalReasonKind(reason) ?: "<none>"),
         "exceptionType" attr (exceptionTypeToken(reason) ?: "<none>"),
         "provider" attr (provider ?: "<none>"),
         "handle" attr (handle ?: "<none>"),
         "runId" attr (runId?.value ?: owner?.runId ?: "<none>"),
-        "agentId" attr agentId.value,
-        "conversationId" attr conversationId.value,
+        "agentId" attr command.agentId.value,
+        "conversationId" attr command.conversationId.value,
         "processRole" attr (owner?.processRole ?: "<none>"),
         level = Telemetry.Level.WARN,
     )
 }
+
+private fun TurnCommand.modelForTelemetry() =
+    (metadata["model"] ?: metadata["handle"] ?: metadata["model_handle"])?.takeIf { it.isNotBlank() }

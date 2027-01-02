@@ -132,30 +132,11 @@ private class ReplaySession(private val test: TestScope, private val parent: Cor
     fun step(index: Int, move: Move) {
         trace += "step:$index:$move"
         val parallel = active["parallel"]
-        val seq = listOf(1L, 1L, 5L, 3L)[index % 4]
-        fun emit(type: String, run: String = "own", scope: AppServerRuntimeScope = runtime, tool: String? = null) {
-            peer.fake.emit(streamDelta(type, run, scope, toolCallId = tool, key = "event-$index").copy(
-                eventSeq = seq, subagentId = if (move == Move.Child) "child" else null,
-            ))
-        }
         when (move) {
             Move.Start -> start(index, runtime.conversationId)
             Move.Parallel -> start(index, "parallel")
-            Move.Fail, Move.Refuse -> {
-                peer.fail = move == Move.Fail
-                val refusal = buildJsonObject { put("error", "placement denied") }
-                engine.placementRefusal = { if (move == Move.Refuse) refusal else null }
-                start(index, "unavailable-$index")
-                test.runCurrent()
-                peer.fail = false
-                engine.placementRefusal = { null }
-            }
-            Move.Text -> emit("assistant_message")
-            Move.Child -> emit("assistant_message", "child")
-            Move.Other -> emit("assistant_message", "other", AppServerRuntimeScope(runtime.agentId, "elsewhere"))
-            Move.Call -> emit("client_tool_start", tool = "call")
-            Move.Return -> emit("client_tool_end", tool = "call")
-            Move.Finish -> emit("stop_reason")
+            Move.Fail, Move.Refuse -> unavailable(index, move)
+            Move.Text, Move.Child, Move.Other, Move.Call, Move.Return, Move.Finish -> frame(index, move)
             Move.Ask -> peer.fake.emit(AppServerInboundFrame.ControlRequest(
                 requestId = "approval", agentId = runtime.agentId, conversationId = runtime.conversationId,
                 request = buildJsonObject {
@@ -197,6 +178,34 @@ private class ReplaySession(private val test: TestScope, private val parent: Cor
         test.runCurrent()
         trace += "active:$active"
     }
+    private fun frame(index: Int, move: Move) {
+        val seq = listOf(1L, 1L, 5L, 3L)[index % 4]
+        fun emit(type: String, run: String = "own", scope: AppServerRuntimeScope = runtime, tool: String? = null) {
+            peer.fake.emit(streamDelta(type, run, scope, toolCallId = tool, key = "event-$index").copy(
+                eventSeq = seq, subagentId = if (move == Move.Child) "child" else null,
+            ))
+        }
+        when (move) {
+            Move.Text -> emit("assistant_message")
+            Move.Child -> emit("assistant_message", "child")
+            Move.Other -> emit("assistant_message", "other", AppServerRuntimeScope(runtime.agentId, "elsewhere"))
+            Move.Call -> emit("client_tool_start", tool = "call")
+            Move.Return -> emit("client_tool_end", tool = "call")
+            Move.Finish -> emit("stop_reason")
+            else -> error("Not a frame: $move")
+        }
+    }
+
+    private fun unavailable(index: Int, move: Move) {
+        peer.fail = move == Move.Fail
+        val refusal = buildJsonObject { put("error", "placement denied") }
+        engine.placementRefusal = { if (move == Move.Refuse) refusal else null }
+        start(index, "unavailable-$index")
+        test.runCurrent()
+        peer.fail = false
+        engine.placementRefusal = { null }
+    }
+
     fun close() {
         others.forEach { it.cancel() }
         jobs.values.forEach { it.cancel(); test.runCurrent() }

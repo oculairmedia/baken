@@ -82,14 +82,22 @@ internal fun AppServerTurnEngine.registerInboundControl(frame: AppServerInboundF
 }
 internal suspend fun AppServerTurnEngine.settleDanglingToolCalls(
     command: TurnCommand,
-    emittedToolCallIds: Set<String>,
-    returnedToolCallIds: MutableSet<String>,
+    ledger: TurnDraftProcessor,
     emitDraft: suspend (RuntimeEventDraft) -> Unit,
     settlementReason: String?,
 ) {
-    val dangling = emittedToolCallIds - returnedToolCallIds
+    val dangling = ledger.emitted - ledger.returned
     if (dangling.isEmpty()) return
-    returnedToolCallIds += dangling
+    ledger.returned += dangling
+    publishSettlements(command, dangling, emitDraft, settlementReason)
+}
+
+internal suspend fun publishSettlements(
+    command: TurnCommand,
+    dangling: Set<String>,
+    emitDraft: suspend (RuntimeEventDraft) -> Unit,
+    settlementReason: String?,
+) {
     val reasonText = settlementReason ?: "Tool execution interrupted by turn completion"
     for (toolCallId in dangling) {
         val syntheticReturn = RuntimeEventDraft(

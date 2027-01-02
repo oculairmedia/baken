@@ -86,7 +86,7 @@ internal fun AppServerTurnEngine.newTurnDraftProcessor(
             clearApprovals = { approvals.clearKey(wiring.lease.slot.key) },
             emit = emitDraft,
             settle = { ledger, reason ->
-                settleDanglingToolCalls(wiring.command, ledger.emitted, ledger.returned, emitDraft, reason)
+                settleDanglingToolCalls(wiring.command, ledger, emitDraft, reason)
             },
             completedDraft = { runId -> wiring.command.completedDraft(runId) },
             recordTerminal = { draft, frameSeq ->

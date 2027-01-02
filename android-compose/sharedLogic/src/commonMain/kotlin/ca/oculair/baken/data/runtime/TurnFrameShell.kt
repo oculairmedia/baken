@@ -84,7 +84,7 @@ internal suspend fun AppServerTurnEngine.collectFrames(
         reader.join()
         val outcome = completion.outcome ?: checkNotNull(slot.state.outcome)
         outcome.danglingReason()?.let { reason ->
-            settleDanglingToolCalls(run.command, processor.emitted, processor.returned, run.emit, reason)
+            settleDanglingToolCalls(run.command, processor, run.emit, reason)
         }
         outcome
     } finally {
@@ -151,7 +151,7 @@ private suspend fun AppServerTurnEngine.perform(loop: FrameLoop, delivery: Deliv
             Telemetry.event("TurnShell", "skip", "reason" attr effect.reason)
         }
         is Effect.RecordTerminal -> engineTerminal(effect, lease)
-        is Effect.SettleTool -> settleDanglingToolCalls(loop.run.command, setOf(effect.id), mutableSetOf(), loop.run.emit, effect.reason)
+        is Effect.SettleTool -> publishSettlements(loop.run.command, setOf(effect.id), loop.run.emit, effect.reason)
         Effect.StopCollection -> loop.reader.cancel()
         Effect.ClearApprovals -> approvals.clearKey(lease.key)
         Effect.Superseded -> completeAbruptTurn(loop.context, AbruptTurnEnding.GenerationSuperseded)
@@ -179,36 +179,37 @@ private suspend fun AppServerTurnEngine.project(
     context: TurnFrameContext,
 ) {
     val scope = context.runtimeScope
-    val processor = context.draftProcessor
     if (!acceptsProjection(context, wire)) return
     reportMode(wire, scope)
     val ownership = run.lease.slot.bindRun(wire, run.lease.token)
-    if (ownership == RunOwnership.Foreign) return
-    queueHygiene.observeTurnFrame(wire.frame)
+    if (!observeOwned(wire, ownership)) return
     val removal = observeQueueProgress(wire, run.lease, ownership) {
         run.emit(run.command.startedDraft(dequeued = true))
     }
-    if (context.queuedFrames.skip(wire, run.lease.current?.runId, ownership)) return
-    if (ownership != RunOwnership.Own && run.lease.holdsWhileQueued(wire)) return
-    val slot = run.lease.slot
-    val boundary = slot.boundaryGate.decideOrDrop(
-        TurnBoundaryInput(wire, run.lease.current?.runId, approvals.hasOutstanding(slot.key)), scope,
-    ) ?: return
-    val drafts = mapFrame(run, wire, budget) ?: return
-    relayListeners.value[run.lease.token]?.observeMappedTerminal(wire.frame, drafts)
-    slot.runIdGate.promoteAtBoundary(boundary, drafts, run.lease.token)
-    boundary.withLoopIdleTerminal(drafts, run.command, run.lease.current?.runId).forEach { draft ->
-        processor.process(draft, wire.eventSeqOrNull(), boundary.isAuthoritative)
+    if (context.held(wire, ownership)) return
+    val boundary = boundaryFor(wire, context)
+    if (boundary != null) {
+        val slot = run.lease.slot
+        val processor = context.draftProcessor
+        val drafts = mapFrame(run, wire, budget) ?: return
+        relayListeners.value[run.lease.token]?.observeMappedTerminal(wire.frame, drafts)
+        slot.runIdGate.promoteAtBoundary(boundary, drafts, run.lease.token)
+        boundary.withLoopIdleTerminal(drafts, run.command, run.lease.current?.runId).forEach { draft ->
+            processor.process(draft, wire.eventSeqOrNull(), boundary.isAuthoritative)
+        }
+        if (removal.cancelsLeaseOnceProjected(true)) completeAbruptTurn(context, AbruptTurnEnding.QueuedInputCancelled)
     }
-    if (removal.cancelsLeaseOnceProjected(true)) completeAbruptTurn(context, AbruptTurnEnding.QueuedInputCancelled)
 }
+
+private fun AppServerTurnEngine.boundaryFor(wire: AppServerReceivedFrame, context: TurnFrameContext) =
+    context.lease.slot.boundaryGate.decideOrDrop(
+        TurnBoundaryInput(wire, context.lease.current?.runId, approvals.hasOutstanding(context.lease.key)), context.runtimeScope,
+    )
+
 
 private suspend fun AppServerTurnEngine.acceptsProjection(context: TurnFrameContext, wire: AppServerReceivedFrame): Boolean {
     val scope = context.runtimeScope
-    if (context.completion.isSettled) return false
-    if (!context.lease.slot.runIdGate.accepts(wire, context.lease.token)) return false
-    val childDelta = (wire.frame as? AppServerInboundFrame.StreamDelta)?.delta as? JsonObject
-    if (childDelta != null && !admitsParentStreamDelta(childDelta, scope)) return false
+    if (!context.accepts(wire)) return false
     if (approvalSender.reanswerCachedReplay(wire.frame, scope, context.externalToolDispatchScope)) return false
     if (wire.frame is AppServerInboundFrame.ControlRequest &&
         !claimInboundControlDelivery(wire.frame, context.lease.token, connectionGenerationProvider())
@@ -226,4 +227,21 @@ private fun AppServerTurnEngine.mapFrame(run: TurnRun, wire: AppServerReceivedFr
 private fun AppServerTurnEngine.reportMode(wire: AppServerReceivedFrame, scope: AppServerRuntimeScope) {
     val status = wire.frame as? AppServerInboundFrame.UpdateDeviceStatus ?: return
     status.snapshot?.currentPermissionMode?.let { onPermissionModeInForce(scope, it) }
+}
+
+private fun TurnFrameContext.held(wire: AppServerReceivedFrame, ownership: RunOwnership): Boolean {
+    if (queuedFrames.skip(wire, lease.current?.runId, ownership)) return true
+    return ownership != RunOwnership.Own && lease.holdsWhileQueued(wire)
+}
+
+private fun TurnFrameContext.accepts(wire: AppServerReceivedFrame): Boolean {
+    if (completion.isSettled || !lease.slot.runIdGate.accepts(wire, lease.token)) return false
+    val delta = (wire.frame as? AppServerInboundFrame.StreamDelta)?.delta as? JsonObject ?: return true
+    return admitsParentStreamDelta(delta, runtimeScope)
+}
+
+private fun AppServerTurnEngine.observeOwned(wire: AppServerReceivedFrame, ownership: RunOwnership): Boolean {
+    if (ownership == RunOwnership.Foreign) return false
+    queueHygiene.observeTurnFrame(wire.frame)
+    return true
 }

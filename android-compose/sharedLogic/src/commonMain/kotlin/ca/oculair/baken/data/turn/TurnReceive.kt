@@ -11,19 +11,26 @@ internal fun State.skip(reason: String) = Step(this, listOf(Effect.Skip(reason))
 
 /** receive: fence delivery before binding a run or resetting a deadline. */
 internal fun State.receive(frame: Received, now: Long): Step {
-    if (frame.generation != generation) return skip("stale_generation")
-    if (frame.syncReply) return skip("sync_reply")
-    if (frame.scope != null && policy.scope != null && frame.scope != policy.scope) return skip("scope")
+    rejectReason(frame)?.let { return skip(it) }
     if (frame.childId != null) return copy(children = children + frame.childId).skip("child")
-    if (frame.runId in children) return skip("child")
-    if (runId != null && frame.runId != null && runId != frame.runId && !frame.streamDelta) return skip("foreign_run")
+    if (foreignRun(frame)) return skip("foreign_run")
     // Sequence belongs to the delivery cursor, not the identity of individual deltas.
-    val accepted = copy(
-        runId = if (owner == null) runId ?: frame.runId else runId,
-        phase = if (owner == null) TurnLeasePhase.Streaming else phase,
-    )
-    return accepted.project(frame, now).watch(now)
+    return bindFrame(frame).project(frame, now).watch(now)
 }
+
+private fun State.differentScope(frame: Received): Boolean {
+    val incoming = frame.scope ?: return false
+    return policy.scope != null && incoming != policy.scope
+}
+
+private fun State.foreignRun(frame: Received): Boolean {
+    val incoming = frame.runId ?: return false
+    if (frame.streamDelta) return false
+    return runId != null && incoming != runId
+}
+
+private fun State.bindFrame(frame: Received): State =
+    if (owner != null) this else copy(runId = runId ?: frame.runId, phase = TurnLeasePhase.Streaming)
 
 /** controls and draft: keep the two sides of a streamed call in one ledger. */
 private fun State.project(frame: Received, now: Long): Step {
@@ -39,10 +46,7 @@ private fun State.project(frame: Received, now: Long): Step {
         Kind.ExternalTool -> if (id == null) skip("missing_tool") else Step(this, listOf(Effect.RunExternalTool(id)))
         Kind.ApprovalRequest -> approval(frame)
         Kind.ApprovalResponse -> if (request == null) skip("missing_request") else Step(copy(approvals = approvals - request), emit)
-        Kind.TurnFinished, Kind.StopReason -> if (!AppServerStopReason.isTerminal(frame.stopReason)) Step(this, emit)
-            else if (frame.kind == Kind.StopReason && policy.quietMs > 0)
-                Step(copy(pendingTerminal = frame)).arm(Timer.Quiet, now + policy.quietMs)
-            else terminal(frame)
+        Kind.TurnFinished, Kind.StopReason -> stopFrame(frame, now)
         Kind.Error -> terminal(frame)
     }
 }
@@ -61,4 +65,20 @@ private fun State.approval(frame: Received): Step {
     if (policy.autoApprove) return Step(this, listOf(Effect.AnswerApproval(request, true)))
     val pending = approvals + (request to frame.toolId.orEmpty())
     return Step(copy(approvals = pending), listOf(Effect.Emit(frame))).cancel(Timer.Quiet)
+}
+
+private fun State.stopFrame(frame: Received, now: Long): Step {
+    if (!AppServerStopReason.isTerminal(frame.stopReason)) return Step(this, listOf(Effect.Emit(frame)))
+    if (frame.kind == Kind.StopReason && policy.quietMs > 0) {
+        return Step(copy(pendingTerminal = frame)).arm(Timer.Quiet, now + policy.quietMs)
+    }
+    return terminal(frame)
+}
+
+private fun State.rejectReason(frame: Received): String? {
+    if (frame.generation != generation) return "stale_generation"
+    if (frame.runId in children) return "child"
+    if (frame.syncReply) return "sync_reply"
+    if (differentScope(frame)) return "scope"
+    return null
 }

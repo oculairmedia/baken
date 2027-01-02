@@ -30,7 +30,7 @@ class TurnReducerTest {
         return List(500) { tick ->
             val key = random.nextInt(4)
             val current = slots[key]
-            val state = if (current == null || (current.outcome != null && random.nextBoolean())) {
+            val state = if (current == null || restart(current, random)) {
                 TurnMachine.State(tick.toLong(), phase = TurnLeasePhase.Streaming).also { started.add(it.token) }
             } else current
             val token = if (random.nextBoolean()) state.token else random.nextLong(500L)
@@ -49,4 +49,5 @@ class TurnReducerTest {
             assertEquals(started - ended, slots.values.filter { it.outcome == null }.map { it.token }.toSet())
         }
     }
+    private fun restart(state: TurnMachine.State, random: Random): Boolean = state.outcome != null && random.nextBoolean()
 }

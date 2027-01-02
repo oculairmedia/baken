@@ -6,9 +6,11 @@ import ca.oculair.baken.data.turn.TurnMachine.State
 import ca.oculair.baken.data.turn.TurnMachine.Step
 
 /** queue / abort: only the named owner may dispatch an abort. */
-internal fun State.stop(event: Event.Stop): Step =
-    if (abortRequested || event.runId != null && runId != event.runId) Step(this)
-    else Step(copy(abortRequested = true), listOf(Effect.SendAbort(event.runId)))
+internal fun State.stop(event: Event.Stop): Step {
+    if (abortRequested) return Step(this)
+    if (event.runId != null && runId != event.runId) return Step(this)
+    return Step(copy(abortRequested = true), listOf(Effect.SendAbort(event.runId)))
+}
 
 internal fun State.aborted(event: Event.Aborted): Step {
     if (!abortRequested) return Step(this)
@@ -18,6 +20,7 @@ internal fun State.aborted(event: Event.Aborted): Step {
 }
 
 internal fun abortEffects(named: Boolean, success: Boolean, aborted: Boolean): List<Effect> = buildList {
-    if (success && (!named || aborted)) add(Effect.SettleAbort)
-    if (success && aborted) add(Effect.ClearApprovals)
+    if (!success) return@buildList
+    if (!named || aborted) add(Effect.SettleAbort)
+    if (aborted) add(Effect.ClearApprovals)
 }
