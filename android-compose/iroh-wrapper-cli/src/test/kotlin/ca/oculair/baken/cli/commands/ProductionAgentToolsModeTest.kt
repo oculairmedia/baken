@@ -1,5 +1,6 @@
 package ca.oculair.baken.cli.commands
 
+import ca.oculair.baken.cli.commands.wiring.AgentToolRegistryWiring
 import ca.oculair.baken.data.canvas.CanvasRelayHost
 import ca.oculair.baken.data.canvas.CanvasToolContract
 import ca.oculair.baken.data.canvas.HostCanvasBackend

@@ -871,7 +871,7 @@
   ],
   "defaultTypeLimit": 50,
   "packageTypeLimits": {
-    "ca.oculair.baken.cli.commands": 82,
+    "ca.oculair.baken.cli.commands": 78,
     "ca.oculair.baken.data.a2ui": 60,
     "ca.oculair.baken.data.canvas": 421,
     "ca.oculair.baken.data.canvas.compose": 115,

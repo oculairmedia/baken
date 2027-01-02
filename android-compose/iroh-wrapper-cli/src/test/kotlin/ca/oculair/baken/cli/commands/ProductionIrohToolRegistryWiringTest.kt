@@ -1,5 +1,7 @@
 package ca.oculair.baken.cli.commands
 
+import ca.oculair.baken.cli.commands.wiring.AgentToolRegistryWiring
+import ca.oculair.baken.cli.commands.wiring.WakingMailbox
 import ca.oculair.baken.cli.commands.a2a.MailboxWakePlacement
 import ca.oculair.baken.data.controller.capability.Capability
 import ca.oculair.baken.data.controller.capability.RemoteCapabilities

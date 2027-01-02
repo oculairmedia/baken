@@ -1,4 +1,4 @@
-package ca.oculair.baken.cli.commands
+package ca.oculair.baken.cli.commands.wiring
 
 import ca.oculair.baken.cli.commands.a2a.MailboxWakePlacement
 import ca.oculair.baken.data.controller.capability.RemoteCapabilities

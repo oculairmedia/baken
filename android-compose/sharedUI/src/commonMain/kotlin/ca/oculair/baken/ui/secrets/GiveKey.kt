@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.secrets.client.giveAgentSecret
 import ca.oculair.baken.data.secrets.client.isAgentSecretName
 import ca.oculair.baken.data.secrets.request.SecretRequestRecord
@@ -85,7 +86,7 @@ private fun GiveMetadata(
             TextButton(enabled = !sending && selected != null && isAgentSecretName(name), onClick = {
                 sending = true
                 scope.launch {
-                    channel.giveAgentSecret(agent, name)?.let(ready) ?: run { failed = true }
+                    channel.giveAgentSecret(AgentId(agent), name)?.let(ready) ?: run { failed = true }
                     sending = false
                 }
             }) { Text(stringResource(Res.string.secret_request_open)) }

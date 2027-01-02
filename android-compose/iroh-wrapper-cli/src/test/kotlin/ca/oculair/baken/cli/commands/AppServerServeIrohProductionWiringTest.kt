@@ -1,5 +1,7 @@
 package ca.oculair.baken.cli.commands
 
+import ca.oculair.baken.cli.commands.wiring.ProcessHooks
+import ca.oculair.baken.cli.commands.wiring.runWithLifecycleCleanup
 import ca.oculair.baken.data.controller.DefaultAppServerController
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcRegistry
 import ca.oculair.baken.data.controller.node.iroh.SubagentRegistrySource

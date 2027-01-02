@@ -1,5 +1,10 @@
 package ca.oculair.baken.cli.commands
 
+import ca.oculair.baken.cli.commands.wiring.AgentToolRegistryWiring
+import ca.oculair.baken.cli.commands.wiring.SecretRequestsWiring
+import ca.oculair.baken.cli.commands.wiring.WakingMailbox
+import ca.oculair.baken.cli.commands.wiring.runWithLifecycleCleanup
+import ca.oculair.baken.cli.commands.wiring.serveHost
 import ca.oculair.baken.wrapper.search.chatRoutes
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.parameters.groups.provideDelegate
