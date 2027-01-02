@@ -52,6 +52,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name != 'merge_group' && github.ref != 'refs/heads/main' }}
 
 env:
+  ORG_GRADLE_PROJECT_slowTests: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
   # Gradle's launcher JVM loads native-platform before project gradle.properties
   # can affect the daemon. CI runs on Java 26, so acknowledge this access at the
   # workflow boundary and keep project-level flags scoped to daemon/test workers.

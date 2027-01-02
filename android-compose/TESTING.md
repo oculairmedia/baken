@@ -18,6 +18,10 @@ no matching tests. The feature and design-system screenshot aliases filter the
 
 `check` and each module's default debug unit-test task still run the full suite. In the app module, use `testRootDebugUnitTest` as the full-featured local default because the Play flavor intentionally disables privileged feature gates. The tiered tasks are additive filters for faster local verification and CI splitting.
 
+SharedUI JVM and desktop default tests exclude Gradle method patterns listed in `slow-tests.txt`
+(JUnit 4 and Jupiter share this filter). Add sustained >5 s cases there with a small default
+regression check. Use `-PslowTests=true` for full coverage as on main and nightly.
+
 ## Authoring rules
 
 - Every new file under `src/test/` must declare exactly one tier tag on the test class.

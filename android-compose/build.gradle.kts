@@ -356,6 +356,15 @@ kover {
 // ───────────────────────────────────────────────────────────────────────────
 subprojects {
     tasks.withType<Test>().configureEach {
+        if (path in setOf(":sharedUI:jvmTest", ":desktop:test") &&
+            !providers.gradleProperty("slowTests").orNull.toBoolean()
+        ) {
+            rootProject.file("slow-tests.txt").readLines().filter(String::isNotBlank).forEach {
+                filter.excludeTestsMatching(it)
+            }
+            // A prove --tests selection can consist entirely of nightly cases.
+            filter.isFailOnNoMatchingTests = false
+        }
         val configuredForkCap = providers.gradleProperty("testMaxParallelForks")
             .orNull
             ?.toIntOrNull()

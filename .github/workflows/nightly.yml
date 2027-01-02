@@ -8,6 +8,7 @@ permissions:
   actions: read
   pull-requests: read
 jobs:
+  # Both reusable workflows set slowTests=true on main, including this nightly.
   android:
     if: github.ref == 'refs/heads/main'
     permissions:
