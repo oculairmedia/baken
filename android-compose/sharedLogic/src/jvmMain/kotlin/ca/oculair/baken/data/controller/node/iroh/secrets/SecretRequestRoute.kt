@@ -14,7 +14,7 @@ internal enum class SecretRouteSide {
     HUMAN,
 }
 
-/** The six routes: wire method, side and exact params. */
+/** The request routes: wire method, side and exact params. */
 internal enum class SecretRequestRoute(val method: String, val side: SecretRouteSide, val fields: Set<String>) {
     REQUEST(
         SecretRequestMethods.REQUEST,
@@ -22,6 +22,7 @@ internal enum class SecretRequestRoute(val method: String, val side: SecretRoute
         setOf(SecretRequestRouteWire.PURPOSE, SecretRequestRouteWire.VAULT_ITEM_NAME, SecretRequestRouteWire.FIELD_NAME),
     ),
     STATUS(SecretRequestMethods.STATUS, SecretRouteSide.AGENT, setOf(SecretRequestRouteWire.REQUEST_ID)),
+    GIVE(SecretRequestMethods.GIVE, SecretRouteSide.HUMAN, setOf("agentId", SecretRequestRouteWire.FIELD_NAME)),
     LIST(SecretRequestMethods.LIST, SecretRouteSide.HUMAN, emptySet()),
     GET(SecretRequestMethods.GET, SecretRouteSide.HUMAN, setOf(SecretRequestRouteWire.REQUEST_ID)),
     SUBMIT(SecretRequestMethods.SUBMIT, SecretRouteSide.HUMAN, setOf(SecretRequestRouteWire.REQUEST_ID, SecretRequestRouteWire.VALUE)),

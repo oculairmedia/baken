@@ -44,6 +44,9 @@ internal class HumanCaller private constructor(
     /** Whether [record] belongs to an agent this device may see. */
     fun sees(record: SecretRequestRecord): Boolean = agentScope?.contains(record.details.requestingAgent.value) ?: true
 
+    /** Apply the same paired-device scope before creating a record. */
+    fun permits(agent: String): Boolean = agentScope?.contains(agent) ?: true
+
     /** Derivation from the connection. */
     companion object {
         private val ENDPOINT_ID = Regex("[0-9a-f]{64}")

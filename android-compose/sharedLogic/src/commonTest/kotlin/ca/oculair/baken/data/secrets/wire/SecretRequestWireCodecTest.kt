@@ -57,7 +57,7 @@ class SecretRequestWireCodecTest {
     @Test
     fun theLeafWireAgreesWithTheContractModels() {
         assertEquals(SecretRequestLimits.MAX_VALUE_BYTES, SecretValueBase64.MAX_VALUE_BYTES)
-        val methods = with(SecretRequestMethods) { setOf(REQUEST, STATUS, LIST, GET, SUBMIT, CANCEL) }
+        val methods = with(SecretRequestMethods) { setOf(REQUEST, STATUS, LIST, GET, SUBMIT, CANCEL, GIVE) }
         assertEquals(methods, SecretRequestRouteWire.METHODS)
         assertEquals(setOf(SecretRequestMethods.REQUEST, SecretRequestMethods.STATUS), SecretRequestRouteWire.AGENT_METHODS)
     }

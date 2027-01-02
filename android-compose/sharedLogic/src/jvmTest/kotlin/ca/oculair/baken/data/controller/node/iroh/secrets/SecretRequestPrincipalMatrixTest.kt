@@ -65,6 +65,9 @@ class SecretRequestPrincipalMatrixTest {
 
     private fun params(route: SecretRequestRoute, id: SecretRequestId): JsonObject? = when (route) {
         SecretRequestRoute.REQUEST -> JsonObject(createInput() - "action")
+        SecretRequestRoute.GIVE -> JsonObject(mapOf(
+            "agentId" to JsonPrimitive(REQUESTER.agentId.value), "fieldName" to JsonPrimitive("FAKE_KEY"),
+        ))
         SecretRequestRoute.LIST -> null
         SecretRequestRoute.SUBMIT -> submitParams(id, TestSecret("matrix-value"))
         else -> idParams(id)

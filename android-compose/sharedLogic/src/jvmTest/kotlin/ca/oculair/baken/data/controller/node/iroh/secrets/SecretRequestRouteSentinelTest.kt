@@ -9,6 +9,17 @@ import ca.oculair.baken.data.controller.node.iroh.AdminRpcRequestContext
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcSendStream
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcStreamServer
 import ca.oculair.baken.data.controller.node.iroh.IrohPeerCapabilities
+import ca.oculair.baken.data.secrets.client.AdminRpcSecretRequestClient
+import ca.oculair.baken.data.secrets.client.SecretFormController
+import ca.oculair.baken.data.secrets.client.SecretRequestLink
+import ca.oculair.baken.data.secrets.client.SecretRequestScope
+import ca.oculair.baken.data.secrets.wire.SecretRequestRouteWire
+import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.yield
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import ca.oculair.baken.data.secrets.host.TARGET_REF
 import ca.oculair.baken.data.secrets.host.TestKeystoreProvider
 import ca.oculair.baken.data.secrets.journal.FileSecretRequestJournal
@@ -99,10 +110,37 @@ class SecretRequestRouteSentinelTest {
         observe(status(id), dispatch(SecretRequestRoute.GET, idParams(id), HUMAN), dispatch(SecretRequestRoute.LIST, null, HUMAN))
     }
 
+    private suspend fun answerThroughForm(routes: SecretRouteHarness, id: SecretRequestId) = coroutineScope {
+        val client = AdminRpcSecretRequestClient(object : SecretRequestLink {
+            override val hostCapabilities = setOf(SecretRequestRouteWire.CAPABILITY)
+
+            override suspend fun call(method: String, body: String): AppServerInboundFrame.AdminRpcResponse {
+                val route = checkNotNull(SecretRequestRoute.of(method))
+                val reply = routes.dispatch(route, Json.parseToJsonElement(body).jsonObject, HUMAN)
+                observe(reply)
+                val result = resultOf(reply)
+                return AppServerInboundFrame.AdminRpcResponse("form", result != null, result)
+            }
+        })
+        val record = client.pending(SecretRequestScope.Everyone).first().single()
+        assertEquals(id, record.requestId)
+        val form = SecretFormController(record, client, this, routes.clock)
+        form.open()
+        assertTrue(form.edit(0 until 0, marker("routed").text))
+        observe(form, form.state.value)
+        assertTrue(form.submit())
+        yield()
+        observe(form, form.state.value)
+        form.dispose()
+        val receipt = routes.status(id)
+        observe(receipt)
+        assertTrue("saved" in receipt.toString())
+    }
+
     private suspend fun answeredFlows(vault: TestKeystoreProvider) {
         val routes = harness(vault)
         val id = routes.create()
-        routes.submitAs(HUMAN, id, marker("routed"))
+        answerThroughForm(routes, id)
         routes.submitAs(HUMAN, id, marker("replay"))
         val denied = mapOf(
             "admin-token" to ADMIN_TOKEN,

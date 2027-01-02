@@ -261,6 +261,16 @@ item, field, purpose, path or value.
 
 ## Routes
 
+Owner extension: `secret.request.give` takes exactly `{agentId, fieldName}` from a paired human admin.
+The target agent must be in device scope. The host derives the item as `<agent-root>/<fieldName>`
+and returns the pending record. Values are accepted only by the regular submit route.
+
+The JVM wrapper opts in with `-Dbaken.secretDirectory=/absolute/private/directory` under paired-only
+policy. Pre-create a dedicated local POSIX directory owned by the wrapper user with mode 0700;
+allow only one wrapper process and keep untrusted processes under separate OS accounts. Files are
+plaintext mode 0600, not encrypted; use an encrypted volume. This provider does not export `$NAME`
+to the agent runtime or insert the value into messages.
+
 *route* Stage 2 (letta-mobile-n2stx.2.4), in `ca.oculair.baken.data.controller.node.iroh.secrets`.
 
 - **R1 Registration.** `SecretRequestFeature.forHost` builds the routes and the tool only when the

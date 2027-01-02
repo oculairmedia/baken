@@ -169,6 +169,8 @@ private fun WorkspaceSurface(
                             CompositionLocalProvider(
                                 LocalSearchWindow provides state.header.search?.window,
                                 LocalSecretRequestHost provides secrets,
+                                ca.oculair.baken.ui.secrets.LocalGiveChannel provides secretChannel,
+                                ca.oculair.baken.ui.secrets.LocalGiveAgents provides state.navigation.rail.agents,
                                 LocalConversationLanes provides host.conversationLanes,
                                 LocalConversationPurposes provides purposes,
                                 LocalHomeLane provides state.layout.lanes.homeLane().map { it.view },

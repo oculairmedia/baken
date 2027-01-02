@@ -1,6 +1,7 @@
 package ca.oculair.baken.cli.commands
 
 import ca.oculair.baken.wrapper.search.chatRoutes
+import ca.oculair.baken.data.controller.node.iroh.secrets.hostSecretRequests
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.parameters.groups.provideDelegate
 import com.github.ajalt.clikt.parameters.options.default
@@ -455,7 +456,8 @@ class AppServerServeIrohCommand : CliktCommand(
         val a2a = earlyA2aWiring(a2aClient, scope, backendDir) { irohEndpoint }
         // A plug-in may receive tools before the core supplies its writer gate.
         if (coreOptions.enabled) a2a?.wakePlacement?.gate = AgentPlacementGate { InputAdmission.Unavailable }
-        val registry = buildProductionExternalToolRegistry(a2a)
+        val secrets = hostSecretRequests(authPolicy, System.getProperty("baken.secretDirectory"))
+        val registry = buildProductionExternalToolRegistry(a2a, secrets?.second.orEmpty())
         pluginHost = startPluginHost(PluginHostFlags(pluginsMode, pluginsDir, appAgents), pluginCanvas, registry, scope)
         val node = NodeComposition(
             config = nodeConfig(relay, mailboxStore = a2a?.mailboxStore),
@@ -493,7 +495,7 @@ class AppServerServeIrohCommand : CliktCommand(
                 pluginRoutes = pluginHost?.let { ca.oculair.baken.data.controller.node.iroh.PluginAdminHandlers(it, pluginCanvas.assets) },
                 canvasMountRoutes = canvasMountRoutes,
                 voiceMemoryDir = voiceMemoryDir(backendDir),
-                hostRoutes = listOfNotNull(notebookGrantRoutes(notebookStore), backendDir?.let { chatRoutes(scope, it) }),
+                hostRoutes = listOfNotNull(secrets?.first, notebookGrantRoutes(notebookStore), backendDir?.let { chatRoutes(scope, it) }),
             ),
         )
 
@@ -808,7 +810,10 @@ class AppServerServeIrohCommand : CliktCommand(
             .getOrElse { throw com.github.ajalt.clikt.core.UsageError(it.message.orEmpty()) }
     }
 
-    private fun buildProductionExternalToolRegistry(a2a: A2aWiring?): ExternalToolRegistry {
+    private fun buildProductionExternalToolRegistry(
+        a2a: A2aWiring?,
+        secretTools: List<ca.oculair.baken.data.controller.extras.HostExternalTool>,
+    ): ExternalToolRegistry {
         val policy = agentToolsPolicy
         println("[iroh-app-server] Agent tools mode: ${policy.describe()}")
         val messaging = hostBindings.agentMessaging(meridianBinary)
@@ -821,7 +826,7 @@ class AppServerServeIrohCommand : CliktCommand(
                 identityDir = a2aPaths?.identityDir?.path ?: a2aIdentityDir,
                 addressStore = a2aPaths?.addressBook?.path ?: a2aAddressBook,
                 localBackendDir = localBackendDir,
-                hostTools = hostCanvasTools + ca.oculair.baken.data.shell.layout.edit.ShellLayoutRelay.hostTools(appToolRelay),
+                hostTools = secretTools + hostCanvasTools + ca.oculair.baken.data.shell.layout.edit.ShellLayoutRelay.hostTools(appToolRelay),
                 runner = messaging?.runner,
                 mailboxStore = a2a?.mailboxStore,
                 mailboxPlacement = a2a?.wakePlacement?.takeIf { coreOptions.enabled },

@@ -53,11 +53,26 @@ internal class SecretRequestHandlers(
 
     private suspend fun humanAnswer(route: SecretRequestRoute, human: HumanCaller, input: SecretRouteInput): SecretRouteAnswer =
         when (route) {
+            SecretRequestRoute.GIVE -> give(human, input)
             SecretRequestRoute.LIST -> list(human)
             SecretRequestRoute.GET -> get(human, input.requestId())
             SecretRequestRoute.SUBMIT -> submit(human, input)
             else -> cancel(human, input.requestId())
         }
+
+    private suspend fun give(human: HumanCaller, input: SecretRouteInput): SecretRouteAnswer {
+        val id = input["agentId"]
+        if (!human.permits(id)) return SecretRouteAnswer.refused(SecretServiceError.FORBIDDEN)
+        val field = VaultFieldName(input[SecretRequestRouteWire.FIELD_NAME])
+        if (!field.isWellFormed || id.isBlank() || '/' in id) return SecretRouteAnswer.refused(SecretServiceError.INVALID_PARAMS)
+        val agent = RequestingAgent(ca.oculair.baken.data.model.AgentId(id))
+        val root = service.ownerRoot(agent) ?: return SecretRouteAnswer.refused(SecretServiceError.FORBIDDEN)
+        val request = AgentSecretRequest(SecretPurpose("Owner initiated"), VaultItemName("${root.value}/${field.value}"), field)
+        return when (val made = service.request(agent, request)) {
+            is SecretServiceResult.Ok -> get(human, made.value.requestId)
+            is SecretServiceResult.Refused -> SecretRouteAnswer.refused(made.error)
+        }
+    }
 
     private suspend fun status(agent: RequestingAgent, id: SecretRequestId): SecretRouteAnswer {
         if (!id.isWellFormed) return SecretRouteAnswer.refused(SecretServiceError.UNKNOWN_REQUEST)

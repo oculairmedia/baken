@@ -28,6 +28,7 @@ object SecretRequestRouteWire {
 
     /** The human side: list, read, answer and decline. */
     val HUMAN_METHODS: Set<String> = setOf(
+        "secret.request.give",
         "secret.request.list",
         "secret.request.get",
         "secret.request.submit",

@@ -135,7 +135,7 @@ internal fun SecretRequestModule(modifier: Modifier) {
  * request leaves the host's pending list while the person is still answering it expires.
  */
 @Composable
-private fun SecretRequestFormPane(request: SecretRequestRecord, host: SecretRequestHost, onClose: () -> Unit) {
+internal fun SecretRequestFormPane(request: SecretRequestRecord, host: SecretRequestHost, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val controller = remember(request.requestId) { SecretFormController(request, host.client, scope, host.clock) }
     val pending = remember(host) { host.client.pending(SecretRequestScope.Everyone) }

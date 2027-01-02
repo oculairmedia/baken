@@ -20617,6 +20617,10 @@ public abstract interface class ca/oculair/baken/data/controller/node/iroh/recor
 	public abstract fun upsert (Lca/oculair/baken/data/controller/node/iroh/records/RecordedLeaseInput;)Lca/oculair/baken/data/controller/node/iroh/records/StoredLeaseRecord;
 }
 
+public final class ca/oculair/baken/data/controller/node/iroh/secrets/HostSecretRequestsKt {
+	public static final fun hostSecretRequests (Lca/oculair/baken/data/controller/node/iroh/auth/IrohAuthPolicy;Ljava/lang/String;)Lkotlin/Pair;
+}
+
 public final class ca/oculair/baken/data/controller/node/iroh/servicecredentials/ServiceCredentialRoutes {
 	public static final field INSTANCE Lca/oculair/baken/data/controller/node/iroh/servicecredentials/ServiceCredentialRoutes;
 	public final fun forHost (Ljava/nio/file/Path;Lkotlin/jvm/functions/Function0;)Lca/oculair/baken/data/controller/node/iroh/AdminRpcRoutes;
