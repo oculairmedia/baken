@@ -77,22 +77,27 @@ class VoiceMuteGatesTest {
     }
 
     @Test
-    fun turningTheMicrophoneOffMidTurnSendsNoTurnAtAll() = runBlocking {
+    fun turningTheMicrophoneOffMidTurnSendsNoWordsAndEndsTheTurn() = runBlocking {
         val ear = CountingEar()
         val gate = ListeningGate(ear, muted) {}
         val received = mutableListOf<VoiceEarEvent>()
         val collecting = launch(start = CoroutineStart.UNDISPATCHED) { gate.listen().collect { received += it } }
-        yield()
+        withTimeout(5_000) { while (ear.opens == 0) yield() }
         ear.emit(VoiceEarEvent.SpeechStarted)
         ear.emit(VoiceEarEvent.PartialTranscript(VoiceText("half a sentence")))
-        yield()
-        muted.value = true
-        yield()
+        withTimeout(5_000) { while (received.count { it is VoiceEarEvent.PartialTranscript } == 0) yield() }
         received.clear()
+        muted.value = true
+        withTimeout(5_000) { while (received.none { it is VoiceEarEvent.EndOfTurn }) yield() }
+        // One empty end of turn closes the turn the ear had open; none of the words said are sent.
+        val ends = received.filterIsInstance<VoiceEarEvent.EndOfTurn>()
+        assertEquals(1, ends.size, "the open turn ends at once")
+        assertTrue(ends.single().utterance.isEmpty, "with no words")
+        assertTrue(received.none { it is VoiceEarEvent.PartialTranscript }, "no words reach the loop")
+        // The ear saying more now is never collected, so nothing more arrives.
         ear.emit(VoiceEarEvent.EndOfTurn(VoiceUtterance(VoiceText("half a sentence"))))
         yield()
-        assertTrue(received.none { it is VoiceEarEvent.EndOfTurn }, "no end of turn, empty or not, reaches the loop")
-        assertTrue(received.none { it is VoiceEarEvent.PartialTranscript })
+        assertEquals(1, received.count { it is VoiceEarEvent.EndOfTurn })
         collecting.cancel()
     }
 

@@ -1,6 +1,8 @@
 package ca.oculair.baken.data.voice.output
 
 import ca.oculair.baken.data.voice.AudioLevel
+import ca.oculair.baken.data.voice.VoiceText
+import ca.oculair.baken.data.voice.VoiceUtterance
 import ca.oculair.baken.data.voice.audio.AudioPlayer
 import ca.oculair.baken.data.voice.audio.PcmChunk
 import ca.oculair.baken.data.voice.audio.PlaybackProgress
@@ -51,8 +53,9 @@ internal class LivePlayback(private val player: AudioPlayer, private val muted: 
  * speech server connection) and keeps every word said then out of voice mode.
  *
  * Nothing the ear says while the switch is turned off reaches the loop: it is no longer collected,
- * so a turn that was open cannot end with words that were never heard (nothing is sent, no answer is
- * awaited, and the loop goes on listening for the switch). The loop hears an input level of silence
+ * so a turn that was open cannot end with words that were never heard. That turn ends at once as an
+ * empty end of turn, which the loop closes without sending anything and without waiting for an
+ * answer, so what the agent says next is still read aloud. The loop hears an input level of silence
  * instead. The ear opens again when the switch goes back on; [restarted] is told
  * each time, so a new session starts a new spoken progress rather than joining the last one.
  *
@@ -71,9 +74,13 @@ internal class ListeningGate(
         // Opened for the switch as it is now, then again at every change: a switch already off opens
         // nothing, and one turned off closes what was open before anything else is collected.
         muted.collectLatest { off ->
+            val open = inTurn
             inTurn = false
             if (off) {
                 send(VoiceEarEvent.InputLevel(AudioLevel.Silent))
+                // A turn the ear had open ends now with no words: the loop closes it (nothing to send)
+                // instead of waiting forever for an end of turn nothing is listening for.
+                if (open) send(VoiceEarEvent.EndOfTurn(VoiceUtterance(VoiceText.Empty)))
             } else {
                 restarted()
                 ear.listen().collect { event ->
