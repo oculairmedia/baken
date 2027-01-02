@@ -1,4 +1,4 @@
-package ca.oculair.baken.ui.markdown
+package ca.oculair.baken.ui.markdown.speech
 
 /** Source-line boundaries measured in non-space speech characters, once per message revision. */
 internal class SpeechIndex(source: String, clean: (String) -> String) {

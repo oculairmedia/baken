@@ -1,5 +1,6 @@
 package ca.oculair.baken.ui.markdown
 
+import ca.oculair.baken.ui.markdown.speech.SpeechBlock
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable

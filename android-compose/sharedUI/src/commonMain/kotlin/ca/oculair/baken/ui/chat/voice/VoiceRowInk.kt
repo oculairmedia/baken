@@ -10,7 +10,7 @@ import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import ca.oculair.baken.ui.markdown.SpeechInk
-import ca.oculair.baken.ui.markdown.SpeechIndex
+import ca.oculair.baken.ui.markdown.speech.SpeechIndex
 
 /** Filter before crossing into Compose so a different message never invalidates this row. */
 @Composable

@@ -1,4 +1,4 @@
-package ca.oculair.baken.ui.markdown
+package ca.oculair.baken.ui.markdown.speech
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -12,7 +12,7 @@ class SpeechIndexTest {
             for (progress in piece) {
                 val active = rows.indices.filter { rows[it].cursor(progress) != null }
                 assertEquals(if (progress == 9) 0 else 1, active.size)
-                active.singleOrNull()?.let { if (requests.lastOrNull() != it) requests.add(it) }
+                active.singleOrNull()?.takeUnless { requests.lastOrNull() == it }?.let(requests::add)
             }
         }
         assertEquals(listOf(0, 1, 2), requests)
