@@ -167,7 +167,7 @@ internal class VoiceSessionServices(
         /** Services of their own, for a request built outside a controller. */
         fun standalone(setup: VoiceSetup): VoiceSessionServices {
             val speed = MutableStateFlow(setup.tuning.speechSpeed)
-            return VoiceSessionServices(VoiceTelemetry(), VoiceSessionControls(TimeSource.Monotonic, speed) { speed.value = it })
+            return VoiceSessionServices(VoiceTelemetry(), VoiceSessionControls(TimeSource.Monotonic, speed, { speed.value = it }))
         }
     }
 }

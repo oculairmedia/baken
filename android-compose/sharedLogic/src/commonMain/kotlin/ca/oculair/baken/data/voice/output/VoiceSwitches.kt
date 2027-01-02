@@ -1,13 +1,6 @@
 package ca.oculair.baken.data.voice.output
 
 /**
- * Whether a wake hit may start voice mode: the microphone is off pauses the wake phrase, so a hit
- * that arrives anyway starts nothing (the listener is stopped as well; this covers the moment in
- * between).
- */
-internal fun isWokenSilently(microphoneMuted: Boolean): Boolean = microphoneMuted
-
-/**
  * The person's two voice switches as stored: whether the microphone is off (its capture and speech
  * recognition stop) and whether replies are read aloud. They are the person's alone: nothing else
  * sets them, and they outlive a session and a restart. They are kept with the rest of the voice
