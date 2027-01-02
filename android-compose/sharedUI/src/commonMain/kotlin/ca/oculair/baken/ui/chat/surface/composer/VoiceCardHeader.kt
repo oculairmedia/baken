@@ -262,15 +262,21 @@ private fun InterruptButton(handle: VoiceModeHandle) {
     )
 }
 
-/** A round mute switch: its label with its state ("On" while muted), the crossed glyph in the error colour while muted. */
+/**
+ * A round switch: its label and its state, "On" or "Off". Both switches point the same way: on is
+ * the active state, so "Microphone On" hears the person and "Read aloud On" speaks replies; a
+ * switched-off control shows the crossed glyph in the error colour.
+ */
 @Composable
 private fun MuteToggle(switch: VoiceCardSwitch, look: VoiceCardMuteLook) {
     val muted by switch.on.collectAsState()
+    // The microphone switch reads its state directly; read aloud is stored as a mute.
     val on = if (look.tag == VoiceModeTags.CARD_SPEAKER_MUTE) !muted else muted
+    val off = !on
     val state = stringResource(if (on) Res.string.voice_card_toggle_on else Res.string.voice_card_toggle_off)
     RoundButton(
-        glyph = if (muted) look.mutedGlyph else look.glyph,
-        tint = if (muted) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        glyph = if (off) look.mutedGlyph else look.glyph,
+        tint = if (off) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
         onClick = { switch.set(!muted) },
         modifier = Modifier.testTag(look.tag).semantics(mergeDescendants = true) {
             role = Role.Switch

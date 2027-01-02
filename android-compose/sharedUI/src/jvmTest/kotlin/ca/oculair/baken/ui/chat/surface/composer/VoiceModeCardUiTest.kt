@@ -220,6 +220,20 @@ class VoiceModeCardUiTest {
     }
 
     @Test
+    fun withTheMicrophoneOffTheBarSaysSoInPlaceOfListening() = runComposeUiTest {
+        val feed = FakeVoiceCardFeed()
+        showCard(feed)
+        waitForIdle()
+        onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true).assert(hasText("Listening"))
+        feed.micMuted.value = true
+        frame()
+        onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true).assert(hasText("Microphone off"))
+        state.value = VoiceModeState.WaitingForReply
+        frame()
+        onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true).assert(hasText("Thinking…"))
+    }
+
+    @Test
     fun eachRunningStateShowsWhoseTurnItIsAndWhatTheyAreSaying() = runComposeUiTest {
         showCard(FakeVoiceCardFeed())
         waitForIdle()
@@ -360,20 +374,30 @@ class VoiceModeCardUiTest {
     }
 
     @Test
-    fun theMutesAndTheSpeedAreLabelledControlsThatSetTheFeed() = runComposeUiTest {
+    fun theSwitchesAndTheSpeedAreLabelledControlsThatSetTheFeed() = runComposeUiTest {
         val feed = FakeVoiceCardFeed()
         showCard(feed, width = 1200.dp)
         waitForIdle()
+        // Both read the same way: "Microphone" and "Read aloud", with the state on or off; on is the active one.
         onNodeWithTag(VoiceModeTags.CARD_MIC)
-            .assertContentDescriptionEquals("Mute microphone")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+            .assertContentDescriptionEquals("Microphone")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "On"))
             .performClick()
         waitForIdle()
-        assertTrue(feed.micMuted.value, "the microphone mute is set")
-        onNodeWithTag(VoiceModeTags.CARD_MIC).assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
-        onNodeWithTag(VoiceModeTags.CARD_SPEAKER_MUTE).assertContentDescriptionEquals("Read aloud").performClick()
+        assertTrue(feed.micMuted.value, "the microphone is switched off")
+        onNodeWithTag(VoiceModeTags.CARD_MIC)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Off"))
+        onNodeWithTag(VoiceModeTags.CARD_SPEAKER_MUTE)
+            .assertContentDescriptionEquals("Read aloud")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+            .performClick()
         waitForIdle()
-        assertTrue(feed.speakerMuted.value, "the speaker mute is set")
+        assertTrue(feed.speakerMuted.value, "read aloud is switched off")
+        onNodeWithTag(VoiceModeTags.CARD_SPEAKER_MUTE)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Off"))
 
         onNodeWithTag(VoiceModeTags.CARD_SPEED)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))

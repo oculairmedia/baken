@@ -125,6 +125,30 @@ private object UnusedOutlineResponder : VoiceResponder {
  * tablet and desktop widths in both input idioms.
  */
 class VoiceOutlineUiTest {
+    /** With the microphone switched off both bars say "Microphone off" in place of "Listening", and show no live waveform. */
+    @Test
+    fun theMicrophoneOffStatusReplacesListeningOnBothBars() {
+        for ((width, style) in listOf(360.dp to LettaInput.Touch, 1200.dp to LettaInput.Pointer)) {
+            runComposeUiTest {
+                val page = Page()
+                showPage(width, style, page)
+                waitForIdle()
+                page.state.value = VoiceModeState.Listening
+                waitForIdle()
+                val base = Baseline("at $width ($style)", barTag(style), fixedTags(style), touch = style == LettaInput.Touch)
+                assertStatus("Listening", base)
+                val switch = checkNotNull(checkNotNull(page.handle).cardFeed.microphoneMute)
+                switch.set(true)
+                waitForIdle()
+                assertStatus("Microphone off", base)
+                switch.set(false)
+                waitForIdle()
+                assertStatus("Listening", base)
+                page.state.value = VoiceModeState.Off
+            }
+        }
+    }
+
     @Test
     fun smallWorkingOutlineUsesQuietShader() = runComposeUiTest {
         setContent {

@@ -37,7 +37,7 @@
     <string name="voice_card_you">You</string>
     <string name="voice_card_agent">Agent</string>
     <string name="voice_card_elapsed">%1$s on this turn</string>
-    <string name="voice_card_mic_mute">Mute microphone</string>
+    <string name="voice_card_mic_mute">Microphone</string>
     <string name="voice_card_speaker_mute">Read aloud</string>
     <string name="voice_card_toggle_on">On</string>
     <string name="voice_card_toggle_off">Off</string>

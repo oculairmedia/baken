@@ -216,8 +216,9 @@ class VoiceSessionControlsTest {
                 emit(VoiceEarEvent.EndOfTurn(VoiceUtterance(VoiceText("said before"))))
             },
         )
-        val events = ListeningGate(inner, muted) {}.listen().take(3).toList()
-        assertTrue((events.last() as VoiceEarEvent.EndOfTurn).utterance.isEmpty)
+        // The level of silence for the switch, and nothing of the turn that was open: no words are sent.
+        val events = ListeningGate(inner, muted) {}.listen().take(1).toList()
+        assertTrue(events.single() is VoiceEarEvent.InputLevel)
     }
 
     @Test
@@ -265,7 +266,7 @@ class VoiceSessionControlsTest {
     }
 
     @Test
-    fun theSpeakerFollowsTheMuteWhilePlaying() = runTest {
+    fun theSpeakerFollowsReadAloudWhilePlaying() = runTest {
         val player = RecordingPlayer()
         val speaker = controls.speaker(player)
         controls.setSpeakerMuted(true)
@@ -275,7 +276,7 @@ class VoiceSessionControlsTest {
     }
 
     @Test
-    fun endingTheSessionKeepsMutesAndClearsTurnAndProgress() = runTest {
+    fun endingTheSessionKeepsTheTwoSwitchesAndClearsTurnAndProgress() = runTest {
         controls.setMicrophoneMuted(true)
         controls.setSpeakerMuted(true)
         controls.endSession()
