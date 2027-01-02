@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.host.client.turn
 
+import ca.oculair.baken.data.voice.VoiceTimelineId
 import ca.oculair.baken.data.voice.VoiceActionDecision
 import ca.oculair.baken.data.voice.VoiceActionKind
 import ca.oculair.baken.data.voice.VoiceErrorCode
@@ -180,7 +181,8 @@ internal class V2HostTurnLink(private val link: HostVoiceLink) : HostTurnLink {
                 "confirmation" -> ReplyKind.CONFIRMATION
                 else -> ReplyKind.ANSWER
             }
-            return listOf(HostTurnItem.ReplyText(kind, frame.int("segment") ?: 0, VoiceText(text)))
+            val row = frame.text("message_id")?.takeIf { it.isNotBlank() }?.let(::VoiceTimelineId)
+            return listOf(HostTurnItem.ReplyText(kind, frame.int("segment") ?: 0, VoiceText(text), row))
         }
 
         private fun formatOf(frame: JsonObject): PcmFormat? {

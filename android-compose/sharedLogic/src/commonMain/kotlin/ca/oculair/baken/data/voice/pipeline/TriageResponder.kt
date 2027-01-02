@@ -113,7 +113,7 @@ private class HostTurnReply(
         sentences.collect { item ->
             if (ended) return@collect
             when (item) {
-                is TurnText.Sentence -> emit(VoiceReplyEvent.Segment(item.text))
+                is TurnText.Sentence -> emit(VoiceReplyEvent.Segment(item.text, item.messageId))
                 is TurnText.End -> {
                     ended = true
                     emit(endOf(item, host))

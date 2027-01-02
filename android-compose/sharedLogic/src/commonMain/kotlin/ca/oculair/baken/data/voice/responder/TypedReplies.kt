@@ -12,18 +12,20 @@ internal class TypedReplies(start: VoiceChatState) {
 
     fun advance(state: VoiceChatState, voiced: Set<ClientMessageId>): List<VoiceReplyEvent> = buildList {
         if (state.conversation != conversation) return@buildList
-        for (id in state.startedRuns.keys) {
-            if (id in excluded || id in voiced) continue
-            val tracker = trackers.getOrPut(id) { ChatReplyTracker(state, id) }
-            val deltas = tracker.deltas(state)
-            if (deltas.isNotEmpty()) active.add(id)
-            if (id !in active) continue
-            addAll(deltas)
-            if (tracker.partEnded(state)) add(VoiceReplyEvent.PartEnded)
-            if (!tracker.running(state) && !tracker.queued(state)) {
-                active.remove(id)
-                add(VoiceReplyEvent.Completed)
-            }
+        val local = state.startedRuns.keys - excluded - voiced
+        for (id in local) addAll(progress(state, id))
+    }
+
+    private fun progress(state: VoiceChatState, id: ClientMessageId): List<VoiceReplyEvent> = buildList {
+        val tracker = trackers.getOrPut(id) { ChatReplyTracker(state, id) }
+        val deltas = tracker.deltas(state)
+        if (deltas.isNotEmpty()) active.add(id)
+        if (id !in active) return@buildList
+        addAll(deltas)
+        if (tracker.partEnded(state)) add(VoiceReplyEvent.PartEnded)
+        if (!tracker.running(state) && !tracker.queued(state)) {
+            active.remove(id)
+            add(VoiceReplyEvent.Completed)
         }
     }
 }

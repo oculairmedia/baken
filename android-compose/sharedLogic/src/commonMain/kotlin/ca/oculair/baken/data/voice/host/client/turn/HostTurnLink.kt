@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.host.client.turn
 
+import ca.oculair.baken.data.voice.VoiceTimelineId
 import ca.oculair.baken.data.voice.VoiceActionDecision
 import ca.oculair.baken.data.voice.VoiceErrorCode
 import ca.oculair.baken.data.voice.VoiceText
@@ -171,6 +172,8 @@ sealed interface HostTurnItem {
         val segment: Int,
         /** The words. */
         val text: VoiceText,
+        /** Present only when the host associates this response with a timeline row. */
+        val messageId: VoiceTimelineId? = null,
     ) : HostTurnItem
 
     /** Reply speech of sentence [segment], as PCM. */

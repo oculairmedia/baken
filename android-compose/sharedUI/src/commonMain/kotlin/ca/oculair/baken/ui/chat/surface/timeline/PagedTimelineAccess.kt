@@ -1,5 +1,7 @@
 package ca.oculair.baken.ui.chat.surface.timeline
 
+import androidx.compose.runtime.CompositionLocalProvider
+import ca.oculair.baken.ui.chat.voice.LocalSpeechAliases
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -222,7 +224,8 @@ internal fun PagedSlot(
         }
     }
     val row = if (live == null) rows.settledRowAt(index) else null
-    content(rows.itemAt(index), row)
+    val aliases = remember(row) { row?.speechAliases().orEmpty() }
+    CompositionLocalProvider(LocalSpeechAliases provides aliases) { content(rows.itemAt(index), row) }
 }
 
 /** Resident rows only: an identity not paged in yet has no index (desktop canonicalRowIndex). */
@@ -234,4 +237,17 @@ internal fun canonicalRowIndex(
     val inSettled = settled.indexOfFirst { it.identity.value == identity }
     if (inSettled >= 0) return live.size + inSettled
     return live.indexOfFirst { it.containsMessageId(identity) }.takeIf { it >= 0 }
+}
+
+/** Live names include streaming aliases; a multi-record row must instead resolve each record independently. */
+internal fun CanonicalTimelinePresentation.Row.speechAliases(): Map<String, Set<String>> = buildMap {
+    if (residentEvents.size <= 1) {
+        val names = (liveNames + identity.value + serverId).filterTo(mutableSetOf()) { it.isNotBlank() }
+        names.forEach { put(it, names) }
+    } else {
+        for (event in residentEvents) {
+            val names = setOf(event.identity.value, event.serverId, event.otid).filterTo(mutableSetOf()) { it.isNotBlank() }
+            names.forEach { put(it, names) }
+        }
+    }
 }

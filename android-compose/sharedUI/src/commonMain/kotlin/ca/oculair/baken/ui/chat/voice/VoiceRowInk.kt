@@ -3,6 +3,7 @@ package ca.oculair.baken.ui.chat.voice
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -17,9 +18,12 @@ import ca.oculair.baken.ui.markdown.speech.SpeechIndex
 internal fun rememberSpeechInk(id: String?, text: String, animate: Boolean): SpeechInk? {
     val handle = LocalVoiceMode.current ?: return null
     if (id == null) return null
-    val flow = remember(handle, id) { handle.spokenMessage.map { row -> row?.takeIf { it.id == id } } }
+    val aliases = LocalSpeechAliases.current[id].orEmpty()
+    val flow = remember(handle, id, aliases) {
+        handle.spokenMessage.map { row -> row?.takeIf { it.id == id || it.id in aliases } }
+    }
     val row by flow.collectAsState(null)
-    val pieces = row?.takeIf { it.id == id }?.segments ?: return null
+    val pieces = row?.takeIf { it.id == id || it.id in aliases }?.segments ?: return null
     val now = remember(handle) { mutableLongStateOf(handle.cardFeed.now()) }
     LaunchedEffect(animate, handle) {
         if (animate) while (true) withInfiniteAnimationFrameNanos { now.longValue = handle.cardFeed.now() }
@@ -29,3 +33,6 @@ internal fun rememberSpeechInk(id: String?, text: String, animate: Boolean): Spe
         SpeechInk(index, spokenReply(pieces), derivedStateOf { spokenCharacters(pieces, now.longValue, animate) })
     }
 }
+
+/** Per-message aliases only; a grouped run's union of names must never light all its replies. */
+internal val LocalSpeechAliases = compositionLocalOf<Map<String, Set<String>>> { emptyMap() }

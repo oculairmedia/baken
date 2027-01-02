@@ -27469,10 +27469,12 @@ sealed interface ca.oculair.baken.data.voice.host.client.turn/HostTurnItem { // 
     }
 
     final class ReplyText : ca.oculair.baken.data.voice.host.client.turn/HostTurnItem { // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText|null[0]
-        constructor <init>(ca.oculair.baken.data.voice.host.client.turn/ReplyKind, kotlin/Int, ca.oculair.baken.data.voice/VoiceText) // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText.<init>|<init>(ca.oculair.baken.data.voice.host.client.turn.ReplyKind;kotlin.Int;ca.oculair.baken.data.voice.VoiceText){}[0]
+        constructor <init>(ca.oculair.baken.data.voice.host.client.turn/ReplyKind, kotlin/Int, ca.oculair.baken.data.voice/VoiceText, ca.oculair.baken.data.voice/VoiceTimelineId? = ...) // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText.<init>|<init>(ca.oculair.baken.data.voice.host.client.turn.ReplyKind;kotlin.Int;ca.oculair.baken.data.voice.VoiceText;ca.oculair.baken.data.voice.VoiceTimelineId?){}[0]
 
         final val kind // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText.kind|{}kind[0]
             final fun <get-kind>(): ca.oculair.baken.data.voice.host.client.turn/ReplyKind // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText.kind.<get-kind>|<get-kind>(){}[0]
+        final val messageId // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText.messageId|{}messageId[0]
+            final fun <get-messageId>(): ca.oculair.baken.data.voice/VoiceTimelineId? // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText.messageId.<get-messageId>|<get-messageId>(){}[0]
         final val segment // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText.segment|{}segment[0]
             final fun <get-segment>(): kotlin/Int // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText.segment.<get-segment>|<get-segment>(){}[0]
         final val text // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText.text|{}text[0]
@@ -27481,7 +27483,8 @@ sealed interface ca.oculair.baken.data.voice.host.client.turn/HostTurnItem { // 
         final fun component1(): ca.oculair.baken.data.voice.host.client.turn/ReplyKind // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText.component1|component1(){}[0]
         final fun component2(): kotlin/Int // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText.component2|component2(){}[0]
         final fun component3(): ca.oculair.baken.data.voice/VoiceText // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText.component3|component3(){}[0]
-        final fun copy(ca.oculair.baken.data.voice.host.client.turn/ReplyKind = ..., kotlin/Int = ..., ca.oculair.baken.data.voice/VoiceText = ...): ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText.copy|copy(ca.oculair.baken.data.voice.host.client.turn.ReplyKind;kotlin.Int;ca.oculair.baken.data.voice.VoiceText){}[0]
+        final fun component4(): ca.oculair.baken.data.voice/VoiceTimelineId? // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText.component4|component4(){}[0]
+        final fun copy(ca.oculair.baken.data.voice.host.client.turn/ReplyKind = ..., kotlin/Int = ..., ca.oculair.baken.data.voice/VoiceText = ..., ca.oculair.baken.data.voice/VoiceTimelineId? = ...): ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText.copy|copy(ca.oculair.baken.data.voice.host.client.turn.ReplyKind;kotlin.Int;ca.oculair.baken.data.voice.VoiceText;ca.oculair.baken.data.voice.VoiceTimelineId?){}[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.data.voice.host.client.turn/HostTurnItem.ReplyText.toString|toString(){}[0]
