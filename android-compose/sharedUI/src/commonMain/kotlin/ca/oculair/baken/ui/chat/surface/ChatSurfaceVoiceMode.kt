@@ -82,6 +82,7 @@ internal fun rememberVoiceMode(sessions: VoiceChatSessions?): VoiceModeHandle? {
     // The page's scope is still active here (it is forgotten after this effect); the teardown is
     // bounded by the loop's release budget and must outlive the page, so it is not its child.
     DisposableEffect(handle) { onDispose { scope.launch(NonCancellable) { handle.controller.shutdown() } } }
+    androidx.compose.runtime.LaunchedEffect(handle) { handle.inkTrace.observe(handle, VoiceModeTelemetry) }
     DismissWhenOwnerStops { handle.controller.stop() }
     return handle
 }

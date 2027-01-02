@@ -47,9 +47,16 @@ private const val SEPARATOR = " "
 
 /** Match all aliases of the playing row, not earlier messages of the same run. */
 internal fun messagePieces(history: List<SpokenSegment>, id: String, aliases: Set<String>): List<SpokenSegment> {
-    fun belongs(piece: SpokenSegment): Boolean = piece.messageId?.value.let { it == id || it in aliases }
-    if (history.lastOrNull()?.let(::belongs) != true) return emptyList()
-    return history.filter(::belongs)
+    if (history.playingId() !in aliases + id) return emptyList()
+    var previous: SpokenSegment? = null
+    var accepted = false
+    return history.filter { piece ->
+        val direct = piece.messageId?.value
+        val continues = piece.ownerTurn != null && piece.ownerTurn == previous?.ownerTurn
+        accepted = if (direct != null) direct == id || direct in aliases else accepted && continues
+        previous = piece
+        accepted
+    }
 }
 
 /** A longer duration estimate can slow the edge but never erase words already lit. */
@@ -64,4 +71,12 @@ internal class PlaybackEdge {
         high = maxOf(high, spokenCharacters(pieces, now, animate))
         return high
     }
+}
+
+/** Never carry identity across a turn boundary, even if the words happen to match. */
+internal fun List<SpokenSegment>.playingId(): String? {
+    val current = lastOrNull() ?: return null
+    current.messageId?.let { return it.value }
+    val turn = current.ownerTurn ?: return null
+    return asReversed().asSequence().takeWhile { it.ownerTurn == turn }.firstNotNullOfOrNull { it.messageId?.value }
 }

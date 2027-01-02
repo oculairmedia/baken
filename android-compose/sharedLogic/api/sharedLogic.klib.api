@@ -65192,10 +65192,12 @@ final class ca.oculair.baken.data.voice.loop/VoiceLoopState { // ca.oculair.bake
 }
 
 final class ca.oculair.baken.data.voice.output/SpokenSegment { // ca.oculair.baken.data.voice.output/SpokenSegment|null[0]
-    constructor <init>(kotlin/Int, ca.oculair.baken.data.voice/VoiceText, kotlin/Long, kotlin/Long?, kotlin/Long?, ca.oculair.baken.data.voice/VoiceTimelineId? = ..., ca.oculair.baken.data.voice/VoiceTurnRef? = ...) // ca.oculair.baken.data.voice.output/SpokenSegment.<init>|<init>(kotlin.Int;ca.oculair.baken.data.voice.VoiceText;kotlin.Long;kotlin.Long?;kotlin.Long?;ca.oculair.baken.data.voice.VoiceTimelineId?;ca.oculair.baken.data.voice.VoiceTurnRef?){}[0]
+    constructor <init>(kotlin/Int, ca.oculair.baken.data.voice/VoiceText, kotlin/Long, kotlin/Long?, kotlin/Long?, ca.oculair.baken.data.voice/VoiceTimelineId? = ..., ca.oculair.baken.data.voice/VoiceTurnRef? = ..., kotlin/Boolean = ...) // ca.oculair.baken.data.voice.output/SpokenSegment.<init>|<init>(kotlin.Int;ca.oculair.baken.data.voice.VoiceText;kotlin.Long;kotlin.Long?;kotlin.Long?;ca.oculair.baken.data.voice.VoiceTimelineId?;ca.oculair.baken.data.voice.VoiceTurnRef?;kotlin.Boolean){}[0]
 
     final val audioDurationMs // ca.oculair.baken.data.voice.output/SpokenSegment.audioDurationMs|{}audioDurationMs[0]
         final fun <get-audioDurationMs>(): kotlin/Long? // ca.oculair.baken.data.voice.output/SpokenSegment.audioDurationMs.<get-audioDurationMs>|<get-audioDurationMs>(){}[0]
+    final val durationKnown // ca.oculair.baken.data.voice.output/SpokenSegment.durationKnown|{}durationKnown[0]
+        final fun <get-durationKnown>(): kotlin/Boolean // ca.oculair.baken.data.voice.output/SpokenSegment.durationKnown.<get-durationKnown>|<get-durationKnown>(){}[0]
     final val finishedAtMs // ca.oculair.baken.data.voice.output/SpokenSegment.finishedAtMs|{}finishedAtMs[0]
         final fun <get-finishedAtMs>(): kotlin/Long? // ca.oculair.baken.data.voice.output/SpokenSegment.finishedAtMs.<get-finishedAtMs>|<get-finishedAtMs>(){}[0]
     final val index // ca.oculair.baken.data.voice.output/SpokenSegment.index|{}index[0]
@@ -65216,7 +65218,8 @@ final class ca.oculair.baken.data.voice.output/SpokenSegment { // ca.oculair.bak
     final fun component5(): kotlin/Long? // ca.oculair.baken.data.voice.output/SpokenSegment.component5|component5(){}[0]
     final fun component6(): ca.oculair.baken.data.voice/VoiceTimelineId? // ca.oculair.baken.data.voice.output/SpokenSegment.component6|component6(){}[0]
     final fun component7(): ca.oculair.baken.data.voice/VoiceTurnRef? // ca.oculair.baken.data.voice.output/SpokenSegment.component7|component7(){}[0]
-    final fun copy(kotlin/Int = ..., ca.oculair.baken.data.voice/VoiceText = ..., kotlin/Long = ..., kotlin/Long? = ..., kotlin/Long? = ..., ca.oculair.baken.data.voice/VoiceTimelineId? = ..., ca.oculair.baken.data.voice/VoiceTurnRef? = ...): ca.oculair.baken.data.voice.output/SpokenSegment // ca.oculair.baken.data.voice.output/SpokenSegment.copy|copy(kotlin.Int;ca.oculair.baken.data.voice.VoiceText;kotlin.Long;kotlin.Long?;kotlin.Long?;ca.oculair.baken.data.voice.VoiceTimelineId?;ca.oculair.baken.data.voice.VoiceTurnRef?){}[0]
+    final fun component8(): kotlin/Boolean // ca.oculair.baken.data.voice.output/SpokenSegment.component8|component8(){}[0]
+    final fun copy(kotlin/Int = ..., ca.oculair.baken.data.voice/VoiceText = ..., kotlin/Long = ..., kotlin/Long? = ..., kotlin/Long? = ..., ca.oculair.baken.data.voice/VoiceTimelineId? = ..., ca.oculair.baken.data.voice/VoiceTurnRef? = ..., kotlin/Boolean = ...): ca.oculair.baken.data.voice.output/SpokenSegment // ca.oculair.baken.data.voice.output/SpokenSegment.copy|copy(kotlin.Int;ca.oculair.baken.data.voice.VoiceText;kotlin.Long;kotlin.Long?;kotlin.Long?;ca.oculair.baken.data.voice.VoiceTimelineId?;ca.oculair.baken.data.voice.VoiceTurnRef?;kotlin.Boolean){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.voice.output/SpokenSegment.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ca.oculair.baken.data.voice.output/SpokenSegment.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ca.oculair.baken.data.voice.output/SpokenSegment.toString|toString(){}[0]

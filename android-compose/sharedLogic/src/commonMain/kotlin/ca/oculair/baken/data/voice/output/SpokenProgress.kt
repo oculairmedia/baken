@@ -42,6 +42,8 @@ data class SpokenSegment(
     val messageId: VoiceTimelineId? = null,
     /** Host turn, independent of the local timeline identity. */
     val ownerTurn: VoiceTurnRef? = null,
+    /** The full audio duration has arrived rather than being estimated. */
+    val durationKnown: Boolean = false,
 )
 
 /** Who holds the current turn. */
@@ -102,7 +104,7 @@ internal class SpokenProgressTracker(
         this.audio[id] = SegmentAudio(audio, complete)
         if (complete) learnRate(id, audio)
         val index = indices[id] ?: return@synchronized
-        edit(index) { it.copy(audioDurationMs = durationMs(it.text, id)) }
+        edit(index) { it.copy(audioDurationMs = durationMs(it.text, id), durationKnown = complete) }
     }
 
     /** Clears the current reply: the person started a new turn, or the session ended. */
@@ -125,7 +127,7 @@ internal class SpokenProgressTracker(
         indices[id] = index
         mutableSegments.value += SpokenSegment(
             index, text, clock(), durationMs(text, id), finishedAtMs = null,
-            messageId = piece.messageId, ownerTurn = piece.turn,
+            messageId = piece.messageId, ownerTurn = piece.turn, durationKnown = audio[id]?.complete == true,
         )
     }
 

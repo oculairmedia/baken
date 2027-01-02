@@ -31,9 +31,14 @@ internal fun rememberSpeechInk(id: String?, text: String, animate: Boolean): Spe
         if (animate) while (true) withInfiniteAnimationFrameNanos { now.longValue = handle.cardFeed.now() }
     }
     val index = remember(text) { SpeechIndex(text, ::speakableReply) }
-    return remember(index, pieces, animate) {
+    val ink = remember(index, pieces, animate) {
         SpeechInk(index, spokenReply(pieces), derivedStateOf { edge.read(pieces, now.longValue, animate) })
     }
+    androidx.compose.runtime.DisposableEffect(handle, ink, id) {
+        handle.inkTrace.visible = VisibleInk(id, ink)
+        onDispose { if (handle.inkTrace.visible?.ink === ink) handle.inkTrace.visible = null }
+    }
+    return ink
 }
 
 /** Per-message aliases only; a grouped run's union of names must never light all its replies. */

@@ -1,6 +1,7 @@
 package ca.oculair.baken.ui.markdown.speech
 
 import ca.oculair.baken.data.voice.VoiceText
+import ca.oculair.baken.data.voice.VoiceTurnRef
 import ca.oculair.baken.data.voice.VoiceTimelineId
 import ca.oculair.baken.data.voice.output.SpokenSegment
 import ca.oculair.baken.data.voice.speech.SentenceChunker
@@ -86,5 +87,15 @@ class StreamingSpeechTest {
         val end = edge.read(listOf(shortened), 0, true)
         assertEquals(shortened.text.value.length, end)
         assertEquals(0, tail.edge(spokenCounts(shortened.text.value)[end]))
+    }
+
+    @Test
+    fun missingIdentityOnlyInheritsWithinTheSameKnownTurn() {
+        val turn = VoiceTurnRef("one")
+        val first = SpokenSegment(0, VoiceText("First"), 0, 100, 100, VoiceTimelineId("a"), turn)
+        val next = first.copy(index = 1, messageId = null, startedAtMs = 100, finishedAtMs = null)
+        val same = listOf(first, next)
+        assertEquals(same, messagePieces(same, "a", emptySet()))
+        assertTrue(messagePieces(same + next.copy(ownerTurn = VoiceTurnRef("two")), "a", emptySet()).isEmpty())
     }
 }
