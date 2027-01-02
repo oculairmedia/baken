@@ -12,12 +12,12 @@ import ca.oculair.baken.data.voice.audio.AudioPlayer
 import ca.oculair.baken.data.voice.audio.PcmChunk
 import ca.oculair.baken.data.voice.audio.SamplePosition
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
+import ca.oculair.baken.data.voice.consent.VoiceEndpointGrantSource
 import ca.oculair.baken.data.voice.consent.VoiceEndpointGrants
 import ca.oculair.baken.data.voice.endpoint.SpeechSpeed
 import ca.oculair.baken.data.voice.engine.SpeechSegment
 import ca.oculair.baken.data.voice.engine.SpeechSegmentId
 import ca.oculair.baken.data.voice.engine.VoiceEarEvent
-import ca.oculair.baken.data.voice.engine.VoiceMouth
 import ca.oculair.baken.data.voice.engine.VoiceMouthEvent
 import ca.oculair.baken.data.voice.responder.ClientMessageId
 import ca.oculair.baken.data.voice.responder.SentUtterance
@@ -54,7 +54,6 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
-import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.TestTimeSource
 
 /** The person's microphone as the platform hands it over: it opens only when collected, and counts every opening. */
@@ -115,7 +114,13 @@ class VoiceSwitchCombinationsTest {
         jobs.clear()
     }
 
-    private class Harness(val mic: CountingMic, val player: CountingPlayer, val chat: ChatStub, val controls: VoiceSessionControls, val requests: MutableList<String>) {
+    private class Harness(
+        val mic: CountingMic,
+        val player: CountingPlayer,
+        val chat: ChatStub,
+        val controls: VoiceSessionControls,
+        val requests: MutableList<String>,
+    ) {
         val synthesis: Int get() = requests.count { it.contains("audio/speech") }
     }
 
@@ -148,7 +153,9 @@ class VoiceSwitchCombinationsTest {
         }
         val factory = EndpointVoiceEngineFactory(audio, { engine })
         val setup = VoiceSetup(endpoint = VoiceEndpointSettings(SpeechEndpointUrl("http://127.0.0.1:8880")))
-        val request = VoiceEngineRequest(chat, setup, null, { VoiceEndpointGrants() }, CoroutineScope(Dispatchers.Default), VoiceSessionServices(VoiceTelemetry(), controls))
+        val scope = CoroutineScope(Dispatchers.Default)
+        val grants = VoiceEndpointGrantSource { VoiceEndpointGrants() }
+        val request = VoiceEngineRequest(chat, setup, null, grants, scope, VoiceSessionServices(VoiceTelemetry(), controls))
         val set = factory.create(request)
         Harness(mic, player, chat, controls, requests) to set
     }
