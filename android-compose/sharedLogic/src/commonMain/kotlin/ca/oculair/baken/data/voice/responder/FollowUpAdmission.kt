@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.responder
 
+import ca.oculair.baken.data.voice.engine.VoiceReplyEvent
 import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.speech.SentenceChunker
 import ca.oculair.baken.data.voice.tone.ToneCueStream
@@ -68,12 +69,17 @@ internal class FollowUpAdmission(
      * The follow-ups to speak in [state], in conversation order: the complete rows when
      * [settled] is false, and every admissible row (the stream paused) when it is true.
      */
-    fun ready(state: VoiceChatState, settled: Boolean, unattributed: Unattributed = Unattributed()): List<VoiceText> {
+    fun ready(state: VoiceChatState, settled: Boolean, unattributed: Unattributed = Unattributed()): List<VoiceText> =
+        offers(state, settled, unattributed).map { it.text }
+
+    fun offers(state: VoiceChatState, settled: Boolean, unattributed: Unattributed): List<VoiceReplyEvent.Segment> {
         if (conversation != null && state.conversation != conversation) return emptyList()
         decided += unattributed.answerSpan(state)
         val prompted = notePrompted(state, unattributed.runs)
         val last = state.rows.lastIndex
-        return state.rows.mapIndexedNotNull { index, row -> decide(row, prompted, complete = settled || index < last) }
+        return state.rows.mapIndexedNotNull { index, row ->
+            decide(row, prompted, complete = settled || index < last)?.let { VoiceReplyEvent.Segment(it, row.key.timelineIdentity()) }
+        }
     }
 
     /**
@@ -144,16 +150,6 @@ internal class FollowUpAdmission(
         return firstSentences(sentencesOf(words)).joinToString(" ").takeIf { it.isNotBlank() }?.let(::VoiceText)
     }
 
-    /**
-     * The sentences of [words] once the tone cues and the markup are taken out. The chunker never
-     * ends a sentence inside markup (a link's text), so the text is cleaned in a first pass and
-     * split into sentences in a second, over the clean text.
-     */
-    private fun sentencesOf(words: String): List<String> {
-        val spoken = ToneCueStream().run { push(words) + finish() }.filterIsInstance<TonePiece.Words>().joinToString("") { it.text }
-        return sentenceChunks(sentenceChunks(spoken).joinToString("\n"))
-    }
-
     /** The leading [sentences] that fit the sentence and character budgets (at least one when there is any). */
     private fun firstSentences(sentences: List<String>): List<String> {
         val kept = mutableListOf<String>()
@@ -187,3 +183,13 @@ internal class FollowUpAdmission(
 /** [text] cut into the chunker's segments (sentences, markup cleaned), trimmed, none empty. */
 private fun sentenceChunks(text: String): List<String> =
     SentenceChunker().run { push(VoiceText(text)) + flush() }.map { it.value.trim() }.filter { it.isNotEmpty() }
+
+/**
+ * The sentences of [words] once the tone cues and the markup are taken out. The chunker never
+ * ends a sentence inside markup (a link's text), so the text is cleaned in a first pass and
+ * split into sentences in a second, over the clean text.
+ */
+private fun sentencesOf(words: String): List<String> {
+    val spoken = ToneCueStream().run { push(words) + finish() }.filterIsInstance<TonePiece.Words>().joinToString("") { it.text }
+    return sentenceChunks(sentenceChunks(spoken).joinToString("\n"))
+}

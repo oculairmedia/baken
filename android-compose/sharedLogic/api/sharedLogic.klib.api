@@ -27353,13 +27353,16 @@ sealed interface ca.oculair.baken.data.voice.engine/VoiceReplyEvent { // ca.ocul
     }
 
     final class Segment : ca.oculair.baken.data.voice.engine/VoiceReplyEvent { // ca.oculair.baken.data.voice.engine/VoiceReplyEvent.Segment|null[0]
-        constructor <init>(ca.oculair.baken.data.voice/VoiceText) // ca.oculair.baken.data.voice.engine/VoiceReplyEvent.Segment.<init>|<init>(ca.oculair.baken.data.voice.VoiceText){}[0]
+        constructor <init>(ca.oculair.baken.data.voice/VoiceText, ca.oculair.baken.data.voice/VoiceTimelineId? = ...) // ca.oculair.baken.data.voice.engine/VoiceReplyEvent.Segment.<init>|<init>(ca.oculair.baken.data.voice.VoiceText;ca.oculair.baken.data.voice.VoiceTimelineId?){}[0]
 
+        final val messageId // ca.oculair.baken.data.voice.engine/VoiceReplyEvent.Segment.messageId|{}messageId[0]
+            final fun <get-messageId>(): ca.oculair.baken.data.voice/VoiceTimelineId? // ca.oculair.baken.data.voice.engine/VoiceReplyEvent.Segment.messageId.<get-messageId>|<get-messageId>(){}[0]
         final val text // ca.oculair.baken.data.voice.engine/VoiceReplyEvent.Segment.text|{}text[0]
             final fun <get-text>(): ca.oculair.baken.data.voice/VoiceText // ca.oculair.baken.data.voice.engine/VoiceReplyEvent.Segment.text.<get-text>|<get-text>(){}[0]
 
         final fun component1(): ca.oculair.baken.data.voice/VoiceText // ca.oculair.baken.data.voice.engine/VoiceReplyEvent.Segment.component1|component1(){}[0]
-        final fun copy(ca.oculair.baken.data.voice/VoiceText = ...): ca.oculair.baken.data.voice.engine/VoiceReplyEvent.Segment // ca.oculair.baken.data.voice.engine/VoiceReplyEvent.Segment.copy|copy(ca.oculair.baken.data.voice.VoiceText){}[0]
+        final fun component2(): ca.oculair.baken.data.voice/VoiceTimelineId? // ca.oculair.baken.data.voice.engine/VoiceReplyEvent.Segment.component2|component2(){}[0]
+        final fun copy(ca.oculair.baken.data.voice/VoiceText = ..., ca.oculair.baken.data.voice/VoiceTimelineId? = ...): ca.oculair.baken.data.voice.engine/VoiceReplyEvent.Segment // ca.oculair.baken.data.voice.engine/VoiceReplyEvent.Segment.copy|copy(ca.oculair.baken.data.voice.VoiceText;ca.oculair.baken.data.voice.VoiceTimelineId?){}[0]
         final fun equals(kotlin/Any?): kotlin/Boolean // ca.oculair.baken.data.voice.engine/VoiceReplyEvent.Segment.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // ca.oculair.baken.data.voice.engine/VoiceReplyEvent.Segment.hashCode|hashCode(){}[0]
         final fun toString(): kotlin/String // ca.oculair.baken.data.voice.engine/VoiceReplyEvent.Segment.toString|toString(){}[0]

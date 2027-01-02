@@ -8,6 +8,7 @@ import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.VoiceUtterance
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 
 /**
  * Who answers an utterance.
@@ -78,6 +79,8 @@ sealed interface VoiceReplyEvent {
     data class Segment(
         /** The words of the segment. */
         val text: VoiceText,
+        /** Timeline row, absent for standalone host acknowledgements. */
+        val messageId: VoiceTimelineId? = null,
     ) : VoiceReplyEvent
 
     /** The current part of the answer is complete; any partial sentence may be spoken now. */
@@ -108,3 +111,11 @@ sealed interface VoiceReplyEvent {
         val error: VoiceError,
     ) : VoiceReplyEvent
 }
+
+/** Optional identity-preserving source for background replies and locally typed sends. */
+internal interface IncomingReplies {
+    val incoming: Flow<VoiceReplyEvent>
+}
+
+internal fun VoiceResponder.incomingReplies(): Flow<VoiceReplyEvent> =
+    (this as? IncomingReplies)?.incoming ?: unprompted.map { VoiceReplyEvent.Segment(it) }

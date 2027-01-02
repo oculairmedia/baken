@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.loop.machine.rules
 
+import ca.oculair.baken.data.voice.loop.machine.LoopInput
 import ca.oculair.baken.data.voice.LateReplyPolicy
 import ca.oculair.baken.data.voice.SpeechSkipReason
 import ca.oculair.baken.data.voice.SpeechStopReason
@@ -7,7 +8,6 @@ import ca.oculair.baken.data.voice.VoiceError
 import ca.oculair.baken.data.voice.VoiceErrorCode
 import ca.oculair.baken.data.voice.VoicePhase
 import ca.oculair.baken.data.voice.VoicePort
-import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.VoiceUserAction
 import ca.oculair.baken.data.voice.engine.VoiceCancelOutcome
 import ca.oculair.baken.data.voice.loop.machine.LoopEffect
@@ -180,7 +180,7 @@ internal object Recovery {
 /** Text from a delegated answer: spoken when the person is quiet, held otherwise, or discarded by policy. */
 internal object LateReplyRules {
     fun on(model: LoopModel, turn: TurnKey, signal: ReplySignal): Step = when (signal) {
-        is ReplySignal.Segment -> lateSegment(model, signal.text)
+        is ReplySignal.Segment -> lateSegment(model, signal)
         ReplySignal.Completed, is ReplySignal.Failed -> Step(model.copy(late = model.late.copy(delegated = model.late.delegated - turn)))
         else -> Step(model)
     }
@@ -190,15 +190,15 @@ internal object LateReplyRules {
      * the call: spoken when the person is quiet and nothing else is answered or played, held
      * otherwise and spoken at the next pause. A loop at rest (the call ended or was stopped) drops it.
      */
-    fun unprompted(model: LoopModel, text: VoiceText): Step = when {
-        text.isBlank -> Step(model)
+    fun unprompted(model: LoopModel, input: LoopInput.Unprompted): Step = when {
+        input.text.isBlank -> Step(model)
         model.phase == VoicePhase.IDLE || model.phase == VoicePhase.FAILED -> Step(model)
-        else -> lateSegment(model, text)
+        else -> lateSegment(model, ReplySignal.Segment(input.text, input.messageId))
     }
 
-    private fun lateSegment(model: LoopModel, text: VoiceText): Step = when {
+    private fun lateSegment(model: LoopModel, text: ReplySignal.Segment): Step = when {
         model.config.lateReplies == LateReplyPolicy.DISCARD -> Step(model)
-        canSpeakLate(model) -> Transitions.speakAll(model, listOf(text))
+        canSpeakLate(model) -> Transitions.speakLate(model, listOf(text))
         else -> Step(hold(model, text))
     }
 
@@ -209,7 +209,7 @@ internal object LateReplyRules {
         else -> model.phase == VoicePhase.IDLE
     }
 
-    private fun hold(model: LoopModel, text: VoiceText): LoopModel {
+    private fun hold(model: LoopModel, text: ReplySignal.Segment): LoopModel {
         val held = (model.late.held + text).takeLast(model.config.maxHeldLateSegments)
         return model.copy(late = model.late.copy(held = held))
     }

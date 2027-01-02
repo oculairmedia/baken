@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.loop
 
+import ca.oculair.baken.data.voice.engine.incomingReplies
 import ca.oculair.baken.data.voice.CallEscalation
 import ca.oculair.baken.data.voice.InterruptStatus
 import ca.oculair.baken.data.voice.VoiceError
@@ -106,7 +107,7 @@ internal class VoiceLoop(
     private var terminated = false
     private var released = false
     private val shutdownLock = Mutex()
-    private val followUps = FollowUpFeed(engines.responder.unprompted, scope, inputs)
+    private val followUps = FollowUpFeed(engines.responder.incomingReplies(), config, scope, inputs)
     private val processor: Job = scope.launch { for (input in inputs) process(input) }
 
     /** The loop's state, for a page and the avatar. */

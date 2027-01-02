@@ -1,7 +1,9 @@
 package ca.oculair.baken.data.voice.loop
 
 import ca.oculair.baken.data.voice.VoicePhase
-import ca.oculair.baken.data.voice.VoiceText
+import ca.oculair.baken.data.voice.VoiceLoopConfig
+import ca.oculair.baken.data.voice.engine.VoiceReplyEvent
+import ca.oculair.baken.data.voice.loop.machine.ReplySignal
 import ca.oculair.baken.data.voice.loop.machine.LoopInput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -19,7 +21,8 @@ import kotlinx.coroutines.launch
  * ([isStale]) even when an activation overtakes it. Used from the loop's processing coroutine.
  */
 internal class FollowUpFeed(
-    private val source: Flow<VoiceText>,
+    private val source: Flow<VoiceReplyEvent>,
+    private val config: VoiceLoopConfig,
     private val scope: CoroutineScope,
     private val inputs: SendChannel<LoopInput>,
 ) {
@@ -39,8 +42,19 @@ internal class FollowUpFeed(
         val tag = generation
         // Follow-ups are optional: a feed that fails ends them, never the call.
         job = scope.launch {
-            val error = runCatching { source.collect { inputs.send(LoopInput.Unprompted(it, tag)) } }.exceptionOrNull()
+            val error = runCatching { forward(tag) }.exceptionOrNull()
             if (error is CancellationException) throw error
+        }
+    }
+
+    private suspend fun forward(tag: Long) {
+        fun reader() = ReplyForwarder(config) { signal ->
+            if (signal is ReplySignal.Segment) inputs.send(LoopInput.Unprompted(signal.text, tag, signal.messageId))
+        }
+        var current = reader()
+        source.collect { event ->
+            current.forward(event)
+            if (event == VoiceReplyEvent.Completed) current = reader()
         }
     }
 

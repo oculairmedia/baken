@@ -21,7 +21,7 @@ import ca.oculair.baken.data.voice.tone.ToneCues
 import ca.oculair.baken.data.voice.tone.TonePiece
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.channels.SendChannel
+import ca.oculair.baken.data.voice.VoiceLoopConfig
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -107,10 +107,9 @@ internal class ReplyFollower(private val wiring: LoopWiring) {
     }
 
     private suspend fun follow(turn: TurnKey, reply: VoiceReply) {
-        val config = wiring.config
-        val sizing = SegmentSizing(config.maxSegmentLength, config.firstClauseMinLength, config.minSegmentLength, config.tailAbsorbLength)
-        val chunker = SentenceChunker(sizing)
-        val forwarder = ReplyForwarder(turn, chunker, wiring.config.maxSegmentLength, wiring.inputs, wiring.observer)
+        val forwarder = ReplyForwarder(wiring.config, wiring.observer) { signal ->
+            wiring.inputs.send(LoopInput.FromReply(turn, signal))
+        }
         try {
             val outcome = runCatching { reply.events.collect(forwarder::forward) }
             val error = outcome.exceptionOrNull()
@@ -135,13 +134,15 @@ internal class ReplyFollower(private val wiring: LoopWiring) {
  * `[neutral]` clears it. When the answer ends, its segment shape goes to the [observer]
  * ([ReplyShape]).
  */
-private class ReplyForwarder(
-    private val turn: TurnKey,
-    private val chunker: SentenceChunker,
-    private val maxSegmentLength: Int,
-    private val inputs: SendChannel<LoopInput>,
+internal class ReplyForwarder(
+    config: VoiceLoopConfig,
     private val observer: VoiceLoopObserver = VoiceLoopObserver.None,
+    private val emit: suspend (ReplySignal) -> Unit,
 ) {
+    private val maxSegmentLength = config.maxSegmentLength
+    private val chunker = SentenceChunker(
+        SegmentSizing(maxSegmentLength, config.firstClauseMinLength, config.minSegmentLength, config.tailAbsorbLength),
+    )
     private val shape = ReplyShape()
     private var ended = false
     private var reported = false
@@ -171,7 +172,7 @@ private class ReplyForwarder(
 
     /** The first non-blank delta ends the thinking wait even before a sentence is complete. */
     private suspend fun text(event: VoiceReplyEvent.Text) {
-        if (messageId != null && messageId != event.messageId) flush()
+        if (started && messageId != event.messageId) finishPart()
         messageId = event.messageId
         if (!started && !event.delta.isBlank) {
             started = true
@@ -187,10 +188,10 @@ private class ReplyForwarder(
             started = true
             send(listOf(ReplySignal.TextStarted))
         }
-        send(segments(chunker.flush()))
+        finishPart()
         shape.add(event.text.value.length, tone)
         segmented = true
-        send(listOf(ReplySignal.Segment(event.text)))
+        send(listOf(ReplySignal.Segment(event.text, event.messageId)))
     }
 
     /**
@@ -229,6 +230,12 @@ private class ReplyForwarder(
         if (error is CancellationException) throw error
     }
 
+    /** Resolve a split tone token before switching row ownership. */
+    private suspend fun finishPart() {
+        send(spoken(tones.finish()))
+        flush()
+    }
+
     private suspend fun flush(then: ReplySignal? = null) {
         send(segments(chunker.flush()) + listOfNotNull(then))
     }
@@ -243,7 +250,7 @@ private class ReplyForwarder(
     }
 
     private suspend fun send(signals: List<ReplySignal>) {
-        signals.forEach { inputs.send(LoopInput.FromReply(turn, it)) }
+        signals.forEach { emit(it) }
     }
 }
 

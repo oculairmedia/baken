@@ -175,14 +175,14 @@ class VoiceChatResponderTest {
             add(reply(Keys.M1, VoiceText("First."), Runs.R1), reply(Keys.M2, VoiceText("Second."), Runs.R1))
         }
         settle { end(Runs.R1) }
-        assertEquals(listOf("First.\nSecond."), texts(events))
+        assertEquals(listOf("First.", "\nSecond."), texts(events))
     }
 
     @Test
     fun aMessagesTextEndsWhenALaterRowOfItsRunFollowsNotOnlyWhenTheRunEnds() = runTest {
         val events = collect(ask())
         settle { start(Sent.FIRST, Runs.R1); add(reply(Keys.M1, VoiceText("Let me check."), Runs.R1)) }
-        assertEquals(listOf<VoiceReplyEvent>(VoiceReplyEvent.Text(VoiceText("Let me check."))), events)
+        assertEquals(listOf<VoiceReplyEvent>(VoiceReplyEvent.Text(VoiceText("Let me check."), Keys.M1.timelineIdentity())), events)
         settle { add(marker(Keys.THINK, VoiceRowKind.OTHER, Runs.R1)) }
         assertEquals(VoiceReplyEvent.PartEnded, events.last())
         settle { add(reply(Keys.M2, VoiceText("Sunny."), Runs.R1)) }

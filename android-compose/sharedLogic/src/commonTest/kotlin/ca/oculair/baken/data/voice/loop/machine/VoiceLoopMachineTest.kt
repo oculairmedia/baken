@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.loop.machine
 
+import ca.oculair.baken.data.voice.VoiceTimelineId
 import ca.oculair.baken.data.voice.CapturedAudioHandle
 import ca.oculair.baken.data.voice.FollowUp
 import ca.oculair.baken.data.voice.SpeechSkipReason
@@ -117,6 +118,15 @@ class VoiceLoopMachineTest {
             assertTrue(speak >= 0)
             assertEquals(LoopEffect.FlushMouth, effects[speak + 1])
         }
+    }
+
+    @Test
+    fun heldFollowUpKeepsTheSupplyingMessage() {
+        val id = VoiceTimelineId("chat-row")
+        val offered = LoopInput.Unprompted(VoiceText("Done."), messageId = id)
+        val holding = idle.then(activate, heard, offered).model
+        val step = holding.then(endOfTurn(VoiceText(" ")))
+        assertEquals(id, step.effects.filterIsInstance<LoopEffect.Speak>().single().segment.messageId)
     }
 
     @Test

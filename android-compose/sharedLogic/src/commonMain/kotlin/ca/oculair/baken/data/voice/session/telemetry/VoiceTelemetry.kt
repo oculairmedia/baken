@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.voice.session.telemetry
 
+import ca.oculair.baken.data.voice.engine.IncomingReplies
+import ca.oculair.baken.data.voice.engine.incomingReplies
 import ca.oculair.baken.data.flow.DerivedStateFlow
 import ca.oculair.baken.data.voice.InterruptStatus
 import ca.oculair.baken.data.voice.SpeechSkipReason
@@ -385,7 +387,8 @@ internal class TelemetryResponder(
     private val telemetry: VoiceTelemetry,
     private val session: TelemetryVoiceChatSession? = null,
     private val lastSent: () -> ClientMessageId? = { session?.lastSent },
-) : VoiceResponder {
+) : VoiceResponder, IncomingReplies {
+    override val incoming = delegate.incomingReplies()
     override val unprompted: Flow<VoiceText> =
         delegate.unprompted.onEach { telemetry.event("reply.unprompted", "characters" attr it.value.length) }
 

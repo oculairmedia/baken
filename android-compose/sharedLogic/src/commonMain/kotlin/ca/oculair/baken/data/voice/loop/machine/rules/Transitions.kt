@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.loop.machine.rules
 
+import ca.oculair.baken.data.voice.loop.machine.ReplySignal
 import ca.oculair.baken.data.voice.VoiceTimelineId
 import ca.oculair.baken.data.voice.AudioLevel
 import ca.oculair.baken.data.voice.FollowUp
@@ -93,18 +94,21 @@ internal object Transitions {
      * Queues every text in [texts] for [reply] (null: standalone speech), moves to speaking and
      * flushes: these texts are complete, so a buffering mouth must not wait for more.
      */
-    fun speakAll(model: LoopModel, texts: List<VoiceText>, reply: PendingReply? = null): Step {
+    fun speakAll(model: LoopModel, texts: List<VoiceText>, reply: PendingReply? = null): Step =
+        speakLate(model, texts.mapIndexed { i, text -> ReplySignal.Segment(text, reply?.heldIds?.getOrNull(i)) }, reply)
+
+    fun speakLate(model: LoopModel, texts: List<ReplySignal.Segment>, reply: PendingReply? = null): Step {
         val owned = model.speech.copy(owner = reply?.key, ownerTurn = reply?.utterance?.turn)
         val speaking = model.copy(phase = VoicePhase.SPEAKING, speech = owned)
-        return texts.foldIndexed(Step(speaking)) { index, step, text ->
-            val next = speak(step.model, text, reply?.heldIds?.getOrNull(index))
+        return texts.fold(Step(speaking)) { step, text ->
+            val next = speak(step.model, text.text, text.messageId)
             Step(next.model, step.effects + next.effects)
         } + listOf(LoopEffect.FlushMouth)
     }
 
     /** Speaks the late text held while the person was speaking. */
     fun speakHeld(model: LoopModel): Step =
-        speakAll(model.copy(late = model.late.copy(held = emptyList())), model.late.held)
+        speakLate(model.copy(late = model.late.copy(held = emptyList())), model.late.held)
 
     /** After the queue drained (or nothing was playing): the pending answers move on. */
     fun maybeFinish(model: LoopModel): Step = if (model.outputActive) Step(model) else resume(model)

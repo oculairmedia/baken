@@ -104,7 +104,7 @@ internal data class SpeechQueue(
 /** Delegated answers that may still arrive, and late text held until the person is quiet. */
 internal data class LateState(
     val delegated: Set<TurnKey> = emptySet(),
-    val held: List<VoiceText> = emptyList(),
+    val held: List<ReplySignal.Segment> = emptyList(),
 )
 
 /** What the page sees that does not drive transitions. */
@@ -191,7 +191,7 @@ internal sealed interface LoopInput {
      * A reply the agent produced that no utterance asked for (a follow-up landing later), to say when
      * the person is quiet; the driver drops it unless [generation] is the running follow-up feed's.
      */
-    data class Unprompted(val text: VoiceText, val generation: Long = 0) : LoopInput
+    data class Unprompted(val text: VoiceText, val generation: Long = 0, val messageId: VoiceTimelineId? = null) : LoopInput
 
     /** A requested interrupt of [turn] settled with [outcome]. */
     data class InterruptSettled(val turn: TurnKey, val outcome: VoiceCancelOutcome) : LoopInput

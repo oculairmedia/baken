@@ -298,4 +298,21 @@ class VoiceChatFollowUpTest {
         pause()
         assertEquals(listOf("Background result."), heard)
     }
+
+    @Test
+    fun typedRunStreamsOnlyNewWordsAndNeverReplaysHistory() = runTest {
+        val session = FollowUpSession()
+        session.add(assistant("old", "Already read."))
+        val heard = listen(session)
+        val run = VoiceRunId("typed")
+        session.update { copy(startedRuns = mapOf(ClientMessageId("local") to setOf(run)), activeRuns = setOf(run)) }
+        session.add(assistant("row:first", "First sentence. ", run.value))
+        runCurrent()
+        assertEquals(listOf("First sentence. "), heard)
+        session.replace(assistant("row:first", "First sentence. Second.", run.value))
+        runCurrent()
+        session.update { copy(activeRuns = emptySet()) }
+        pause()
+        assertEquals(listOf("First sentence. ", "Second."), heard)
+    }
 }
