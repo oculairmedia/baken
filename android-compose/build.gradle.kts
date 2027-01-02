@@ -1,3 +1,4 @@
+import javax.xml.parsers.DocumentBuilderFactory
 import com.autonomousapps.DependencyAnalysisExtension
 import io.gitlab.arturbosch.detekt.Detekt
 import io.gitlab.arturbosch.detekt.extensions.DetektExtension
@@ -364,6 +365,24 @@ subprojects {
             }
             // A prove --tests selection can consist entirely of nightly cases.
             filter.isFailOnNoMatchingTests = false
+            doLast {
+                val xml = (this as Test).reports.junitXml.outputLocation.get().asFile
+                val parser = DocumentBuilderFactory.newInstance().apply {
+                    setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+                }.newDocumentBuilder()
+                xml.listFiles { file -> file.name.startsWith("TEST-") && file.extension == "xml" }
+                    .orEmpty().forEach { report ->
+                        val cases = parser.parse(report).getElementsByTagName("testcase")
+                        for (i in 0 until cases.length) {
+                            val attrs = cases.item(i).attributes
+                            val seconds = attrs.getNamedItem("time").nodeValue.toDouble()
+                            if (seconds > 30) {
+                                val name = attrs.getNamedItem("classname").nodeValue + "." + attrs.getNamedItem("name").nodeValue
+                                throw GradleException("$name took $seconds s (fast limit 30 s). Speed it up or add to slow-tests.txt with a small fast check.")
+                            }
+                        }
+                    }
+            }
         }
         val configuredForkCap = providers.gradleProperty("testMaxParallelForks")
             .orNull
