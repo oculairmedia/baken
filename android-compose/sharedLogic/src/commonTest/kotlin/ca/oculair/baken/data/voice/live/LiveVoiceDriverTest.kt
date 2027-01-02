@@ -334,10 +334,15 @@ class LiveVoiceDriverTest {
         val h = DriverHarness(this)
         h.settle()
         h.muted.value = true
-        h.capture.feed(pcmBytes(1_920, value = 1_000))
         h.settle()
-        val appended = h.host.sent.filterIsInstance<LiveVoiceCommand.AppendAudio>().single()
-        assertTrue(appended.audio.all { it == 0.toByte() })
+        h.capture.feed(pcmBytes(1_920, value = 1_000))
+        assertFalse(h.capture.active, "the microphone is closed")
+        // Silence goes out at the call's own pace, a block at a time.
+        testScheduler.advanceTimeBy(200)
+        h.settle()
+        val appended = h.host.sent.filterIsInstance<LiveVoiceCommand.AppendAudio>()
+        assertTrue(appended.isNotEmpty(), "the host's clock keeps running")
+        assertTrue(appended.all { sent -> sent.audio.all { it == 0.toByte() } })
         h.finish()
     }
 
