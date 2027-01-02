@@ -42,6 +42,7 @@ class WrapperRecordsProductionWiringTest {
             workspace.search_files workspace.read_file schedule.create schedule.delete schedule.get schedule.list
             skill.list_agent slash_command.list_agent tool.attach tool.detach
             canvas.mount.default.set canvas.mount.default.clear
+            secret.request.give
         """),
         "conversation-addressed" to words("""
             agent.context approval.submit conversation.archive conversation.compact conversation.context_limit

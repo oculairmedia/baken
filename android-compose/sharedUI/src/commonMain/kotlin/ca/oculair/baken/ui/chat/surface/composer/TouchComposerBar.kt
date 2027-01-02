@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ca.oculair.baken.sharedui.resources.secret_give
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.composer_actions_open
 import ca.oculair.baken.sharedui.resources.composer_attach_image
@@ -230,9 +231,12 @@ private fun touchSheetItems(model: ComposerModel, onAttachImage: () -> Unit, onP
     val mode = model.composer.permissionMode
         ?.takeIf { model.surface.permissionMode }
         ?.let { permissionModeSheetItem(it, onPermissionMode) }
+    val give = ca.oculair.baken.ui.secrets.giveKeyAction()
+    val giveLabel = stringResource(Res.string.secret_give)
     val execution = executionSheetItem()
     return buildList {
         execution?.let(::add)
+        give?.let { add(TouchSheetItem(giveLabel, LettaIcons.Key, it)) }
         if (model.capabilities.attachImages) add(TouchSheetItem(attach, LettaIcons.Add, onAttachImage))
         if (model.offersOpenCanvas) add(TouchSheetItem(canvas, LettaIcons.Edit, onClick = { model.onIntent(ChatSurfaceIntent.OpenCanvas) }))
         mode?.let(::add)

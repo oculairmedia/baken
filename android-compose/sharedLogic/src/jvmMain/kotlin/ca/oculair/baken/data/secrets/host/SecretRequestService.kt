@@ -186,6 +186,9 @@ internal class SecretRequestService(
         }
     }
 
+    /** Fixed by host policy, never by an owner form parameter. */
+    fun ownerRoot(agent: RequestingAgent) = settings.policy.itemScope.rootFor(agent)
+
     private fun targetOf(request: AgentSecretRequest): SecretRequestTarget =
         SecretRequestTarget(keystore, request.vaultItemName, request.fieldName)
 

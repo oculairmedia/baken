@@ -534,6 +534,10 @@ offline and fails on stale titles, paths, missing rows or duplicate rows.
 
 - [secret.request.get: Secret Request v1](reference/contracts/secret.request.get/secret-request-v1.md)
 
+### reference/contracts/secret.request.give
+
+- [secret.request.give: Secret Request v1](reference/contracts/secret.request.give/secret-request-v1.md)
+
 ### reference/contracts/secret.request.list
 
 - [secret.request.list: Secret Request v1](reference/contracts/secret.request.list/secret-request-v1.md)

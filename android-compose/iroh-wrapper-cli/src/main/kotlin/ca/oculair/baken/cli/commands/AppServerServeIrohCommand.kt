@@ -1,5 +1,10 @@
 package ca.oculair.baken.cli.commands
 
+import ca.oculair.baken.cli.commands.wiring.AgentToolRegistryWiring
+import ca.oculair.baken.cli.commands.wiring.SecretRequestsWiring
+import ca.oculair.baken.cli.commands.wiring.WakingMailbox
+import ca.oculair.baken.cli.commands.wiring.runWithLifecycleCleanup
+import ca.oculair.baken.cli.commands.wiring.serveHost
 import ca.oculair.baken.wrapper.search.chatRoutes
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.parameters.groups.provideDelegate
@@ -10,7 +15,6 @@ import com.github.ajalt.clikt.parameters.options.option
 import com.github.ajalt.clikt.parameters.options.validate
 import com.github.ajalt.clikt.parameters.types.choice
 import com.github.ajalt.clikt.parameters.types.int
-import ca.oculair.baken.cli.commands.a2a.MailboxWakePlacement
 import ca.oculair.baken.cli.commands.mounts.CanvasMountOptions
 import ca.oculair.baken.cli.commands.mounts.CanvasMountWiring
 import ca.oculair.baken.cli.commands.mounts.HostCanvasRecords
@@ -20,14 +24,10 @@ import ca.oculair.baken.cli.commands.records.WrapperStoreOptions
 import ca.oculair.baken.cli.commands.runtime.WrapperCoreBindings
 import ca.oculair.baken.cli.commands.runtime.WrapperCoreOptions
 import ca.oculair.baken.cli.commands.runtime.WrapperHostResources
-import ca.oculair.baken.cli.commands.runtime.announceNearby
 import ca.oculair.baken.cli.meridian.MeridianToolsOptions
 import ca.oculair.baken.cli.meridian.servesCli
 import ca.oculair.baken.cli.process.hostNodePorts
 import ca.oculair.baken.data.canvas.NotebookLocalStore
-import ca.oculair.baken.data.controller.capability.RemoteCapabilities
-import ca.oculair.baken.data.controller.extras.AgentDiscoveryTool
-import ca.oculair.baken.data.controller.extras.CustomIrohMessagingTool
 import ca.oculair.baken.data.controller.extras.ExternalToolRegistry
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcRoutes
 import ca.oculair.baken.data.controller.node.IrohRelayConfig
@@ -35,8 +35,6 @@ import ca.oculair.baken.data.controller.node.iroh.FileIrohSecretKeyStore
 import ca.oculair.baken.data.controller.node.iroh.HostSkillsEnumerator
 import ca.oculair.baken.data.controller.node.iroh.IrohNodeEndpoint
 import ca.oculair.baken.data.controller.node.iroh.IrohNodeIdentity
-import ca.oculair.baken.data.controller.node.iroh.LocalBackendAdminStore
-import ca.oculair.baken.data.controller.node.iroh.LocalBackendAgentDiscoverySource
 import ca.oculair.baken.data.controller.node.iroh.auth.IrohAuthPolicyResolution
 import ca.oculair.baken.data.controller.reconnect.ReconnectingClientState
 import ca.oculair.baken.data.node.NodeAdminConfig
@@ -69,13 +67,11 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withContext
 
 /**
  * CLI command to serve the Letta App Server over Iroh transport.
@@ -421,7 +417,6 @@ class AppServerServeIrohCommand : CliktCommand(
         if (notebookGrantsFile != null) ca.oculair.baken.wrapper.notebook.requireNotebookHostDurability()
         val host = WrapperHostResources(CoroutineScope(Dispatchers.IO))
         runWithLifecycleCleanup(
-            scope = host.scope,
             cleanup = {
                 // Drain while the endpoint can still relay final frames. Close the child last.
                 cleanupAfterDrain(
@@ -455,7 +450,10 @@ class AppServerServeIrohCommand : CliktCommand(
         val a2a = earlyA2aWiring(a2aClient, scope, backendDir) { irohEndpoint }
         // A plug-in may receive tools before the core supplies its writer gate.
         if (coreOptions.enabled) a2a?.wakePlacement?.gate = AgentPlacementGate { InputAdmission.Unavailable }
-        val registry = buildProductionExternalToolRegistry(a2a)
+        // The secret request feature writes to the App Server's own agent store over the
+        // connection built further down, so its routes and tools appear once that exists.
+        val secrets = SecretRequestsWiring(authPolicy, SecretRequestsWiring.defaultDirectory())
+        val registry = buildProductionExternalToolRegistry(a2a, secrets.tools)
         pluginHost = startPluginHost(PluginHostFlags(pluginsMode, pluginsDir, appAgents), pluginCanvas, registry, scope)
         val node = NodeComposition(
             config = nodeConfig(relay, mailboxStore = a2a?.mailboxStore),
@@ -482,6 +480,8 @@ class AppServerServeIrohCommand : CliktCommand(
         val connection = connectRuntime(node, registry)
         a2aClient.set(connection.client)
         if (connection.client != null) a2a?.wakeController?.set(connection.controller)
+        // The agent store is behind this connection, so the feature is built here and nowhere earlier.
+        secrets.wired(a2aClient)
 
         canvasMountRoutes = canvasMounts?.routes(authPolicy, connection.client, endpoint.conversationViewers())
         node.installAdminRpc(
@@ -493,14 +493,11 @@ class AppServerServeIrohCommand : CliktCommand(
                 pluginRoutes = pluginHost?.let { ca.oculair.baken.data.controller.node.iroh.PluginAdminHandlers(it, pluginCanvas.assets) },
                 canvasMountRoutes = canvasMountRoutes,
                 voiceMemoryDir = voiceMemoryDir(backendDir),
-                hostRoutes = listOfNotNull(notebookGrantRoutes(notebookStore), backendDir?.let { chatRoutes(scope, it) }),
+                hostRoutes = listOfNotNull(secrets.routes, notebookGrantRoutes(notebookStore), backendDir?.let { chatRoutes(scope, it) }),
             ),
         )
 
-        // Start the tools socket, then accept connections
-        node.start(endpoint, connection)
-        announceNearby(endpoint, pairingService != null)
-        println("[iroh-app-server] Listening on Iroh... (Ctrl+C to stop)")
+        serveHost(node, endpoint, connection, pairingService)
     }
 
     private suspend fun WrapperHostResources.connectRuntime(
@@ -670,9 +667,6 @@ class AppServerServeIrohCommand : CliktCommand(
         },
     )
 
-    /** This OS's node bindings, chosen once for the process. */
-    private val hostBindings: NodeHostBindings by lazy { NodeHostBindings.current() }
-
     /** The notebook grant methods over [notebooks], or null without `--notebook-grants-file`. */
     private fun notebookGrantRoutes(notebooks: NotebookLocalStore?): AdminRpcRoutes? = notebookGrantsFile?.let { file ->
         AdminRpcRoutes { router ->
@@ -687,46 +681,8 @@ class AppServerServeIrohCommand : CliktCommand(
         }
     }
 
-    internal suspend fun <T> runWithLifecycleCleanup(
-        scope: CoroutineScope,
-        cleanup: suspend () -> Unit,
-        shutdownHookRegistry: (Thread) -> Unit = { Runtime.getRuntime().addShutdownHook(it) },
-        shutdownHookDeregistry: (Thread) -> Unit = { runCatching { Runtime.getRuntime().removeShutdownHook(it) } },
-        exitHandler: (Int) -> Nothing = { exitProcess(it) },
-        action: suspend () -> T,
-    ): T {
-        val cleanupRan = java.util.concurrent.atomic.AtomicBoolean(false)
-        suspend fun executeCleanup() {
-            if (!cleanupRan.compareAndSet(false, true)) return
-            cleanup()
-        }
-
-        val shutdownHook = Thread {
-            runBlocking {
-                executeCleanup()
-            }
-        }
-        shutdownHookRegistry(shutdownHook)
-
-        try {
-            return action()
-        } catch (e: kotlinx.coroutines.CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            System.err.println("[iroh-app-server] Error: ${e.message}")
-            e.printStackTrace()
-            withContext(NonCancellable) {
-                shutdownHookDeregistry(shutdownHook)
-                executeCleanup()
-            }
-            exitHandler(1)
-        } finally {
-            withContext(NonCancellable) {
-                shutdownHookDeregistry(shutdownHook)
-                executeCleanup()
-            }
-        }
-    }
+    /** This OS's node bindings, chosen once for the process. */
+    private val hostBindings: NodeHostBindings by lazy { NodeHostBindings.current() }
 
     /**
      * d6e8g.2: fail closed — refuse anonymous startup unless explicitly opted into
@@ -799,7 +755,7 @@ class AppServerServeIrohCommand : CliktCommand(
      * with the wrapper's a2a identity / address-book directories so it reads
      * the same kv files the operator flow already populated.
      *
-     * Test seam: `buildProductionExternalToolRegistryForTesting` exposes the
+     * Test seam: [AgentToolRegistryWiring] holds the
      * same logic without the class-private option fields.
      */
     /** The `agent-tools-mode` flag (jna0o.9), read once: the registry's offer and the CLI endpoint follow it. */
@@ -808,7 +764,14 @@ class AppServerServeIrohCommand : CliktCommand(
             .getOrElse { throw com.github.ajalt.clikt.core.UsageError(it.message.orEmpty()) }
     }
 
-    private fun buildProductionExternalToolRegistry(a2a: A2aWiring?): ExternalToolRegistry {
+    /** The host's own tools: the secret request tool, the canvas_* tools and the shell layout relay. */
+    private fun hostToolsOf(secretTools: List<ca.oculair.baken.data.controller.extras.HostExternalTool>) =
+        secretTools + hostCanvasTools + ca.oculair.baken.data.shell.layout.edit.ShellLayoutRelay.hostTools(appToolRelay)
+
+    private fun buildProductionExternalToolRegistry(
+        a2a: A2aWiring?,
+        secretTools: List<ca.oculair.baken.data.controller.extras.HostExternalTool>,
+    ): ExternalToolRegistry {
         val policy = agentToolsPolicy
         println("[iroh-app-server] Agent tools mode: ${policy.describe()}")
         val messaging = hostBindings.agentMessaging(meridianBinary)
@@ -816,16 +779,17 @@ class AppServerServeIrohCommand : CliktCommand(
         // `meridian` subprocess keeps its own defaults unless a flag names a path.
         val a2aPaths = a2aConfig().takeIf { messaging?.runner != null }
         return policy.apply(
-            buildProductionExternalToolRegistryForTesting(
+            AgentToolRegistryWiring(
                 binary = messaging?.binary.orEmpty(),
                 identityDir = a2aPaths?.identityDir?.path ?: a2aIdentityDir,
                 addressStore = a2aPaths?.addressBook?.path ?: a2aAddressBook,
-                localBackendDir = localBackendDir,
-                hostTools = hostCanvasTools + ca.oculair.baken.data.shell.layout.edit.ShellLayoutRelay.hostTools(appToolRelay),
+                hostTools = hostToolsOf(secretTools),
                 runner = messaging?.runner,
-                mailboxStore = a2a?.mailboxStore,
-                mailboxPlacement = a2a?.wakePlacement?.takeIf { coreOptions.enabled },
-            ),
+                mailbox = a2a?.mailboxStore?.let { store ->
+                    WakingMailbox(store, a2a.wakePlacement.takeIf { coreOptions.enabled })
+                },
+                localBackendDir = localBackendDir,
+            ).build(),
         )
     }
 
@@ -1023,61 +987,6 @@ internal fun isRealNetworkInterface(iface: java.net.NetworkInterface): Boolean {
     }
 }
 
-/**
- * letta-mobile-bn008-phase2-custom-tool (1vuec): build the production
- * [ExternalToolRegistry] for the wrapper, given the resolved CLI binary path
- * and a2a directory overrides. Exposed at top level (instead of as a private
- * method on the CliktCommand) so unit tests in `:iroh-wrapper-cli` can drive
- * the same logic with throwaway binary paths without spinning up a clikt
- * invocation.
- *
- * Behavior:
- *  - `binary` blank and no [runner] => [ExternalToolRegistry.hostTools] of
- *    [hostTools] alone (nothing else; with none, the pre-1vuec behavior).
- *  - `binary` non-blank, or a [runner] (the in-process sender of the Windows
- *    bindings, which needs no binary) => registry advertises the Iroh
- *    agent-message tool with `agentMessaging` capability enabled, and [hostTools].
- *  - [hostTools] (the host's canvas_* tools, letta-mobile-aknkw) are advertised either way:
- *    they need no binary, only the canvas relay this host runs.
- *
- * The agent-message tool uses `identityDir` and `addressStore` only when
- * non-null — the underlying CLI falls back to its own defaults
- * (`~/.baken/iroh/identities`, `~/.baken/iroh/agent-addresses.kv`).
- */
-internal fun buildProductionExternalToolRegistryForTesting(
-    binary: String,
-    identityDir: String?,
-    addressStore: String?,
-    localBackendDir: String? = null,
-    hostTools: List<ca.oculair.baken.data.controller.extras.HostExternalTool> = emptyList(),
-    runner: ca.oculair.baken.data.controller.extras.IrohCliRunner? = null,
-    mailboxStore: ca.oculair.baken.data.mailbox.AgentMailboxStore? = null,
-    mailboxPlacement: MailboxWakePlacement? = null,
-): ExternalToolRegistry {
-    if (binary.isBlank() && runner == null) {
-        return ExternalToolRegistry.hostTools(hostTools)
-    }
-    val capabilities = RemoteCapabilities(agentMessaging = true)
-    val tool = CustomIrohMessagingTool(
-        binary = binary,
-        identityDir = identityDir,
-        addressStore = addressStore,
-        runner = runner ?: ca.oculair.baken.data.controller.extras.defaultIrohCliRunnerOrNull(),
-        mailbox = mailboxStore?.let {
-            val port = ca.oculair.baken.data.node.host.StoreAuthorizedMailboxPort(it)
-            mailboxPlacement?.guardClaims(port) ?: port
-        },
-    )
-    val discovery = localBackendDir?.takeIf { it.isNotBlank() }?.let {
-        AgentDiscoveryTool(LocalBackendAgentDiscoverySource(LocalBackendAdminStore(java.io.File(it))))
-    }
-    return ExternalToolRegistry.standard(
-        capabilities = capabilities,
-        customIrohMessagingTool = tool,
-        agentDiscoveryTool = discovery,
-        hostTools = hostTools,
-    )
-}
 
 /**
  * Priority ranking for IP address strings. Lower number = higher priority.

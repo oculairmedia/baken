@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -19,7 +20,9 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.secrets.client.SecretFormController
 import ca.oculair.baken.data.secrets.client.SecretRequestClient
 import ca.oculair.baken.data.secrets.client.SecretRequestScope
+import ca.oculair.baken.data.secrets.client.secretRequests
 import ca.oculair.baken.data.secrets.request.SecretRequestRecord
+import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.secret_form_title
 import ca.oculair.baken.ui.host.purpose.PanePurpose
@@ -63,7 +66,30 @@ internal class SecretRequestHost(
  * Where the shell's secret request card and form get their requests. Null (the default) is a host
  * with no secret request client, where nothing is mounted at all.
  */
-private val LocalSecretRequestHost = staticCompositionLocalOf<SecretRequestHost?> { null }
+internal val LocalSecretRequestHost = staticCompositionLocalOf<SecretRequestHost?> { null }
+
+/**
+ * Shows the secret requests that travel over [channel] and lets the person give one of [agents] a key.
+ * Without a channel the host provided further up, if any, stays in place.
+ */
+@Composable
+internal fun ProvideSecretEntry(channel: IChannelTransport?, agents: List<Pair<String, String>>, content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalSecretRequestHost provides (rememberSecretRequestHost(channel, agents) ?: LocalSecretRequestHost.current),
+        LocalGiveChannel provides channel,
+        LocalGiveAgents provides agents,
+        content = content,
+    )
+}
+
+/** The host for requests over [channel], with each agent named as in [agents]; null without a channel. */
+@Composable
+private fun rememberSecretRequestHost(channel: IChannelTransport?, agents: List<Pair<String, String>>): SecretRequestHost? {
+    val names by rememberUpdatedState(agents)
+    return remember(channel) {
+        channel?.let { SecretRequestHost(it.secretRequests(), agentName = { id -> names.firstOrNull { it.first == id.value }?.second }) }
+    }
+}
 
 /** Lets the shell inside [content] show and answer secret requests through [host]. */
 @Composable
@@ -135,7 +161,7 @@ internal fun SecretRequestModule(modifier: Modifier) {
  * request leaves the host's pending list while the person is still answering it expires.
  */
 @Composable
-private fun SecretRequestFormPane(request: SecretRequestRecord, host: SecretRequestHost, onClose: () -> Unit) {
+internal fun SecretRequestFormPane(request: SecretRequestRecord, host: SecretRequestHost, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
     val controller = remember(request.requestId) { SecretFormController(request, host.client, scope, host.clock) }
     val pending = remember(host) { host.client.pending(SecretRequestScope.Everyone) }
