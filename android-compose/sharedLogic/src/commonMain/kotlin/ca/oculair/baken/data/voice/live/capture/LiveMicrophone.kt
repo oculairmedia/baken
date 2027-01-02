@@ -23,7 +23,7 @@ internal class CaptureSink(
     /** Each non-empty run of encoded bytes, in order. */
     val send: (ByteArray) -> Unit,
     /** Capture failed, or ended by itself, with the code the call fails with. */
-    val onFailed: (VoiceErrorCode) -> Unit,
+    val onFailed: (VoiceErrorCode, Exception?) -> Unit,
 )
 
 /** How a [LiveMicrophone] encodes: a new encoder stream per turn, run on [dispatcher] (a codec may block). */
@@ -61,11 +61,11 @@ internal class LiveMicrophone(
         job = scope.launch {
             try {
                 capture.capture(format.pcm).collect { chunk -> turn.append(chunk.bytes, ::encodeCaptured) }
-                sink.onFailed(VoiceErrorCode.ENGINE_FAILED)
+                sink.onFailed(VoiceErrorCode.ENGINE_FAILED, null)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (expectedFailure: Exception) {
-                sink.onFailed(codeOf(expectedFailure))
+                sink.onFailed(codeOf(expectedFailure), expectedFailure)
             }
         }
     }

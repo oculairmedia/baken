@@ -18,6 +18,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertContentEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 private val ITEM = LiveVoiceItemId("item-1")
 private val NEXT_ITEM = LiveVoiceItemId("item-2")
@@ -35,11 +37,15 @@ private class DriverHarness(
     val host = FakeLiveVoiceSession(busy, deferCancelAck)
     val capture = FakeCapture()
     val player = FakeTrackingPlayer()
+    val marks = mutableListOf<LiveVoiceTiming>()
+    val clock = TestTimeSource()
     val driver = LiveVoiceDriver(
         host, capture, player, codec,
         LiveVoiceConfig(reportEverySamples = reportEverySamples),
         muted,
         StandardTestDispatcher(test.testScheduler),
+        clock = clock,
+        trace = { marks.add(it) },
     )
     val call = test.async { driver.run() }
 
@@ -248,10 +254,25 @@ class LiveVoiceDriverTest {
     }
 
     @Test
+    fun aLaterCaptureFailureUsesElapsedTimeAndOmitsTheMessage() = runTest {
+        val h = DriverHarness(this)
+        h.settle()
+        h.clock += 3.seconds
+        h.capture.fail(IllegalStateException("private device name"))
+        h.settle()
+        assertEquals(LiveVoiceOutcome.Failed(VoiceErrorCode.ENGINE_FAILED), h.call.await())
+        val failure = h.marks.single { it.mark == LiveVoiceMark.LOCAL_FAILURE }
+        assertEquals(3000L, failure.atMs)
+        assertEquals("capture.ENGINE_FAILED:IllegalStateException", failure.code)
+    }
+
+    @Test
     fun aCodecThatCannotBeCreatedFailsTheCallAndClosesTheSession() = runTest {
         val h = DriverHarness(this, codec = FakeOpusCodec().apply { newEncoderFailure = IllegalStateException("API 29") })
         h.settle()
         assertEquals(LiveVoiceOutcome.Failed(VoiceErrorCode.UNAVAILABLE), h.call.await())
+        val failure = h.marks.single { it.mark == LiveVoiceMark.LOCAL_FAILURE }
+        assertEquals("construction:IllegalStateException", failure.code)
         assertTrue(h.host.closed)
         assertEquals(LiveVoicePhase.ENDED, h.driver.state.value.phase)
     }
