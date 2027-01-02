@@ -205,6 +205,12 @@ object LettaDimens {
         /** The tallest a tool card's scrolling section (a skill's contents, a prompt) grows before it scrolls. */
         val toolCardSectionMaxHeight: Dp = 280.dp
 
+        /**
+         * The tallest a short form's body grows before it scrolls: a dialog that asks for a name and
+         * offers a few choices (the secret request's agent list) stays a dialog, never a page.
+         */
+        val formBodyMaxHeight: Dp = 320.dp
+
         /** A tool card's facts list: the width of its label column ("Directory", "Description"). */
         val toolCardFactLabelWidth: Dp = 96.dp
 

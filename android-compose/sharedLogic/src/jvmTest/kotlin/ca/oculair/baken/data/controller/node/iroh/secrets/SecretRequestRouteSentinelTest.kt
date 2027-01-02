@@ -126,7 +126,7 @@ class SecretRequestRouteSentinelTest {
         assertEquals(id, record.requestId)
         val form = SecretFormController(record, client, this, routes.clock)
         form.open()
-        assertTrue(form.edit(0 until 0, marker("routed").text))
+        assertTrue(form.edit(0..-1, marker("routed").text), "the form takes the typed value")
         observe(form, form.state.value)
         assertTrue(form.submit())
         yield()

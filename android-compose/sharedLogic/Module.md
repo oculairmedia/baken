@@ -827,6 +827,10 @@ Host side of the secure secret-input flow: agents create requests, the human ans
 
 Durable storage of secret requests so single use and expiry survive a host restart. A [SecretRequestJournal](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.secrets.journal/-secret-request-journal/index.html) keeps ids, targets, the agent's purpose, states and timestamps, never a secret value; the file implementation replaces atomically, fails closed on corruption and is never reset to empty.
 
+# Package ca.oculair.baken.data.secrets.keystore
+
+The keystore provider a host that runs the agent app writes secret requests through: the App Server's own per-agent secret store (`secret_list` and `secret_apply`), so the agent a person typed a value for finds it as `$NAME` in its commands. One slot is one agent plus one name, `agents/<agentId>/<name>`, and `put` decides create-or-replace from a list taken immediately before the write under one lock per agent. This provider prints no value and no exception message.
+
 # Package ca.oculair.baken.data.secrets.request
 
 Shared models of the secret request contract: typed ids and names with the keystore grammar, the agent request and receipt, the request record clients see, validation of agent-authored purposes, and the lifecycle as pure functions in `SecretRequestLifecycle`. Nothing here carries a secret value; clients and the host share these types.

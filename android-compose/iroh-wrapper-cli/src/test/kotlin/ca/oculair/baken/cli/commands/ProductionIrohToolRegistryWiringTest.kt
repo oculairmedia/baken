@@ -86,7 +86,7 @@ class ProductionIrohToolRegistryWiringTest {
         assertTrue(store.store(mail))
         val placement = MailboxWakePlacement()
         val registry = buildProductionExternalToolRegistryForTesting(
-            "unused", null, null, mailboxStore = store, mailboxPlacement = placement,
+            "unused", null, null, mailbox = WakingMailbox(store, placement),
         )
         val recipient = AgentId("agent-recipient")
         val checked = mutableListOf<AgentId>()
@@ -125,7 +125,7 @@ class ProductionIrohToolRegistryWiringTest {
     fun aHostWithoutPlacementStillAllowsOnlyTheRecipientToClaim(@TempDir dir: File) = runBlocking {
         val store = FileAgentMailboxStore(dir)
         assertTrue(store.store(mail))
-        val registry = buildProductionExternalToolRegistryForTesting("unused", null, null, mailboxStore = store)
+        val registry = buildProductionExternalToolRegistryForTesting("unused", null, null, mailbox = WakingMailbox(store))
         assertTrue(registry.mailbox("claim", mail.fromAgentId) is ExternalToolResult.Error)
         assertTrue(registry.mailbox("claim") is ExternalToolResult.Success)
     }
@@ -188,8 +188,8 @@ class ProductionIrohToolRegistryWiringTest {
             identityDir = null,
             addressStore = null,
             runner = messaging.runner,
-            mailboxStore = ca.oculair.baken.data.mailbox.storage.FileAgentMailboxStore(
-                kotlin.io.path.createTempDirectory("mailbox").toFile(),
+            mailbox = WakingMailbox(
+                ca.oculair.baken.data.mailbox.storage.FileAgentMailboxStore(kotlin.io.path.createTempDirectory("mailbox").toFile()),
             ),
         )
 
@@ -259,8 +259,8 @@ class ProductionIrohToolRegistryWiringTest {
             binary = "/usr/local/bin/meridian",
             identityDir = "/custom/identities",
             addressStore = "/custom/addresses.kv",
-            mailboxStore = ca.oculair.baken.data.mailbox.storage.FileAgentMailboxStore(
-                kotlin.io.path.createTempDirectory("mailbox").toFile(),
+            mailbox = WakingMailbox(
+                ca.oculair.baken.data.mailbox.storage.FileAgentMailboxStore(kotlin.io.path.createTempDirectory("mailbox").toFile()),
             ),
         )
         val advertised = registry.listAdvertisedTools()
@@ -286,7 +286,10 @@ class ProductionIrohToolRegistryWiringTest {
             binary = "/usr/local/bin/meridian",
             identityDir = null,
             addressStore = null,
-            localBackendDir = "/tmp/local-backend",
+            mailbox = WakingMailbox(
+                store = FileAgentMailboxStore(kotlin.io.path.createTempDirectory("mailbox").toFile()),
+                localBackendDir = "/tmp/local-backend",
+            ),
         )
         val names = registry.listAdvertisedTools().map { it.name }.toSet()
         assertTrue("agent_discover" in names)

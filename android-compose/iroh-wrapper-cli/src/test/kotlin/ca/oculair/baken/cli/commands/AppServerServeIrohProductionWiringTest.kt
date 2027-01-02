@@ -58,12 +58,11 @@ class AppServerServeIrohProductionWiringTest {
 
     @Test
     fun `lifecycle cleanup cancels scope and runs cleanup upon cancellation`() = runTest {
-        val command = AppServerServeIrohCommand()
         val scope = CoroutineScope(Job() + Dispatchers.Default)
         var cleanupRan = false
 
         val job = launch {
-            command.runWithLifecycleCleanup(
+            runWithLifecycleCleanup(
                 scope = scope,
                 cleanup = {
                     cleanupRan = true
@@ -90,13 +89,12 @@ class AppServerServeIrohProductionWiringTest {
 
     @Test
     fun `lifecycle cleanup runs exactly once across exception and shutdown hook`() = runTest {
-        val command = AppServerServeIrohCommand()
         val scope = CoroutineScope(Job() + Dispatchers.Default)
         val cleanupCount = java.util.concurrent.atomic.AtomicInteger(0)
         var registeredHook: Thread? = null
 
         val failure = runCatching {
-            command.runWithLifecycleCleanup(
+            runWithLifecycleCleanup(
                 scope = scope,
                 cleanup = {
                     cleanupCount.incrementAndGet()

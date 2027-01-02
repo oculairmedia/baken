@@ -16,7 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import ca.oculair.baken.data.secrets.request.SecretRequestRecord
 import ca.oculair.baken.data.secrets.request.VaultFieldName
 import ca.oculair.baken.data.secrets.wire.SecretRequestRouteWire
@@ -29,6 +28,7 @@ import ca.oculair.baken.sharedui.resources.secret_give_cancel
 import ca.oculair.baken.sharedui.resources.secret_give_failure
 import ca.oculair.baken.sharedui.resources.secret_give_name
 import ca.oculair.baken.sharedui.resources.secret_request_open
+import ca.oculair.baken.ui.theme.LettaDimens
 import ca.oculair.baken.util.runCatchingCancellable
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
@@ -72,7 +72,7 @@ private fun GiveMetadata(
         onDismissRequest = close,
         title = { Text(stringResource(Res.string.secret_give)) },
         text = {
-            Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.heightIn(max = LettaDimens.Pane.formBodyMaxHeight).verticalScroll(rememberScrollState())) {
                 if (selected == null) {
                     Text(stringResource(Res.string.secret_choose_agent))
                     agents.forEach { (id, label) -> TextButton(onClick = { agent = id }) { Text("$label ($id)") } }

@@ -3,119 +3,107 @@ package ca.oculair.baken.data.controller.node.iroh.secrets
 import ca.oculair.baken.data.controller.extras.HostExternalTool
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcRoutes
 import ca.oculair.baken.data.controller.node.iroh.auth.IrohAuthPolicy
+import ca.oculair.baken.data.secrets.AppServerAgentSecretsSource
+import ca.oculair.baken.data.secrets.AgentSecretsSource
 import ca.oculair.baken.data.secrets.host.SecretItemScope
 import ca.oculair.baken.data.secrets.journal.FileSecretRequestJournal
-import ca.oculair.baken.plugin.keystore.HealthStatus
-import ca.oculair.baken.plugin.keystore.KeystoreCapability
-import ca.oculair.baken.plugin.keystore.KeystoreDescriptor
-import ca.oculair.baken.plugin.keystore.KeystoreError
-import ca.oculair.baken.plugin.keystore.KeystoreHealth
-import ca.oculair.baken.plugin.keystore.KeystoreProvider
-import ca.oculair.baken.plugin.keystore.KeystoreProviderId
-import ca.oculair.baken.plugin.keystore.KeystoreResult
-import ca.oculair.baken.plugin.keystore.KeystoreSpi
-import ca.oculair.baken.plugin.keystore.PutOptions
-import ca.oculair.baken.plugin.keystore.RefProblem
-import ca.oculair.baken.plugin.keystore.SecretListing
-import ca.oculair.baken.plugin.keystore.SecretRef
-import ca.oculair.baken.plugin.keystore.SecretScope
-import ca.oculair.baken.plugin.keystore.SecretValue
-import ca.oculair.baken.plugin.keystore.WriteMode
-import ca.oculair.baken.plugin.keystore.SecretField
-import ca.oculair.baken.plugin.keystore.SecretPath
+import ca.oculair.baken.data.secrets.keystore.AgentStoreKeystoreProvider
+import ca.oculair.baken.data.transport.appserver.AppServerClient
+import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption.ATOMIC_MOVE
+import java.nio.file.attribute.PosixFilePermission
 import java.nio.file.attribute.PosixFilePermissions
-import java.util.Base64
+import java.util.UUID
 
-/** Opt in with a dedicated, pre-created 0700 directory on a trusted local POSIX volume, one wrapper per directory. */
-fun hostSecretRequests(policy: IrohAuthPolicy, directory: String?): Pair<AdminRpcRoutes, List<HostExternalTool>>? {
-    if (!policy.admitsSecretRequests() || directory.isNullOrBlank()) return null
-    val root = Path.of(directory)
-    if (!root.isAbsolute || !Files.isDirectory(root, NOFOLLOW_LINKS)) return null
-    val privateRoot = runCatching {
-        Files.getPosixFilePermissions(root, NOFOLLOW_LINKS) == PosixFilePermissions.fromString("rwx------") &&
-            Files.getOwner(root, NOFOLLOW_LINKS).name == System.getProperty("user.name")
-    }.getOrDefault(false)
-    if (!privateRoot) return null
-    val storage = SecretRequestStorage(OwnerFiles(root), FileSecretRequestJournal(root.resolve("requests.json")))
-    val feature = SecretRequestFeature.forHost(policy, storage, SecretItemScope.PerAgent) ?: return null
-    return feature.routes to feature.hostTools
+/**
+ * The secret request feature for a JVM host (`docs/reference/contracts/secret-request-v1.md`):
+ * its six admin RPC routes and the `secret_request` tool agents call, or null when this host may
+ * not offer them.
+ *
+ * A value a person types is stored in the App Server's own per-agent secret store, through
+ * [client] — the wrapper's local connection to the App Server — so the requesting agent uses it as
+ * `$NAME` in its commands ([AgentStoreKeystoreProvider]). Only [directory] is this host's: the
+ * journal of open requests. It is created on first use with owner-only rights, so nobody sets a
+ * property or a path beforehand. The feature stays limited to paired devices with full access:
+ * [policy] must be [IrohAuthPolicy.PairedPeersOnly] (bearer-token and allowlist endpoints have
+ * bootstrap sessions that can mint pairing invites, so they get nothing).
+ */
+fun hostSecretRequests(
+    policy: IrohAuthPolicy,
+    directory: Path,
+    client: () -> AppServerClient?,
+): HostSecretRequests? {
+    if (!policy.admitsSecretRequests()) return null
+    val journalDirectory = privateDirectory(directory) ?: return null
+    val provider = AgentStoreKeystoreProvider(sourceOf(client))
+    val storage = SecretRequestStorage(provider, FileSecretRequestJournal(journalDirectory.resolve(JOURNAL)))
+    return SecretRequestFeature.forHost(policy, storage, SecretItemScope.PerAgent)?.let(::HostSecretRequests)
 }
 
-/** One opaque filename per item/field. Never interpret caller-controlled names as filesystem paths. */
-internal class OwnerFiles(private val root: Path) : KeystoreProvider {
-    private val descriptor = KeystoreDescriptor(KeystoreProviderId("baken.files"), KeystoreCapability.entries.toSet(), false)
-    private val permissions = PosixFilePermissions.fromString("rw-------")
+/**
+ * The advertised secret request feature: [routes] to install on the node and [tools] to offer the
+ * agents it serves. Both exist together or not at all.
+ */
+class HostSecretRequests internal constructor(feature: SecretRequestFeature) {
+    /** The six admin RPC routes. */
+    val routes: AdminRpcRoutes = feature.routes
 
-    override fun describe() = descriptor
-    override suspend fun health() = KeystoreHealth(HealthStatus.READY)
+    /** The `secret_request` tool, for the host's external tool registry. */
+    val tools: List<HostExternalTool> = feature.hostTools
+}
 
-    override suspend fun get(ref: SecretRef): KeystoreResult<SecretValue> = guarded(ref) {
-        val path = file(ref)
-        if (Files.notExists(path, NOFOLLOW_LINKS)) return@guarded missing(ref)
-        check(Files.isRegularFile(path, NOFOLLOW_LINKS) && Files.getPosixFilePermissions(path) == permissions)
-        val bytes = Files.readAllBytes(path)
-        try {
-            KeystoreResult.Success(SecretValue.ofBytes(bytes))
-        } finally {
-            bytes.fill(0)
-        }
+/**
+ * The App Server secret store of one agent per slot, read and written over [client]'s
+ * `secret_list` and `secret_apply`. A reconnect answers a fresh client, so a long-lived provider
+ * never holds a dead connection.
+ */
+private fun sourceOf(client: () -> AppServerClient?): AgentSecretsSource = AppServerAgentSecretsSource(
+    client = { requireNotNull(client()) { "The host is not connected to its App Server" } },
+    requestId = { prefix -> "$prefix-${UUID.randomUUID()}" },
+)
+
+/** The journal's file name inside the host's directory. */
+internal const val JOURNAL: String = "requests.json"
+
+/** Owner-only on every file this directory holds. */
+internal val OWNER_ONLY_DIRECTORY: Set<PosixFilePermission> = PosixFilePermissions.fromString("rwx------")
+
+/**
+ * [directory] itself when it and every parent this call creates are directories only its owner can
+ * enter, or null when that cannot be had. A directory that already exists is never re-permissioned:
+ * a wider mode on it is somebody's decision, and a host that cannot hold a private journal must
+ * offer no secret requests rather than fail open. Filesystems without POSIX permissions (Windows)
+ * cannot be checked; there the directory is created and trusted, as everywhere else on that OS.
+ */
+internal fun privateDirectory(directory: Path): Path? {
+    val target = directory.toAbsolutePath().normalize()
+    if (Files.isDirectory(target, NOFOLLOW_LINKS)) return target.takeIf(::isOwnerOnly)
+    return try {
+        Files.createDirectories(target, PosixFilePermissions.asFileAttribute(OWNER_ONLY_DIRECTORY))
+        target.takeIf(::isOwnerOnly)
+    } catch (noPosix: UnsupportedOperationException) {
+        createWithoutPosix(target, noPosix)
+    } catch (ignoredFailure: IOException) {
+        null
     }
+}
 
-    override suspend fun put(ref: SecretRef, value: SecretValue, options: PutOptions): KeystoreResult<Unit> = guarded(ref) {
-        value.valueProblem?.let { return@guarded KeystoreResult.Failure(KeystoreError.InvalidValue(it)) }
-        val path = file(ref)
-        val exists = Files.exists(path, NOFOLLOW_LINKS)
-        when {
-            exists && options.mode == WriteMode.CREATE -> KeystoreResult.Failure(KeystoreError.Conflict(ref))
-            !exists && options.mode == WriteMode.REPLACE -> missing(ref)
-            else -> publish(path, value, options.mode)
-        }
-    }
+private fun createWithoutPosix(target: Path, noPosix: UnsupportedOperationException): Path? = try {
+    Files.createDirectories(target)
+    target.takeIf { Files.isDirectory(it, NOFOLLOW_LINKS) }
+} catch (ignoredFailure: IOException) {
+    // A filesystem with neither POSIX modes nor a writable parent gets no journal.
+    noPosix.addSuppressed(ignoredFailure)
+    null
+}
 
-    private fun publish(path: Path, value: SecretValue, mode: WriteMode): KeystoreResult<Unit> {
-        val temp = Files.createTempFile(root, "write-", null, PosixFilePermissions.asFileAttribute(permissions))
-        try {
-            value.revealSecretBytes { Files.write(temp, it) }
-            if (mode == WriteMode.CREATE) Files.createLink(path, temp) else Files.move(temp, path, ATOMIC_MOVE)
-        } finally {
-            Files.deleteIfExists(temp)
-        }
-        return KeystoreResult.Done
-    }
-
-    override suspend fun list(scope: SecretScope): KeystoreResult<SecretListing> = guarded(null) {
-        scope.problemFor(descriptor.id)?.let { return@guarded KeystoreResult.Failure(KeystoreError.InvalidRef(it)) }
-        val items = entries().map { it.item }.filter(scope::contains).distinct().sortedBy { it.path.value }
-        KeystoreResult.Success(SecretListing(items.take(KeystoreSpi.MAX_LIST_ENTRIES), items.size > KeystoreSpi.MAX_LIST_ENTRIES))
-    }
-
-    override suspend fun delete(ref: SecretRef): KeystoreResult<Unit> = guarded(ref) {
-        if (ref.field != null) return@guarded KeystoreResult.Failure(KeystoreError.InvalidRef(RefProblem.FIELD_NOT_ALLOWED))
-        val matches = entries().filter { it.item == ref }
-        matches.forEach { Files.delete(file(it)) }
-        if (matches.isEmpty()) missing(ref) else KeystoreResult.Done
-    }
-
-    private fun entries() = Files.newDirectoryStream(root, "slot.*").use { files ->
-        files.map { path ->
-            val parts = path.fileName.toString().split('.')
-            val field = parts.last().takeIf { it.isNotEmpty() }?.let { SecretField(decode(it)) }
-            SecretRef(descriptor.id, SecretPath(decode(parts[1])), field).also { check(it.isWellFormed && file(it) == path) }
-        }
-    }
-
-    private fun file(ref: SecretRef) = root.resolve("slot.${encode(ref.path.value)}.${encode(ref.field?.value.orEmpty())}")
-    private fun encode(name: String) = Base64.getUrlEncoder().withoutPadding().encodeToString(name.encodeToByteArray())
-    private fun decode(name: String) = Base64.getUrlDecoder().decode(name).decodeToString()
-    private fun missing(ref: SecretRef) = KeystoreResult.Failure(KeystoreError.NotFound(ref))
-
-    private fun <T> guarded(ref: SecretRef?, block: () -> KeystoreResult<T>): KeystoreResult<T> = synchronized(this) {
-        val problem = ref?.problemFor(descriptor.id)
-        if (problem != null) KeystoreResult.Failure(KeystoreError.InvalidRef(problem))
-        else runCatching(block).getOrElse { KeystoreResult.Failure(KeystoreError.Internal()) }
-    }
+/** Whether [path] is a directory that only its owner may enter; a filesystem without POSIX modes cannot say. */
+private fun isOwnerOnly(path: Path): Boolean = try {
+    Files.isDirectory(path, NOFOLLOW_LINKS) && Files.getPosixFilePermissions(path, NOFOLLOW_LINKS) == OWNER_ONLY_DIRECTORY
+} catch (ignoredFailure: UnsupportedOperationException) {
+    false
+} catch (ignoredFailure: SecurityException) {
+    false
 }
