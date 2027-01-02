@@ -3,7 +3,6 @@ package ca.oculair.baken.ui.secrets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -29,6 +28,7 @@ import ca.oculair.baken.sharedui.resources.secret_give_cancel
 import ca.oculair.baken.sharedui.resources.secret_give_failure
 import ca.oculair.baken.sharedui.resources.secret_give_name
 import ca.oculair.baken.sharedui.resources.secret_request_open
+import ca.oculair.baken.ui.scroll.verticalScroll
 import ca.oculair.baken.ui.theme.LettaDimens
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
