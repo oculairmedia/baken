@@ -6,6 +6,14 @@ import kotlin.time.Duration.Companion.minutes
 
 class TurnDifferentialTest : AppServerTurnEngineFixture() {
     @Test
+    fun generationLossPrecedesChildSuppression() = runTest {
+        val moves = listOf(Move.Start, Move.Generation, Move.Child)
+        val actual = replay(moves, legacy = false)
+        check(actual.any { "Connection generation superseded" in it })
+        check(actual == replay(moves, legacy = true))
+    }
+
+    @Test
     fun replayBothEngines() = runTest(timeout = 15.minutes) {
         val count = Integer.getInteger("turn.seeds", 44)
         println("Replay $count seeds")

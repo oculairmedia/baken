@@ -73,6 +73,11 @@ internal suspend fun AppServerTurnEngine.collectFrames(
         ready.complete(Unit)
         while (state.outcome == null) {
             val delivery = queue.receive()
+            if (delivery.wire != null && isConnectionGenerationSuperseded(lease)) {
+                completeAbruptTurn(context, AbruptTurnEnding.GenerationSuperseded)
+                withContext(NonCancellable) { terminalAcks.acknowledge(delivery.wire) }
+                continue
+            }
             val step = if (delivery.event is Event.TimerFired && (approvals.hasOutstanding(lease.key) || lease.queuedInput.isWatchdogPaused(isConnectionGenerationSuperseded(lease)))) {
                 TurnMachine.Step(state).arm(Timer.Idle, nowMs() + minOf(turnIdleTimeoutMs, AppServerTurnEngine.WATCHDOG_PAUSE_RECHECK_MS))
             } else TurnMachine.reduce(state, delivery.event)
@@ -132,7 +137,6 @@ private suspend fun AppServerTurnEngine.project(run: TurnRun, wire: AppServerRec
     val scope = context.runtimeScope
     val processor = context.draftProcessor
     if (context.completion.isSettled) return
-    if (isConnectionGenerationSuperseded(run.lease)) return completeAbruptTurn(context, AbruptTurnEnding.GenerationSuperseded)
     if (!run.lease.slot.runIdGate.accepts(wire, run.lease.token)) return
     val childDelta = (wire.frame as? AppServerInboundFrame.StreamDelta)?.delta as? JsonObject
     if (childDelta != null && !admitsParentStreamDelta(childDelta, scope)) return
