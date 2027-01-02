@@ -1,4 +1,5 @@
 import unittest
+import affected_tests
 import prove
 import prove_plan
 from nightly_search import search
@@ -18,6 +19,21 @@ class TestProof(unittest.TestCase):
         self.assertTrue(prove.valid(proof, proof["commit"]))
         self.assertFalse(prove.valid(proof, proof["base"]))
         self.assertFalse(prove.valid(dict(proof, green=False), proof["commit"]))
+
+    def test_affected_tests_follow_references_within_the_budget(self):
+        root = "android-compose/lib/src/"
+        parse = affected_tests.parse
+        files = {
+            root + "commonMain/a/Alpha.kt": parse("package a\nclass Alpha"),
+            root + "commonMain/b/Beta.kt": parse("package b\nimport a.Alpha\nclass Beta(val one: Alpha)"),
+            root + "commonMain/c/Gamma.kt": parse("package c\nclass Gamma { val note = Alpha }"),
+            root + "jvmTest/a/AlphaTest.kt": parse("package a\nclass AlphaTest { val one = Alpha() }"),
+            root + "jvmTest/b/BetaTest.kt": parse("package b\nclass BetaTest { val two: Beta? = null }"),
+            root + "jvmTest/c/GammaTest.kt": parse("package c\nclass GammaTest { val three = Gamma() }"),
+        }
+        changed = [root + "commonMain/a/Alpha.kt"]
+        self.assertEqual(affected_tests.select(files, changed, 150)[0], {"lib": ["AlphaTest", "BetaTest"]})
+        self.assertEqual(affected_tests.select(files, changed, 1)[0], {"lib": ["AlphaTest"]})
 
     def test_changed_modules(self):
         modules = [":sharedLogic", ":core:data", ":desktop", ":sharedUI"]
