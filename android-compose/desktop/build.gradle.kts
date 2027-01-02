@@ -198,12 +198,15 @@ val stageDesktopBrandIcon = tasks.register<Sync>("stageDesktopBrandIcon") {
 }
 
 sourceSets.main {
-    resources.srcDir(mermaidNativeDir)
     resources.srcDir(stageDesktopBrandIcon.map { it.destinationDir.parentFile })
 }
 
-tasks.named("processResources") {
-    dependsOn(stageDesktopMermaidNative, stageDesktopBrandIcon)
+// Tests exercise the fallback renderer. Stage the native binary for distribution and run only.
+tasks.named<Jar>("jar") {
+    from(stageDesktopMermaidNative)
+}
+tasks.named<JavaExec>("run") {
+    classpath(stageDesktopMermaidNative)
 }
 // The native image's resource registration reads the same staged directories (-PnucleusGraalvm=true).
 tasks.configureEach {
