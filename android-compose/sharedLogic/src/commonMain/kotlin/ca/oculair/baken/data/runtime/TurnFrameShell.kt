@@ -20,6 +20,7 @@ import ca.oculair.baken.util.attr
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.job
 import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
@@ -52,6 +53,9 @@ internal suspend fun AppServerTurnEngine.collectFrames(
     scope: AppServerRuntimeScope,
     ready: CompletableDeferred<Unit>,
 ): TurnOutcome = coroutineScope {
+    coroutineContext.job.invokeOnCompletion { error ->
+        if (error != null) ready.completeExceptionally(error) else ready.complete(Unit)
+    }
     val lease = run.lease
     val token = lease.token
     if (lease.current == null) return@coroutineScope TurnOutcome.StreamEnded
@@ -147,7 +151,7 @@ private suspend fun AppServerTurnEngine.perform(loop: FrameLoop, delivery: Deliv
     when (effect) {
         is Effect.StartTimer -> loop.schedule(effect, nowMs, delivery.event)
         is Effect.CancelTimer -> loop.timers.remove(effect.kind)?.cancel()
-        is Effect.Emit -> project(loop.run, checkNotNull(delivery.wire), loop.budget, loop.context)
+        is Effect.Emit -> project(loop, checkNotNull(delivery.wire), effect.frame.generation)
         is Effect.RunExternalTool -> dispatchExternal(loop, checkNotNull(delivery.wire))
         is Effect.Skip -> {
             if (effect.reason == "scope") completeScopeRejectedTurn(checkNotNull(delivery.wire), loop.context)
@@ -167,7 +171,7 @@ private suspend fun AppServerTurnEngine.dispatchExternal(loop: FrameLoop, wire: 
     val lease = loop.lease
     if (!claimInboundControlDelivery(wire.frame, lease.token, lease.slot.state.generation)) return
     answerExternalToolCallIfPresent(wire, lease, toolHost ?: loop.scope)
-    project(loop.run, wire, loop.budget, loop.context)
+    project(loop, wire, lease.slot.state.generation)
 }
 
 private fun AppServerTurnEngine.engineTerminal(effect: Effect.RecordTerminal, lease: LeaseRef) {
@@ -175,14 +179,12 @@ private fun AppServerTurnEngine.engineTerminal(effect: Effect.RecordTerminal, le
     noteOwnerTerminal(OwnerTerminalNote(status, source = effect.source), lease)
 }
 
-private suspend fun AppServerTurnEngine.project(
-    run: TurnRun,
-    wire: AppServerReceivedFrame,
-    budget: FrameProjectionErrorBudget,
-    context: TurnFrameContext,
-) {
+private suspend fun AppServerTurnEngine.project(loop: FrameLoop, wire: AppServerReceivedFrame, generation: Long) {
+    val context = loop.context
+    val run = loop.run
+    val budget = loop.budget
     val scope = context.runtimeScope
-    if (!acceptsProjection(context, wire)) return
+    if (!acceptsProjection(context, wire, generation)) return
     reportMode(wire, scope)
     val ownership = run.lease.slot.bindRun(wire, run.lease.token)
     if (!observeOwned(wire, ownership)) return
@@ -210,12 +212,14 @@ private fun AppServerTurnEngine.boundaryFor(wire: AppServerReceivedFrame, contex
     )
 
 
-private suspend fun AppServerTurnEngine.acceptsProjection(context: TurnFrameContext, wire: AppServerReceivedFrame): Boolean {
+private suspend fun AppServerTurnEngine.acceptsProjection(
+    context: TurnFrameContext, wire: AppServerReceivedFrame, generation: Long,
+): Boolean {
     val scope = context.runtimeScope
     if (!context.accepts(wire)) return false
     if (approvalSender.reanswerCachedReplay(wire.frame, scope, context.externalToolDispatchScope)) return false
     if (wire.frame is AppServerInboundFrame.ControlRequest &&
-        !claimInboundControlDelivery(wire.frame, context.lease.token, connectionGenerationProvider())
+        !claimInboundControlDelivery(wire.frame, context.lease.token, generation)
     ) return false
     return true
 }
