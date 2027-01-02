@@ -226,4 +226,22 @@ async function exercise(context, server) {
       assert.equal(result.messages.filter(m=>m.message_type==='assistant_message').length,count-1);
     }finally{late.close();}
   });
+  // letta-mobile-f8z60: the sender hangs up once its input is accepted, and the server cancels a turn nobody watches.
+  await context.test('conversation nobody watches takes the stock launch', async()=>{
+    const visitor=new WebSocket(url+'/ws');
+    await once(visitor,'open');
+    const opened=new Promise(resolve=>{visitor.onmessage=({data})=>{
+      const frame=JSON.parse(data);
+      if(frame.type==='runtime_start_response'&&frame.request_id==='visit')resolve(frame);
+    };});
+    visitor.send(JSON.stringify({type:'runtime_start',request_id:'visit',agent_id:runtime.agent_id,create_conversation:{body:{}},mode:'unrestricted'}));
+    const unwatched=(await opened).runtime;
+    assert.notEqual(unwatched.conversation_id,runtime.conversation_id);
+    const watched=await send('probe-visited',{conversation_id:unwatched.conversation_id});
+    assert.equal(watched.status,'queued',JSON.stringify(watched));
+    visitor.close();await once(visitor,'close');await pause(500);
+    const result=await send('probe-unwatched',{conversation_id:unwatched.conversation_id});
+    assert.equal(result.status,'spawned',JSON.stringify(result));
+    assert.equal(result.launches,1);
+  });
 }

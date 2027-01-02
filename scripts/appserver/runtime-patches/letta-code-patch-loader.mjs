@@ -3546,6 +3546,10 @@ function agentMessageTurns(state) {
       const headers = request.headers;
       const target = getConversationPermissionModeState(runtime, headers['x-turn-agent'], headers['x-turn-conversation']);
       if (!lcpModeMatches(headers, target.mode)) return socket.destroy();
+      // The sender hangs up once its input is accepted. Without another open connection the server then drops the
+      // turn with its message, so nobody watching means: refuse here, and the sender starts the stock detached turn.
+      const scope = {agent_id:headers['x-turn-agent'], conversation_id:headers['x-turn-conversation']};
+      if (getSubscribedListenerConnections(runtime, scope).length === 0) return socket.destroy();
       wss.handleUpgrade(request, socket, head, handleWebSocketConnection);
     }}).catch(() => options.onLog?.('Local turn socket unavailable'));
   }`],
