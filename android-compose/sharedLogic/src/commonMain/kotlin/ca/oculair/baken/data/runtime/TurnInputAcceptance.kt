@@ -1,5 +1,8 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.TurnLeasePhase
+import ca.oculair.baken.data.turn.TurnReleaseReason
+
 import ca.oculair.baken.data.model.IdFormats
 import ca.oculair.baken.data.runtime.delivery.DELIVERY_GATE_CLOSED_REASON
 import ca.oculair.baken.data.runtime.delivery.INPUT_DELIVERY_GATE_MS

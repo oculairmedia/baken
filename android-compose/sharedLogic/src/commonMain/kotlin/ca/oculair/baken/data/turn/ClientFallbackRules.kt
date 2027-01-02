@@ -1,11 +1,11 @@
-package ca.oculair.baken.data.runtime
+package ca.oculair.baken.data.turn
 
-import ca.oculair.baken.data.runtime.TurnMachine.Event
-import ca.oculair.baken.data.runtime.TurnMachine.State
-import ca.oculair.baken.data.runtime.TurnMachine.Step
+import ca.oculair.baken.data.turn.TurnMachine.Event
+import ca.oculair.baken.data.turn.TurnMachine.State
+import ca.oculair.baken.data.turn.TurnMachine.Step
 
-import ca.oculair.baken.data.runtime.TurnMachine.Effect
-import ca.oculair.baken.data.runtime.TurnMachine.Timer
+import ca.oculair.baken.data.turn.TurnMachine.Effect
+import ca.oculair.baken.data.turn.TurnMachine.Timer
 
 /** collect: client-only quiet, idle and reconnect deadlines. */
 internal fun Step.arm(kind: Timer, at: Long) = Step(
@@ -52,7 +52,7 @@ internal fun busyAction(phase: TurnLeasePhase, evidence: OwnerLiveness? = null):
 /** release: decide recovery before any successor may acquire this conversation. */
 internal enum class OrphanAction { Abort, Unsettled, Settled }
 
-internal fun orphanAction(facts: LeaseReleaseFacts): OrphanAction = when {
+internal fun orphanAction(facts: ReleaseEvidence): OrphanAction = when {
     !mayOutliveRelease(facts) -> OrphanAction.Settled
     facts.abortAlreadyRequested || !namesOwnRun(facts) -> OrphanAction.Unsettled
     else -> OrphanAction.Abort
@@ -64,11 +64,11 @@ internal fun orphanAction(facts: LeaseReleaseFacts): OrphanAction = when {
  * its own (a [TurnLeasePhase.Queued] lease has none), and not because the turn is over,
  * unreachable or owned elsewhere.
  */
-private fun mayOutliveRelease(facts: LeaseReleaseFacts): Boolean {
+private fun mayOutliveRelease(facts: ReleaseEvidence): Boolean {
     if (facts.releaseReason !in ABORTING_REASONS) return false
     if (facts.generationSuperseded || facts.phase == TurnLeasePhase.Queued) return false
     if (facts.lastTerminal != null && facts.lastTerminalSource !in LOCAL_TERMINAL_SOURCES) return false
-    return facts.releaseCause?.isTurnReleaseWithoutAbort() != true
+    return !facts.handover
 }
 
 /**
@@ -79,7 +79,7 @@ private fun mayOutliveRelease(facts: LeaseReleaseFacts): Boolean {
  *    the turn ahead, so it is never aborted, with or without a run id.
  *  - A cancellation that never saw this lease's run cannot name it, so it does not abort.
  */
-private fun namesOwnRun(facts: LeaseReleaseFacts): Boolean {
+private fun namesOwnRun(facts: ReleaseEvidence): Boolean {
     if (facts.phase == TurnLeasePhase.Queued) return false
     return facts.runId != null || facts.releaseReason !in NEEDS_OWN_RUN_REASONS
 }

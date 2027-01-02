@@ -1,5 +1,10 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.TurnLeasePhase
+import ca.oculair.baken.data.turn.OrphanAction
+import ca.oculair.baken.data.turn.orphanAction
+import ca.oculair.baken.data.turn.ReleaseEvidence
+
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.util.Telemetry
@@ -69,8 +74,8 @@ internal class OrphanedTurnAborter(
     private val noteSettled: (TurnRuntimeKey, String?) -> Unit,
     private val timeoutMs: Long = ORPHAN_ABORT_TIMEOUT_MS,
 ) {
-    fun shouldAbort(facts: LeaseReleaseFacts): Boolean = orphanAction(facts) == OrphanAction.Abort
-    fun mayOutliveRelease(facts: LeaseReleaseFacts): Boolean = orphanAction(facts) != OrphanAction.Settled
+    fun shouldAbort(facts: LeaseReleaseFacts): Boolean = orphanAction(facts.evidence()) == OrphanAction.Abort
+    fun mayOutliveRelease(facts: LeaseReleaseFacts): Boolean = orphanAction(facts.evidence()) != OrphanAction.Settled
 
     /**
      * Sends the abort when [shouldAbort]; never throws, bounded by [timeoutMs].
@@ -82,7 +87,7 @@ internal class OrphanedTurnAborter(
      */
     @Suppress("CancellationMustPropagate") // NonCancellable release cleanup: nothing may escape or the lease leaks.
     suspend fun abortIfOrphaned(facts: LeaseReleaseFacts): Boolean {
-        when (orphanAction(facts)) {
+        when (orphanAction(facts.evidence())) {
             OrphanAction.Settled -> return true
             OrphanAction.Unsettled -> return false
             OrphanAction.Abort -> Unit
@@ -118,3 +123,8 @@ internal class OrphanedTurnAborter(
         const val ORPHAN_ABORT_TIMEOUT_MS: Long = 5_000L
     }
 }
+
+private fun LeaseReleaseFacts.evidence() = ReleaseEvidence(
+    releaseReason, releaseCause?.isTurnReleaseWithoutAbort() == true, phase, runId, lastTerminal,
+    lastTerminalSource, generationSuperseded, abortAlreadyRequested,
+)

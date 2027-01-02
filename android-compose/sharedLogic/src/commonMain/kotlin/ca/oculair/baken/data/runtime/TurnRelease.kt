@@ -13,38 +13,7 @@ import ca.oculair.baken.util.Telemetry
  * read these strings, and they are the `releaseReason` telemetry attribute, so the values are wire
  * for diagnostics and must not be renamed.
  */
-internal object TurnReleaseReason {
-    /** The turn reached a terminal (server, settle window, session cut-off or an abrupt local ending). */
-    const val NORMAL_COMPLETION = "normal_completion"
 
-    /** The idle watchdog fired: no frame for the idle window. */
-    const val WATCHDOG_TIMEOUT = "watchdog_timeout"
-
-    /** The turn's coroutine was cancelled (user cancel, handover, host scope closing). */
-    const val CANCELLATION = "cancellation"
-
-    /** The frame collector failed. */
-    const val STREAM_ERROR = "stream_error"
-
-    /** The App Server refused the input, or the connection dropped before its ack. */
-    const val INPUT_REJECTED = "input_rejected"
-
-    /** Sending the input threw before any acknowledgement could be read. */
-    const val INPUT_SEND_FAILED = "input_send_failed"
-
-    /**
-     * The delivery gate closed: a host that acknowledges inputs sent no `input_accepted` and no
-     * run of this lease was seen. The input may still have reached the host, so the release never
-     * aborts; the person refreshes to check instead.
-     */
-    const val INPUT_UNCONFIRMED = "input_unconfirmed"
-
-    /** Preflight (permission mode) or `runtime_start` failed: no input was ever sent. */
-    const val START_FAILED = "start_failed"
-
-    /** The inbound stream finished without a terminal and without an error. */
-    const val STREAM_ENDED = "stream_ended"
-}
 
 /**
  * The release reason and cause of ONE turn lease. The first reason recorded

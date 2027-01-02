@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.TurnOutcome
+
 import ca.oculair.baken.data.runtime.settle.TurnReducer
 
 import kotlinx.atomicfu.atomic
@@ -14,16 +16,7 @@ import kotlinx.atomicfu.atomic
  * walk the cause chain to tell a clean completion from a real cancel. Being process-wide singletons,
  * each also accumulated `addSuppressed` entries for the life of the process.
  */
-internal sealed interface TurnOutcome {
-    /** A terminal went out: the server's, the settle window's, a session cut-off's or a local ending's. */
-    data object Completed : TurnOutcome
 
-    /** The idle watchdog fired; the caller publishes the Failed terminal. */
-    data object IdleTimedOut : TurnOutcome
-
-    /** The inbound stream finished with no terminal and no error. */
-    data object StreamEnded : TurnOutcome
-}
 
 /**
  * The single outcome of one turn's collection. The first [complete] wins and runs [stopCollecting]
@@ -46,12 +39,6 @@ internal class TurnCompletion(
         if (step.effect != null && state.compareAndSet(before, step.state)) stopCollecting()
     }
 }
-
-internal fun TurnOutcome.releaseReason(): String = when (this) {
-        TurnOutcome.Completed -> TurnReleaseReason.NORMAL_COMPLETION
-        TurnOutcome.StreamEnded -> TurnReleaseReason.STREAM_ENDED
-        TurnOutcome.IdleTimedOut -> TurnReleaseReason.WATCHDOG_TIMEOUT
-    }
 
 internal fun TurnOutcome.danglingReason(): String? =
         if (this == TurnOutcome.IdleTimedOut) "Tool execution interrupted by turn timeout" else null

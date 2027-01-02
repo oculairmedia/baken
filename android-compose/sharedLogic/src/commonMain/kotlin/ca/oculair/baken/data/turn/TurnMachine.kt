@@ -1,4 +1,4 @@
-package ca.oculair.baken.data.runtime
+package ca.oculair.baken.data.turn
 
 internal object TurnMachine {
     enum class Kind { Delta, StopReason, TurnFinished, ToolCall, ToolReturn, ApprovalRequest, ApprovalResponse, ExternalTool, Error }
@@ -6,7 +6,7 @@ internal object TurnMachine {
     data class Received(
         val kind: Kind,
         val generation: Long,
-        val scope: TurnRuntimeKey? = null,
+        val scope: TurnScope? = null,
         val runId: String? = null,
         val toolId: String? = null,
         val requestId: String? = null,
@@ -18,7 +18,7 @@ internal object TurnMachine {
         val streamDelta: Boolean = false,
     )
     data class Policy(
-        val scope: TurnRuntimeKey? = null,
+        val scope: TurnScope? = null,
         val autoApprove: Boolean = false,
         val quietMs: Long = 0,
         val idleMs: Long = 0,

@@ -1,12 +1,11 @@
-package ca.oculair.baken.data.runtime
+package ca.oculair.baken.data.turn
 
-import ca.oculair.baken.data.runtime.TurnMachine.Effect
-import ca.oculair.baken.data.runtime.TurnMachine.Kind
-import ca.oculair.baken.data.runtime.TurnMachine.Received
-import ca.oculair.baken.data.runtime.TurnMachine.State
-import ca.oculair.baken.data.runtime.TurnMachine.Step
-import ca.oculair.baken.data.runtime.TurnMachine.Timer
-import ca.oculair.baken.data.transport.appserver.AppServerStopReason
+import ca.oculair.baken.data.turn.TurnMachine.Effect
+import ca.oculair.baken.data.turn.TurnMachine.Kind
+import ca.oculair.baken.data.turn.TurnMachine.Received
+import ca.oculair.baken.data.turn.TurnMachine.State
+import ca.oculair.baken.data.turn.TurnMachine.Step
+import ca.oculair.baken.data.turn.TurnMachine.Timer
 
 internal fun State.skip(reason: String) = Step(this, listOf(Effect.Skip(reason)))
 

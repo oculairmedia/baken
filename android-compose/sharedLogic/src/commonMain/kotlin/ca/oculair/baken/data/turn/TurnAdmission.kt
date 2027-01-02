@@ -1,9 +1,9 @@
-package ca.oculair.baken.data.runtime
+package ca.oculair.baken.data.turn
 
-import ca.oculair.baken.data.runtime.TurnMachine.Effect
-import ca.oculair.baken.data.runtime.TurnMachine.Event
-import ca.oculair.baken.data.runtime.TurnMachine.State
-import ca.oculair.baken.data.runtime.TurnMachine.Step
+import ca.oculair.baken.data.turn.TurnMachine.Effect
+import ca.oculair.baken.data.turn.TurnMachine.Event
+import ca.oculair.baken.data.turn.TurnMachine.State
+import ca.oculair.baken.data.turn.TurnMachine.Step
 
 /** runTurn: reject overlap before acquiring the next lease. */
 internal fun State.admit(event: Event.Start): Step =

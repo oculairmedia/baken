@@ -1,11 +1,10 @@
-package ca.oculair.baken.data.runtime
+package ca.oculair.baken.data.turn
 
-import ca.oculair.baken.data.runtime.TurnMachine.Effect
-import ca.oculair.baken.data.runtime.TurnMachine.State
-import ca.oculair.baken.data.runtime.TurnMachine.Step
+import ca.oculair.baken.data.turn.TurnMachine.Effect
+import ca.oculair.baken.data.turn.TurnMachine.State
+import ca.oculair.baken.data.turn.TurnMachine.Step
 
-import ca.oculair.baken.data.runtime.TurnMachine.Received
-import ca.oculair.baken.data.transport.appserver.AppServerStopReason
+import ca.oculair.baken.data.turn.TurnMachine.Received
 
 /** draft / collect: settle tools before publishing the final draft. */
 internal fun State.terminal(frame: Received): Step {

@@ -1,9 +1,14 @@
 package ca.oculair.baken.data.runtime
 
-import ca.oculair.baken.data.runtime.TurnMachine.Effect
-import ca.oculair.baken.data.runtime.TurnMachine.Event
-import ca.oculair.baken.data.runtime.TurnMachine.Kind
-import ca.oculair.baken.data.runtime.TurnMachine.Timer
+import ca.oculair.baken.data.turn.TurnScope
+import ca.oculair.baken.data.turn.TurnMachine
+import ca.oculair.baken.data.turn.TurnOutcome
+import ca.oculair.baken.data.turn.arm
+
+import ca.oculair.baken.data.turn.TurnMachine.Effect
+import ca.oculair.baken.data.turn.TurnMachine.Event
+import ca.oculair.baken.data.turn.TurnMachine.Kind
+import ca.oculair.baken.data.turn.TurnMachine.Timer
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
@@ -35,7 +40,7 @@ private fun AppServerReceivedFrame.facts(generation: Long): TurnMachine.Received
         else -> Kind.Delta
     }
     return TurnMachine.Received(
-        kind, connectionGeneration ?: generation, frame.runtime?.let { TurnRuntimeKey(it.agentId, it.conversationId) },
+        kind, connectionGeneration ?: generation, frame.runtime?.let { TurnScope(it.agentId, it.conversationId) },
         frameRunIdOrNull(), external?.toolCallId, frame.requestId, delta?.subagentId,
         finished?.stopReason ?: stopReasonOrNull(), eventSeqOrNull(), syncReply = frame is AppServerInboundFrame.SyncResponse,
         streamDelta = delta != null,
@@ -61,7 +66,7 @@ internal suspend fun AppServerTurnEngine.collectFrames(
     val external = CoroutineScope(coroutineContext.minusKey(Job) + SupervisorJob())
     val context = TurnFrameContext(scope, run.command, lease, processor, external, run.emit, completion)
     val timers = mutableMapOf<Timer, Job>()
-    val policy = TurnMachine.Policy(lease.key, quietMs = terminalSettleQuietMs, idleMs = turnIdleTimeoutMs)
+    val policy = TurnMachine.Policy(TurnScope(lease.key.agentId, lease.key.conversationId), quietMs = terminalSettleQuietMs, idleMs = turnIdleTimeoutMs)
     var state = TurnMachine.State()
     val budget = FrameProjectionErrorBudget()
     queue.send(Delivery(Event.Start(token, generation, policy, nowMs())))

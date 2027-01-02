@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.TurnOutcome
+
 import ca.oculair.baken.data.runtime.settle.TurnReducer
 
 import kotlin.random.Random
