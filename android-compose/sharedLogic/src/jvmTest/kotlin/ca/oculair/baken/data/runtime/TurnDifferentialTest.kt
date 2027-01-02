@@ -26,6 +26,12 @@ class TurnDifferentialTest : AppServerTurnEngineFixture() {
     }
 
     @Test
+    fun clearingPausedGateRestoresFullIdleWindow() = runTest {
+        val moves = listOf(Move.Start, Move.Ask, Move.Idle, Move.Stop, Move.Blip)
+        check(replay(moves, legacy = true) == replay(moves, legacy = false))
+    }
+
+    @Test
     fun replayBothEngines() = runTest(timeout = 15.minutes) {
         val count = Integer.getInteger("turn.seeds", 44)
         println("Replay $count seeds")
