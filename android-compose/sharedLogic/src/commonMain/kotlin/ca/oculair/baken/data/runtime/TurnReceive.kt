@@ -13,6 +13,7 @@ internal fun State.skip(reason: String) = Step(this, listOf(Effect.Skip(reason))
 /** receive: fence delivery before binding a run or resetting a deadline. */
 internal fun State.receive(frame: Received, now: Long): Step {
     if (frame.generation != generation) return skip("stale_generation")
+    if (frame.syncReply) return skip("sync_reply")
     if (frame.scope != null && policy.scope != null && frame.scope != policy.scope) return skip("scope")
     if (frame.childId != null) return copy(children = children + frame.childId).skip("child")
     if (frame.runId in children) return skip("child")

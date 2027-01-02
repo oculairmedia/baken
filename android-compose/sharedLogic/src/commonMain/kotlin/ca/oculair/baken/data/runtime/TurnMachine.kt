@@ -14,6 +14,7 @@ internal object TurnMachine {
         val stopReason: String? = null,
         val sequence: Long? = null,
         val errorClass: String? = null,
+        val syncReply: Boolean = false,
     )
     data class Policy(
         val scope: TurnRuntimeKey? = null,
