@@ -1,3 +1,4 @@
+import javax.xml.parsers.DocumentBuilderFactory
 import com.autonomousapps.DependencyAnalysisExtension
 import io.gitlab.arturbosch.detekt.Detekt
 import io.gitlab.arturbosch.detekt.extensions.DetektExtension
@@ -46,6 +47,7 @@ dependencyLocking {
 dependencies {
     add("dokka", project(":sharedLogic"))
     add("dokka", project(":sharedUI"))
+    add("dokka", project(":core:ffi"))
     add("dokka", project(":core:ids"))
     add("dokka", project(":core:runtime"))
     add("dokka", project(":plugin-api"))
@@ -356,13 +358,44 @@ kover {
 // ───────────────────────────────────────────────────────────────────────────
 subprojects {
     tasks.withType<Test>().configureEach {
+        if (path in setOf(":sharedUI:jvmTest", ":desktop:test") &&
+            !providers.gradleProperty("slowTests").orNull.toBoolean()
+        ) {
+            rootProject.file("slow-tests.txt").readLines().filter(String::isNotBlank).forEach {
+                filter.excludeTestsMatching(it)
+            }
+            // A prove --tests selection can consist entirely of nightly cases.
+            filter.isFailOnNoMatchingTests = false
+            doLast {
+                val xml = (this as Test).reports.junitXml.outputLocation.get().asFile
+                val parser = DocumentBuilderFactory.newInstance().apply {
+                    setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+                }.newDocumentBuilder()
+                xml.listFiles { file -> file.name.startsWith("TEST-") && file.extension == "xml" }
+                    .orEmpty().forEach { report ->
+                        val cases = parser.parse(report).getElementsByTagName("testcase")
+                        for (i in 0 until cases.length) {
+                            val attrs = cases.item(i).attributes
+                            val seconds = attrs.getNamedItem("time").nodeValue.toDouble()
+                            if (seconds > 30) {
+                                val name = attrs.getNamedItem("classname").nodeValue + "." + attrs.getNamedItem("name").nodeValue
+                                throw GradleException("$name took $seconds s (fast limit 30 s). Speed it up or add to slow-tests.txt with a small fast check.")
+                            }
+                        }
+                    }
+            }
+        }
         val configuredForkCap = providers.gradleProperty("testMaxParallelForks")
             .orNull
             ?.toIntOrNull()
             ?.coerceAtLeast(1)
             ?: 4
-        maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2)
+        // UI JVM tests use the default 512 MiB test heap. Leave the heavier Android suites alone.
+        val cores = Runtime.getRuntime().availableProcessors()
+        val uiJvm = path in setOf(":sharedUI:jvmTest", ":desktop:test")
+        maxParallelForks = (if (uiJvm && Runtime.getRuntime().maxMemory() >= 4096L * 1024 * 1024) cores else cores / 2)
             .coerceIn(1, configuredForkCap)
+        if (uiJvm) logger.info("$path (${javaClass.simpleName}): $maxParallelForks test forks")
 
         // CI runs tests on Java 26. These flags acknowledge the reflective/native
         // access used by current test/runtime dependencies (MockK/ByteBuddy,

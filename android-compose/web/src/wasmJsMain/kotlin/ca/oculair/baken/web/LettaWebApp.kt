@@ -79,7 +79,7 @@ fun LettaWebApp(telemetry: ca.oculair.baken.util.TelemetryRecorder) {
                         ca.oculair.baken.ui.context.ProvideChatCompaction(deps, focus, warnings) {
                             LettaShellWorkspace(
                                 shell.workspaceState(page, header, rememberCoarseNow().value, layout.workspaceLayout()),
-                                host, mailboxRpc = app.gateway.adminRpc,
+                                host, secretChannel = graph.channelTransport, mailboxRpc = app.gateway.adminRpc,
                             )
                         }
                     }

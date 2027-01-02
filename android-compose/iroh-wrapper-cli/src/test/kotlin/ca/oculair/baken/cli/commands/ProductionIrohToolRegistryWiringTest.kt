@@ -1,5 +1,7 @@
 package ca.oculair.baken.cli.commands
 
+import ca.oculair.baken.cli.commands.wiring.AgentToolRegistryWiring
+import ca.oculair.baken.cli.commands.wiring.WakingMailbox
 import ca.oculair.baken.cli.commands.a2a.MailboxWakePlacement
 import ca.oculair.baken.data.controller.capability.Capability
 import ca.oculair.baken.data.controller.capability.RemoteCapabilities
@@ -32,7 +34,7 @@ import org.junit.jupiter.api.io.TempDir
  * letta-mobile-bn008-phase2-custom-tool (1vuec): the wrapper distribution's
  * per-agent injection seam.
  *
- * `buildProductionExternalToolRegistryForTesting` is the test-friendly seam
+ * [AgentToolRegistryWiring] is the test-friendly seam
  * for `AppServerServeIrohCommand.buildProductionExternalToolRegistry` —
  * identical logic, exposed at top level so we can drive it with throwaway
  * CLI paths without spinning up clikt.
@@ -68,7 +70,7 @@ class ProductionIrohToolRegistryWiringTest {
                 """.trimIndent(),
             )
             assertTrue(cli.setExecutable(true))
-            val registry = buildProductionExternalToolRegistryForTesting(cli.absolutePath, null, null)
+            val registry = AgentToolRegistryWiring(cli.absolutePath, null, null).build()
             val input = kotlinx.serialization.json.Json.parseToJsonElement(
                 """{"operation":"send","to":"agent-b","body":"hello","msg_id":"test-send"}""",
             ) as kotlinx.serialization.json.JsonObject
@@ -85,9 +87,9 @@ class ProductionIrohToolRegistryWiringTest {
         val store = FileAgentMailboxStore(dir)
         assertTrue(store.store(mail))
         val placement = MailboxWakePlacement()
-        val registry = buildProductionExternalToolRegistryForTesting(
-            "unused", null, null, mailboxStore = store, mailboxPlacement = placement,
-        )
+        val registry = AgentToolRegistryWiring(
+            "unused", null, null, mailbox = WakingMailbox(store, placement),
+        ).build()
         val recipient = AgentId("agent-recipient")
         val checked = mutableListOf<AgentId>()
         // A registry may already be visible to plug-ins while the core is still starting.
@@ -125,7 +127,7 @@ class ProductionIrohToolRegistryWiringTest {
     fun aHostWithoutPlacementStillAllowsOnlyTheRecipientToClaim(@TempDir dir: File) = runBlocking {
         val store = FileAgentMailboxStore(dir)
         assertTrue(store.store(mail))
-        val registry = buildProductionExternalToolRegistryForTesting("unused", null, null, mailboxStore = store)
+        val registry = AgentToolRegistryWiring("unused", null, null, mailbox = WakingMailbox(store)).build()
         assertTrue(registry.mailbox("claim", mail.fromAgentId) is ExternalToolResult.Error)
         assertTrue(registry.mailbox("claim") is ExternalToolResult.Success)
     }
@@ -145,7 +147,7 @@ class ProductionIrohToolRegistryWiringTest {
 
     @Test
     fun cliRecipientGetsOnlyMailboxWhileNativeSenderKeepsFullToolset() {
-        val registry = buildProductionExternalToolRegistryForTesting("meridian", null, null)
+        val registry = AgentToolRegistryWiring("meridian", null, null).build()
         val offered = AgentToolsModePolicy.parse("cli", "sender=native").getOrThrow().apply(registry)
         assertEquals(listOf("agent_mailbox"), offered.offeredTools(ToolAudience("recipient")).map { it.name })
         assertEquals(registry.listAdvertisedTools(), offered.offeredTools(ToolAudience("sender")))
@@ -156,11 +158,11 @@ class ProductionIrohToolRegistryWiringTest {
         // When --meridian-binary is empty (the default), the wrapper
         // behaves exactly as it did before this bead: factoryDefault()
         // advertises no external tools. This is the regression guard.
-        val registry = buildProductionExternalToolRegistryForTesting(
+        val registry = AgentToolRegistryWiring(
             binary = "",
             identityDir = null,
             addressStore = null,
-        )
+        ).build()
         assertTrue(
             registry.listAdvertisedTools().isEmpty(),
             "empty --meridian-binary must produce a registry that advertises nothing, " +
@@ -183,15 +185,15 @@ class ProductionIrohToolRegistryWiringTest {
                 .agentMessaging(""),
         )
 
-        val registry = buildProductionExternalToolRegistryForTesting(
+        val registry = AgentToolRegistryWiring(
             binary = messaging.binary,
             identityDir = null,
             addressStore = null,
             runner = messaging.runner,
-            mailboxStore = ca.oculair.baken.data.mailbox.storage.FileAgentMailboxStore(
-                kotlin.io.path.createTempDirectory("mailbox").toFile(),
+            mailbox = WakingMailbox(
+                ca.oculair.baken.data.mailbox.storage.FileAgentMailboxStore(kotlin.io.path.createTempDirectory("mailbox").toFile()),
             ),
-        )
+        ).build()
 
         assertTrue(registry.listAdvertisedTools().any { it.name == CustomIrohMessagingTool.TOOL_NAME })
     }
@@ -212,12 +214,12 @@ class ProductionIrohToolRegistryWiringTest {
         )
         val canvasNames = ca.oculair.baken.data.canvas.CanvasToolContract.all.map { it.name }.toSet()
         for (binary in listOf("", "/usr/local/bin/meridian")) {
-            val registry = buildProductionExternalToolRegistryForTesting(
+            val registry = AgentToolRegistryWiring(
                 binary = binary,
                 identityDir = null,
                 addressStore = null,
                 hostTools = canvasTools,
-            )
+            ).build()
             val advertised = registry.advertisedToolsCommandGroups()!!.flatMap { group -> group.tools.map { it.name } }.toSet()
             assertTrue(advertised.containsAll(canvasNames), "binary '$binary' advertised $advertised")
         }
@@ -230,7 +232,7 @@ class ProductionIrohToolRegistryWiringTest {
     @Test
     fun runtimeStartCarriesComposeAndItsGuide() {
         val store = ca.oculair.baken.data.canvas.InMemoryCanvasRelayStore()
-        val registry = buildProductionExternalToolRegistryForTesting(
+        val registry = AgentToolRegistryWiring(
             binary = "",
             identityDir = null,
             addressStore = null,
@@ -241,7 +243,7 @@ class ProductionIrohToolRegistryWiringTest {
                     directory = ca.oculair.baken.data.canvas.InMemoryHostCanvasDirectory(),
                 ),
             ),
-        )
+        ).build()
         val sent = registry.advertisedToolsCommandGroups()!!.flatMap { it.tools }
         listOf(
             ca.oculair.baken.data.canvas.CanvasToolContract.compose,
@@ -255,14 +257,14 @@ class ProductionIrohToolRegistryWiringTest {
 
     @Test
     fun nonEmptyBinaryAdvertisesIrohToolAcrossAgents() {
-        val registry = buildProductionExternalToolRegistryForTesting(
+        val registry = AgentToolRegistryWiring(
             binary = "/usr/local/bin/meridian",
             identityDir = "/custom/identities",
             addressStore = "/custom/addresses.kv",
-            mailboxStore = ca.oculair.baken.data.mailbox.storage.FileAgentMailboxStore(
-                kotlin.io.path.createTempDirectory("mailbox").toFile(),
+            mailbox = WakingMailbox(
+                ca.oculair.baken.data.mailbox.storage.FileAgentMailboxStore(kotlin.io.path.createTempDirectory("mailbox").toFile()),
             ),
-        )
+        ).build()
         val advertised = registry.listAdvertisedTools()
         val names = advertised.map { it.name }.toSet()
         assertTrue(
@@ -282,12 +284,12 @@ class ProductionIrohToolRegistryWiringTest {
 
     @Test
     fun localBackendAdvertisesDiscoveryAlongsideMessaging() {
-        val registry = buildProductionExternalToolRegistryForTesting(
+        val registry = AgentToolRegistryWiring(
             binary = "/usr/local/bin/meridian",
             identityDir = null,
             addressStore = null,
             localBackendDir = "/tmp/local-backend",
-        )
+        ).build()
         val names = registry.listAdvertisedTools().map { it.name }.toSet()
         assertTrue("agent_discover" in names)
         assertTrue(CustomIrohMessagingTool.TOOL_NAME in names)
@@ -299,11 +301,11 @@ class ProductionIrohToolRegistryWiringTest {
         // runtime_start, so the Iroh tool lights up for every agent on the
         // wrapper, not just the first one. The advertisedToolsCommandGroups
         // API takes a scopeId but the tool set is identical per scope.
-        val registry = buildProductionExternalToolRegistryForTesting(
+        val registry = AgentToolRegistryWiring(
             binary = "/usr/local/bin/meridian",
             identityDir = null,
             addressStore = null,
-        )
+        ).build()
         val agentA = registry.advertisedToolsCommandGroups(scopeId = "agent-A")
         val agentB = registry.advertisedToolsCommandGroups(scopeId = "agent-B")
         val agentC = registry.advertisedToolsCommandGroups(scopeId = null)

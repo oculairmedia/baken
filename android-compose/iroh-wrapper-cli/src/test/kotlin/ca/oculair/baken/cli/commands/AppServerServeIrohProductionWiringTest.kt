@@ -1,5 +1,7 @@
 package ca.oculair.baken.cli.commands
 
+import ca.oculair.baken.cli.commands.wiring.ProcessHooks
+import ca.oculair.baken.cli.commands.wiring.runWithLifecycleCleanup
 import ca.oculair.baken.data.controller.DefaultAppServerController
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcRegistry
 import ca.oculair.baken.data.controller.node.iroh.SubagentRegistrySource
@@ -58,20 +60,20 @@ class AppServerServeIrohProductionWiringTest {
 
     @Test
     fun `lifecycle cleanup cancels scope and runs cleanup upon cancellation`() = runTest {
-        val command = AppServerServeIrohCommand()
         val scope = CoroutineScope(Job() + Dispatchers.Default)
         var cleanupRan = false
 
         val job = launch {
-            command.runWithLifecycleCleanup(
-                scope = scope,
+            runWithLifecycleCleanup(
                 cleanup = {
                     cleanupRan = true
                     scope.cancel()
                 },
-                shutdownHookRegistry = {},
-                shutdownHookDeregistry = {},
-                exitHandler = { error("unexpected exit") },
+                process = ProcessHooks(
+                    register = {},
+                    deregister = {},
+                    exit = { error("unexpected exit") },
+                ),
             ) {
                 delay(1.hours)
             }
@@ -90,23 +92,23 @@ class AppServerServeIrohProductionWiringTest {
 
     @Test
     fun `lifecycle cleanup runs exactly once across exception and shutdown hook`() = runTest {
-        val command = AppServerServeIrohCommand()
         val scope = CoroutineScope(Job() + Dispatchers.Default)
         val cleanupCount = java.util.concurrent.atomic.AtomicInteger(0)
         var registeredHook: Thread? = null
 
         val failure = runCatching {
-            command.runWithLifecycleCleanup(
-                scope = scope,
+            runWithLifecycleCleanup(
                 cleanup = {
                     cleanupCount.incrementAndGet()
                     scope.cancel()
                 },
-                shutdownHookRegistry = { registeredHook = it },
-                shutdownHookDeregistry = {},
-                exitHandler = { throw IllegalStateException("process exited: $it") },
+                process = ProcessHooks(
+                    register = { registeredHook = it },
+                    deregister = {},
+                    exit = { throw IllegalStateException("process exited: $it") },
+                ),
             ) {
-                throw RuntimeException("partial initialization failure")
+                throw java.io.IOException("partial initialization failure")
             }
         }.exceptionOrNull()
 

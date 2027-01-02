@@ -57,9 +57,15 @@ class SpeakingFactoryTest {
     ) {
         var notices = 0
         var played = 0
+
+        /** The first sample of every chunk, in the order the speaker got them. */
+        val heard = mutableListOf<Short>()
         override fun speaker(owner: CoroutineScope) = object : AudioPlayer {
             override suspend fun play(chunks: Flow<PcmChunk>, onLevel: (AudioLevel) -> Unit) {
-                chunks.collect { if (++played == 3) fake.done.complete(Unit) }
+                chunks.collect {
+                    heard += it.samples.first()
+                    if (++played == 3) fake.done.complete(Unit)
+                }
             }
         }
         override fun openSpeech(owner: CoroutineScope) = CatalogSpeech(

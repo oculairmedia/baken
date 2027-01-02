@@ -7,6 +7,7 @@ name: Rust core
 # path, which would leave a required context pending forever (the same reason
 # iroh-probe.yml moved its filter into a `changes` job).
 on:
+  workflow_call:
   workflow_dispatch:
   pull_request:
   push:
@@ -21,7 +22,8 @@ permissions:
 
 concurrency:
   # Each merge queue entry has its own head_ref, so entries never share a group.
-  group: core-${{ github.event.pull_request.number || github.event.merge_group.head_ref || github.ref }}
+  # Called from nightly.yml, github.workflow is the caller: the nightly never shares a group with main pushes.
+  group: core-${{ github.workflow }}-${{ github.event.pull_request.number || github.event.merge_group.head_ref || github.ref }}
   # letta-mobile-2frn5: match the repo convention (android.yml): a newer PR
   # head supersedes the stale one's run, but a main run is never cancelled
   # mid-flight — a burst of merges must not drop a pending main verdict.
@@ -60,7 +62,7 @@ jobs:
         run: |
           set -euo pipefail
           event="${{ github.event_name }}"
-          if [ "$event" = "workflow_dispatch" ]; then
+          if [ "$event" = "workflow_dispatch" ] || [ "$event" = "schedule" ]; then
             printf "rust=true\nhost=true\n" >> "$GITHUB_OUTPUT"
             echo "Rust core: full run (manual dispatch)." >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -100,7 +102,7 @@ jobs:
           printf 'changed files:\n%s\n' "$changed"
           rust=false
           host=false
-          if grep -Eq '^core/|^docs/reference/contracts/|^android-compose/sharedLogic/src/jvmAndAndroid/generated/uniffi/|^\.github/workflows/core\.yml$|^\.github/actions/baken-core/' <<<"$changed"; then
+          if grep -Eq '^core/|^docs/reference/contracts/|^android-compose/core/ffi/|^\.github/workflows/core\.yml$|^\.github/actions/baken-core/' <<<"$changed"; then
             rust=true
             host=true
           elif grep -Eq '^android-compose/iroh-wrapper-cli/((build|core-library)\.gradle\.kts$|src/(main|test)/kotlin/ca/oculair/baken/cli/commands/(runtime/|AppServerServeIrohCommand\.kt$))' <<<"$changed"; then
@@ -281,7 +283,7 @@ jobs:
           out="$RUNNER_TEMP/uniffi"
           cargo run --locked -p core-ffi --features bindgen --bin uniffi-bindgen -- generate \
             --library target/debug/libbaken_core.so --language kotlin --no-format --out-dir "$out"
-          diff -ru ../android-compose/sharedLogic/src/jvmAndAndroid/generated/uniffi "$out" \
+          diff -ru ../android-compose/core/ffi/src/jvmAndAndroid/generated/uniffi "$out" \
             || { echo "::error::Regenerate the bindings (docs/reference/contracts/ffi/ffi-v1.md F-6)"; exit 1; }
       - name: Size report (report-only)
         env:
@@ -461,7 +463,7 @@ jobs:
   # Test branches only: a wrapper package for a rehearsal. ubuntu-22.04 has glibc 2.35, so the library
   # also loads on the Debian 12 host (2.36); ubuntu-latest links against 2.39.
   wrapper-package:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     permissions:

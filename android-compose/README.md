@@ -20,6 +20,7 @@ their supporting source/config directories, which are not separate projects.
 | `core/android-data` | Android data bindings, Ktor wiring, Room, mappers | `:core:android-data:testDebugUnitTest` (required `test` job) |
 | `core/data` | Shared Android/JVM Room entities, DAO contracts and model conversions | `:core:data:jvmTest` |
 | `core/runtime` | Turn engine, runtime event fanout | covered by host builds |
+| `core/ffi` | Generated Rust core bindings for Android and JVM | covered by host builds |
 | `core/ids` | Shared identifiers (`core/schemas/` holds wire schemas as source packages, not a module) | covered by host builds |
 | `core/testutil` | Shared test doubles and harnesses | test-only |
 | `voice-test-harness` | Debug-only scripted microphone for on-device live voice-call tests; the app adds it via `debugImplementation` only | `:voice-test-harness` unit tests plus `ScriptedMicrophoneReleaseIsolationTest` |

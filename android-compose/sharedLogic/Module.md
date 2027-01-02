@@ -67,10 +67,6 @@ Host App Server command specifications and argument validation shared by the com
 
 The product's display identity at runtime. `Brand` is generated at build time from `branding/brand.properties` (the `ca.oculair.baken.brand` Gradle plugin), so window titles, the shell header, notifications and `DisplayNames.PRODUCT` read the product name from that one file. Nothing here is edited by hand.
 
-# Package ca.oculair.baken.core.ffi
-
-The UniFFI bindings of the Rust core's combined library (`baken_core`), generated from the core-ffi crate and committed under `src/jvmAndAndroid/generated/uniffi`. Nothing here is edited by hand: regenerate it as `docs/reference/contracts/ffi/ffi-v1.md` describes, and use it only through `ca.oculair.baken.data.node.core`.
-
 # Package ca.oculair.baken.data.chat.layout
 
 Stable view identities for the shared chat content lane. The shell layout owns their order and protects the transcript and composer; chat presentation owns responsive docking, overlays and gestures. No transient run state is persisted in the layout.
@@ -826,6 +822,10 @@ Host side of the secure secret-input flow: agents create requests, the human ans
 # Package ca.oculair.baken.data.secrets.journal
 
 Durable storage of secret requests so single use and expiry survive a host restart. A [SecretRequestJournal](https://oculairmedia.github.io/baken/api/sharedLogic/ca.oculair.baken.data.secrets.journal/-secret-request-journal/index.html) keeps ids, targets, the agent's purpose, states and timestamps, never a secret value; the file implementation replaces atomically, fails closed on corruption and is never reset to empty.
+
+# Package ca.oculair.baken.data.secrets.keystore
+
+The keystore provider a host that runs the agent app writes secret requests through: the App Server's own per-agent secret store (`secret_list` and `secret_apply`), so the agent a person typed a value for finds it as `$NAME` in its commands. One slot is one agent plus one name, `agents/<agentId>/<name>`, and `put` decides create-or-replace from a list taken immediately before the write under one lock per agent. This provider prints no value and no exception message.
 
 # Package ca.oculair.baken.data.secrets.request
 

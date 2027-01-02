@@ -102,6 +102,7 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
                         navigation = desktopWorkspaceNavigation(context, frame),
                         layout = layout.controller.workspaceLayout(layout.reducedMotion, forceCompact = phone != null),
                     ),
+                    secretChannel = context.core.iroh.transport.takeIf { shouldBindIrohTransport(context.core.bootstrap.activeConfig) },
                     mailboxRpc = context.core.bootstrap.dataBindings.modelControlRpc,
                     host = ca.oculair.baken.ui.shell.workspace.rememberShellWorkspaceHost(
                         frame,
@@ -117,8 +118,7 @@ internal fun DesktopShellWindowContent(context: DesktopShellContext, frame: Desk
                             ShellWindowChrome.Hoisted { hoistedHeader.value(it) },
                             drawer, ShellWorkspaceEvents(onWindowWidthChanged, shortcuts),
                             conversationLanes = context.core.sessionGraph.value.conversationLanes,
-                            objectPins = context.panels.libraries.home.objectPins,
-                        )
+                            objectPins = context.panels.libraries.home.objectPins)
                     },
                 )
             }

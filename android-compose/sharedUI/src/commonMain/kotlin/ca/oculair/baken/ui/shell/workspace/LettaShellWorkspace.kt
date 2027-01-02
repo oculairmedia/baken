@@ -98,6 +98,8 @@ import ca.oculair.baken.ui.mailbox.ProvideAdminRpcMailboxModule
 import ca.oculair.baken.ui.mailbox.MailboxModuleActions
 import ca.oculair.baken.data.mailbox.client.AdminRpcMailboxClient
 import ca.oculair.baken.data.repository.modelcontrol.AdminRpcInvoker
+import ca.oculair.baken.data.transport.api.IChannelTransport
+import ca.oculair.baken.ui.secrets.ProvideSecretEntry
 
 /**
  * Shared shell workspace mounted by the desktop window, the browser and the Android activity.
@@ -117,6 +119,7 @@ fun LettaShellWorkspace(
     state: LettaShellWorkspaceState,
     host: LettaShellWorkspaceHost,
     modifier: Modifier = Modifier,
+    secretChannel: IChannelTransport? = null,
     mailboxRpc: AdminRpcInvoker? = null,
     authorizedMailboxContexts: Set<String> = emptySet(),
     mailboxActions: MailboxModuleActions = MailboxModuleActions(),
@@ -125,7 +128,9 @@ fun LettaShellWorkspace(
     val mailboxClient = remember(mailboxRpc) { mailboxRpc?.let(::AdminRpcMailboxClient) }
     ProvideShortcutHub {
         ProvideWorkspaceMailboxModule(state, mailboxClient, authorizedMailboxContexts, mailboxActions) {
-            WorkspaceSurface(state, host, modifier)
+            ProvideSecretEntry(secretChannel, state.navigation.rail.agents) {
+                WorkspaceSurface(state, host, modifier)
+            }
         }
     }
 }

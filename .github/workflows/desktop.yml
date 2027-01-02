@@ -20,6 +20,7 @@ name: Desktop Installer
 # a status that never reports.
 
 on:
+  workflow_call:
   push:
     branches: [main]
     paths:
@@ -69,6 +70,7 @@ permissions:
   contents: read
 
 env:
+  ORG_GRADLE_PROJECT_slowTests: ${{ github.ref == 'refs/heads/main' && 'true' || 'false' }}
   # Same Gradle User Home cache family as android.yml (ci-speedup-pr2): without
   # the prefix this optional workflow restored its own parallel default-prefix
   # gradle-home tree instead of the warm gh-v3 one the required workflows wrote.

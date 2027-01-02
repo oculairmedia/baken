@@ -63,6 +63,8 @@ jobs:
       - name: Capture every screen at every viewport
         env:
           LETTA_UI_AUDIT_OUT: ${{ runner.temp }}/ui-audit
+          # A capture of every screen is slow on purpose; the 30 s limit guards the fast runs only.
+          ORG_GRADLE_PROJECT_slowTests: 'true'
         run: |
           ./gradlew :sharedUI:jvmTest --tests 'ca.oculair.baken.ui.audit.*' --rerun
 

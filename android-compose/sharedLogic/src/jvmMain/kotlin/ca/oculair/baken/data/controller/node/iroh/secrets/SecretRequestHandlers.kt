@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh.secrets
 
+import ca.oculair.baken.data.secrets.AgentSecretKeys
 import ca.oculair.baken.data.secrets.host.SecretRequestService
 import ca.oculair.baken.data.secrets.host.SecretServiceResult
 import ca.oculair.baken.data.secrets.request.AgentSecretRequest
@@ -53,11 +54,28 @@ internal class SecretRequestHandlers(
 
     private suspend fun humanAnswer(route: SecretRequestRoute, human: HumanCaller, input: SecretRouteInput): SecretRouteAnswer =
         when (route) {
+            SecretRequestRoute.GIVE -> give(human, input)
             SecretRequestRoute.LIST -> list(human)
             SecretRequestRoute.GET -> get(human, input.requestId())
             SecretRequestRoute.SUBMIT -> submit(human, input)
             else -> cancel(human, input.requestId())
         }
+
+    private suspend fun give(human: HumanCaller, input: SecretRouteInput): SecretRouteAnswer {
+        val id = input["agentId"]
+        if (!human.permits(id)) return SecretRouteAnswer.refused(SecretServiceError.FORBIDDEN)
+        val name = AgentSecretKeys.normalize(input[SecretRequestRouteWire.FIELD_NAME])
+        val agentIdIsOneSegment = id.isNotBlank() && '/' !in id
+        if (!agentIdIsOneSegment || !AgentSecretKeys.isValid(name)) return SecretRouteAnswer.refused(SecretServiceError.INVALID_PARAMS)
+        val agent = RequestingAgent(ca.oculair.baken.data.model.AgentId(id))
+        val root = service.ownerRoot(agent) ?: return SecretRouteAnswer.refused(SecretServiceError.FORBIDDEN)
+        val item = VaultItemName("${root.value}/$name")
+        val request = AgentSecretRequest(SecretPurpose("Owner initiated"), item, VaultFieldName(AGENT_STORE_FIELD))
+        return when (val made = service.request(agent, request)) {
+            is SecretServiceResult.Ok -> get(human, made.value.requestId)
+            is SecretServiceResult.Refused -> SecretRouteAnswer.refused(made.error)
+        }
+    }
 
     private suspend fun status(agent: RequestingAgent, id: SecretRequestId): SecretRouteAnswer {
         if (!id.isWellFormed) return SecretRouteAnswer.refused(SecretServiceError.UNKNOWN_REQUEST)
@@ -134,3 +152,6 @@ private fun SecretRouteInput.agentRequest(): AgentSecretRequest = AgentSecretReq
     vaultItemName = VaultItemName(this[SecretRequestRouteWire.VAULT_ITEM_NAME]),
     fieldName = VaultFieldName(this[SecretRequestRouteWire.FIELD_NAME]),
 )
+
+/** The one field of an agent store slot; the name a person types is the item. */
+private const val AGENT_STORE_FIELD = "value"
