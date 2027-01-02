@@ -577,7 +577,7 @@ test("lcp-conversation-turn-lock: App Server sync does not turn another process'
   const holder = await startHolder(s);
   try {
     if (s.patched.includes("await withSyncRecovery(runtime,")) {
-      const guard = s.patched.match(/  if \(globalThis\.__lcpTurnLock\.holder\(getBackend\(\), agentId, conversationId\)\) throw declined;\n(?=  await withSyncRecovery)/);
+      const guard = s.patched.match(/  if \(globalThis\.__lcpTurnLock\.holder\(getBackend\(\), agentId, conversationId\)\) throw declined; \/\/ lcp-conversation-turn-lock\n(?=  await withSyncRecovery)/);
       assert.ok(guard);
       const run = new Function("getBackend", "agentId", "conversationId", "declined", guard[0] + 'return "recovering";');
       assert.throws(() => run(() => s.backend, "agent-a", "default", Error("declined")), /declined/);

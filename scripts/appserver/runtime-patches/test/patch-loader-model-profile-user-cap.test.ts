@@ -322,7 +322,7 @@ test("profile user cap: every anchor matches once in the deployed bundle and is 
   const bundle = readFileSync(bundlePath, "utf8");
   const anchors = bundle.includes("function effectiveAgentForConversation(agent2, conversation) {")
     ? USER_CAP_ANCHORS.map(anchor => anchor.replace("(agent, conversation)", "(agent2, conversation)")
-        .replace("isStringArray2(bodyRecord.tags)", "isStringArray4(bodyRecord.tags)"))
+        .replace("isStringArray2(bodyRecord.tags)", bundle.includes("if (isStringArray3(bodyRecord.tags))") ? "isStringArray3(bodyRecord.tags)" : "isStringArray4(bodyRecord.tags)"))
     : USER_CAP_ANCHORS;
   for (const anchor of anchors) assert.equal(count(bundle, anchor), 1, `anchor is unique: ${anchor.slice(0, 80)}`);
   const baseline = patchLettaCodeSourceResultForTest(bundle);

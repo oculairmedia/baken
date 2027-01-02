@@ -2744,6 +2744,7 @@ function release145Site(site) {
     .replace('event.message_type !== "usage_statistics")', 'event.message_type !== "usage_statistics" && event.message_type !== "stop_reason")')
     .replace('} else {\n          flushPendingProgressText(state2, subagentId);', '} else if (event.message_type !== "stop_reason") {\n          flushPendingProgressText(state2, subagentId);')
     .replace('flushPendingProgressText(state2, subagentId);', 'flushPendingProgressText(state2, subagentId, "commentary");')
+    .replaceAll("existsSync31", "existsSync29").replaceAll("statSync12", "statSync11")
     .replaceAll("path33", "path34").replaceAll("openSync5", "openSync4")
     .replaceAll("readSync4", "readSync3").replaceAll("closeSync5", "closeSync4")
     .replace("turnFinishedMessage && preparedTurnFinished && !options.teleportHandoff) {", "turnFinishedMessage)")
@@ -3569,7 +3570,7 @@ function conversationTurnLock(state) {
   if (isRelease145(state.patched)) {
     // Sync recovery now claims its own owner; decline before it races a headless holder.
     const token = '  await withSyncRecovery(runtime, async (owner2) => {';
-    sites[6] = { token, replacement: `  if (globalThis.__lcpTurnLock.holder(getBackend(), agentId, conversationId)) throw declined;
+    sites[6] = { token, replacement: `  if (globalThis.__lcpTurnLock.holder(getBackend(), agentId, conversationId)) throw declined; ${TURN_LOCK_MARK}
 ${token}` };
   }
   const counts = sites.map(({ token }) => countOccurrences(state.patched, token));

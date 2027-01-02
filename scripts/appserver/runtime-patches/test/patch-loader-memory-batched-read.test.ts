@@ -90,7 +90,7 @@ function load(source: string, options: CollectorOptions = {}): Collect {
   if (source.includes("async function collectCommittedMemoryFiles(")) {
     const code = [...shared, slice(source, REGIONS.asyncPaths)].join("\n");
     const body = options.batch === "native" ? code : code.replace('await import("node:child_process")', '({ execFile: batchExec })');
-    return new Function("execBounded", "batchExec", "stat24", "join82", body + "\nreturn collectCommittedMemoryFiles;")(
+    return new Function("execBounded", "batchExec", ...(body.includes("stat28(join89(") ? ["stat28", "join89"] : ["stat24", "join82"]), body + "\nreturn collectCommittedMemoryFiles;")(
       boundedGit(run), batchGit(run), stat, join,
     ) as Collect;
   }

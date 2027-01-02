@@ -79,6 +79,7 @@ test("patch-loader: deployed letta.js bundle receives dirty-check + clone-map de
   // Shape, not binding numbers: the minifier renumbers those on most releases and the anchor
   // is built to tolerate it, so freezing them here would fail the next upgrade for no reason.
   assert.ok(
+    /writeLocalJson\(join\d+\(conversationDir, "system-prompt\.json"\), prompt\);\n    globalThis\.__lcpSysPromptJson\.set/.test(patched) ||
     /writeFileSync\d+\(join\d+\(conversationDir, "system-prompt\.json"\), json \+ "\\n"\);/.test(patched),
     "the memoized write must be in place",
   );

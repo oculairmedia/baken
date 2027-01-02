@@ -21,6 +21,7 @@ export function retryFixtureRuntime(
     ${retrySourceBetween(source, { start: "function optionalString3(", end: "function currentIsoTimestamp2(" })}
     ${retrySourceBetween(source, { start: "function textContent(", end: "function localImageContentFromLegacyImage(" })}
     ${retrySourceBetween(source, { start: "function timestampFromIso(", end: "\nfunction " })}
+    ${source.includes("function textFromContent(content)") ? retrySourceBetween(source, { start: "function textFromContent(content)", end: "\n}" }) + "\n}" : ""}
     ${refresh}
     ${retrySourceBetween(source, { start: "function ensureTurnInputMessageOtids(", end: "var init_turn_input_state =" })}
     ${retryPolicy}
