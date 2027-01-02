@@ -63,7 +63,7 @@ internal class SecretRequestHost(
  * Where the shell's secret request card and form get their requests. Null (the default) is a host
  * with no secret request client, where nothing is mounted at all.
  */
-private val LocalSecretRequestHost = staticCompositionLocalOf<SecretRequestHost?> { null }
+internal val LocalSecretRequestHost = staticCompositionLocalOf<SecretRequestHost?> { null }
 
 /** Lets the shell inside [content] show and answer secret requests through [host]. */
 @Composable

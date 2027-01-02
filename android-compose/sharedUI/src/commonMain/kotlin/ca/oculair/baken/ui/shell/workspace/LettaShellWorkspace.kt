@@ -45,6 +45,9 @@ import ca.oculair.baken.ui.chat.AgentIdentityPill
 import ca.oculair.baken.ui.chat.placement.LocalChatExecution
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import ca.oculair.baken.data.secrets.client.secretRequests
+import ca.oculair.baken.ui.secrets.LocalSecretRequestHost
+import ca.oculair.baken.ui.secrets.SecretRequestHost
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
@@ -117,11 +120,13 @@ fun LettaShellWorkspace(
     state: LettaShellWorkspaceState,
     host: LettaShellWorkspaceHost,
     modifier: Modifier = Modifier,
+    secretChannel: ca.oculair.baken.data.transport.api.IChannelTransport? = null,
     mailboxRpc: AdminRpcInvoker? = null,
     authorizedMailboxContexts: Set<String> = emptySet(),
     mailboxActions: MailboxModuleActions = MailboxModuleActions(),
 ) {
     ReleaseCachesUnderPressure()
+    val secrets = remember(secretChannel) { secretChannel?.let { SecretRequestHost(it.secretRequests()) } }
     val mailboxClient = remember(mailboxRpc) { mailboxRpc?.let(::AdminRpcMailboxClient) }
     ProvideShortcutHub {
         ProvideWorkspaceMailboxModule(state, mailboxClient, authorizedMailboxContexts, mailboxActions) {
@@ -163,6 +168,7 @@ private fun WorkspaceSurface(
                             val sharedNotes = rememberSharedNoteBrowser()
                             CompositionLocalProvider(
                                 LocalSearchWindow provides state.header.search?.window,
+                                LocalSecretRequestHost provides secrets,
                                 LocalConversationLanes provides host.conversationLanes,
                                 LocalConversationPurposes provides purposes,
                                 LocalHomeLane provides state.layout.lanes.homeLane().map { it.view },

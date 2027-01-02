@@ -136,3 +136,11 @@ private fun SecretRequestScope.covers(record: SecretRequestRecord): Boolean = wh
     SecretRequestScope.Everyone -> true
     is SecretRequestScope.Agent -> record.details.requestingAgent == agent
 }
+
+/** Bind to one channel only; check the negotiated capability again before every operation. */
+fun ca.oculair.baken.data.transport.api.IChannelTransport.secretRequests(): SecretRequestClient =
+    AdminRpcSecretRequestClient(object : SecretRequestLink {
+        override val hostCapabilities: Set<String> get() = this@secretRequests.hostCapabilities
+
+        override suspend fun call(method: String, body: String) = adminRpc(method, "", body)
+    })
