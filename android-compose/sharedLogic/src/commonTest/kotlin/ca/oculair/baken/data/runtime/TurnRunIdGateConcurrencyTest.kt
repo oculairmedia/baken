@@ -52,12 +52,12 @@ class TurnRunIdGateConcurrencyTest {
             lastTerminal = null,
         )
         val gate = slot.runIdGate
-        gate.beginLease(LEASE_TOKEN)
+        check(slot.state.token == LEASE_TOKEN)
         val promoter = launch { (1..PROMOTIONS).forEach { gate.promote(run(it), LEASE_TOKEN) } }
         (1..ACCEPTORS).map { worker ->
             async {
                 repeat(ACCEPTS_PER_WORKER) { i ->
-                    gate.beginLease(LEASE_TOKEN)
+                    check(slot.state.token == LEASE_TOKEN)
                     gate.accepts(frame(run((worker + i) % (PROMOTIONS + 1))), LEASE_TOKEN)
                 }
             }

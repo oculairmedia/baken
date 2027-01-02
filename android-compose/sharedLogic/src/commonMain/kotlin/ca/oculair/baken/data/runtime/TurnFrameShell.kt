@@ -3,7 +3,6 @@ package ca.oculair.baken.data.runtime
 import ca.oculair.baken.data.turn.TurnScope
 import ca.oculair.baken.data.turn.TurnMachine
 import ca.oculair.baken.data.turn.TurnOutcome
-import ca.oculair.baken.data.turn.arm
 
 import ca.oculair.baken.data.turn.TurnMachine.Effect
 import ca.oculair.baken.data.turn.TurnMachine.Event
@@ -67,31 +66,30 @@ internal suspend fun AppServerTurnEngine.collectFrames(
     val context = TurnFrameContext(scope, run.command, lease, processor, external, run.emit, completion)
     val timers = mutableMapOf<Timer, Job>()
     val policy = TurnMachine.Policy(TurnScope(lease.key.agentId, lease.key.conversationId), quietMs = terminalSettleQuietMs, idleMs = turnIdleTimeoutMs)
-    var state = TurnMachine.State()
+    val slot = lease.slot
     val budget = FrameProjectionErrorBudget()
-    queue.send(Delivery(Event.Start(token, generation, policy, nowMs())))
+    queue.send(Delivery(Event.Collect(token, policy, nowMs())))
     val reader = launch(start = CoroutineStart.UNDISPATCHED) {
         SessionLossCutOff(processor, run.command, lease, inboundSource.sessionLink).endOnDetach(frames).collect {
-            queue.send(Delivery(Event.Frame(token, it.facts(generation), nowMs()), it))
+            queue.send(Delivery(Event.Frame(token, it.facts(slot.state.generation), nowMs()), it))
         }
         queue.send(Delivery(Event.StreamClosed(token)))
     }
     try {
         ready.complete(Unit)
-        while (state.outcome == null) {
+        while (slot.state.outcome == null) {
             val delivery = queue.receive()
             if (delivery.wire != null && isConnectionGenerationSuperseded(lease)) {
                 completeAbruptTurn(context, AbruptTurnEnding.GenerationSuperseded)
                 withContext(NonCancellable) { terminalAcks.acknowledge(delivery.wire) }
                 continue
             }
+            val armed = slot.state.deadlines
             val step = if (delivery.event is Event.TimerFired &&
                 (approvals.hasOutstanding(lease.key) || lease.queuedInput.isWatchdogPaused(isConnectionGenerationSuperseded(lease)))
             ) {
-                TurnMachine.Step(state).arm(Timer.Idle, nowMs() + turnIdleTimeoutMs)
-            } else TurnMachine.reduce(state, delivery.event)
-            val armed = state.deadlines
-            state = step.state
+                slot.apply(Event.Collect(token, policy, nowMs()))
+            } else slot.apply(delivery.event)
             for (effect in step.effects) when (effect) {
                 is Effect.StartTimer -> {
                     if (delivery.event !is Event.TimerFired && (armed[effect.kind] ?: Long.MAX_VALUE) <= effect.at &&
@@ -127,7 +125,7 @@ internal suspend fun AppServerTurnEngine.collectFrames(
             delivery.wire?.let { withContext(NonCancellable) { terminalAcks.acknowledge(it) } }
         }
         reader.join()
-        val outcome = completion.outcome ?: checkNotNull(state.outcome)
+        val outcome = completion.outcome ?: checkNotNull(slot.state.outcome)
         outcome.danglingReason()?.let { reason ->
             settleDanglingToolCalls(run.command, processor.emitted, processor.returned, run.emit, reason)
         }

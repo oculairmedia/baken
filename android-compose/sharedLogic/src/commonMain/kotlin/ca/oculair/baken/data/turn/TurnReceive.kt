@@ -19,8 +19,8 @@ internal fun State.receive(frame: Received, now: Long): Step {
     if (runId != null && frame.runId != null && runId != frame.runId && !frame.streamDelta) return skip("foreign_run")
     // Sequence belongs to the delivery cursor, not the identity of individual deltas.
     val accepted = copy(
-        runId = runId ?: frame.runId,
-        phase = TurnLeasePhase.Streaming,
+        runId = if (owner == null) runId ?: frame.runId else runId,
+        phase = if (owner == null) TurnLeasePhase.Streaming else phase,
     )
     return accepted.project(frame, now).watch(now)
 }

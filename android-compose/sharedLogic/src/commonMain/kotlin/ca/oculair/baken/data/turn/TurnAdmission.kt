@@ -9,3 +9,21 @@ import ca.oculair.baken.data.turn.TurnMachine.Step
 internal fun State.admit(event: Event.Start): Step =
     if (phase != TurnLeasePhase.Terminal || event.token <= token) Step(this, listOf(Effect.Busy))
     else Step(State(event.token, event.generation, TurnLeasePhase.Preparing, event.policy), listOf(Effect.Acquire)).watch(event.now)
+
+internal fun State.acquire(event: Event.AcquireLease): Step {
+    if (phase != TurnLeasePhase.Terminal || event.token <= token) return Step(this, listOf(Effect.Busy))
+    val next = State(event.token, event.generation, TurnLeasePhase.Preparing, owner = event.owner, cachedScope = cachedScope)
+    return Step(next, listOf(Effect.Acquire))
+}
+
+internal fun State.changePhase(next: TurnLeasePhase): Step {
+    if (next == TurnLeasePhase.Queued && phase != TurnLeasePhase.Streaming) return Step(this)
+    if (phase == TurnLeasePhase.Retiring) return Step(this)
+    val dequeued = phase == TurnLeasePhase.Queued && next == TurnLeasePhase.Streaming
+    return Step(copy(phase = next, runId = if (dequeued) null else runId))
+}
+
+internal fun State.promote(run: String): Step {
+    if (runId == run || run in superseded) return Step(this)
+    return Step(copy(runId = run, superseded = runId?.let { superseded + it } ?: superseded))
+}
