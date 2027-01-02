@@ -28,7 +28,6 @@ import ca.oculair.baken.data.voice.loop.HostDeviceFollow
 import ca.oculair.baken.data.voice.loop.VoiceLoop
 import ca.oculair.baken.data.voice.loop.VoiceLoopRuntime
 import ca.oculair.baken.data.voice.output.VoiceSessionControls
-import ca.oculair.baken.data.voice.output.isWokenSilently
 import ca.oculair.baken.data.voice.responder.VoiceChatSession
 import ca.oculair.baken.data.voice.session.bound.BoundVoiceChatSession
 import ca.oculair.baken.data.voice.session.telemetry.VoiceTelemetry
@@ -236,7 +235,9 @@ class VoiceModeController(
             }
             runtime.scope.launch(runtime.dispatcher) {
                 standby.activations.collect { event ->
-                    if (!closing.value && event is VoiceActivationEvent.Activated) {
+                    // A hit from the moment before the microphone went off starts nothing.
+                    val listening = !closing.value && !controls.microphoneMuted.value
+                    if (listening && event is VoiceActivationEvent.Activated) {
                         offer(Command.Start(sessions.open(), VoiceActivationKind.WAKE_WORD))
                     }
                 }
@@ -388,12 +389,13 @@ class VoiceModeController(
     }
 
     private suspend fun begin(opened: VoiceChatSession?, kind: VoiceActivationKind = VoiceActivationKind.TAP) {
+        if (call != null) return
         val running = live
         val wake = kind == VoiceActivationKind.WAKE_WORD
+        // A wake hit while a session runs is handed to it; one before setup, grant and routing are ready is dropped.
         if (wake) running?.wake()
-        // A wake hit starts nothing while the microphone is off (its phrase is paused) or before setup is ready.
-        if (wake && isWokenSilently(controls.microphoneMuted.value)) return
-        if (!routing.starts(kind, running, microphone::granted, call != null)) return
+        val wakeBlocked = wake && !routing.admitsWake(idle = running == null, microphone::granted)
+        if (wakeBlocked || running?.healthy == true) return
         end(VoiceModeState.Off, RESTARTED)
         val setup = store.setup.value
         val route = routing.resolve(setup)
@@ -846,12 +848,6 @@ private class SessionRouting(
      * Whether a wake hit may start a session: none runs ([idle]), and the setup, the microphone grant and
      * the route are ready. Checked in that order; [granted] is asked only when the setup is complete.
      */
-    /** Whether [kind] starts a session beside the one [running]: nothing runs, and a wake hit is admitted. */
-    fun starts(kind: VoiceActivationKind, running: LiveVoice?, granted: () -> Boolean, calling: Boolean): Boolean {
-        if (calling || running?.healthy == true) return false
-        return kind != VoiceActivationKind.WAKE_WORD || admitsWake(idle = running == null, granted)
-    }
-
     fun admitsWake(idle: Boolean, granted: () -> Boolean): Boolean =
         idle && gapNow(store.setup.value) == null && granted() && !pending
 
