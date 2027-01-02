@@ -152,7 +152,7 @@ private fun shellPageDeps(
         chat = if (host.pages.connected) ShellPageContent { destination, modifier ->
             when {
                 destination.agentId == null && destination.conversationId == null ->
-                    ShellFleetConversations(controllers.home, host.navigator, modifier)
+                    ShellFleetConversations(graph, controllers.home, host.navigator, modifier)
                 chat != null -> chat.Content(destination, modifier)
                 else -> host.pages.fallback.Content(destination, modifier)
             }
