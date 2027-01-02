@@ -1,4 +1,4 @@
-package ca.oculair.baken.data.runtime.collection
+package ca.oculair.baken.data.runtime.settle
 
 /** One collection per admitted lease. Tokens are fresh, even when server run IDs repeat. */
 internal object TurnReducer {
