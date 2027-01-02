@@ -7156,6 +7156,8 @@ final object ca.oculair.baken.ui.theme/LettaDimens { // ca.oculair.baken.ui.them
             final fun <get-dualViewBreakpoint>(): androidx.compose.ui.unit/Dp // ca.oculair.baken.ui.theme/LettaDimens.Pane.dualViewBreakpoint.<get-dualViewBreakpoint>|<get-dualViewBreakpoint>(){}[0]
         final val editorMinHeight // ca.oculair.baken.ui.theme/LettaDimens.Pane.editorMinHeight|{}editorMinHeight[0]
             final fun <get-editorMinHeight>(): androidx.compose.ui.unit/Dp // ca.oculair.baken.ui.theme/LettaDimens.Pane.editorMinHeight.<get-editorMinHeight>|<get-editorMinHeight>(){}[0]
+        final val formBodyMaxHeight // ca.oculair.baken.ui.theme/LettaDimens.Pane.formBodyMaxHeight|{}formBodyMaxHeight[0]
+            final fun <get-formBodyMaxHeight>(): androidx.compose.ui.unit/Dp // ca.oculair.baken.ui.theme/LettaDimens.Pane.formBodyMaxHeight.<get-formBodyMaxHeight>|<get-formBodyMaxHeight>(){}[0]
         final val headerIdentityMaxWidth // ca.oculair.baken.ui.theme/LettaDimens.Pane.headerIdentityMaxWidth|{}headerIdentityMaxWidth[0]
             final fun <get-headerIdentityMaxWidth>(): androidx.compose.ui.unit/Dp // ca.oculair.baken.ui.theme/LettaDimens.Pane.headerIdentityMaxWidth.<get-headerIdentityMaxWidth>|<get-headerIdentityMaxWidth>(){}[0]
         final val modalMaxHeight // ca.oculair.baken.ui.theme/LettaDimens.Pane.modalMaxHeight|{}modalMaxHeight[0]

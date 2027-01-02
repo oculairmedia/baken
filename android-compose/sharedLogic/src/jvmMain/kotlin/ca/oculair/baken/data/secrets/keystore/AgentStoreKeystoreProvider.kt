@@ -48,10 +48,10 @@ import java.util.concurrent.ConcurrentHashMap
  * - `delete` applies `secret_apply` with `unset` for the key the ref names.
  *
  * One lock per agent serializes every slot of that agent, so two writes of one agent can never both
- * believe the slot was missing. The value is wiped before this provider returns on every path, and
- * nothing here prints a value, a key or an exception's message.
+ * believe the slot was missing. The caller owns and wipes the value it hands to `put`, and nothing
+ * here prints a value, a key or an exception's message.
  */
-class AgentStoreKeystoreProvider(private val source: AgentSecretsSource) : KeystoreProvider {
+internal class AgentStoreKeystoreProvider(private val source: AgentSecretsSource) : KeystoreProvider {
     /** One lock per agent id: every list-then-write pair of an agent happens under its own lock. */
     private val locks = ConcurrentHashMap<String, Mutex>()
 
@@ -80,8 +80,8 @@ class AgentStoreKeystoreProvider(private val source: AgentSecretsSource) : Keyst
 
     override suspend fun list(scope: SecretScope): KeystoreResult<SecretListing> {
         if (scope.problemFor(PROVIDER) != null) return KeystoreResult.Failure(KeystoreError.InvalidRef(RefProblem.MALFORMED))
-        val agentId = scope.agentId() ?: return KeystoreResult.Failure(KeystoreError.InvalidRef(RefProblem.MALFORMED))
-        return guarded { KeystoreResult.Success(SecretListing(slotRefs(agentId), truncated = false)) }
+        val (agentId, key) = scope.target() ?: return KeystoreResult.Failure(KeystoreError.InvalidRef(RefProblem.MALFORMED))
+        return guarded { KeystoreResult.Success(SecretListing(items(agentId, key), truncated = false)) }
     }
 
     override suspend fun put(ref: SecretRef, value: SecretValue, options: PutOptions): KeystoreResult<Unit> {
@@ -116,7 +116,7 @@ class AgentStoreKeystoreProvider(private val source: AgentSecretsSource) : Keyst
         }
     }
 
-    /** Applies the one set of [slot]; the value is wiped whatever happens. */
+    /** Applies the one set of [slot]; the caller still owns [value] and reads it again to verify the write. */
     private suspend fun set(slot: Slot, value: SecretValue): KeystoreResult<Unit> = try {
         val text = value.revealSecretBytes { it.decodeToString() }
         source.apply(slot.agentId.value, AgentSecretChanges(set = mapOf(slot.key to VaultValue(text))))
@@ -124,8 +124,6 @@ class AgentStoreKeystoreProvider(private val source: AgentSecretsSource) : Keyst
     } catch (expectedFailure: AgentSecretsException) {
         // Diagnostics and exception text are dropped: only the fixed code leaves this provider.
         KeystoreResult.Failure(KeystoreError.Unavailable())
-    } finally {
-        value.wipe()
     }
 
     /** Applies the one unset of [slot]; a key the store does not hold answers `NotFound`. */
@@ -136,9 +134,10 @@ class AgentStoreKeystoreProvider(private val source: AgentSecretsSource) : Keyst
         return KeystoreResult.Done
     }
 
-    /** The item names [agentId]'s store holds, as slots; never a value. */
-    private suspend fun slotRefs(agentId: AgentId): List<SecretRef> =
-        source.list(agentId.value).mapNotNull { Slot(agentId, it.key).ref() }.sortedBy { it.path.value }
+    /** The items [agentId]'s store holds, only [key]'s when one is named; no field and never a value. */
+    private suspend fun items(agentId: AgentId, key: String?): List<SecretRef> =
+        source.list(agentId.value).filter { key == null || it.key == key }
+            .map { Slot(agentId, it.key).ref().item }.sortedBy { it.path.value }
 
     /** Every expected failure as a result with a fixed code; a provider never throws for one. */
     private suspend fun <T> guarded(block: suspend () -> KeystoreResult<T>): KeystoreResult<T> = try {
@@ -193,10 +192,11 @@ class AgentStoreKeystoreProvider(private val source: AgentSecretsSource) : Keyst
     }
 }
 
-/** The agent a listing scope names: `agents/<agentId>`, or null when it names nothing this provider lists. */
-private fun SecretScope.agentId(): AgentId? {
-    val prefix = prefix ?: return null
-    val segments = prefix.value.split('/')
-    if (segments.size != 2 || segments[0] != "agents") return null
-    return AgentId(segments[1]).takeIf { it.value.isNotEmpty() }
+/** What a listing scope names: `agents/<agentId>` or one item under it; null for anything else. */
+private fun SecretScope.target(): Pair<AgentId, String?>? {
+    val segments = prefix?.value?.split('/') ?: return null
+    val agent = segments.getOrNull(1).orEmpty()
+    val named = segments.first() == "agents" && agent.isNotEmpty()
+    if (!named || segments.size > 3) return null
+    return AgentId(agent) to segments.getOrNull(2)?.let(AgentSecretKeys::normalize)
 }

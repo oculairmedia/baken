@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh.secrets
 
+import ca.oculair.baken.data.controller.node.iroh.AgentScopeGuard
 import ca.oculair.baken.data.controller.extras.identity.CallerIdentity
 import ca.oculair.baken.data.controller.extras.ExternalToolResult
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcRequestContext
@@ -60,6 +61,8 @@ class SecretRequestPrincipalMatrixTest {
         SecretRequestRoute.LIST -> "ok"
         SecretRequestRoute.GET -> "unknown_request"
         SecretRequestRoute.SUBMIT, SecretRequestRoute.CANCEL -> "not_pending"
+        // The only route that names an agent: the router's scope guard refuses it before the handler.
+        SecretRequestRoute.GIVE -> AgentScopeGuard.DENIED
         else -> forbidden
     }
 

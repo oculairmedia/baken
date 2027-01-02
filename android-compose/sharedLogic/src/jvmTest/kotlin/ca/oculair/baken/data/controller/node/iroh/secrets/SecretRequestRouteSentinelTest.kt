@@ -11,13 +11,13 @@ import ca.oculair.baken.data.controller.node.iroh.AdminRpcStreamServer
 import ca.oculair.baken.data.controller.node.iroh.IrohPeerCapabilities
 import ca.oculair.baken.data.secrets.client.AdminRpcSecretRequestClient
 import ca.oculair.baken.data.secrets.client.SecretFormController
+import ca.oculair.baken.data.secrets.client.SecretFormState
 import ca.oculair.baken.data.secrets.client.SecretRequestLink
 import ca.oculair.baken.data.secrets.client.SecretRequestScope
 import ca.oculair.baken.data.secrets.wire.SecretRequestRouteWire
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.yield
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import ca.oculair.baken.data.secrets.host.TARGET_REF
@@ -129,12 +129,13 @@ class SecretRequestRouteSentinelTest {
         assertTrue(form.edit(0..-1, marker("routed").text), "the form takes the typed value")
         observe(form, form.state.value)
         assertTrue(form.submit())
-        yield()
-        observe(form, form.state.value)
+        // The submission runs in the form's scope: wait for its answer, not for one dispatch.
+        val answered = form.state.first { it != SecretFormState.Submitting }
+        observe(form, answered)
         form.dispose()
         val receipt = routes.status(id)
         observe(receipt)
-        assertTrue("saved" in receipt.toString())
+        assertTrue("saved" in receipt.toString(), "form ended as $answered, receipt $receipt")
     }
 
     private suspend fun answeredFlows(vault: TestKeystoreProvider) {

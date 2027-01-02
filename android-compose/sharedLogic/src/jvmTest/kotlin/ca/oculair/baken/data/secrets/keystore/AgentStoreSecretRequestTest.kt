@@ -1,5 +1,14 @@
 package ca.oculair.baken.data.secrets.keystore
 
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonObject
+import ca.oculair.baken.data.controller.node.iroh.secrets.SecretRouteAnswer
+import ca.oculair.baken.data.controller.node.iroh.secrets.SecretRequestRoute
+import ca.oculair.baken.data.controller.node.iroh.secrets.SecretRequestHandlers
+import ca.oculair.baken.data.controller.node.iroh.secrets.SecretRequestCaller
+import ca.oculair.baken.data.controller.node.iroh.secrets.HUMAN as OWNER
 import ca.oculair.baken.data.secrets.host.HUMAN
 import ca.oculair.baken.data.secrets.host.SecretItemScope
 import ca.oculair.baken.data.secrets.host.SecretRandomSource
@@ -93,9 +102,9 @@ class AgentStoreSecretRequestTest {
         VaultFieldName(FIELD),
     )
 
-    /** Creates a request for [key] as [agent] and answers its id. */
-    private suspend fun pending(service: SecretRequestService, key: String = NAME, as: RequestingAgent = agent): SecretRequestId =
-        (service.request(as, request(key)) as SecretServiceResult.Ok).value.requestId
+    /** Creates a request for [key] by [requester] and answers its id. */
+    private suspend fun pending(service: SecretRequestService, key: String = NAME, requester: RequestingAgent = agent): SecretRequestId =
+        (service.request(requester, request(key)) as SecretServiceResult.Ok).value.requestId
 
     private suspend fun SecretRequestService.save(id: SecretRequestId, text: String = FAKE_VALUE): SecretRequestReceipt {
         val value = SecretValue.ofBytes(text.encodeToByteArray())
@@ -125,7 +134,6 @@ class AgentStoreSecretRequestTest {
         assertEquals(FAKE_VALUE, store.stored(agent.agentId.value, NAME.uppercase()))
 
         val other = service()
-        store.seed(agent.agentId.value, "SECOND_KEY", "old-second")
         val slotAppearedAfterTheRequest = pending(other, "second_key")
         store.seed(agent.agentId.value, "SECOND_KEY", "appeared-later")
         val refused = other.save(slotAppearedAfterTheRequest)
@@ -155,6 +163,21 @@ class AgentStoreSecretRequestTest {
         assertEquals(SecretReceiptStatus.FAILED, receipt.status)
         assertEquals(SecretFailureReason.VERIFY_FAILED, receipt.reason)
         assertTrue(lying.keys(agent.agentId.value).isEmpty(), "the created slot was removed again")
+    }
+
+    @Test
+    fun aKeyThePersonGivesLandsInTheAgentsStore() = runTest {
+        val service = service()
+        val handlers = SecretRequestHandlers(service)
+        val human = SecretRequestCaller.Connection(OWNER)
+        suspend fun call(route: SecretRequestRoute, params: JsonObject) = handlers.handle(route, params, human, "test")
+        val params = JsonObject(mapOf("agentId" to JsonPrimitive(agent.agentId.value), "fieldName" to JsonPrimitive("fake_key")))
+        val given = assertIs<SecretRouteAnswer.Ok>(call(SecretRequestRoute.GIVE, params))
+        val id = SecretRequestId(given.result.jsonObject.getValue("requestId").jsonPrimitive.content)
+        assertEquals(SecretReceiptStatus.SAVED, service.save(id).status)
+        assertEquals(FAKE_VALUE, store.stored(agent.agentId.value, "FAKE_KEY"), "the agent uses it as FAKE_KEY")
+        val invalid = JsonObject(params + ("fieldName" to JsonPrimitive("not a name")))
+        assertIs<SecretRouteAnswer.Refused>(call(SecretRequestRoute.GIVE, invalid))
     }
 
     @Test

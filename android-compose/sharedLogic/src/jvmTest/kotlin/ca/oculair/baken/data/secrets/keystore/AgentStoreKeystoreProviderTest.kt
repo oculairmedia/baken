@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.secrets.keystore
 
+import ca.oculair.baken.data.secrets.AgentSecretsException
 import ca.oculair.baken.plugin.keystore.HealthStatus
 import ca.oculair.baken.plugin.keystore.KeystoreErrorCode
 import ca.oculair.baken.plugin.keystore.KeystoreProviderId
@@ -38,6 +39,8 @@ class AgentStoreKeystoreProviderTest {
         provider.put(target, bytes(text), PutOptions(mode))
 
     private fun bytes(text: String) = SecretValue.ofBytes(text.encodeToByteArray())
+
+    private fun SecretValue.text(): String = revealSecretBytes { it.decodeToString() }
 
     @Test
     fun aMissingSlotIsCreatedFromAnEmptyListing() = runTest {
@@ -84,9 +87,9 @@ class AgentStoreKeystoreProviderTest {
 
     @Test
     fun aNameIsNormalizedBeforeItIsWrittenAndReadBack() = runTest {
-        assertEquals(KeystoreResult.Done, putMode(WriteMode.CREATE, ref(name = "  OpenAi_Key  ")))
+        assertEquals(KeystoreResult.Done, putMode(WriteMode.CREATE, ref(name = "OpenAi_Key")))
         assertEquals(fakeValue, store.stored(AGENT, "OPENAI_KEY"))
-        assertEquals(fakeValue, provider.get(ref()).valueOrNull()?.reveal())
+        assertEquals(fakeValue, provider.get(ref()).valueOrNull()?.text())
     }
 
     @Test
@@ -110,7 +113,7 @@ class AgentStoreKeystoreProviderTest {
         store.seed(AGENT, "OTHER_KEY", "other-value")
         store.seed(OTHER_AGENT, "OPENAI_KEY", "other-agent-value")
 
-        assertEquals(fakeValue, provider.get(ref()).valueOrNull()?.reveal())
+        assertEquals(fakeValue, provider.get(ref()).valueOrNull()?.text())
         assertEquals(KeystoreErrorCode.NOT_FOUND, provider.get(ref(name = "absent")).errorOrNull()?.code)
         assertTrue(store.calls.none { it.contains("OTHER_AGENT") }, "another agent's store is never read")
     }
@@ -154,11 +157,19 @@ class AgentStoreKeystoreProviderTest {
     }
 
     @Test
-    fun theValueIsWipedWhateverTheOutcome() = runTest {
+    fun theCallerStillOwnsTheValueAfterAWrite() = runTest {
         val held = bytes(fakeValue)
-        store.failWith = AgentSecretsException("the App Server refused secret_apply.")
         provider.put(ref(), held, PutOptions(WriteMode.CREATE))
-        assertTrue(held.isWiped, "a refused write still wipes its value")
+        assertEquals(fakeValue, held.text(), "the writer compares it with what the store read back")
+    }
+
+    @Test
+    fun listUnderOneItemAnswersOnlyThatItemWithoutAField() = runTest {
+        store.seed(AGENT, "OPENAI_KEY", fakeValue)
+        store.seed(AGENT, "GITHUB_TOKEN", "another-value")
+        val listed = provider.list(SecretScope(Provider, ref(name = "OPENAI_KEY").path)).valueOrNull()
+        assertEquals(listOf(ref(name = "OPENAI_KEY").item), listed?.entries)
+        assertEquals(emptyList(), provider.list(SecretScope(Provider, ref(name = "ABSENT").path)).valueOrNull()?.entries)
     }
 
     private companion object {

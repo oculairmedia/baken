@@ -6591,6 +6591,7 @@ public final class ca/oculair/baken/ui/theme/LettaDimens$Pane {
 	public final fun getContentMaxWidth-D9Ej5fM ()F
 	public final fun getDualViewBreakpoint-D9Ej5fM ()F
 	public final fun getEditorMinHeight-D9Ej5fM ()F
+	public final fun getFormBodyMaxHeight-D9Ej5fM ()F
 	public final fun getHeaderIdentityMaxWidth-D9Ej5fM ()F
 	public final fun getModalMaxHeight-D9Ej5fM ()F
 	public final fun getModalWidth-D9Ej5fM ()F
