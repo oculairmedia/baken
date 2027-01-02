@@ -119,8 +119,11 @@ private class FrameLoop(
     }
 }
 
-private fun AppServerTurnEngine.withFacts(event: Event, lease: LeaseRef): Event = when (event) {
-    is Event.Frame -> event.copy(liveGeneration = connectionGenerationProvider())
+private fun AppServerTurnEngine.withFacts(delivery: Delivery, lease: LeaseRef): Event = when (val event = delivery.event) {
+    is Event.Frame -> event.copy(
+        liveGeneration = connectionGenerationProvider(),
+        cachedReply = (delivery.wire?.frame as? AppServerInboundFrame.ControlRequest)?.let(approvalSender::cachedDecisionFor) != null,
+    )
     is Event.TimerFired -> event.copy(
         approvals = approvals.hasOutstanding(lease.key),
         queued = lease.queuedInput.isQueued,
@@ -133,7 +136,7 @@ private suspend fun AppServerTurnEngine.drain(loop: FrameLoop) {
     val slot = loop.lease.slot
     while (slot.state.outcome == null) {
         val delivery = loop.queue.receive()
-        val step = slot.apply(withFacts(delivery.event, loop.lease))
+        val step = slot.apply(withFacts(delivery, loop.lease))
         step.effects.forEach { perform(loop, delivery, it) }
         delivery.wire?.let { withContext(NonCancellable) { terminalAcks.acknowledge(it) } }
     }

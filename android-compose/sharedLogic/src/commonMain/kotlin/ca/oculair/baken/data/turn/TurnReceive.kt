@@ -54,6 +54,10 @@ private fun State.project(frame: Received, now: Long): Step {
 internal fun State.receiveEvent(event: TurnMachine.Event.Frame): Step {
     if (generation < (event.liveGeneration ?: generation)) return Step(this, listOf(Effect.Superseded))
     val step = receive(event.received, event.now)
+    if (event.cachedReply) return step.copy(
+        state = step.state.copy(deadlines = deadlines),
+        effects = step.effects.filterNot { it is Effect.StartTimer },
+    )
     return step.copy(effects = step.effects.filterNot {
         it is Effect.StartTimer && (deadlines[it.kind] ?: Long.MAX_VALUE) <= it.at
     })

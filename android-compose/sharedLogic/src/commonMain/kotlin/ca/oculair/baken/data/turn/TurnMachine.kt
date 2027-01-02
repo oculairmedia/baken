@@ -72,7 +72,13 @@ internal object TurnMachine {
         data class Collect(override val token: Long, val policy: Policy, val now: Long) : LeaseEvent
         data class Completed(override val token: Long, val result: TurnOutcome) : LeaseEvent
         data class Exit(override val token: Long, val reason: String) : LeaseEvent
-        data class Frame(override val token: Long, val received: Received, val now: Long, val liveGeneration: Long? = null) : Event
+        data class Frame(
+            override val token: Long,
+            val received: Received,
+            val now: Long,
+            val liveGeneration: Long? = null,
+            val cachedReply: Boolean = false,
+        ) : Event
         data class TimerFired(
             override val token: Long,
             val kind: Timer,
