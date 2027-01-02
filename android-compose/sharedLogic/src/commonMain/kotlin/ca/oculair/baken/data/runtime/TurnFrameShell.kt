@@ -65,7 +65,9 @@ internal suspend fun AppServerTurnEngine.collectFrames(
     val external = CoroutineScope(coroutineContext.minusKey(Job) + SupervisorJob())
     val context = TurnFrameContext(scope, run.command, lease, processor, external, run.emit, completion)
     val timers = mutableMapOf<Timer, Job>()
-    val policy = TurnMachine.Policy(TurnScope(lease.key.agentId, lease.key.conversationId), quietMs = terminalSettleQuietMs, idleMs = turnIdleTimeoutMs)
+    val policy = TurnMachine.Policy(
+        TurnScope(lease.key.agentId, lease.key.conversationId), quietMs = terminalSettleQuietMs, idleMs = turnIdleTimeoutMs,
+    )
     val slot = lease.slot
     val budget = FrameProjectionErrorBudget()
     queue.send(Delivery(Event.Collect(token, policy, nowMs())))

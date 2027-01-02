@@ -1674,3 +1674,7 @@ The serialized speech engine contract: model files and hashes, language support,
 # Package ca.oculair.baken.data.voice.plugin.runtime
 
 Device speech dependency checks, native batch port and verified download ranges.
+
+# Package ca.oculair.baken.data.turn
+
+Immutable turn events, transition rules and effects independent of the App Server transport.

@@ -45038,18 +45038,6 @@ public final class ca/oculair/baken/data/runtime/TurnInputAcknowledgementListene
 public final class ca/oculair/baken/data/runtime/TurnInputAcknowledgementListener$Key : kotlin/coroutines/CoroutineContext$Key {
 }
 
-public final class ca/oculair/baken/data/runtime/TurnLeasePhase : java/lang/Enum {
-	public static final field Preparing Lca/oculair/baken/data/runtime/TurnLeasePhase;
-	public static final field Queued Lca/oculair/baken/data/runtime/TurnLeasePhase;
-	public static final field Retiring Lca/oculair/baken/data/runtime/TurnLeasePhase;
-	public static final field Starting Lca/oculair/baken/data/runtime/TurnLeasePhase;
-	public static final field Streaming Lca/oculair/baken/data/runtime/TurnLeasePhase;
-	public static final field Terminal Lca/oculair/baken/data/runtime/TurnLeasePhase;
-	public static fun getEntries ()Lkotlin/enums/EnumEntries;
-	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/data/runtime/TurnLeasePhase;
-	public static fun values ()[Lca/oculair/baken/data/runtime/TurnLeasePhase;
-}
-
 public final class ca/oculair/baken/data/runtime/TurnRuntimeKey {
 	public fun <init> (Ljava/lang/String;Ljava/lang/String;)V
 	public final fun component1 ()Ljava/lang/String;
@@ -66830,6 +66818,18 @@ public final class ca/oculair/baken/data/transport/teardown/TransportTeardown : 
 }
 
 public final class ca/oculair/baken/data/transport/teardown/TransportTeardown$Companion {
+}
+
+public final class ca/oculair/baken/data/turn/TurnLeasePhase : java/lang/Enum {
+	public static final field Preparing Lca/oculair/baken/data/turn/TurnLeasePhase;
+	public static final field Queued Lca/oculair/baken/data/turn/TurnLeasePhase;
+	public static final field Retiring Lca/oculair/baken/data/turn/TurnLeasePhase;
+	public static final field Starting Lca/oculair/baken/data/turn/TurnLeasePhase;
+	public static final field Streaming Lca/oculair/baken/data/turn/TurnLeasePhase;
+	public static final field Terminal Lca/oculair/baken/data/turn/TurnLeasePhase;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/data/turn/TurnLeasePhase;
+	public static fun values ()[Lca/oculair/baken/data/turn/TurnLeasePhase;
 }
 
 public final class ca/oculair/baken/data/voice/AudioLevel {

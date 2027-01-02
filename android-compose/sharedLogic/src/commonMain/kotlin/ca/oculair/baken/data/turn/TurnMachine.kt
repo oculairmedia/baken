@@ -109,7 +109,9 @@ internal object TurnMachine {
         if (event is Event.Start) return state.admit(event)
         if (event.token != state.token || state.phase == TurnLeasePhase.Terminal) return Step(state)
         // Cleanup still needs queue identities and in-flight abort replies. Never reopen a settled tool.
-        if (state.outcome != null && (event is Event.Frame || event is Event.TimerFired || event is Event.Completed || event is Event.StreamClosed)) {
+        if (state.outcome != null &&
+            (event is Event.Frame || event is Event.TimerFired || event is Event.Completed || event is Event.StreamClosed)
+        ) {
             return if (event is Event.Frame) state.skip("late_frame") else Step(state)
         }
         return state.transition(event)

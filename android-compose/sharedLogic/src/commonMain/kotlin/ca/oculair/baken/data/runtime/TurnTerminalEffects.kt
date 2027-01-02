@@ -3,6 +3,9 @@ package ca.oculair.baken.data.runtime
 import ca.oculair.baken.data.turn.TurnMachine.Event
 
 import ca.oculair.baken.util.attr
+import ca.oculair.baken.runtime.RunId
+import ca.oculair.baken.runtime.ConversationId
+import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.model.ModelCatalogNormalizer
 import ca.oculair.baken.runtime.RuntimeEventDraft
 import ca.oculair.baken.runtime.RuntimeEventPayload
@@ -63,9 +66,9 @@ internal fun AppServerTurnEngine.recordTerminalLifecycle(
             owner = lease.slot.owner,
             status = lifecycle.status,
             reason = lifecycle.reason,
-            runId = draft.runId?.value,
-            agentId = command.agentId.value,
-            conversationId = command.conversationId.value,
+            runId = draft.runId,
+            agentId = command.agentId,
+            conversationId = command.conversationId,
             modelHandle = command.metadata["model"]
                 ?: command.metadata["handle"]
                 ?: command.metadata["model_handle"],
@@ -76,9 +79,9 @@ internal fun AppServerTurnEngine.logSanitizedTerminalFailure(
     owner: AppServerTurnEngine.ActiveTurnOwner?,
     status: RuntimeRunStatus,
     reason: String?,
-    runId: String?,
-    agentId: String,
-    conversationId: String,
+    runId: RunId?,
+    agentId: AgentId,
+    conversationId: ConversationId,
     modelHandle: String? = null,
 ) {
     val handle = modelHandle?.takeIf { it.isNotBlank() }
@@ -92,9 +95,9 @@ internal fun AppServerTurnEngine.logSanitizedTerminalFailure(
         "exceptionType" attr (exceptionTypeToken(reason) ?: "<none>"),
         "provider" attr (provider ?: "<none>"),
         "handle" attr (handle ?: "<none>"),
-        "runId" attr (runId ?: owner?.runId ?: "<none>"),
-        "agentId" attr agentId,
-        "conversationId" attr conversationId,
+        "runId" attr (runId?.value ?: owner?.runId ?: "<none>"),
+        "agentId" attr agentId.value,
+        "conversationId" attr conversationId.value,
         "processRole" attr (owner?.processRole ?: "<none>"),
         level = Telemetry.Level.WARN,
     )

@@ -19,5 +19,6 @@ internal fun State.finish(result: TurnOutcome, terminal: List<Effect> = emptyLis
         addAll(terminal)
         add(Effect.StopCollection)
     }
-    return Step(copy(outcome = result, phase = if (owner == null) TurnLeasePhase.Retiring else phase, deadlines = emptyMap(), openTools = emptySet()), effects)
+    val nextPhase = if (owner == null) TurnLeasePhase.Retiring else phase
+    return Step(copy(outcome = result, phase = nextPhase, deadlines = emptyMap(), openTools = emptySet()), effects)
 }
