@@ -1,5 +1,11 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.TurnMachine.Event
+
+import ca.oculair.baken.data.turn.TurnOutcome
+
+import ca.oculair.baken.data.turn.effect.Effect
+
 import kotlinx.atomicfu.atomic
 
 /**
@@ -12,16 +18,7 @@ import kotlinx.atomicfu.atomic
  * walk the cause chain to tell a clean completion from a real cancel. Being process-wide singletons,
  * each also accumulated `addSuppressed` entries for the life of the process.
  */
-internal sealed interface TurnOutcome {
-    /** A terminal went out: the server's, the settle window's, a session cut-off's or a local ending's. */
-    data object Completed : TurnOutcome
 
-    /** The idle watchdog fired; the caller publishes the Failed terminal. */
-    data object IdleTimedOut : TurnOutcome
-
-    /** The inbound stream finished with no terminal and no error. */
-    data object StreamEnded : TurnOutcome
-}
 
 /**
  * The single outcome of one turn's collection. The first [complete] wins and runs [stopCollecting]
@@ -29,15 +26,21 @@ internal sealed interface TurnOutcome {
  * the settle window, the reconnect countdown or the watchdog) stops collection the same way,
  * without throwing.
  */
-internal class TurnCompletion(private val stopCollecting: () -> Unit) {
-    private val settled = atomic<TurnOutcome?>(null)
-
-    /** The outcome, once the turn has one. */
-    val outcome: TurnOutcome? get() = settled.value
-
-    val isSettled: Boolean get() = settled.value != null
+internal class TurnCompletion(
+    private val token: Long = 0,
+    private val slot: TurnLeaseSlot? = null,
+    private val stopCollecting: () -> Unit,
+) {
+    private val standalone = atomic<TurnOutcome?>(null)
+    val outcome: TurnOutcome? get() = slot?.state?.takeIf { it.token == token }?.outcome ?: standalone.value
+    val isSettled: Boolean get() = outcome != null
 
     fun complete(outcome: TurnOutcome) {
-        if (settled.compareAndSet(null, outcome)) stopCollecting()
+        val won = if (slot != null) Effect.StopCollection in slot.apply(Event.Completed(token, outcome)).effects
+        else standalone.compareAndSet(null, outcome)
+        if (won) stopCollecting()
     }
 }
+
+internal fun TurnOutcome.danglingReason(): String? =
+        if (this == TurnOutcome.IdleTimedOut) "Tool execution interrupted by turn timeout" else null

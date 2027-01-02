@@ -1,5 +1,10 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.TurnMachine.Event
+
+import ca.oculair.baken.data.turn.TurnLeasePhase
+import ca.oculair.baken.data.turn.TurnReleaseReason
+
 import ca.oculair.baken.data.model.IdFormats
 import ca.oculair.baken.data.runtime.delivery.DELIVERY_GATE_CLOSED_REASON
 import ca.oculair.baken.data.runtime.delivery.INPUT_DELIVERY_GATE_MS
@@ -286,13 +291,7 @@ internal suspend fun enterQueued(
     emit: suspend (RuntimeEventDraft) -> Unit,
 ) {
     if (!lease.queuedInput.markQueued()) return
-    lease.slot.updateLease { cur ->
-        if (cur?.token == lease.token && cur.phase == TurnLeasePhase.Streaming) {
-            cur.copy(phase = TurnLeasePhase.Queued)
-        } else {
-            cur
-        }
-    }
+    lease.slot.apply(Event.PhaseChanged(lease.token, TurnLeasePhase.Queued))
     Telemetry.event(
         "AppServerTurnEngine", "turn.queued",
         "key" attr lease.key.toString(),
@@ -303,18 +302,7 @@ internal suspend fun enterQueued(
 }
 
 internal fun leaveQueued(lease: LeaseRef, source: String) {
-    var left = false
-    lease.slot.updateLease { cur ->
-        if (cur?.token == lease.token && cur.phase == TurnLeasePhase.Queued) {
-            left = true
-            // Every run-bearing frame was skipped while queued, so a run id promoted
-            // here came from the turn ahead (frames that raced the queued ack).
-            cur.copy(phase = TurnLeasePhase.Streaming, runId = null)
-        } else {
-            cur
-        }
-    }
-    if (left) lease.slot.updateOwner { owner -> owner?.copy(runId = null) }
+    lease.slot.apply(Event.PhaseChanged(lease.token, TurnLeasePhase.Streaming))
     recordDequeued(lease, source)
 }
 

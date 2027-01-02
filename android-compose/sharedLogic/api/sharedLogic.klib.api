@@ -3230,21 +3230,6 @@ final enum class ca.oculair.baken.data.runtime/RunErrorKind : kotlin/Enum<ca.ocu
     }
 }
 
-final enum class ca.oculair.baken.data.runtime/TurnLeasePhase : kotlin/Enum<ca.oculair.baken.data.runtime/TurnLeasePhase> { // ca.oculair.baken.data.runtime/TurnLeasePhase|null[0]
-    enum entry Preparing // ca.oculair.baken.data.runtime/TurnLeasePhase.Preparing|null[0]
-    enum entry Queued // ca.oculair.baken.data.runtime/TurnLeasePhase.Queued|null[0]
-    enum entry Retiring // ca.oculair.baken.data.runtime/TurnLeasePhase.Retiring|null[0]
-    enum entry Starting // ca.oculair.baken.data.runtime/TurnLeasePhase.Starting|null[0]
-    enum entry Streaming // ca.oculair.baken.data.runtime/TurnLeasePhase.Streaming|null[0]
-    enum entry Terminal // ca.oculair.baken.data.runtime/TurnLeasePhase.Terminal|null[0]
-
-    final val entries // ca.oculair.baken.data.runtime/TurnLeasePhase.entries|#static{}entries[0]
-        final fun <get-entries>(): kotlin.enums/EnumEntries<ca.oculair.baken.data.runtime/TurnLeasePhase> // ca.oculair.baken.data.runtime/TurnLeasePhase.entries.<get-entries>|<get-entries>#static(){}[0]
-
-    final fun valueOf(kotlin/String): ca.oculair.baken.data.runtime/TurnLeasePhase // ca.oculair.baken.data.runtime/TurnLeasePhase.valueOf|valueOf#static(kotlin.String){}[0]
-    final fun values(): kotlin/Array<ca.oculair.baken.data.runtime/TurnLeasePhase> // ca.oculair.baken.data.runtime/TurnLeasePhase.values|values#static(){}[0]
-}
-
 final enum class ca.oculair.baken.data.schedules.leases/LeaseState : kotlin/Enum<ca.oculair.baken.data.schedules.leases/LeaseState> { // ca.oculair.baken.data.schedules.leases/LeaseState|null[0]
     enum entry ACTIVE // ca.oculair.baken.data.schedules.leases/LeaseState.ACTIVE|null[0]
     enum entry DONE // ca.oculair.baken.data.schedules.leases/LeaseState.DONE|null[0]
@@ -4339,6 +4324,21 @@ final enum class ca.oculair.baken.data.transport.appserver/WorkspaceRelayMethod 
         final fun forCommandType(kotlin/String): ca.oculair.baken.data.transport.appserver/WorkspaceRelayMethod? // ca.oculair.baken.data.transport.appserver/WorkspaceRelayMethod.Companion.forCommandType|forCommandType(kotlin.String){}[0]
         final fun forMethod(kotlin/String): ca.oculair.baken.data.transport.appserver/WorkspaceRelayMethod? // ca.oculair.baken.data.transport.appserver/WorkspaceRelayMethod.Companion.forMethod|forMethod(kotlin.String){}[0]
     }
+}
+
+final enum class ca.oculair.baken.data.turn/TurnLeasePhase : kotlin/Enum<ca.oculair.baken.data.turn/TurnLeasePhase> { // ca.oculair.baken.data.turn/TurnLeasePhase|null[0]
+    enum entry Preparing // ca.oculair.baken.data.turn/TurnLeasePhase.Preparing|null[0]
+    enum entry Queued // ca.oculair.baken.data.turn/TurnLeasePhase.Queued|null[0]
+    enum entry Retiring // ca.oculair.baken.data.turn/TurnLeasePhase.Retiring|null[0]
+    enum entry Starting // ca.oculair.baken.data.turn/TurnLeasePhase.Starting|null[0]
+    enum entry Streaming // ca.oculair.baken.data.turn/TurnLeasePhase.Streaming|null[0]
+    enum entry Terminal // ca.oculair.baken.data.turn/TurnLeasePhase.Terminal|null[0]
+
+    final val entries // ca.oculair.baken.data.turn/TurnLeasePhase.entries|#static{}entries[0]
+        final fun <get-entries>(): kotlin.enums/EnumEntries<ca.oculair.baken.data.turn/TurnLeasePhase> // ca.oculair.baken.data.turn/TurnLeasePhase.entries.<get-entries>|<get-entries>#static(){}[0]
+
+    final fun valueOf(kotlin/String): ca.oculair.baken.data.turn/TurnLeasePhase // ca.oculair.baken.data.turn/TurnLeasePhase.valueOf|valueOf#static(kotlin.String){}[0]
+    final fun values(): kotlin/Array<ca.oculair.baken.data.turn/TurnLeasePhase> // ca.oculair.baken.data.turn/TurnLeasePhase.values|values#static(){}[0]
 }
 
 final enum class ca.oculair.baken.data.voice.activation/KeyDecision : kotlin/Enum<ca.oculair.baken.data.voice.activation/KeyDecision> { // ca.oculair.baken.data.voice.activation/KeyDecision|null[0]

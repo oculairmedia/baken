@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.OwnerLiveness
+
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.controller.fanout.AppServerRuntimeEventRouter
 import ca.oculair.baken.data.model.AgentId
@@ -21,7 +23,7 @@ import kotlinx.coroutines.withTimeout
 import kotlin.time.Duration.Companion.milliseconds
 
 /** What the App Server's own loop state says about a busy lease's owner. */
-internal enum class OwnerLiveness { Dead, Alive, Inconclusive }
+
 
 /**
  * Protocol-native liveness for the owner of a busy runtime key.

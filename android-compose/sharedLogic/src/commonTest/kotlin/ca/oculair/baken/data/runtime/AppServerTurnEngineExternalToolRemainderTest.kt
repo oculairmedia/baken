@@ -29,6 +29,8 @@ import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.advanceTimeBy
@@ -295,6 +297,76 @@ class AppServerTurnEngineExternalToolRemainderTest {
 
     // ---------------------------------------------------------------- helpers
 
+    @Test
+    fun slowToolDoesNotDelayCompletionOrSuccessor() = runTest {
+        val turn = slowTurn()
+        turn.finish()
+        runCurrent()
+        assertTrue(turn.job.isCompleted)
+        val next = launch { turn.engine.runTurn(command).collect {} }
+        runCurrent()
+        assertTrue(next.isActive)
+        next.cancel()
+        turn.release.complete(Unit)
+    }
+
+    @Test
+    fun responseSurvivesTerminal() = runTest {
+        val turn = slowTurn()
+        turn.finish()
+        runCurrent()
+        assertTrue(turn.job.isCompleted)
+        turn.release.complete(Unit)
+        runCurrent()
+        assertEquals("late", turn.client.externalResponses.single().requestId)
+    }
+
+    @Test
+    fun responseSurvivesCallerCancellation() = runTest {
+        val turn = slowTurn()
+        turn.job.cancel()
+        runCurrent()
+        turn.release.complete(Unit)
+        runCurrent()
+        assertEquals("late", turn.client.externalResponses.single().requestId)
+    }
+
+    @Test
+    fun generationChangeFencesLateResponse() = runTest {
+        val turn = slowTurn()
+        turn.finish()
+        runCurrent()
+        assertTrue(turn.job.isCompleted)
+        turn.generation++
+        turn.release.complete(Unit)
+        runCurrent()
+        assertTrue(turn.client.externalResponses.isEmpty())
+    }
+
+    private inner class SlowTurn(scope: TestScope) {
+        var generation = 1L
+        val client = CapturingClient()
+        val release = CompletableDeferred<Unit>()
+        val engine = AppServerTurnEngine(
+            client, queueHygieneScope = scope.backgroundScope, connectionGenerationProvider = { generation },
+            terminalSettleQuietMs = 0,
+            externalToolRegistry = registryOf(countingTool {
+                release.await()
+                ExternalToolResult.Success("done")
+            }),
+        )
+        val job = scope.launch { engine.runTurn(command).collect {} }
+        fun finish() = client.finish()
+    }
+
+    private fun TestScope.slowTurn(): SlowTurn {
+        val turn = SlowTurn(this)
+        runCurrent()
+        turn.client.emitExternalToolCallRequest("late", "late-call")
+        runCurrent()
+        return turn
+    }
+
     private fun registryOf(vararg tools: ExternalTool) = ExternalToolRegistry(
         tools = tools.toList(),
         capabilities = RemoteCapabilities(slimAgents = true),
@@ -377,6 +449,14 @@ class AppServerTurnEngineExternalToolRemainderTest {
         override suspend fun sendExternalToolResponse(command: AppServerCommand.ExternalToolCallResponse) {
             onSendExternalToolResponse()
             externalResponses += command
+        }
+
+        fun finish() {
+            val frame = streamDelta("stop_reason", "run-1")
+            eventFlow.tryEmit(AppServerReceivedFrame(
+                channel = AppServerChannel.Stream, frame = frame,
+                raw = buildJsonObject { put("type", "stream_delta"); put("delta", frame.delta) },
+            ))
         }
 
         fun emitExternalToolCallRequest(requestId: String, toolCallId: String) {

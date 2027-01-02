@@ -1,4 +1,6 @@
 package ca.oculair.baken.data.runtime
+
+import ca.oculair.baken.data.turn.TurnLeasePhase
 import kotlinx.coroutines.Job
 
 /**
@@ -43,19 +45,7 @@ internal data class TurnLease(
         get() = phase == TurnLeasePhase.Retiring || phase == TurnLeasePhase.Terminal
 }
 
-enum class TurnLeasePhase {
-    Preparing,
-    Starting,
-    /**
-     * `input_accepted{disposition: queued}` — the input waits
-     * behind an active turn or pending approval. The idle watchdog is paused until
-     * the first stream frame (or `update_queue` dequeue) shows the turn started.
-     */
-    Queued,
-    Streaming,
-    Retiring,
-    Terminal,
-}
+
 
 /**
  * A slot plus the token and queued input tracker of the lease this turn owns inside it.

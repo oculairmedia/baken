@@ -1,5 +1,9 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.effect.Effect
+
+import ca.oculair.baken.data.turn.TurnLeasePhase
+
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.util.Telemetry
@@ -7,6 +11,10 @@ import kotlinx.atomicfu.atomic
 import kotlinx.atomicfu.locks.SynchronizedObject
 import kotlinx.atomicfu.locks.synchronized
 import kotlinx.atomicfu.update
+import ca.oculair.baken.data.turn.TurnMachine
+import ca.oculair.baken.data.turn.TurnMachine.Event
+import ca.oculair.baken.data.turn.effect.TurnScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -36,15 +44,22 @@ data class TurnRuntimeKey(val agentId: String, val conversationId: String) {
  * JVM transformer rejects an atomic field touched from another class.
  */
 internal class TurnLeaseSlot(val key: TurnRuntimeKey) {
-    private val leaseRef = atomic<TurnLease?>(null)
-    private val ownerRef = atomic<AppServerTurnEngine.ActiveTurnOwner?>(null)
+    private val stateRef = atomic(TurnMachine.State())
+    private val jobs = atomic<Map<Long, Job>>(emptyMap())
+    val state get() = stateRef.value
 
-    /**
-     * Run-id supersession gate for THIS key only. Keeping one gate per key is
-     * what stops conversation A's mid-turn run-id promotion from rejecting
-     * conversation B's frames.
-     */
-    val runIdGate = TurnRunIdGate(leaseRef, ownerRef)
+    fun apply(event: Event): TurnMachine.Step {
+        while (true) {
+            val before = state
+            val step = TurnMachine.reduce(before, event)
+            if (stateRef.compareAndSet(before, step.state)) {
+                if (event is Event.Release) jobs.update { it - event.token }
+                return step
+            }
+        }
+    }
+
+    val runIdGate = TurnRunIdGate(this)
 
     /** Authoritative turn boundaries for THIS key. */
     val boundaryGate = TurnBoundaryGate()
@@ -64,39 +79,38 @@ internal class TurnLeaseSlot(val key: TurnRuntimeKey) {
      * all reset to it. run ids from before a mid-turn reassignment are superseded.
      */
     fun beginLease(token: Long, clientMessageId: String?) {
-        runIdGate.beginLease(token)
         boundaryGate.beginLease(token)
         runBinding.beginLease(token, clientMessageId)
     }
 
-    /** Cached `runtime_start` scope for this key (was one global slot). */
-    private val runtimeScopeRef = atomic<AppServerRuntimeScope?>(null)
-
-    var lease: TurnLease?
-        get() = leaseRef.value
-        set(value) { leaseRef.value = value }
-
-    fun casLease(expect: TurnLease?, update: TurnLease?): Boolean =
-        leaseRef.compareAndSet(expect, update)
-
-    fun updateLease(block: (TurnLease?) -> TurnLease?) = leaseRef.update(block)
-
-    var owner: AppServerTurnEngine.ActiveTurnOwner?
-        get() = ownerRef.value
-        set(value) { ownerRef.value = value }
-
-    fun casOwner(
-        expect: AppServerTurnEngine.ActiveTurnOwner?,
-        update: AppServerTurnEngine.ActiveTurnOwner?,
-    ): Boolean = ownerRef.compareAndSet(expect, update)
-
-    fun updateOwner(
-        block: (AppServerTurnEngine.ActiveTurnOwner?) -> AppServerTurnEngine.ActiveTurnOwner?,
-    ) = ownerRef.update(block)
-
     var runtimeScope: AppServerRuntimeScope?
-        get() = runtimeScopeRef.value
-        set(value) { runtimeScopeRef.value = value }
+        get() = state.cachedScope?.let { AppServerRuntimeScope(it.agentId, it.conversationId, it.actingUserId) }
+        set(value) {
+            apply(Event.ScopeChanged(state.token, value?.let { TurnScope(it.agentId, it.conversationId, it.actingUserId) }))
+        }
+
+    private fun TurnMachine.State.leaseView(): TurnLease? = owner?.let { o ->
+        TurnLease(token, o.runtimeId, o.agentId, o.conversationId, o.acquiredAtMs, phase, jobs.value[token], runId,
+            generation, o.processRole, o.lastTerminal, o.lastTerminalSource, o.lastTerminalAtMs, o.lastTerminalSeq,
+            o.lastTerminalScopeMatched, o.settleDeadlineMs, o.watchdogDeadlineMs, releaseReason)
+    }
+
+    val lease: TurnLease? get() = state.leaseView()
+
+    // Register before publishing the token; rejected contenders remove only their own job.
+    fun acquire(candidate: TurnLease): Boolean {
+        val token = candidate.token
+        candidate.ownerJob?.let { job -> jobs.update { it + (token to job) } }
+        val step = apply(Event.AcquireLease(token, candidate.connectionGeneration, candidate.metadata()))
+        val accepted = Effect.Acquire in step.effects
+        if (!accepted) jobs.update { it - token }
+        return accepted
+    }
+
+    val owner: AppServerTurnEngine.ActiveTurnOwner?
+        get() = lease?.let { it.toInitialOwner().copy(runId = it.runId, lastTerminal = it.lastTerminal,
+            lastTerminalSource = it.lastTerminalSource, lastTerminalAtMs = it.lastTerminalAtMs,
+            lastTerminalSeq = it.lastTerminalSeq, lastTerminalScopeMatched = it.lastTerminalScopeMatched) }
 
     /** The cached runtime scope, or the key's own scope when none was cached yet. */
     fun runtimeScopeOrDefault(): AppServerRuntimeScope =
@@ -104,10 +118,10 @@ internal class TurnLeaseSlot(val key: TurnRuntimeKey) {
 
     /** A lease is held (Preparing … Streaming/Retiring) but has not gone Terminal. */
     val isBusy: Boolean
-        get() = leaseRef.value?.let { it.phase != TurnLeasePhase.Terminal } ?: false
+        get() = lease?.let { it.phase != TurnLeasePhase.Terminal } ?: false
 
     /** True while this key owns any lease at all — never evict such an entry. */
-    val isTracking: Boolean get() = leaseRef.value != null
+    val isTracking: Boolean get() = lease != null
 }
 
 /**
@@ -172,3 +186,8 @@ internal class TurnLeaseRegistry(private val cap: Int = MAX_TRACKED_RUNTIME_KEYS
         const val MAX_TRACKED_RUNTIME_KEYS: Int = 32
     }
 }
+
+internal fun TurnLease.metadata() = TurnMachine.Owner(
+    runtimeId, agentId, conversationId, acquiredAtMs, processRole, settleDeadlineMs, watchdogDeadlineMs,
+    lastTerminal, lastTerminalSource, lastTerminalAtMs, lastTerminalSeq, lastTerminalScopeMatched,
+)

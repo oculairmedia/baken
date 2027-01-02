@@ -1,5 +1,9 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.TurnMachine.Event
+
+import ca.oculair.baken.data.turn.TurnReleaseReason
+
 import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.runtime.delivery.ForeignHolder
 import ca.oculair.baken.data.runtime.delivery.INPUT_DELIVERY_GATE_MS
@@ -276,10 +280,10 @@ class AppServerTurnEnginePlacementRetryTest {
             { generation += 1 },
             {
                 generation++
-                slot.updateLease { it?.copy(connectionGeneration = generation) }
+                slot.apply(Event.Carried(slot.state.token, generation))
             },
-            { slot.updateLease { it?.copy(phase = TurnLeasePhase.Retiring) } },
-            { slot.updateLease { it?.copy(runId = "already-started") } },
+            { slot.apply(Event.Retire(slot.state.token, slot.state.phase)) },
+            { slot.apply(Event.Promoted(slot.state.token, "already-started")) },
             { slot.boundaryGate.beginAbort(checkNotNull(slot.lease).token) },
             { emit(TurnEngineTestFrames(scope).streamDelta("assistant_message")) },
             { slot.runtimeScope = null },

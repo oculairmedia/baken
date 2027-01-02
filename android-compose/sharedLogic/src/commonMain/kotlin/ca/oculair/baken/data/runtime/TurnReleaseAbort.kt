@@ -1,5 +1,10 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.TurnLeasePhase
+import ca.oculair.baken.data.turn.OrphanAction
+import ca.oculair.baken.data.turn.orphanAction
+import ca.oculair.baken.data.turn.ReleaseEvidence
+
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.util.Telemetry
@@ -69,34 +74,8 @@ internal class OrphanedTurnAborter(
     private val noteSettled: (TurnRuntimeKey, String?) -> Unit,
     private val timeoutMs: Long = ORPHAN_ABORT_TIMEOUT_MS,
 ) {
-    fun shouldAbort(facts: LeaseReleaseFacts): Boolean =
-        mayOutliveRelease(facts) && !facts.abortAlreadyRequested && namesOwnRun(facts)
-
-    /**
-     * True when the lease's server turn may keep running after release unless an abort of it is
-     * confirmed: the lease ended without a server terminal, on the live connection, with a run of
-     * its own (a [TurnLeasePhase.Queued] lease has none), and not because the turn is over,
-     * unreachable or owned elsewhere.
-     */
-    fun mayOutliveRelease(facts: LeaseReleaseFacts): Boolean {
-        if (facts.releaseReason !in ABORTING_REASONS) return false
-        if (facts.generationSuperseded || facts.phase == TurnLeasePhase.Queued) return false
-        if (facts.lastTerminal != null && facts.lastTerminalSource !in LOCAL_TERMINAL_SOURCES) return false
-        return facts.releaseCause?.isTurnReleaseWithoutAbort() != true
-    }
-
-    /**
-     * `abort_message` without a run id aborts WHATEVER run is active on the
-     * runtime, which may be another viewer's turn, and it also pauses the server queue.
-     *
-     *  - A lease still [TurnLeasePhase.Queued] has no run of its own: the active run belongs to
-     *    the turn ahead, so it is never aborted, with or without a run id.
-     *  - A cancellation that never saw this lease's run cannot name it, so it does not abort.
-     */
-    private fun namesOwnRun(facts: LeaseReleaseFacts): Boolean {
-        if (facts.phase == TurnLeasePhase.Queued) return false
-        return facts.runId != null || facts.releaseReason !in NEEDS_OWN_RUN_REASONS
-    }
+    fun shouldAbort(facts: LeaseReleaseFacts): Boolean = orphanAction(facts.evidence()) == OrphanAction.Abort
+    fun mayOutliveRelease(facts: LeaseReleaseFacts): Boolean = orphanAction(facts.evidence()) != OrphanAction.Settled
 
     /**
      * Sends the abort when [shouldAbort]; never throws, bounded by [timeoutMs].
@@ -108,7 +87,11 @@ internal class OrphanedTurnAborter(
      */
     @Suppress("CancellationMustPropagate") // NonCancellable release cleanup: nothing may escape or the lease leaks.
     suspend fun abortIfOrphaned(facts: LeaseReleaseFacts): Boolean {
-        if (!shouldAbort(facts)) return !mayOutliveRelease(facts)
+        when (orphanAction(facts.evidence())) {
+            OrphanAction.Settled -> return true
+            OrphanAction.Unsettled -> return false
+            OrphanAction.Abort -> Unit
+        }
         // A late terminal for the aborted run must not end the next turn on this key.
         noteSettled(facts.key, facts.runId)
         var confirmed = false
@@ -138,19 +121,10 @@ internal class OrphanedTurnAborter(
 
     companion object {
         const val ORPHAN_ABORT_TIMEOUT_MS: Long = 5_000L
-        private val ABORTING_REASONS = setOf(
-            TurnReleaseReason.WATCHDOG_TIMEOUT,
-            TurnReleaseReason.STREAM_ERROR,
-            TurnReleaseReason.CANCELLATION,
-            // letta-mobile-by4vm.7: before it had its own reason, a throwing input send was
-            // released as a cancellation; it keeps that abort rule.
-            TurnReleaseReason.INPUT_SEND_FAILED,
-        )
-
-        /** Reasons that abort only a run this lease saw (no run-id-less abort of someone else's). */
-        private val NEEDS_OWN_RUN_REASONS = setOf(TurnReleaseReason.CANCELLATION, TurnReleaseReason.INPUT_SEND_FAILED)
-
-        /** Terminals the engine synthesized itself; they are not evidence the server turn ended. */
-        private val LOCAL_TERMINAL_SOURCES = setOf("idle_timeout", "input_rejected")
     }
 }
+
+private fun LeaseReleaseFacts.evidence() = ReleaseEvidence(
+    releaseReason, releaseCause?.isTurnReleaseWithoutAbort() == true, phase, runId, lastTerminal,
+    lastTerminalSource, generationSuperseded, abortAlreadyRequested,
+)

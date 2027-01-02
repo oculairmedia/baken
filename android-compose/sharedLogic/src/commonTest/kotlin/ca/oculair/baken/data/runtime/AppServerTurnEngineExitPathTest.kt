@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.TurnReleaseReason
+
 import ca.oculair.baken.util.textOrNull
 
 import ca.oculair.baken.data.model.AgentId

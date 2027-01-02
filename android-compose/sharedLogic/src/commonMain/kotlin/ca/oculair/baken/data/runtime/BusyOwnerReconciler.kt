@@ -1,9 +1,19 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.effect.Effect
+
+import ca.oculair.baken.data.turn.TurnMachine.Event
+
+import ca.oculair.baken.data.turn.BusyAction
+import ca.oculair.baken.data.turn.busyAction
+
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.util.Telemetry
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 /**
  * Busy-path recovery for ONE runtime key. Clears a
@@ -20,15 +30,15 @@ internal class BusyOwnerReconciler(
      * owner dead (the server's loop is idle); otherwise the turn is rejected with [rejectSameKey].
      */
     suspend fun acquireOrReject(slot: TurnLeaseSlot, lease: TurnLease) {
-        if (slot.casLease(null, lease)) return
-        if (reconcile(slot) && slot.casLease(null, lease)) return
+        if (slot.acquire(lease)) return
+        if (reconcile(slot) && slot.acquire(lease)) return
         rejectSameKey(slot, lease)
     }
 
     /** True when a dead owner was released and a successor may now acquire [slot]. */
     private suspend fun reconcile(slot: TurnLeaseSlot): Boolean {
         val owner = slot.lease ?: return false
-        if (owner.isEnding || owner.isLocallyAliveWithoutRun) return false
+        if (busyAction(owner.phase) != BusyAction.Probe) return false
         val scope = slot.runtimeScope ?: AppServerRuntimeScope(slot.key.agentId, slot.key.conversationId)
         val liveness = probe.probe(scope)
         Telemetry.event(
@@ -38,7 +48,7 @@ internal class BusyOwnerReconciler(
             "ownerPhase" attr owner.phase.name,
             "liveness" attr liveness.name,
         )
-        if (liveness != OwnerLiveness.Dead) return false
+        if (busyAction(owner.phase, liveness) != BusyAction.Retire) return false
         return releaseDeadOwner(slot, owner)
     }
 
@@ -69,12 +79,17 @@ internal class BusyOwnerReconciler(
         // The owner's lease object may have changed during the probe (the replayed frames reach
         // its collector too), so retire whatever lease still carries the probed token. If the
         // owner ended on its own meanwhile, the slot is free for the caller to retry.
-        val owner = retireLease(slot, probed.token) ?: return slot.lease?.token != probed.token
+        val decision = slot.apply(Event.Retire(probed.token, probed.phase))
+        if (Effect.Retired !in decision.effects) return slot.lease?.token != probed.token
+        val owner = probed
         // Cancel and join the owning structured scope before admitting a successor. The cause
         // tells the owner's release path there is no server turn left to abort.
-        cancelOwnerScope(owner.ownerJob)
-        // The owner's finally may already have cleared the retiring lease via token match.
-        clearSlotOwner(slot, owner)
+        withContext(NonCancellable) {
+            owner.ownerJob?.cancel(DeadOwnerReleasedCancellation())
+            owner.ownerJob?.join()
+            slot.apply(Event.Release(owner.token))
+        }
+        currentCoroutineContext().ensureActive()
         // SENSING (b, letta-mobile-8xxzv): this lease ended via the reconciler, NOT via a
         // terminal frame. Scoped to ONE key so it also proves it never reaches across runtimes.
         Telemetry.event(
@@ -88,26 +103,5 @@ internal class BusyOwnerReconciler(
             level = Telemetry.Level.WARN,
         )
         return slot.lease?.token != owner.token
-    }
-
-    private suspend fun cancelOwnerScope(job: Job?) {
-        if (job == null) return
-        job.cancel(DeadOwnerReleasedCancellation())
-        runCatching { job.join() }
-    }
-
-    private fun clearSlotOwner(slot: TurnLeaseSlot, owner: TurnLease) {
-        slot.updateLease { cur -> if (cur?.token == owner.token) null else cur }
-        slot.updateOwner { telemetry -> telemetry?.takeUnless { it.isFor(owner) } }
-    }
-
-    /** Moves the live lease with [token] to Retiring; null when no such live lease remains. */
-    private fun retireLease(slot: TurnLeaseSlot, token: Long): TurnLease? {
-        while (true) {
-            val current = slot.lease ?: return null
-            if (current.token != token) return null
-            if (current.isEnding) return null
-            if (slot.casLease(current, current.copy(phase = TurnLeasePhase.Retiring))) return current
-        }
     }
 }
