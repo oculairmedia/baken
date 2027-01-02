@@ -29,15 +29,18 @@ internal sealed interface TurnOutcome {
  * the settle window, the reconnect countdown or the watchdog) stops collection the same way,
  * without throwing.
  */
-internal class TurnCompletion(private val stopCollecting: () -> Unit) {
-    private val settled = atomic<TurnOutcome?>(null)
-
-    /** The outcome, once the turn has one. */
-    val outcome: TurnOutcome? get() = settled.value
-
-    val isSettled: Boolean get() = settled.value != null
+internal class TurnCompletion(
+    private val token: Long = 0,
+    private val stopCollecting: () -> Unit,
+) {
+    private val state = atomic(TurnReducer.State(token))
+    val outcome: TurnOutcome? get() = state.value.outcome
+    val isSettled: Boolean get() = outcome != null
 
     fun complete(outcome: TurnOutcome) {
-        if (settled.compareAndSet(null, outcome)) stopCollecting()
+        val before = state.value
+        // No timestamp is available on stream closure. Avoid sampling the clock on the CAS path.
+        val step = TurnReducer.reduce(before, token, outcome, now = 0L)
+        if (step.effect != null && state.compareAndSet(before, step.state)) stopCollecting()
     }
 }

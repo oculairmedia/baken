@@ -668,12 +668,13 @@ class AppServerTurnEngine(
         queueHygiene.onAbortResponse(runtime, response)
         // A run-id-less abort ends whatever is active; a named run that was aborted was the active
         // one. Either way no earlier turn on the runtime is still running.
-        if (response.success && (runId == null || response.aborted)) {
+        val effects = TurnReducer.abortEffects(runId, response.success, response.aborted)
+        if (effects.settle) {
             unsettled.settle(TurnRuntimeKey(runtime.agentId, runtime.conversationId))
         }
         // A turn parked on an approval can no longer be answered once the abort is confirmed: its
         // gates (which also hold off the idle watchdog) must not outlive it.
-        if (response.success && response.aborted) approvals.clearKey(TurnRuntimeKey(runtime.agentId, runtime.conversationId))
+        if (effects.clearApprovals) approvals.clearKey(TurnRuntimeKey(runtime.agentId, runtime.conversationId))
         return response
     }
 
@@ -956,17 +957,13 @@ class AppServerTurnEngine(
 
     /** Records how the collector ended; an idle timeout also publishes its Failed terminal. */
     private suspend fun finishCollectedTurn(run: TurnRun, outcome: TurnOutcome) {
-        when (outcome) {
-            TurnOutcome.Completed -> run.release.record(TurnReleaseReason.NORMAL_COMPLETION)
-            TurnOutcome.StreamEnded -> run.release.record(TurnReleaseReason.STREAM_ENDED)
-            TurnOutcome.IdleTimedOut -> {
-                run.release.record(TurnReleaseReason.WATCHDOG_TIMEOUT)
-                Telemetry.event(
-                    "IrohTurn", "turn.idle_timeout", "agent" attr run.command.agentId.value, "idleMs" attr turnIdleTimeoutMs,
-                )
-                noteOwnerTerminal(OwnerTerminalNote(RuntimeRunStatus.Failed, source = "idle_timeout"), run.lease)
-                run.emit(run.command.failedDraft("App Server turn idle for ${turnIdleTimeoutMs}ms (no terminal stop_reason)"))
-            }
+        run.release.record(TurnReducer.releaseReason(outcome))
+        if (outcome == TurnOutcome.IdleTimedOut) {
+            Telemetry.event(
+                "IrohTurn", "turn.idle_timeout", "agent" attr run.command.agentId.value, "idleMs" attr turnIdleTimeoutMs,
+            )
+            noteOwnerTerminal(OwnerTerminalNote(RuntimeRunStatus.Failed, source = "idle_timeout"), run.lease)
+            run.emit(run.command.failedDraft("App Server turn idle for ${turnIdleTimeoutMs}ms (no terminal stop_reason)"))
         }
     }
 
@@ -1429,7 +1426,7 @@ class AppServerTurnEngine(
         // A child of this scope, so cancelling it stops only the frame loop; a supervisor, so a
         // frame-loop failure reaches this function as the loop's own exception, as before.
         val collection = SupervisorJob(coroutineContext[Job])
-        val completion = TurnCompletion(stopCollecting = { collection.cancel() })
+        val completion = TurnCompletion(lease.token, stopCollecting = { collection.cancel() })
         val idleWatchdog = TurnIdleWatchdog(slot.key) { lease.queuedInput.isWatchdogPaused(isConnectionGenerationSuperseded(lease)) }
         val watchdog = idleWatchdog.launchIn(this, completion)
         val draftProcessor = newTurnDraftProcessor(
@@ -1465,7 +1462,7 @@ class AppServerTurnEngine(
                     .collect { received -> processAndAcknowledge(received, frameContext, projectionErrors) }
             }
             completion.complete(TurnOutcome.StreamEnded)
-            completion.settledOutcome().also { turnEndReason = it.danglingToolCallReason() }
+            completion.settledOutcome().also { turnEndReason = TurnReducer.danglingReason(it) }
         } catch (e: CancellationException) {
             // letta-mobile-oqfbj: settle on cancellation/abort — unless this is the clean stop
             // described above, which carries the turn's outcome.
@@ -1473,7 +1470,7 @@ class AppServerTurnEngine(
                 turnEndReason = "Tool execution interrupted by cancellation"
                 throw e
             }
-            turnEndReason = outcome.danglingToolCallReason()
+            turnEndReason = TurnReducer.danglingReason(outcome)
             outcome
         } catch (e: Throwable) {
             // letta-mobile-oqfbj: settle on collector failure.
@@ -1498,9 +1495,6 @@ class AppServerTurnEngine(
     }
 
     /** Only an idle timeout leaves dangling tool calls to settle; a clean end never does. */
-    private fun TurnOutcome.danglingToolCallReason(): String? =
-        if (this == TurnOutcome.IdleTimedOut) "Tool execution interrupted by turn timeout" else null
-
     private fun TurnCompletion.settledOutcome(): TurnOutcome = outcome ?: TurnOutcome.StreamEnded
 
     /**
