@@ -47,11 +47,14 @@ class EmbeddedAssetExclusionsTest {
             "$nested/@google/genai/dist/web/index.mjs",
             "$nested/@google/genai/dist/index.cjs",
             "$nested/@google/genai/dist/index.mjs",
+            "$nested/react-dom/cjs/react-dom-client.production.js",
+            "$nested/@pierre/diffs/dist/worker/worker-portable.js",
         )
         val kept = listOf(
             "@letta-ai/letta-code/lcp-patches.status",
             "@img/sharp-wasm32/sharp.wasm", "@letta-ai/letta-code/letta.js",
             "$nested/@google/genai/dist/node/index.cjs", "$nested/@google/genai/dist/node/index.mjs",
+            "$nested/@pierre/diffs/dist/index.js", "$nested/@pierre/diffs/dist/ssr/index.js",
             "$nested/openai/client.js", "$nested/openai/LICENSE.md", "npm/bin/npm-cli.js",
         )
         val npmWorkDir = root.resolve("work")
