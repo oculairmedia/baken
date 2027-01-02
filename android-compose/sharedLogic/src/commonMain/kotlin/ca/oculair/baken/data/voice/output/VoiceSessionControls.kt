@@ -1,7 +1,6 @@
 package ca.oculair.baken.data.voice.output
 
 import ca.oculair.baken.data.voice.VoicePhase
-import ca.oculair.baken.data.storage.SecureSettingsStore
 import ca.oculair.baken.data.voice.audio.AudioPlayer
 import ca.oculair.baken.data.voice.endpoint.SpeechSpeed
 import ca.oculair.baken.data.voice.engine.SpeechAudioMeter
@@ -22,24 +21,30 @@ import kotlin.time.TimeSource
  * microphone and speaker mute, and the speech speed. Every time is in milliseconds on [nowMs]'s
  * clock (monotonic, from when the controls were created).
  *
- * Mutes apply at once, also mid-reply, and are cleared when a session ends. The microphone muted
- * means the ear hears nothing (nothing is transcribed or leaves the device); the speaker muted
- * means replies play silently at their own pace, so [spokenProgress] keeps moving. The speed is the
- * stored setting; a change applies from the next segment requested.
+ * The two switches apply at once, also mid-reply, and are the person's alone: they survive a
+ * new session and a restart (the stored settings, through [saveMicrophoneOff] and [saveReadAloudOff]),
+ * and nothing else sets them. The microphone off means
+ * the ear hears nothing, so nothing is transcribed and nothing leaves the device, while typing and
+ * reading aloud go on; read aloud off means no sentence is generated at all, typing and speaking
+ * alike, so the reply is only shown as text. The speed is the stored setting; a change applies from
+ * the next segment requested.
  */
 class VoiceSessionControls internal constructor(
     timeSource: TimeSource,
     private val storedSpeed: StateFlow<SpeechSpeed>,
-    private val settings: SecureSettingsStore? = null,
     private val saveSpeed: (SpeechSpeed) -> Unit,
+    private val storedMicrophoneOff: Boolean = false,
+    private val saveMicrophoneOff: (Boolean) -> Unit = {},
+    private val storedReadAloudOff: Boolean = false,
+    private val saveReadAloudOff: (Boolean) -> Unit = {},
 ) {
     private val origin = timeSource.markNow()
     private val tracker = SpokenProgressTracker(::nowMs) { storedSpeed.value }
     private val warmer = SpeechWarmer(timeSource)
     private val mutableTurn = MutableStateFlow<VoiceTurnClock?>(null)
-    private val mutableMicrophoneMuted = MutableStateFlow(settings?.getString("voice.micMuted") == "true")
+    private val mutableMicrophoneMuted = MutableStateFlow(storedMicrophoneOff)
     internal val muteGeneration = MutableStateFlow(0L)
-    private val mutableSpeakerMuted = MutableStateFlow(settings?.getString("voice.speechMuted") == "true")
+    private val mutableSpeakerMuted = MutableStateFlow(storedReadAloudOff)
 
     /** The segments of the current reply that have started playing, in order; empty between replies. */
     val spokenProgress: StateFlow<List<SpokenSegment>> = tracker.segments
@@ -67,13 +72,13 @@ class VoiceSessionControls internal constructor(
     fun setMicrophoneMuted(muted: Boolean) {
         if (muted) muteGeneration.value++
         mutableMicrophoneMuted.value = muted
-        settings?.putString("voice.micMuted", muted.toString())
+        saveMicrophoneOff(muted)
     }
 
     /** Mutes or unmutes the speaker. */
     fun setSpeakerMuted(muted: Boolean) {
         mutableSpeakerMuted.value = muted
-        settings?.putString("voice.speechMuted", muted.toString())
+        saveReadAloudOff(muted)
     }
 
     /** Stores [speed] as the speed replies are spoken at. */
@@ -88,14 +93,13 @@ class VoiceSessionControls internal constructor(
     /** [player], silenced while the speaker is muted. */
     internal fun speaker(player: AudioPlayer): AudioPlayer = LivePlayback(player, mutableSpeakerMuted)
 
-    /** [source], silent while the microphone is muted. */
-
     /**
-     * [ear] and [mouth] as the session's loop drives them: muted turns dropped, speech followed, and
-     * the spoken progress cleared whenever the ear hears the person start a new turn.
+     * [ear] and [mouth] as the session's loop drives them: the ear hears nothing while the
+     * microphone is off, sentences are not generated while read aloud is off, speech is followed,
+     * and the spoken progress is cleared whenever the ear hears the person start a new turn.
      */
     internal fun engines(ear: VoiceEar, mouth: VoiceMouth): Pair<VoiceEar, VoiceMouth> =
-        ListeningGate(ear, microphoneMuted, tracker::newReply) to SpeechGate(tracker.track(mouth), speakerMuted)
+        ListeningGate(ear, microphoneMuted, tracker::newReply) to SpokenSilence(tracker.track(mouth), speakerMuted)
 
     /** Warms the session's speech path with [block] when the person starts speaking. */
     internal fun warmUpWith(block: suspend () -> Unit) = warmer.attach(block)
@@ -116,7 +120,7 @@ class VoiceSessionControls internal constructor(
         }
     }
 
-    /** The session ended: clears progress, the turn and both mutes. */
+    /** The session ended: clears the progress and the turn. Both switches are the person's and stay as they were. */
     internal fun endSession() {
         warmer.detach()
         tracker.newReply()

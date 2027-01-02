@@ -210,7 +210,7 @@ object VoiceEndpointRules {
  * no [secrets] ([keepsApiKey] false) a key is never stored anywhere. Nothing here logs.
  */
 class VoiceSetupStore(
-    internal val settings: SecureSettingsStore,
+    private val settings: SecureSettingsStore,
     private val secrets: SecureSettingsStore?,
 ) {
     private val state = MutableStateFlow(readVoiceSetup(settings, storedKey != null))
@@ -328,6 +328,22 @@ class VoiceSetupStore(
         state.value = readVoiceSetup(settings, storedKey != null)
     }
 
+    /** Whether the microphone is off (its capture and speech recognition stop); the person's switch, kept across sessions. */
+    val microphoneOff: Boolean get() = settings.getString(KEY_MICROPHONE_OFF) == "true"
+
+    /** Stores whether the microphone is off; takes effect at once, in a running session too. */
+    fun setMicrophoneOff(off: Boolean) {
+        settings.putString(KEY_MICROPHONE_OFF, off.toString())
+    }
+
+    /** Whether replies are read aloud; the person's switch, kept across sessions. */
+    val readAloud: Boolean get() = settings.getString(KEY_READ_ALOUD_OFF) != "true"
+
+    /** Stores whether replies are read aloud; takes effect at once, in a running session too. */
+    fun setReadAloud(on: Boolean) {
+        settings.putString(KEY_READ_ALOUD_OFF, (!on).toString())
+    }
+
     /** Whether the server ear shows the person's words live; see [VoiceSetup.livePartials]. */
     val livePartials: Boolean get() = state.value.livePartials
 
@@ -411,6 +427,12 @@ class VoiceSetupStore(
 
         /** Which ear voice mode listens with ([VoiceListening]). */
         const val KEY_LISTENING: String = "voice.listening"
+
+        /** Whether the microphone is off (capture and speech recognition stopped). */
+        const val KEY_MICROPHONE_OFF: String = "voice.microphoneOff"
+
+        /** Whether replies are not read aloud (no sentence is generated). */
+        const val KEY_READ_ALOUD_OFF: String = "voice.readAloudOff"
 
         /** The speech speed multiplier ([SpeechSpeed]). */
         const val KEY_SPEECH_SPEED: String = "voice.speechSpeed"

@@ -79,13 +79,16 @@ internal class LiveMicrophone(
         sink.onFailed(VoiceErrorCode.ENGINE_FAILED)
     }
 
+    /**
+     * The microphone off: nothing is captured (the device is never opened for this stretch), and
+     * silence is sent at the call's own block pace instead, so the host's clock keeps running and
+     * the turn it has open does not stall.
+     */
     private suspend fun streamSilence() {
-        blocker = PcmBlocker(format.blockSamples)
         sink.onLevel(0f)
-        val silence = ShortArray(format.blockSamples)
         while (sink.muted.value) {
             delay(1_000L * format.blockSamples / format.pcm.sampleRateHz)
-            encode(silence)
+            encode(ShortArray(format.blockSamples))
         }
     }
 

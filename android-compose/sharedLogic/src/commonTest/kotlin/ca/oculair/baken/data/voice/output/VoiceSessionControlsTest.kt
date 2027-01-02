@@ -47,7 +47,7 @@ import kotlin.time.TestTimeSource
 class VoiceSessionControlsTest {
     private val clock = TestTimeSource()
     private val speed = MutableStateFlow(SpeechSpeed.Normal)
-    private val controls = VoiceSessionControls(clock, speed) { speed.value = it }
+    private val controls = VoiceSessionControls(clock, speed, { speed.value = it })
 
     private fun segment(id: Long, text: String) = SpeechSegment(SpeechSegmentId(id), VoiceText(text))
 
