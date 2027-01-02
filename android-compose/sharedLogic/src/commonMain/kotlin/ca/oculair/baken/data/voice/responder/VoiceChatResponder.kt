@@ -111,7 +111,9 @@ internal class VoiceChatResponder(
     /** Host triage already speaks host replies; only local keyboard sends enter this feed. */
     fun typedOnly(): Flow<IncomingReply> = flow {
         val typed = TypedReplies(session.state.value)
-        session.state.collect { state -> typed.advance(state, emptySet()).forEach { emit(it) } }
+        combine(session.state, context.gate) { state, gate -> state to gate }.collect { (state, gate) ->
+            if (gate.waiting.isEmpty()) typed.advance(state, gate.voiceSends).forEach { emit(it) }
+        }
     }
 
     override val unprompted = incoming.mapNotNull { offer ->

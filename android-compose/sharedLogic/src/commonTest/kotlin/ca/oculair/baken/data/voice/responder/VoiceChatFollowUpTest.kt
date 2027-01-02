@@ -315,4 +315,23 @@ class VoiceChatFollowUpTest {
         pause()
         assertEquals(listOf("First sentence. ", "Second."), heard)
     }
+
+    @Test
+    fun hostKeyboardFeedExcludesSpokenFallbackAndRemoteRows() = runTest {
+        val session = FollowUpSession()
+        val responder = responder(session)
+        val seen = mutableListOf<VoiceReplyEvent>()
+        backgroundScope.launch { responder.typedOnly().collect { seen += it.event } }
+        runCurrent()
+        backgroundScope.launch { responder.respond(VoiceUtterance(VoiceText("ask"))).events.collect {} }
+        runCurrent()
+        session.update {
+            copy(
+                startedRuns = mapOf(ClientMessageId("f1") to setOf(VoiceRunId("fallback"))),
+                rows = listOf(assistant("spoken", "Yes.", "fallback"), assistant("remote", "Yes.", "host")),
+            )
+        }
+        pause()
+        assertEquals(emptyList(), seen)
+    }
 }
