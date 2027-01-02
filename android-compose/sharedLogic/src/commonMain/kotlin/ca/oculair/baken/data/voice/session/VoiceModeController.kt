@@ -583,7 +583,7 @@ class VoiceModeController(
             telemetry.event("live.escalated", "turnId" attr seed.turn?.value, "fromLoop" attr (running != null))
             val request = LiveVoiceCallRequest(
                 seed, route, session.state.value.conversation, session.agentId ?: session.focusedAgentId,
-                controls.microphoneMuted, { controls.callSpeaker() }, ownership,
+                controls.microphoneMuted, controls::speaker, ownership,
             )
             startCall(prepare(factory, request), session, ownership)
         }

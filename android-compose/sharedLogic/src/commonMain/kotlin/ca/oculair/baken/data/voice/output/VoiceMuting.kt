@@ -97,21 +97,3 @@ internal class ListeningGate(
 
     private fun VoiceEarEvent.endsTurn() = this is VoiceEarEvent.EndOfTurn || this is VoiceEarEvent.Failed
 }
-
-/**
- * A speaker that plays nothing at all: every stream is taken and dropped, without touching the
- * device. A live call started with read aloud off gets one, since the host creates the call's sound
- * itself: the audio (and what the host counts as played) is unchanged, but none of it is heard.
- */
-internal class SilencedPlayer : AudioPlayer {
-    override suspend fun play(chunks: Flow<PcmChunk>, onLevel: (AudioLevel) -> Unit) = chunks.collect { }
-
-    override suspend fun playTracked(
-        chunks: Flow<PcmChunk>,
-        onLevel: (AudioLevel) -> Unit,
-        onPlayed: (PlaybackProgress) -> Unit,
-    ) = chunks.collect { }
-
-    /** Nothing is heard, so there is nothing to mute; the device itself is left alone. */
-    override fun setMuted(muted: Boolean) = Unit
-}

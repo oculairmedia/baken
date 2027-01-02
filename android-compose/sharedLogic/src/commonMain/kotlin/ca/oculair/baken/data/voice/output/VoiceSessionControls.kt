@@ -93,12 +93,6 @@ class VoiceSessionControls internal constructor(
     internal fun speaker(player: AudioPlayer): AudioPlayer = LivePlayback(player, mutableSpeakerMuted)
 
     /**
-     * The speaker for a live call: the host creates a call's sound itself, so with read aloud off the
-     * call gets one that plays none of it (the words are shown instead) and never a device.
-     */
-    internal fun callSpeaker(): AudioPlayer = SilencedPlayer()
-
-    /**
      * [ear] and [mouth] as the session's loop drives them: the ear hears nothing while the
      * microphone is off, sentences are not generated while read aloud is off, speech is followed,
      * and the spoken progress is cleared whenever the ear hears the person start a new turn.

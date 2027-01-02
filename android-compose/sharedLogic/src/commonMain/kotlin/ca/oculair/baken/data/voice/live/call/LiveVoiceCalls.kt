@@ -8,7 +8,6 @@ import ca.oculair.baken.data.voice.host.client.DeviceOwnership
 import ca.oculair.baken.data.voice.host.client.VoiceRoute
 import ca.oculair.baken.data.voice.live.LiveVoiceDriver
 import ca.oculair.baken.data.voice.responder.VoiceConversationKey
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -41,12 +40,6 @@ class LiveVoiceCallRequest(
     val microphoneMuted: StateFlow<Boolean>,
     /** Wraps the call's speaker so the speaker mute applies; use it on the [AudioPlayer] given to the driver. */
     val speaker: (AudioPlayer) -> AudioPlayer,
-    /**
-     * Whether read aloud is off. The host creates a call's sound, so a call cannot refuse to generate
-     * it; with read aloud off the driver is given [speaker] already silent, so none of it is played
-     * (the host's accounting still counts it) and the words are shown instead.
-     */
-    val readAloudOff: StateFlow<Boolean> = MutableStateFlow(false),
     /**
      * The call's standing with the host's voice device: what it may do when the host answers that another device is active (an
      * explicit start takes it over, a call the host's triage escalated to claims it only when it is free), and whether the host
