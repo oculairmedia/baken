@@ -14,7 +14,8 @@ internal class SpeechIndex(source: String, clean: (String) -> String) {
             starts.fill(count, offset, end)
             val marker = line.trimStart().startsWith("```")
             if (marker) fenced = !fenced
-            if (!marker && !fenced && line.isNotBlank()) count += clean(line).count { !it.isWhitespace() }
+            val prose = !marker && !fenced
+            if (prose && line.isNotBlank()) count += clean(line).count { !it.isWhitespace() }
             offset = end
         }
     }
