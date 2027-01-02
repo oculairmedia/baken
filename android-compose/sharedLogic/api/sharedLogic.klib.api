@@ -5010,6 +5010,7 @@ final enum class ca.oculair.baken.data.voice/VoiceErrorCode : kotlin/Enum<ca.ocu
     enum entry ENGINE_FAILED // ca.oculair.baken.data.voice/VoiceErrorCode.ENGINE_FAILED|null[0]
     enum entry INSECURE_TRANSPORT // ca.oculair.baken.data.voice/VoiceErrorCode.INSECURE_TRANSPORT|null[0]
     enum entry INVALID_ENDPOINT // ca.oculair.baken.data.voice/VoiceErrorCode.INVALID_ENDPOINT|null[0]
+    enum entry MICROPHONE_UNAVAILABLE // ca.oculair.baken.data.voice/VoiceErrorCode.MICROPHONE_UNAVAILABLE|null[0]
     enum entry NOT_DELIVERED // ca.oculair.baken.data.voice/VoiceErrorCode.NOT_DELIVERED|null[0]
     enum entry PERMISSION_REQUIRED // ca.oculair.baken.data.voice/VoiceErrorCode.PERMISSION_REQUIRED|null[0]
     enum entry PLAYBACK_FAILED // ca.oculair.baken.data.voice/VoiceErrorCode.PLAYBACK_FAILED|null[0]

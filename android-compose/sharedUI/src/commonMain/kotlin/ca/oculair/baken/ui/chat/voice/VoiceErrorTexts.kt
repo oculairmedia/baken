@@ -7,6 +7,8 @@ import ca.oculair.baken.sharedui.resources.voice_device_language
 import ca.oculair.baken.sharedui.resources.voice_device_speaking
 import ca.oculair.baken.sharedui.resources.voice_device_recognition
 import ca.oculair.baken.sharedui.resources.voice_error_audio
+import ca.oculair.baken.sharedui.resources.voice_error_microphone
+import ca.oculair.baken.sharedui.resources.voice_error_speaker
 import ca.oculair.baken.sharedui.resources.voice_error_generic
 import ca.oculair.baken.sharedui.resources.voice_error_insecure
 import ca.oculair.baken.sharedui.resources.voice_error_invalid
@@ -26,12 +28,13 @@ import org.jetbrains.compose.resources.StringResource
 private val audioFailures = setOf(
     VoiceErrorCode.UNAVAILABLE,
     VoiceErrorCode.PREPARATION_FAILED,
-    VoiceErrorCode.PLAYBACK_FAILED,
     VoiceErrorCode.UNSUPPORTED_FORMAT,
     VoiceErrorCode.BUSY,
 )
 
 private val errorTexts = mapOf(
+    VoiceErrorCode.MICROPHONE_UNAVAILABLE to Res.string.voice_error_microphone,
+    VoiceErrorCode.PLAYBACK_FAILED to Res.string.voice_error_speaker,
     VoiceErrorCode.DEVICE_ENGINE to Res.string.voice_device_engine,
     VoiceErrorCode.DEVICE_LANGUAGE to Res.string.voice_device_language,
     VoiceErrorCode.DEVICE_SPEAKING to Res.string.voice_device_speaking,

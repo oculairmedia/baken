@@ -67181,6 +67181,7 @@ public final class ca/oculair/baken/data/voice/VoiceErrorCode : java/lang/Enum {
 	public static final field ENGINE_FAILED Lca/oculair/baken/data/voice/VoiceErrorCode;
 	public static final field INSECURE_TRANSPORT Lca/oculair/baken/data/voice/VoiceErrorCode;
 	public static final field INVALID_ENDPOINT Lca/oculair/baken/data/voice/VoiceErrorCode;
+	public static final field MICROPHONE_UNAVAILABLE Lca/oculair/baken/data/voice/VoiceErrorCode;
 	public static final field NOT_DELIVERED Lca/oculair/baken/data/voice/VoiceErrorCode;
 	public static final field PERMISSION_REQUIRED Lca/oculair/baken/data/voice/VoiceErrorCode;
 	public static final field PLAYBACK_FAILED Lca/oculair/baken/data/voice/VoiceErrorCode;
