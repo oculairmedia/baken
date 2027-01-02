@@ -25,15 +25,23 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import ca.oculair.baken.data.controller.capability.Capability
+import ca.oculair.baken.data.controller.capability.RemoteCapabilities
+import ca.oculair.baken.data.controller.extras.ExternalTool
+import ca.oculair.baken.data.controller.extras.ExternalToolRegistry
+import ca.oculair.baken.data.controller.extras.ExternalToolResult
+import kotlinx.serialization.json.JsonObject
+import kotlinx.coroutines.delay
 import kotlin.random.Random
 
 internal enum class Move {
     Start, Parallel, Text, Child, Other, Call, Return, Ask, Answer, External, Finish,
-    Stop, NamedStop, RefusedStop, LostStop, Blip, Disconnect, Generation, Idle, Cancel, Fail, Refuse,
+    Stop, NamedStop, RefusedStop, LostStop, Blip, Disconnect, Generation, Idle, Cancel, Fail, Refuse, SlowExternal,
 }
 
 internal fun script(seed: Int): List<Move> {
     val rng = Random(seed)
+    if (seed % Move.entries.size == Move.SlowExternal.ordinal) return listOf(Move.Start, Move.SlowExternal, Move.Finish, Move.Start)
     val middle = List(rng.nextInt(2, 10)) { Move.entries.random(rng) }
     return listOf(Move.Start, Move.entries[seed % Move.entries.size]) + middle + listOf(Move.Finish, Move.Return, Move.Start)
 }
@@ -93,7 +101,7 @@ private class ReplaySession(private val test: TestScope, private val parent: Cor
     val engine = AppServerTurnEngine(
         peer, requestIdFactory = ids, nowMs = clock, eventRouter = router,
         connectionGenerationProvider = { generation }, turnIdleTimeoutMs = 60000, terminalSettleQuietMs = 5,
-        autoAllowApprovals = false,
+        autoAllowApprovals = false, queueHygieneScope = parent, externalToolRegistry = slowRegistry,
     )
     val runtime = AppServerTurnEngineTest.runtime
     val active = mutableMapOf<String, Int>()
@@ -150,6 +158,9 @@ private class ReplaySession(private val test: TestScope, private val parent: Cor
                 val reply = ApprovalSubmission(runtime, "approval", AppServerApprovalResponseDecision.Allow(message = "ok"))
                 engine.submitApprovalResponse(reply)
             }
+            Move.SlowExternal -> peer.fake.emit(AppServerInboundFrame.ExternalToolCallRequest(
+                requestId = "slow", runtime = runtime, toolCallId = "slow-call", toolName = "slow", input = buildJsonObject {},
+            ))
             Move.External -> peer.fake.emit(AppServerInboundFrame.ExternalToolCallRequest(
                 requestId = "external", runtime = runtime, toolCallId = "ext", toolName = "unknown", input = buildJsonObject {},
             ))
@@ -210,9 +221,24 @@ private class ReplaySession(private val test: TestScope, private val parent: Cor
         others.forEach { it.cancel() }
         jobs.values.forEach { it.cancel(); test.runCurrent() }
         test.runCurrent()
+        test.advanceTimeBy(30)
+        test.runCurrent()
         router.detach()
         test.runCurrent()
     }
 }
 
 private val randomId = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+
+private object DelayedTool : ExternalTool {
+    override val name = "slow"
+    override val description = "Completes after the settle window"
+    override val inputSchema: JsonObject? = null
+    override val capability = Capability.SlimAgents
+    override suspend fun invoke(input: JsonObject, agentId: String?): ExternalToolResult {
+        delay(20L)
+        return ExternalToolResult.Success("late")
+    }
+}
+
+private val slowRegistry = ExternalToolRegistry(tools = listOf(DelayedTool), capabilities = RemoteCapabilities(slimAgents = true))

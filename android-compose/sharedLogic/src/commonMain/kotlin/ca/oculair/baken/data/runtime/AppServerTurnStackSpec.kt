@@ -89,6 +89,7 @@ internal fun AppServerRuntimeEventRouter.turnEngine(
     durableDelivery = spec.durableDelivery,
     agentDefaults = spec.agentDefaults,
 ).also { engine ->
+    engine.toolHost = scope
     engine.answerApprovalReplaysFrom(this, scope)
     engine.acknowledgeTerminalsOutsideTurnsFrom(client, scope)
 }

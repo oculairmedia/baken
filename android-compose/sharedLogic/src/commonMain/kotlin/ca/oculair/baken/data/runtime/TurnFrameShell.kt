@@ -163,7 +163,7 @@ private suspend fun AppServerTurnEngine.perform(loop: FrameLoop, delivery: Deliv
 private suspend fun AppServerTurnEngine.dispatchExternal(loop: FrameLoop, wire: AppServerReceivedFrame) {
     val lease = loop.lease
     if (!claimInboundControlDelivery(wire.frame, lease.token, lease.slot.state.generation)) return
-    answerExternalToolCallIfPresent(wire, lease, loop.scope)
+    answerExternalToolCallIfPresent(wire, lease, toolHost ?: loop.scope)
     project(loop.run, wire, loop.budget, loop.context)
 }
 

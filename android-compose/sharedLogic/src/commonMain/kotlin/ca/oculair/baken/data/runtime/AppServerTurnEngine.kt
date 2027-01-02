@@ -82,6 +82,8 @@ class AppServerTurnEngine(
         )
         check(client.sync(sync).success) { "Turn refresh failed" }
     }
+    // Host lifetimes cover detached tool work, including responses after turn release.
+    internal var toolHost: CoroutineScope? = queueHygieneScope
     internal val approvalSender = ApprovalResponseSender(client, approvalDecisionCache, requestIdFactory)
     internal val leases = TurnLeaseRegistry()
     internal val leaseTokenSeq = atomic(0L)

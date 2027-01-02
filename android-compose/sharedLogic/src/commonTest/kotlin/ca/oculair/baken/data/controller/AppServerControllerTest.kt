@@ -417,7 +417,7 @@ class AppServerControllerTest {
     @Test
     fun runTurnAfterStartRuntimeReusesCachedScopeWithoutSecondRuntimeStart() = runTest {
         val client = FakeAppServerClient()
-        val controller = DefaultAppServerController(client = client)
+        val controller = DefaultAppServerController(client = client, parentCoroutineContext = backgroundScope.coroutineContext)
         try {
             controller.startRuntime(
                 agentId = AgentId("agent-1"),
@@ -452,7 +452,7 @@ class AppServerControllerTest {
     @Test
     fun runTurnStartsRuntimeAndCompletesOnStopReason() = runTest {
         val client = FakeAppServerClient()
-        val controller = DefaultAppServerController(client = client)
+        val controller = DefaultAppServerController(client = client, parentCoroutineContext = backgroundScope.coroutineContext)
 
         val command = TurnCommand(
             backendId = BackendId("backend-1"),
