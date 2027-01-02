@@ -197,13 +197,24 @@ val stageDesktopBrandIcon = tasks.register<Sync>("stageDesktopBrandIcon") {
     into(layout.buildDirectory.dir("generated/brand-resources/icons"))
 }
 
+// Desktop tests also build jar. Omit the native resource at its source only for
+// verification invocations, never for mixed packaging/run and test requests.
+val verificationOnly = gradle.startParameter.taskNames.let { tasks ->
+    tasks.any { it.substringAfterLast(':') in setOf("test", "jvmTest", "compileTestKotlin") } &&
+        tasks.all {
+            val name = it.substringAfterLast(':')
+            name.startsWith("compile") || name.startsWith("test") || name.endsWith("Test") ||
+                name.endsWith("Check") || name.startsWith("check") || name.contains("Detekt") || name == "clean"
+        }
+}
 sourceSets.main {
-    resources.srcDir(mermaidNativeDir)
+    if (!verificationOnly) resources.srcDir(mermaidNativeDir)
     resources.srcDir(stageDesktopBrandIcon.map { it.destinationDir.parentFile })
 }
 
 tasks.named("processResources") {
-    dependsOn(stageDesktopMermaidNative, stageDesktopBrandIcon)
+    if (!verificationOnly) dependsOn(stageDesktopMermaidNative)
+    dependsOn(stageDesktopBrandIcon)
 }
 // The native image's resource registration reads the same staged directories (-PnucleusGraalvm=true).
 tasks.configureEach {

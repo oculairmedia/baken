@@ -340,9 +340,14 @@ class DesktopTimelineBoundedStoreTest {
         backend.read(scope) { assertEquals(6L, checkpoint().revision); assertNull(locate(TimelineMessageId("id-999"))) }
     }
 
-    @Test fun persistent28kRestartAndChangedWriteRemainBounded() = runTest(timeout = 60.minutes) {
+    @Test fun persistent28kRestartAndChangedWriteRemainBounded() = checkRestart(280)
+
+    @Test fun smallRestartAndChangedWriteRemainBounded() = checkRestart(2)
+
+    private fun checkRestart(batches: Int) = runTest(timeout = 60.minutes) {
         val backend = store()
-        repeat(280) { batch ->
+        val end = batches * 100L
+        repeat(batches) { batch ->
             backend.transaction(scope) {
                 nextRevision()
                 repeat(100) { put(record((batch * 100 + it).toLong())) }
@@ -353,13 +358,13 @@ class DesktopTimelineBoundedStoreTest {
         val original = assertNotNull(index.open())
         val before = Files.list(directory).use { paths -> paths.mapToLong { Files.size(it) }.sum() }
         store().read(scope) {
-            assertEquals(280L, checkpoint().revision)
+            assertEquals(batches.toLong(), checkpoint().revision)
             val tail = metadata(TimelineReadPosition.Tail, 40).rows
-            assertEquals((27960L until 28000L).toList(), tail.map { it.key.order })
+            assertEquals((end - 40 until end).toList(), tail.map { it.key.order })
             val retained = tail.last().body
             store().transaction(scope) {
                 nextRevision()
-                put(record(-1, "id-27999", byteArrayOf(9)))
+                put(record(-1, "id-${end - 1}", byteArrayOf(9)))
                 putEvidence("28k", byteArrayOf(42))
             }
             assertContentEquals(byteArrayOf(1), body(retained, 0, 1))
@@ -368,13 +373,13 @@ class DesktopTimelineBoundedStoreTest {
         assertTrue(after - before < 1024 * 1024, "28k ordinary write bytes=${after - before}")
         assertTrue(original.roots.order != index.open()?.roots?.order)
         store().read(scope) {
-            assertEquals(281L, checkpoint().revision)
-            assertEquals(-1L, locate(TimelineMessageId("id-27999"))?.order)
+            assertEquals(batches + 1L, checkpoint().revision)
+            assertEquals(-1L, locate(TimelineMessageId("id-${end - 1}"))?.order)
             assertContentEquals(byteArrayOf(42), evidence("28k", 1))
             val first = metadata(TimelineReadPosition.After(record(Long.MIN_VALUE).key), 1).rows.single()
-            assertEquals("id-27999", first.key.identity.value)
+            assertEquals("id-${end - 1}", first.key.identity.value)
             assertContentEquals(byteArrayOf(9), body(first.body, 0, 1))
-            assertEquals(27998L, metadata(TimelineReadPosition.Tail, 1).rows.single().key.order)
+            assertEquals(end - 2, metadata(TimelineReadPosition.Tail, 1).rows.single().key.order)
         }
     }
 
