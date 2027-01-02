@@ -2,7 +2,8 @@ package ca.oculair.baken.data.runtime
 
 import ca.oculair.baken.data.turn.TurnOutcome
 
-import ca.oculair.baken.data.runtime.settle.TurnReducer
+import ca.oculair.baken.data.turn.TurnMachine
+import ca.oculair.baken.data.turn.TurnLeasePhase
 
 import kotlin.random.Random
 import kotlin.test.Test
@@ -18,9 +19,9 @@ class TurnReducerTest {
         }
     }
 
-    private fun replay(seed: Int): List<TurnReducer.Step<TurnOutcome>> {
+    private fun replay(seed: Int): List<TurnMachine.Step> {
         val random = Random(seed)
-        val slots = mutableMapOf<Int, TurnReducer.State<TurnOutcome>>()
+        val slots = mutableMapOf<Int, TurnMachine.State>()
         val started = mutableSetOf<Long>()
         val ended = mutableSetOf<Long>()
         val outcomes = listOf(TurnOutcome.Completed, TurnOutcome.StreamEnded, TurnOutcome.IdleTimedOut)
@@ -28,16 +29,16 @@ class TurnReducerTest {
             val key = random.nextInt(4)
             val current = slots[key]
             val state = if (current == null || (current.outcome != null && random.nextBoolean())) {
-                TurnReducer.State<TurnOutcome>(tick.toLong()).also { started.add(it.token) }
+                TurnMachine.State(tick.toLong(), phase = TurnLeasePhase.Streaming).also { started.add(it.token) }
             } else current
             val token = if (random.nextBoolean()) state.token else random.nextLong(500L)
             val event = outcomes.random(random)
-            val step = TurnReducer.reduce(state, token, event, tick.toLong())
+            val step = TurnMachine.reduce(state, TurnMachine.Event.Completed(token, event))
             if (state.outcome != null || token != state.token) {
-                assertEquals(TurnReducer.Step(state), step)
+                assertEquals(TurnMachine.Step(state), step)
             } else {
-                assertEquals(TurnReducer.StopCollection(token, tick.toLong()), step.effect)
-                assertEquals(state.copy(outcome = event), step.state)
+                assertEquals(listOf<TurnMachine.Effect>(TurnMachine.Effect.StopCollection), step.effects)
+                assertEquals(state.copy(outcome = event, phase = TurnLeasePhase.Retiring), step.state)
                 assertTrue(ended.add(token))
             }
             slots[key] = step.state

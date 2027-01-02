@@ -11,7 +11,6 @@ import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.runtime.ConversationId
 import ca.oculair.baken.runtime.RuntimeEventPayload
 import ca.oculair.baken.runtime.RuntimeRunStatus
-import ca.oculair.baken.runtime.TurnEngine
 import ca.oculair.baken.runtime.TurnInput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -72,7 +71,7 @@ private class Peer(val fake: FakeAppServerClient = FakeAppServerClient()) : AppS
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
-internal suspend fun TestScope.replay(steps: List<Move>, legacy: Boolean): List<String> = coroutineScope {
+internal suspend fun TestScope.replay(steps: List<Move>): List<String> = coroutineScope {
     val peer = Peer()
     val trace = peer.trace
     val router = AppServerRuntimeEventRouter(fanout = RuntimeEventFanout()).also { it.attach(this, peer.events) }
@@ -80,17 +79,11 @@ internal suspend fun TestScope.replay(steps: List<Move>, legacy: Boolean): List<
     var serial = 0
     val ids = { "request-${++serial}" }
     val clock = { testScheduler.currentTime }
-    val engine: TurnEngine = if (legacy) LegacyTurnEngine(
-        peer, requestIdFactory = ids, nowMs = clock, eventRouter = router,
-        connectionGenerationProvider = { generation }, turnIdleTimeoutMs = 60000, terminalSettleQuietMs = 5,
-        autoAllowApprovals = false,
-    ) else AppServerTurnEngine(
+    val engine = AppServerTurnEngine(
         peer, requestIdFactory = ids, nowMs = clock, eventRouter = router,
         connectionGenerationProvider = { generation }, turnIdleTimeoutMs = 60000, terminalSettleQuietMs = 5,
         autoAllowApprovals = false,
     )
-    val old = engine as? LegacyTurnEngine
-    val fresh = engine as? AppServerTurnEngine
     val runtime = AppServerTurnEngineTest.runtime
     val active = mutableMapOf<String, Int>()
     val jobs = mutableMapOf<Int, Job>()
@@ -140,13 +133,11 @@ internal suspend fun TestScope.replay(steps: List<Move>, legacy: Boolean): List<
             Move.Fail, Move.Refuse -> {
                 peer.fail = move == Move.Fail
                 val refusal = buildJsonObject { put("error", "placement denied") }
-                old?.placementRefusal = { if (move == Move.Refuse) refusal else null }
-                fresh?.placementRefusal = { if (move == Move.Refuse) refusal else null }
+                engine.placementRefusal = { if (move == Move.Refuse) refusal else null }
                 start(index, "unavailable-$index")
                 runCurrent()
                 peer.fail = false
-                old?.placementRefusal = { null }
-                fresh?.placementRefusal = { null }
+                engine.placementRefusal = { null }
             }
             Move.Text -> emit("assistant_message")
             Move.Child -> emit("assistant_message", "child")
@@ -165,7 +156,7 @@ internal suspend fun TestScope.replay(steps: List<Move>, legacy: Boolean): List<
             ))
             Move.Answer -> others += launch {
                 val reply = ApprovalSubmission(runtime, "approval", AppServerApprovalResponseDecision.Allow(message = "ok"))
-                if (old != null) old.submitApprovalResponse(reply) else checkNotNull(fresh).submitApprovalResponse(reply)
+                engine.submitApprovalResponse(reply)
             }
             Move.External -> peer.fake.emit(AppServerInboundFrame.ExternalToolCallRequest(
                 requestId = "external", runtime = runtime, toolCallId = "ext", toolName = "unknown", input = buildJsonObject {},
@@ -174,7 +165,7 @@ internal suspend fun TestScope.replay(steps: List<Move>, legacy: Boolean): List<
                 peer.abortReply = move
                 others += launch {
                     val run = "own".takeIf { move == Move.NamedStop }
-                    if (old != null) old.abort(runtime, run) else checkNotNull(fresh).abort(runtime, run)
+                    engine.abort(runtime, run)
                 }
                 runCurrent()
                 check(active["parallel"] == parallel)

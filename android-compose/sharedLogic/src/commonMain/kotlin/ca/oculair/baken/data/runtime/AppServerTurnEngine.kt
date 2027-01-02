@@ -2,7 +2,8 @@ package ca.oculair.baken.data.runtime
 
 import ca.oculair.baken.data.turn.TurnLeasePhase
 
-import ca.oculair.baken.data.runtime.settle.TurnReducer
+import ca.oculair.baken.data.turn.abortEffects
+import ca.oculair.baken.data.turn.TurnMachine.Effect
 import ca.oculair.baken.data.model.MessageId
 import ca.oculair.baken.data.runtime.delivery.InputAcceptance
 import ca.oculair.baken.data.runtime.delivery.PlacementRetryDenied
@@ -251,11 +252,11 @@ class AppServerTurnEngine(
             }
         }
         queueHygiene.onAbortResponse(runtime, response)
-        val effects = TurnReducer.abortEffects(runId != null, response.success, response.aborted)
-        if (effects.settle) {
+        val effects = abortEffects(runId != null, response.success, response.aborted)
+        if (Effect.SettleAbort in effects) {
             unsettled.settle(TurnRuntimeKey(runtime.agentId, runtime.conversationId))
         }
-        if (effects.clearApprovals) approvals.clearKey(TurnRuntimeKey(runtime.agentId, runtime.conversationId))
+        if (Effect.ClearApprovals in effects) approvals.clearKey(TurnRuntimeKey(runtime.agentId, runtime.conversationId))
         return response
     }
     internal suspend fun TurnLeaseSlot.sendAbort(

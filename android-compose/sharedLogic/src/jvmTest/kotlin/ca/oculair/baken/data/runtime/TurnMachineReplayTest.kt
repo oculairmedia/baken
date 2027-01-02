@@ -7,44 +7,41 @@ import kotlin.test.assertEquals
 import kotlinx.coroutines.CancellationException
 import kotlin.time.Duration.Companion.minutes
 
-class TurnDifferentialTest : AppServerTurnEngineFixture() {
+class TurnMachineReplayTest : AppServerTurnEngineFixture() {
     @Test
     fun generationLossPrecedesChildSuppression() = runTest {
         val moves = listOf(Move.Start, Move.Generation, Move.Child)
-        val actual = replay(moves, legacy = false)
+        val actual = replay(moves)
         assertTrue(actual.any { "Connection generation superseded" in it })
-        assertEquals(replay(moves, legacy = true), actual)
     }
 
     @Test
     fun equalIdleDeadlinesKeepRegistrationOrder() = runTest {
         val moves = listOf(Move.Start, Move.Parallel, Move.Call, Move.Idle)
-        assertEquals(replay(moves, legacy = true), replay(moves, legacy = false))
+        assertEquals(listOf("0", "1"), idleOrder(replay(moves)))
     }
 
     @Test
     fun extendedIdleWindowRechecksAtOriginalDeadline() = runTest {
         val moves = listOf(Move.Start, Move.Blip, Move.Parallel, Move.External, Move.Idle)
-        assertEquals(replay(moves, legacy = true), replay(moves, legacy = false))
+        assertEquals(listOf("2", "0"), idleOrder(replay(moves)))
     }
 
     @Test
     fun clearingPausedGateRestoresFullIdleWindow() = runTest {
         val moves = listOf(Move.Start, Move.Ask, Move.Idle, Move.Stop, Move.Blip)
-        assertEquals(replay(moves, legacy = true), replay(moves, legacy = false))
+        assertTrue(replay(moves).none { "turn idle for" in it })
     }
 
     @Test
-    fun replayBothEngines() = runTest(timeout = 15.minutes) {
+    fun replayDeterministically() = runTest(timeout = 15.minutes) {
         val count = Integer.getInteger("turn.seeds", 44)
         println("Replay $count seeds")
         repeat(count) { seed ->
             val moves = script(seed)
             try {
-                val expected = replay(moves, legacy = true)
-                val actual = replay(moves, legacy = false)
-                assertEquals(expected, actual)
-                val repeated = replay(moves, legacy = false)
+                val actual = replay(moves)
+                val repeated = replay(moves)
                 assertEquals(actual, repeated)
             } catch (cancel: CancellationException) {
                 throw cancel
@@ -53,4 +50,6 @@ class TurnDifferentialTest : AppServerTurnEngineFixture() {
             }
         }
     }
+
+    private fun idleOrder(trace: List<String>) = trace.filter { "turn idle for" in it }.map { it.substringBefore(':') }
 }
