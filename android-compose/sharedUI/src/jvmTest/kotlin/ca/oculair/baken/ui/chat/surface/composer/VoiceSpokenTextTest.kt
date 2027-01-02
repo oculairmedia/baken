@@ -6,9 +6,9 @@ import ca.oculair.baken.ui.chat.voice.spokenReply
 import ca.oculair.baken.ui.chat.voice.speakableReply
 import ca.oculair.baken.ui.chat.voice.spokenAnnotated
 import ca.oculair.baken.ui.chat.voice.spokenCharacters
-import ca.oculair.baken.ui.markdown.asideReached
-import ca.oculair.baken.ui.markdown.SpeechBlock
-import ca.oculair.baken.ui.markdown.spokenCounts
+import ca.oculair.baken.ui.markdown.speech.asideReached
+import ca.oculair.baken.ui.markdown.speech.SpeechBlock
+import ca.oculair.baken.ui.markdown.speech.spokenCounts
 import androidx.compose.ui.graphics.Color
 import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.output.SpokenSegment

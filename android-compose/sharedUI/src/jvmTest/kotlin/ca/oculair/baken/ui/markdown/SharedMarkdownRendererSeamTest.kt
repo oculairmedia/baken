@@ -2,6 +2,7 @@
 
 package ca.oculair.baken.ui.markdown
 
+import ca.oculair.baken.ui.markdown.speech.SpeechIndex
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState

@@ -1,5 +1,8 @@
 package ca.oculair.baken.ui.markdown
 
+import ca.oculair.baken.ui.markdown.speech.asideReached
+import ca.oculair.baken.ui.markdown.speech.spokenCounts
+import ca.oculair.baken.ui.markdown.speech.SpeechIndex
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
