@@ -1,3 +1,4 @@
+import { rememberPristine } from "./pristine-bundle.ts";
 import { resolveDeployedLettaBundle } from "./bundle-fixtures.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -15,14 +16,7 @@ import { patchLettaCodeSourceResultForTest as applyPatches } from "../letta-code
 // tests do.
 
 const bundlePath = process.env.LETTA_CLI_PATH_REAL || resolveDeployedLettaBundle();
-// Cache only the pristine bundle. Drift and duplicate probes always exercise the loader.
-let pristine: { raw: string; result: ReturnType<typeof applyPatches> } | undefined;
-function patchLettaCodeSourceResultForTest(raw: string) {
-  if (pristine?.raw === raw) return pristine.result;
-  const result = applyPatches(raw);
-  if (!pristine && result.skippedPatches === 0) pristine = { raw, result };
-  return result;
-}
+const patchLettaCodeSourceResultForTest = rememberPristine(applyPatches);
 
 const LOADER_URL = new URL("../letta-code-patch-loader.mjs", import.meta.url).href;
 
