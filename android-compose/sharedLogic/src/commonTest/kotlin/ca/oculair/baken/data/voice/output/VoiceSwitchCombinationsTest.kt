@@ -12,8 +12,11 @@ import ca.oculair.baken.data.voice.audio.AudioPlayer
 import ca.oculair.baken.data.voice.audio.PcmChunk
 import ca.oculair.baken.data.voice.audio.SamplePosition
 import ca.oculair.baken.data.voice.audio.port.VoiceAudio
+import ca.oculair.baken.data.voice.consent.EndpointOrigin
+import ca.oculair.baken.data.voice.consent.VoiceEndpointGrant
 import ca.oculair.baken.data.voice.consent.VoiceEndpointGrantSource
 import ca.oculair.baken.data.voice.consent.VoiceEndpointGrants
+import ca.oculair.baken.data.voice.consent.VoiceEndpointPayload
 import ca.oculair.baken.data.voice.endpoint.SpeechSpeed
 import ca.oculair.baken.data.voice.engine.SpeechSegment
 import ca.oculair.baken.data.voice.engine.SpeechSegmentId
@@ -166,7 +169,10 @@ class VoiceSwitchCombinationsTest {
         val factory = EndpointVoiceEngineFactory(audio, { engine })
         val setup = VoiceSetup(endpoint = VoiceEndpointSettings(SpeechEndpointUrl("http://127.0.0.1:8880")))
         val scope = CoroutineScope(Dispatchers.Default)
-        val grants = VoiceEndpointGrantSource { VoiceEndpointGrants() }
+        // With every consent given, only the switches can keep a request from being made.
+        val origin = checkNotNull(EndpointOrigin.of(SpeechEndpointUrl("http://127.0.0.1:8880")))
+        val allowed = VoiceEndpointGrants(VoiceEndpointPayload.entries.map { VoiceEndpointGrant(origin, it) }.toSet())
+        val grants = VoiceEndpointGrantSource { allowed }
         val request = VoiceEngineRequest(chat, setup, null, grants, scope, VoiceSessionServices(VoiceTelemetry(), controls))
         val set = factory.create(request)
         // The controller puts the switches in front of the engines; without this they would do nothing here.
