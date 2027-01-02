@@ -9,8 +9,6 @@ import ca.oculair.baken.data.voice.audio.line.PcmInputLine
 import ca.oculair.baken.data.voice.audio.line.PcmOutputDevice
 import ca.oculair.baken.data.voice.audio.line.PcmOutputLine
 import ca.oculair.baken.data.voice.audio.pcm.VoiceAudioException
-import ca.oculair.baken.util.Telemetry
-import ca.oculair.baken.util.attr
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.DataLine
@@ -51,6 +49,9 @@ internal fun lineFor(selection: AudioDeviceSelection, info: DataLine.Info): Line
     }
 }
 
+@Volatile
+internal var lineTrace: (String) -> Unit = {}
+
 private const val RELEASE_GRACE_MS = 120L
 
 // A driver may still refuse an exclusive open just after close returns. Only retry acquisition,
@@ -58,7 +59,7 @@ private const val RELEASE_GRACE_MS = 120L
 private fun <T> openLine(kind: String, rate: Int, acquire: () -> T): T = javaSound {
     fun attempt(number: Int): T = runCatching(acquire).also { result ->
         val status = result.exceptionOrNull()?.javaClass?.simpleName ?: "opened"
-        Telemetry.event("VoiceMode", "audio.line", "code" attr "$kind:$rate:$number:$status")
+        lineTrace("$kind:$rate:$number:$status")
     }.getOrThrow()
     try {
         attempt(1)
@@ -119,7 +120,7 @@ private class JavaSoundInputLine(private val line: TargetDataLine) : PcmInputLin
 
     override fun release() {
         line.close()
-        Telemetry.event("VoiceMode", "audio.line", "code" attr "microphone:closed")
+        lineTrace("microphone:closed")
     }
 }
 
@@ -182,6 +183,6 @@ private class JavaSoundOutputLine(private val line: SourceDataLine, override val
 
     override fun release() {
         line.close()
-        Telemetry.event("VoiceMode", "audio.line", "code" attr "speaker:closed")
+        lineTrace("speaker:closed")
     }
 }

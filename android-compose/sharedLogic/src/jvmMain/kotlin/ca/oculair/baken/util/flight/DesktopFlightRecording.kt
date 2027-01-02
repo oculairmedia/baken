@@ -1,6 +1,8 @@
 package ca.oculair.baken.util.flight
 
+import ca.oculair.baken.data.voice.audio.desktop.lineTrace
 import ca.oculair.baken.util.Telemetry
+import ca.oculair.baken.util.attr
 import ca.oculair.baken.util.TelemetryRecorder
 import kotlinx.coroutines.CoroutineScope
 
@@ -13,7 +15,9 @@ fun installDesktopTelemetry(build: String, scope: CoroutineScope): AutoCloseable
     val recorder = TelemetryRecorder()
     val history = Telemetry.installRecorder(recorder)
     val flight = installFileFlightRecording(recorder, ca.oculair.baken.data.bakenhome.BakenHome.file("logs"), build, scope)
+    lineTrace = { code -> Telemetry.event("VoiceMode", "audio.line", "code" attr code) }
     return AutoCloseable {
+        lineTrace = {}
         flight.close()
         history.close()
     }
