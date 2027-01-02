@@ -45,6 +45,8 @@ internal class CaptureSession(
         producer = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             muted.collectLatest { off ->
                 if (off) {
+                    // Queued frames are silence already; the capture itself is released by the
+                    // listener that stopped being collected, never twice.
                     drain(pending)
                     if (ended) {
                         pending = mailbox()
@@ -106,10 +108,15 @@ internal class CaptureSession(
         running?.join()
     }
 
+    /**
+     * Ends the capture once: a session whose microphone switch already released it (its listener
+     * stopped being collected) has nothing left to stop, and the queued frames stay readable.
+     */
     fun stop() {
-        producer?.cancel()
+        val running = producer ?: return
         producer = null
         queue.cancel()
+        running.cancel()
     }
 }
 

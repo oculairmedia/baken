@@ -28,6 +28,7 @@ import ca.oculair.baken.data.voice.loop.HostDeviceFollow
 import ca.oculair.baken.data.voice.loop.VoiceLoop
 import ca.oculair.baken.data.voice.loop.VoiceLoopRuntime
 import ca.oculair.baken.data.voice.output.VoiceSessionControls
+import ca.oculair.baken.data.voice.output.isWokenSilently
 import ca.oculair.baken.data.voice.responder.VoiceChatSession
 import ca.oculair.baken.data.voice.session.bound.BoundVoiceChatSession
 import ca.oculair.baken.data.voice.session.telemetry.VoiceTelemetry
@@ -50,6 +51,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
@@ -141,13 +143,18 @@ class VoiceModeController(
 
     /**
      * The voice card's controls and what voice mode is saying: the current reply's spoken
-     * segments, the current turn and its clock, microphone and speaker mute, and the speech speed
-     * (stored in the setup). Mutes are cleared when a session ends.
+     * segments, the current turn and its clock, the microphone switch and read aloud, and the speech
+     * speed (stored in the setup). The switches are the person's and are kept across sessions.
      */
     val controls: VoiceSessionControls = VoiceSessionControls(
         timeSource,
         DerivedStateFlow(store.setup.map { it.tuning.speechSpeed }) { store.setup.value.tuning.speechSpeed },
-        store::setSpeechSpeed,
+        saveSpeed = store::setSpeechSpeed,
+        // The stored switches, written through the store as the person changes them.
+        storedMicrophoneOff = store.switches.microphoneOff,
+        saveMicrophoneOff = store.switches::microphoneTurned,
+        storedReadAloudOff = !store.switches.readAloud,
+        saveReadAloudOff = { muted -> store.switches.readAloudTurned(!muted) },
     )
     // overflow: one consumer applying presses in order; dropping one could lose a stop.
     private val commands = Channel<Command>(Channel.UNLIMITED)
@@ -223,7 +230,9 @@ class VoiceModeController(
     init {
         engines.wakeActivations?.let { standby ->
             runtime.scope.launch(runtime.dispatcher) {
-                store.setup.map { it.wakeWord }.distinctUntilChanged().collect { standby.listening(it) }
+                // The wake phrase is paused while the microphone is off: it is a microphone like the ear.
+                combine(store.setup, controls.microphoneMuted) { setup, muted -> setup.wakeWord && !muted }
+                    .distinctUntilChanged().collect { standby.listening(it) }
             }
             runtime.scope.launch(runtime.dispatcher) {
                 standby.activations.collect { event ->
@@ -379,13 +388,12 @@ class VoiceModeController(
     }
 
     private suspend fun begin(opened: VoiceChatSession?, kind: VoiceActivationKind = VoiceActivationKind.TAP) {
-        if (call != null) return
         val running = live
         val wake = kind == VoiceActivationKind.WAKE_WORD
-        // A wake hit while a session runs is handed to it; one before setup, grant and routing are ready is dropped.
         if (wake) running?.wake()
-        val wakeBlocked = wake && !routing.admitsWake(idle = running == null, microphone::granted)
-        if (wakeBlocked || running?.healthy == true) return
+        // A wake hit starts nothing while the microphone is off (its phrase is paused) or before setup is ready.
+        if (wake && isWokenSilently(controls.microphoneMuted.value)) return
+        if (!routing.starts(kind, running, microphone::granted, call != null)) return
         end(VoiceModeState.Off, RESTARTED)
         val setup = store.setup.value
         val route = routing.resolve(setup)
@@ -838,6 +846,12 @@ private class SessionRouting(
      * Whether a wake hit may start a session: none runs ([idle]), and the setup, the microphone grant and
      * the route are ready. Checked in that order; [granted] is asked only when the setup is complete.
      */
+    /** Whether [kind] starts a session beside the one [running]: nothing runs, and a wake hit is admitted. */
+    fun starts(kind: VoiceActivationKind, running: LiveVoice?, granted: () -> Boolean, calling: Boolean): Boolean {
+        if (calling || running?.healthy == true) return false
+        return kind != VoiceActivationKind.WAKE_WORD || admitsWake(idle = running == null, granted)
+    }
+
     fun admitsWake(idle: Boolean, granted: () -> Boolean): Boolean =
         idle && gapNow(store.setup.value) == null && granted() && !pending
 
