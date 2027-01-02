@@ -3,7 +3,7 @@
 // Run: node --test android-compose/letta-code-runtime/patches/apply-lcp-patches.test.mjs
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyLcpPatches, patchDeviceProvider } from './apply-lcp-patches.mjs';
+import { applyLcpPatches, patchDeviceNode18, patchDeviceProvider } from './apply-lcp-patches.mjs';
 import {
   bootSummary,
   patchIdsDigest,
@@ -43,4 +43,16 @@ test('only explicit local bridge updates target the device provider', async () =
   assert.equal(await connect({...command, providerName: undefined}), 'lmstudio');
   assert.equal(await connect({...command, providerId: 'another'}), 'another');
   assert.throws(() => patchDeviceProvider(''), /Missing connectProvider/);
+});
+
+test('device Node 18 loads files without a static openAsBlob import', async () => {
+  const raw = `import { promises as fs14, openAsBlob } from "node:fs";
+    export const MINIMUM_NODE_VERSION = "22.0.0";
+    export { openAsBlob };`;
+  assert.throws(() => patchDeviceNode18(raw + raw), /anchors/);
+  const patched = await import(`data:text/javascript,${encodeURIComponent(patchDeviceNode18(raw))}`);
+  assert.equal(patched.MINIMUM_NODE_VERSION, '18.20.4');
+  const blob = await patched.openAsBlob(new URL(import.meta.url), { type: 'text/javascript' });
+  assert.equal(blob.type, 'text/javascript');
+  assert.match(await blob.text(), /device Node 18 loads files/);
 });
