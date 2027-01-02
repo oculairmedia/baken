@@ -17,52 +17,53 @@ value class MarkdownSource(val text: String)
  * every token.
  */
 internal class SettledMarkdownParses(private val capacity: Int = SETTLED_MARKDOWN_PARSES) {
-    private val parses = KeptBySource<State.Success>(capacity)
-    private val linkMaps = KeptBySource<Map<String, String>>(capacity)
+    private val parses = KeptBySource<Settled>(capacity)
     private val documents = KeptBySource<StreamingMarkdownDocument>(capacity)
     private val tables = KeptBySource<ParsedMarkdownTable>(capacity)
 
-    operator fun get(source: MarkdownSource): State.Success? = parses[source]
+    operator fun get(source: MarkdownSource): State.Success? = parses[ParseKey(source)]?.parsed
 
-    operator fun contains(source: MarkdownSource): Boolean = source in parses
+    operator fun contains(source: MarkdownSource): Boolean = ParseKey(source) in parses
 
-    /** The reference-style link targets parsed with [source], or empty when it carried none. */
-    fun links(source: MarkdownSource): Map<String, String> = linkMaps[source].orEmpty()
+    /** Store the parse and its resolved links together so they cannot be evicted separately. */
+    fun settled(key: ParseKey): Settled? = parses[key]
 
-    fun keep(parsed: State.Success, links: Map<String, String> = emptyMap()) {
-        val source = MarkdownSource(parsed.content)
-        parses.keep(source, parsed)
-        if (links.isNotEmpty()) linkMaps.keep(source, links) else linkMaps.remove(source)
+    fun keep(key: ParseKey, parsed: State.Success, links: Map<String, String>) {
+        parses.keep(key, Settled(parsed, links))
     }
 
-    /** The rich renderer's block document of [source], when it was kept. */
-    fun document(source: MarkdownSource): StreamingMarkdownDocument? = documents[source]
+    fun document(source: MarkdownSource): StreamingMarkdownDocument? = document(ParseKey(source))
 
-    fun keepDocument(source: MarkdownSource, document: StreamingMarkdownDocument) = documents.keep(source, document)
+    fun document(key: ParseKey): StreamingMarkdownDocument? = documents[key]
+
+    fun keepDocument(source: MarkdownSource, document: StreamingMarkdownDocument) = keepDocument(ParseKey(source), document)
+
+    fun keepDocument(key: ParseKey, document: StreamingMarkdownDocument) = documents.keep(key, document)
 
     /** A table block's parse, by its source, when it was kept. */
-    fun table(source: MarkdownSource): ParsedMarkdownTable? = tables[source]
+    fun table(source: MarkdownSource): ParsedMarkdownTable? = tables[ParseKey(source)]
 
-    fun keepTable(source: MarkdownSource, table: ParsedMarkdownTable) = tables.keep(source, table)
+    fun keepTable(source: MarkdownSource, table: ParsedMarkdownTable) = tables.keep(ParseKey(source), table)
 }
+
+/** Only split parts inherit definitions outside their own text. */
+internal data class ParseKey(val source: MarkdownSource, val inherited: Map<String, String>? = null)
+
+internal data class Settled(val parsed: State.Success, val links: Map<String, String>)
 
 /** Values by their source, least-recently-used first, the oldest dropped past [capacity]. */
 private class KeptBySource<V : Any>(private val capacity: Int) {
-    private val kept = LinkedHashMap<MarkdownSource, V>()
+    private val kept = LinkedHashMap<ParseKey, V>()
 
-    operator fun get(source: MarkdownSource): V? {
+    operator fun get(source: ParseKey): V? {
         val value = kept.remove(source) ?: return null
         kept[source] = value
         return value
     }
 
-    operator fun contains(source: MarkdownSource): Boolean = source in kept
+    operator fun contains(source: ParseKey): Boolean = source in kept
 
-    fun remove(source: MarkdownSource) {
-        kept.remove(source)
-    }
-
-    fun keep(source: MarkdownSource, value: V) {
+    fun keep(source: ParseKey, value: V) {
         kept.remove(source)
         kept[source] = value
         while (kept.size > capacity) kept.remove(kept.keys.first())

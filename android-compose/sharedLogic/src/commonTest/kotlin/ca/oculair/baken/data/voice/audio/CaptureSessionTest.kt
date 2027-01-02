@@ -129,7 +129,9 @@ class CaptureSessionTest {
         val failure = IllegalStateException("permission denied")
         mic.input.close(failure)
         runCurrent()
-        assertEquals(failure, runCatching { session.frames().first() }.exceptionOrNull())
+        // Coroutines may hand over a copy with the consumer's stack trace, so compare what it says.
+        val seen = runCatching { session.frames().first() }.exceptionOrNull()
+        assertEquals(failure::class to failure.message, seen?.let { it::class to it.message })
         session.stop()
     }
 

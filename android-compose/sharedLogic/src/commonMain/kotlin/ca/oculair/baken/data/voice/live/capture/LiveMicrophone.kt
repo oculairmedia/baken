@@ -9,11 +9,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -26,7 +26,7 @@ internal class CaptureSink(
     /** Each non-empty run of encoded bytes, in order. */
     val send: (ByteArray) -> Unit,
     /** Capture failed, or ended by itself, with the code the call fails with. */
-    val onFailed: (VoiceErrorCode) -> Unit,
+    val onFailed: (VoiceErrorCode, Exception?) -> Unit,
 )
 
 /** How a [LiveMicrophone] encodes: a new encoder stream per turn, run on [dispatcher] (a codec may block). */
@@ -62,21 +62,19 @@ internal class LiveMicrophone(
     fun start(scope: CoroutineScope) {
         job = scope.launch {
             try {
-                sink.muted.collectLatest { muted ->
-                    if (muted) streamSilence() else streamCapture()
-                }
+                sink.muted.collectLatest { muted -> if (muted) streamSilence() else streamCapture() }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (expectedFailure: Exception) {
-                sink.onFailed(codeOf(expectedFailure))
+                sink.onFailed(codeOf(expectedFailure), expectedFailure)
             }
         }
     }
 
-    /** Stops capturing; what is held short of a block stays held for [finish], or is dropped by [restart]. */
+    /** Captures until the collection ends or the capture fails; what is held short of a block stays held. */
     private suspend fun streamCapture() {
         capture.capture(format.pcm).collect { chunk -> blocker.append(chunk.bytes, ::encodeCaptured) }
-        sink.onFailed(VoiceErrorCode.ENGINE_FAILED)
+        sink.onFailed(VoiceErrorCode.ENGINE_FAILED, null)
     }
 
     /**
@@ -92,6 +90,7 @@ internal class LiveMicrophone(
         }
     }
 
+    /** Stops capturing; what is held short of a block stays held for [finish], or is dropped by [restart]. */
     suspend fun stop() {
         job?.cancelAndJoin()
     }

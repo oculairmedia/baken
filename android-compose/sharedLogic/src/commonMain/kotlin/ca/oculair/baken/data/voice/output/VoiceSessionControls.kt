@@ -1,6 +1,7 @@
 package ca.oculair.baken.data.voice.output
 
 import ca.oculair.baken.data.voice.VoicePhase
+import ca.oculair.baken.data.voice.audio.AudioFrameSource
 import ca.oculair.baken.data.voice.audio.AudioPlayer
 import ca.oculair.baken.data.voice.endpoint.SpeechSpeed
 import ca.oculair.baken.data.voice.engine.SpeechAudioMeter
@@ -21,13 +22,12 @@ import kotlin.time.TimeSource
  * microphone and speaker mute, and the speech speed. Every time is in milliseconds on [nowMs]'s
  * clock (monotonic, from when the controls were created).
  *
- * The two switches apply at once, also mid-reply, and are the person's alone: they survive a
- * new session and a restart (the stored settings, through [saveMicrophoneOff] and [saveReadAloudOff]),
- * and nothing else sets them. The microphone off means
- * the ear hears nothing, so nothing is transcribed and nothing leaves the device, while typing and
- * reading aloud go on; read aloud off means no sentence is generated at all, typing and speaking
- * alike, so the reply is only shown as text. The speed is the stored setting; a change applies from
- * the next segment requested.
+ * The two switches apply at once, also mid-reply, and are the person's alone: they survive a new
+ * session and a restart (through [saveMicrophoneOff] and [saveReadAloudOff]), and nothing else sets
+ * them. The microphone off means the ear hears nothing, so nothing is transcribed and nothing leaves
+ * the device, while typing and reading aloud go on; read aloud off means no sentence is generated at
+ * all, typed or spoken alike, so the reply is only shown as text. The speed is the stored setting; a
+ * change applies from the next segment requested.
  */
 class VoiceSessionControls internal constructor(
     timeSource: TimeSource,

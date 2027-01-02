@@ -36,11 +36,13 @@ private fun collectDefinitions(node: ASTNode, text: String, into: MutableMap<Str
     if (label != null && destination != null) into[label] = destination
 }
 
-private fun ASTNode.unescapedText(text: String): String =
+internal fun ASTNode.unescapedText(text: String): String =
     EntityConverter.replaceEntities(getTextInNode(text), processEntities = true, processEscapes = true)
+        // The converter emits HTML-safe text. Undo its output escaping exactly once, ampersand last.
+        .replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
 
 /** The reference definitions of the message whose blocks render inside; empty outside one. */
-private val LocalMessageReferenceDefinitions = staticCompositionLocalOf<Map<String, String>> { emptyMap() }
+internal val LocalMessageReferenceDefinitions = staticCompositionLocalOf<Map<String, String>?> { null }
 
 /**
  * Renders [content], a message's blocks, each in its own markdown pass, with the message's reference
@@ -57,7 +59,7 @@ fun MessageReferenceDefinitions(definitions: Map<String, String>, content: @Comp
  */
 @Composable
 fun rememberMessageReferenceLinks(): ReferenceLinkHandler {
-    val definitions = LocalMessageReferenceDefinitions.current
+    val definitions = LocalMessageReferenceDefinitions.current.orEmpty()
     return remember(definitions) { MessageReferenceLinks(definitions) }
 }
 

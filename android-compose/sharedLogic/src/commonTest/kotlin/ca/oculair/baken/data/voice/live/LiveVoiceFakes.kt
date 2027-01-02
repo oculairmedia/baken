@@ -109,6 +109,10 @@ internal class FakeCapture : AudioCapture {
         chunks.trySend(AudioChunk(bytes))
     }
 
+    fun fail(error: Exception) {
+        chunks.close(error)
+    }
+
     override fun capture(format: PcmFormat): Flow<AudioChunk> = chunks.receiveAsFlow()
         .onStart {
             active = true
