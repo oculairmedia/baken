@@ -38,3 +38,63 @@ internal fun State.timer(event: Event.TimerFired): Step {
         Timer.Quiet -> pendingTerminal?.let { terminal(it) } ?: Step(this)
     }
 }
+
+/** runTurn: reconcile only a streaming owner, and retire it only on positive death evidence. */
+internal enum class BusyAction { Reject, Probe, Retire }
+
+internal fun busyAction(phase: TurnLeasePhase, evidence: OwnerLiveness? = null): BusyAction = when {
+    phase != TurnLeasePhase.Streaming -> BusyAction.Reject
+    evidence == null -> BusyAction.Probe
+    evidence == OwnerLiveness.Dead -> BusyAction.Retire
+    else -> BusyAction.Reject
+}
+
+/** release: decide recovery before any successor may acquire this conversation. */
+internal enum class OrphanAction { Abort, Unsettled, Settled }
+
+internal fun orphanAction(facts: LeaseReleaseFacts): OrphanAction = when {
+    !mayOutliveRelease(facts) -> OrphanAction.Settled
+    facts.abortAlreadyRequested || !namesOwnRun(facts) -> OrphanAction.Unsettled
+    else -> OrphanAction.Abort
+}
+
+/**
+ * True when the lease's server turn may keep running after release unless an abort of it is
+ * confirmed: the lease ended without a server terminal, on the live connection, with a run of
+ * its own (a [TurnLeasePhase.Queued] lease has none), and not because the turn is over,
+ * unreachable or owned elsewhere.
+ */
+private fun mayOutliveRelease(facts: LeaseReleaseFacts): Boolean {
+    if (facts.releaseReason !in ABORTING_REASONS) return false
+    if (facts.generationSuperseded || facts.phase == TurnLeasePhase.Queued) return false
+    if (facts.lastTerminal != null && facts.lastTerminalSource !in LOCAL_TERMINAL_SOURCES) return false
+    return facts.releaseCause?.isTurnReleaseWithoutAbort() != true
+}
+
+/**
+ * `abort_message` without a run id aborts WHATEVER run is active on the
+ * runtime, which may be another viewer's turn, and it also pauses the server queue.
+ *
+ *  - A lease still [TurnLeasePhase.Queued] has no run of its own: the active run belongs to
+ *    the turn ahead, so it is never aborted, with or without a run id.
+ *  - A cancellation that never saw this lease's run cannot name it, so it does not abort.
+ */
+private fun namesOwnRun(facts: LeaseReleaseFacts): Boolean {
+    if (facts.phase == TurnLeasePhase.Queued) return false
+    return facts.runId != null || facts.releaseReason !in NEEDS_OWN_RUN_REASONS
+}
+
+private val ABORTING_REASONS = setOf(
+    TurnReleaseReason.WATCHDOG_TIMEOUT,
+    TurnReleaseReason.STREAM_ERROR,
+    TurnReleaseReason.CANCELLATION,
+    // letta-mobile-by4vm.7: before it had its own reason, a throwing input send was
+    // released as a cancellation; it keeps that abort rule.
+    TurnReleaseReason.INPUT_SEND_FAILED,
+)
+
+/** Reasons that abort only a run this lease saw (no run-id-less abort of someone else's). */
+private val NEEDS_OWN_RUN_REASONS = setOf(TurnReleaseReason.CANCELLATION, TurnReleaseReason.INPUT_SEND_FAILED)
+
+/** Terminals the engine synthesized itself; they are not evidence the server turn ended. */
+private val LOCAL_TERMINAL_SOURCES = setOf("idle_timeout", "input_rejected")

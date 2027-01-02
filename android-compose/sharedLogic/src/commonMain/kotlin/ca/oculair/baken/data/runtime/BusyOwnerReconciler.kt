@@ -28,7 +28,7 @@ internal class BusyOwnerReconciler(
     /** True when a dead owner was released and a successor may now acquire [slot]. */
     private suspend fun reconcile(slot: TurnLeaseSlot): Boolean {
         val owner = slot.lease ?: return false
-        if (owner.isEnding || owner.isLocallyAliveWithoutRun) return false
+        if (busyAction(owner.phase) != BusyAction.Probe) return false
         val scope = slot.runtimeScope ?: AppServerRuntimeScope(slot.key.agentId, slot.key.conversationId)
         val liveness = probe.probe(scope)
         Telemetry.event(
@@ -38,7 +38,7 @@ internal class BusyOwnerReconciler(
             "ownerPhase" attr owner.phase.name,
             "liveness" attr liveness.name,
         )
-        if (liveness != OwnerLiveness.Dead) return false
+        if (busyAction(owner.phase, liveness) != BusyAction.Retire) return false
         return releaseDeadOwner(slot, owner)
     }
 
