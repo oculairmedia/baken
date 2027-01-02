@@ -65,7 +65,8 @@ internal class SecretRequestHandlers(
         val id = input["agentId"]
         if (!human.permits(id)) return SecretRouteAnswer.refused(SecretServiceError.FORBIDDEN)
         val name = AgentSecretKeys.normalize(input[SecretRequestRouteWire.FIELD_NAME])
-        if (!AgentSecretKeys.isValid(name) || id.isBlank() || '/' in id) return SecretRouteAnswer.refused(SecretServiceError.INVALID_PARAMS)
+        val agentIdIsOneSegment = id.isNotBlank() && '/' !in id
+        if (!agentIdIsOneSegment || !AgentSecretKeys.isValid(name)) return SecretRouteAnswer.refused(SecretServiceError.INVALID_PARAMS)
         val agent = RequestingAgent(ca.oculair.baken.data.model.AgentId(id))
         val root = service.ownerRoot(agent) ?: return SecretRouteAnswer.refused(SecretServiceError.FORBIDDEN)
         val item = VaultItemName("${root.value}/$name")

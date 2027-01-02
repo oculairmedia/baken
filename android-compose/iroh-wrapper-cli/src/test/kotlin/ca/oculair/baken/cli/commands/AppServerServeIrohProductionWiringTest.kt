@@ -67,9 +67,11 @@ class AppServerServeIrohProductionWiringTest {
                     cleanupRan = true
                     scope.cancel()
                 },
-                shutdownHookRegistry = {},
-                shutdownHookDeregistry = {},
-                exitHandler = { error("unexpected exit") },
+                process = ProcessHooks(
+                    register = {},
+                    deregister = {},
+                    exit = { error("unexpected exit") },
+                ),
             ) {
                 delay(1.hours)
             }
@@ -98,11 +100,13 @@ class AppServerServeIrohProductionWiringTest {
                     cleanupCount.incrementAndGet()
                     scope.cancel()
                 },
-                shutdownHookRegistry = { registeredHook = it },
-                shutdownHookDeregistry = {},
-                exitHandler = { throw IllegalStateException("process exited: $it") },
+                process = ProcessHooks(
+                    register = { registeredHook = it },
+                    deregister = {},
+                    exit = { throw IllegalStateException("process exited: $it") },
+                ),
             ) {
-                throw IllegalStateException("partial initialization failure")
+                throw java.io.IOException("partial initialization failure")
             }
         }.exceptionOrNull()
 

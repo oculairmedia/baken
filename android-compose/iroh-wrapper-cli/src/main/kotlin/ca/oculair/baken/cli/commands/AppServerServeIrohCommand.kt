@@ -750,7 +750,7 @@ class AppServerServeIrohCommand : CliktCommand(
      * with the wrapper's a2a identity / address-book directories so it reads
      * the same kv files the operator flow already populated.
      *
-     * Test seam: `buildProductionExternalToolRegistryForTesting` exposes the
+     * Test seam: [AgentToolRegistryWiring] holds the
      * same logic without the class-private option fields.
      */
     /** The `agent-tools-mode` flag (jna0o.9), read once: the registry's offer and the CLI endpoint follow it. */
@@ -774,16 +774,17 @@ class AppServerServeIrohCommand : CliktCommand(
         // `meridian` subprocess keeps its own defaults unless a flag names a path.
         val a2aPaths = a2aConfig().takeIf { messaging?.runner != null }
         return policy.apply(
-            buildProductionExternalToolRegistryForTesting(
+            AgentToolRegistryWiring(
                 binary = messaging?.binary.orEmpty(),
                 identityDir = a2aPaths?.identityDir?.path ?: a2aIdentityDir,
                 addressStore = a2aPaths?.addressBook?.path ?: a2aAddressBook,
                 hostTools = hostToolsOf(secretTools),
                 runner = messaging?.runner,
                 mailbox = a2a?.mailboxStore?.let { store ->
-                    WakingMailbox(store, a2a.wakePlacement.takeIf { coreOptions.enabled }, localBackendDir)
+                    WakingMailbox(store, a2a.wakePlacement.takeIf { coreOptions.enabled })
                 },
-            ),
+                localBackendDir = localBackendDir,
+            ).build(),
         )
     }
 

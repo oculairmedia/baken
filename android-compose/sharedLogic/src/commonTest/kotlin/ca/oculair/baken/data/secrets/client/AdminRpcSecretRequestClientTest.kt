@@ -1,5 +1,10 @@
 package ca.oculair.baken.data.secrets.client
 
+import kotlin.test.assertNull
+import ca.oculair.baken.data.serialization.LettaJson
+import ca.oculair.baken.data.secrets.request.VaultItemName
+import ca.oculair.baken.data.secrets.request.VaultFieldName
+import ca.oculair.baken.data.secrets.request.SecretRequestRecord
 import ca.oculair.baken.data.secrets.request.SecretReceiptStatus
 import ca.oculair.baken.data.secrets.request.SecretRequestList
 import ca.oculair.baken.data.secrets.request.SecretRequestMethods
@@ -104,6 +109,23 @@ class AdminRpcSecretRequestClientTest {
         job.cancel()
         job.join()
         assertTrue(value.isWiped)
+    }
+
+    @Test
+    fun aGivenKeyIsAcceptedOnlyForTheAgentAndNameThePersonChose() = runTest {
+        val base = SecretRequestTestData.record()
+        val agent = base.details.requestingAgent.value
+        val target = base.details.target.copy(item = VaultItemName("agents/$agent/OPENAI_KEY"), field = VaultFieldName("value"))
+        val record = base.copy(details = base.details.copy(target = target))
+        val link = FakeLink { ok(LettaJson.wire.encodeToJsonElement(SecretRequestRecord.serializer(), record)) }
+        assertEquals(record, link.give(agent, "openai_key"), "the host stores the name in capitals, as the item")
+        assertEquals(SecretRequestMethods.GIVE, link.calls.single().first)
+        assertNull(link.give(agent, "other_key"))
+        assertNull(link.give("another-agent", "openai_key"))
+        assertNull(FakeLink { failed("forbidden") }.give(agent, "openai_key"))
+        val old = FakeLink(hostCapabilities = emptySet())
+        assertNull(old.give(agent, "openai_key"))
+        assertTrue(old.calls.isEmpty(), "an older host is never asked")
     }
 
     @Test

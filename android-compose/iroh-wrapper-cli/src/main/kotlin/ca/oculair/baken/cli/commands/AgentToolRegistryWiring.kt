@@ -25,18 +25,16 @@ import java.util.concurrent.atomic.AtomicReference
  * tool once [SecretRequestsWiring] has built it).
  *
  * It lives apart from `AppServerServeIrohCommand` so that command keeps a size a reader can hold in
- * one piece, and so the same wiring can be driven in a test without a CLI invocation
- * (`buildProductionExternalToolRegistryForTesting`).
+ * one piece, and so the same wiring can be driven in a test without a CLI invocation.
  */
 internal class AgentToolRegistryWiring(
     private val binary: String,
     private val identityDir: String?,
     private val addressStore: String?,
-    private val localBackendDir: String?,
-    private val hostTools: List<HostExternalTool>,
-    private val runner: IrohCliRunner?,
-    private val mailboxStore: AgentMailboxStore?,
-    private val mailboxPlacement: MailboxWakePlacement?,
+    private val hostTools: List<HostExternalTool> = emptyList(),
+    private val runner: IrohCliRunner? = null,
+    private val mailbox: WakingMailbox? = null,
+    private val localBackendDir: String? = null,
 ) {
     /**
      * - [binary] blank and no [runner] => [ExternalToolRegistry.hostTools] of [hostTools] alone
@@ -59,9 +57,9 @@ internal class AgentToolRegistryWiring(
             identityDir = identityDir,
             addressStore = addressStore,
             runner = runner ?: ca.oculair.baken.data.controller.extras.defaultIrohCliRunnerOrNull(),
-            mailbox = mailboxStore?.let {
-                val port = StoreAuthorizedMailboxPort(it)
-                mailboxPlacement?.guardClaims(port) ?: port
+            mailbox = mailbox?.let {
+                val port = StoreAuthorizedMailboxPort(it.store)
+                it.placement?.guardClaims(port) ?: port
             },
         )
         val discovery = localBackendDir?.takeIf { it.isNotBlank() }?.let {
@@ -123,37 +121,8 @@ internal class SecretRequestsWiring(
     }
 }
 
-/**
- * letta-mobile-bn008-phase2-custom-tool (1vuec): build the production [ExternalToolRegistry] for
- * the wrapper from the resolved CLI binary path and a2a directory overrides, without a clikt
- * invocation. The rules it follows are [AgentToolRegistryWiring]'s; this seam only names them for
- * tests in `:iroh-wrapper-cli`.
- */
-internal fun buildProductionExternalToolRegistryForTesting(
-    binary: String,
-    identityDir: String?,
-    addressStore: String?,
-    hostTools: List<HostExternalTool> = emptyList(),
-    runner: IrohCliRunner? = null,
-    mailbox: WakingMailbox? = null,
-): ExternalToolRegistry = AgentToolRegistryWiring(
-    binary = binary,
-    identityDir = identityDir,
-    addressStore = addressStore,
-    localBackendDir = mailbox?.localBackendDir,
-    hostTools = hostTools,
-    runner = runner,
-    mailboxStore = mailbox?.store,
-    mailboxPlacement = mailbox?.placement,
-).build()
-
-/**
- * The mailbox a registry wakes agents through, with the placement that decides whether it may; and
- * the local backend directory its agent-discovery tool reads. Both are the test seam's optional
- * halves, so the seam keeps a parameter list a caller can read in one line.
- */
+/** The mailbox a registry wakes agents through, and the placement that decides whether it may. */
 internal class WakingMailbox(
     val store: AgentMailboxStore,
     val placement: MailboxWakePlacement? = null,
-    val localBackendDir: String? = null,
 )

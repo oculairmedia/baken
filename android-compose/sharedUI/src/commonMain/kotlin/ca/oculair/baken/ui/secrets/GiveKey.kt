@@ -16,10 +16,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import ca.oculair.baken.data.secrets.client.giveAgentSecret
+import ca.oculair.baken.data.secrets.client.isAgentSecretName
 import ca.oculair.baken.data.secrets.request.SecretRequestRecord
-import ca.oculair.baken.data.secrets.request.VaultFieldName
 import ca.oculair.baken.data.secrets.wire.SecretRequestRouteWire
-import ca.oculair.baken.data.serialization.LettaJson
 import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.secret_choose_agent
@@ -29,10 +29,7 @@ import ca.oculair.baken.sharedui.resources.secret_give_failure
 import ca.oculair.baken.sharedui.resources.secret_give_name
 import ca.oculair.baken.sharedui.resources.secret_request_open
 import ca.oculair.baken.ui.theme.LettaDimens
-import ca.oculair.baken.util.runCatchingCancellable
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
 import org.jetbrains.compose.resources.stringResource
 
 /** The same session that owns the form, never a separately resolved transport. */
@@ -85,23 +82,14 @@ private fun GiveMetadata(
             }
         },
         confirmButton = {
-            TextButton(enabled = !sending && selected != null && VaultFieldName(name).isWellFormed, onClick = {
+            TextButton(enabled = !sending && selected != null && isAgentSecretName(name), onClick = {
                 sending = true
                 scope.launch {
-                    prepare(channel, agent, name)?.let(ready) ?: run { failed = true }
+                    channel.giveAgentSecret(agent, name)?.let(ready) ?: run { failed = true }
                     sending = false
                 }
             }) { Text(stringResource(Res.string.secret_request_open)) }
         },
         dismissButton = { TextButton(onClick = close) { Text(stringResource(Res.string.secret_give_cancel)) } },
     )
-}
-
-private suspend fun prepare(channel: IChannelTransport, agent: String, name: String): SecretRequestRecord? {
-    val body = buildJsonObject { put("agentId", agent); put(SecretRequestRouteWire.FIELD_NAME, name) }
-    return runCatchingCancellable {
-        val reply = channel.adminRpc("secret.request.give", "", body.toString())
-        if (!reply.success) return@runCatchingCancellable null
-        LettaJson.wire.decodeFromJsonElement(SecretRequestRecord.serializer(), reply.result ?: return@runCatchingCancellable null)
-    }.getOrNull()?.takeIf { it.details.requestingAgent.value == agent && it.details.target.field.value == name }
 }

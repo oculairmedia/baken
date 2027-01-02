@@ -45,11 +45,11 @@ import ca.oculair.baken.ui.chat.AgentIdentityPill
 import ca.oculair.baken.ui.chat.placement.LocalChatExecution
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import ca.oculair.baken.data.secrets.client.secretRequests
 import ca.oculair.baken.ui.secrets.LocalGiveAgents
 import ca.oculair.baken.ui.secrets.LocalGiveChannel
 import ca.oculair.baken.ui.secrets.LocalSecretRequestHost
 import ca.oculair.baken.ui.secrets.SecretRequestHost
+import ca.oculair.baken.ui.secrets.rememberSecretRequestHost
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
@@ -128,7 +128,7 @@ fun LettaShellWorkspace(
     mailboxActions: MailboxModuleActions = MailboxModuleActions(),
 ) {
     ReleaseCachesUnderPressure()
-    val secrets = remember(secretChannel) { secretChannel?.let { SecretRequestHost(it.secretRequests()) } }
+    val secrets = rememberSecretRequestHost(secretChannel, state.navigation.rail.agents)
     val mailboxClient = remember(mailboxRpc) { mailboxRpc?.let(::AdminRpcMailboxClient) }
     ProvideShortcutHub {
         ProvideWorkspaceMailboxModule(state, mailboxClient, authorizedMailboxContexts, mailboxActions) {

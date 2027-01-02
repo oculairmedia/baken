@@ -27,9 +27,7 @@ import kotlin.system.exitProcess
  */
 internal suspend fun <T> runWithLifecycleCleanup(
     cleanup: suspend () -> Unit,
-    shutdownHookRegistry: (Thread) -> Unit = { Runtime.getRuntime().addShutdownHook(it) },
-    shutdownHookDeregistry: (Thread) -> Unit = { runCatching { Runtime.getRuntime().removeShutdownHook(it) } },
-    exitHandler: (Int) -> Nothing = { exitProcess(it) },
+    process: ProcessHooks = ProcessHooks(),
     action: suspend () -> T,
 ): T {
     val cleanupRan = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -43,23 +41,23 @@ internal suspend fun <T> runWithLifecycleCleanup(
             executeCleanup()
         }
     }
-    shutdownHookRegistry(shutdownHook)
+    process.register(shutdownHook)
 
     try {
         return action()
     } catch (expectedCancellation: kotlinx.coroutines.CancellationException) {
         throw expectedCancellation
-    } catch (expectedFailure: RuntimeException) {
+    } catch (@Suppress("TooGenericExceptionCaught") expectedFailure: Exception) {
         // Whatever a broken host threw is the operator's only clue; name it, then leave.
         System.err.println("[iroh-app-server] Error: ${expectedFailure.javaClass.name}: ${expectedFailure.message}")
         withContext(NonCancellable) {
-            shutdownHookDeregistry(shutdownHook)
+            process.deregister(shutdownHook)
             executeCleanup()
         }
-        exitHandler(1)
+        process.exit(1)
     } finally {
         withContext(NonCancellable) {
-            shutdownHookDeregistry(shutdownHook)
+            process.deregister(shutdownHook)
             executeCleanup()
         }
     }
@@ -81,3 +79,10 @@ internal suspend fun WrapperHostResources.serveHost(
     announceNearby(endpoint, pairingService != null)
     println("[iroh-app-server] Listening on Iroh... (Ctrl+C to stop)")
 }
+
+/** What [runWithLifecycleCleanup] does to the process; a test gives its own. */
+internal class ProcessHooks(
+    val register: (Thread) -> Unit = { Runtime.getRuntime().addShutdownHook(it) },
+    val deregister: (Thread) -> Unit = { runCatching { Runtime.getRuntime().removeShutdownHook(it) } },
+    val exit: (Int) -> Nothing = { exitProcess(it) },
+)

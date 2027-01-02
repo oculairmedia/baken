@@ -46537,6 +46537,11 @@ public final class ca/oculair/baken/data/secrets/client/AdminRpcSecretRequestCli
 	public static final fun secretRequests (Lca/oculair/baken/data/transport/api/IChannelTransport;)Lca/oculair/baken/data/secrets/client/SecretRequestClient;
 }
 
+public final class ca/oculair/baken/data/secrets/client/GiveAgentSecretKt {
+	public static final fun giveAgentSecret (Lca/oculair/baken/data/transport/api/IChannelTransport;Ljava/lang/String;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static final fun isAgentSecretName (Ljava/lang/String;)Z
+}
+
 public final class ca/oculair/baken/data/secrets/client/SecretBuffer {
 	public static final field Companion Lca/oculair/baken/data/secrets/client/SecretBuffer$Companion;
 	public static final field MAX_CHARS I

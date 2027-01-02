@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
@@ -19,7 +20,9 @@ import ca.oculair.baken.data.model.AgentId
 import ca.oculair.baken.data.secrets.client.SecretFormController
 import ca.oculair.baken.data.secrets.client.SecretRequestClient
 import ca.oculair.baken.data.secrets.client.SecretRequestScope
+import ca.oculair.baken.data.secrets.client.secretRequests
 import ca.oculair.baken.data.secrets.request.SecretRequestRecord
+import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.sharedui.resources.Res
 import ca.oculair.baken.sharedui.resources.secret_form_title
 import ca.oculair.baken.ui.host.purpose.PanePurpose
@@ -66,24 +69,17 @@ internal class SecretRequestHost(
 internal val LocalSecretRequestHost = staticCompositionLocalOf<SecretRequestHost?> { null }
 
 /**
- * What the shell's secret request cards, the secure form and the owner's "give a key" action read:
- * the [host] that lists and answers requests, the [channel] they travel over, and the [agents] the
- * owner may pick from. All three are provided together, because a card without a host, or a form
- * without a channel, must not appear at all.
+ * The requests that travel over [channel], with each agent named as in [agents]; without a channel the host
+ * provided further up, if any.
  */
 @Composable
-internal fun ProvideSecretEntry(
-    host: SecretRequestHost?,
-    channel: ca.oculair.baken.data.transport.api.IChannelTransport?,
-    agents: List<Pair<String, String>>,
-    content: @Composable () -> Unit,
-) {
-    CompositionLocalProvider(
-        LocalSecretRequestHost provides host,
-        ca.oculair.baken.ui.secrets.LocalGiveChannel provides channel,
-        ca.oculair.baken.ui.secrets.LocalGiveAgents provides agents,
-        content = content,
-    )
+internal fun rememberSecretRequestHost(channel: IChannelTransport?, agents: List<Pair<String, String>>): SecretRequestHost? {
+    val names by rememberUpdatedState(agents)
+    val provided = LocalSecretRequestHost.current
+    val own = remember(channel) {
+        channel?.let { SecretRequestHost(it.secretRequests(), agentName = { id -> names.firstOrNull { it.first == id.value }?.second }) }
+    }
+    return own ?: provided
 }
 
 /** Lets the shell inside [content] show and answer secret requests through [host]. */

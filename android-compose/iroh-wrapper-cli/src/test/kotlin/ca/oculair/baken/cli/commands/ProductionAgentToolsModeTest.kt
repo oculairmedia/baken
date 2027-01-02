@@ -19,14 +19,14 @@ import org.junit.jupiter.api.Test
  * registry (canvas + a2a), with per-agent overrides. native leaves the registry untouched.
  */
 class ProductionAgentToolsModeTest {
-    private fun production() = buildProductionExternalToolRegistryForTesting(
+    private fun production() = AgentToolRegistryWiring(
         binary = "/usr/local/bin/meridian",
         identityDir = null,
         addressStore = null,
         hostTools = InMemoryCanvasRelayStore().let { store ->
             HostCanvasTools.all(HostCanvasBackend(CanvasRelayHost(store, hostId = { "host" }), store, InMemoryHostCanvasDirectory()))
         },
-    )
+    ).build()
 
     private fun policy(mode: String?, overrides: String? = null) = AgentToolsModePolicy.parse(mode, overrides).getOrThrow()
 
