@@ -23,14 +23,16 @@ internal fun rememberSpeechInk(id: String?, text: String, animate: Boolean): Spe
         handle.spokenMessage.map { row -> row?.takeIf { it.id == id || it.id in aliases } }
     }
     val row by flow.collectAsState(null)
-    val pieces = row?.takeIf { it.id == id || it.id in aliases }?.segments ?: return null
+    val pieces = remember(row, id, aliases) { messagePieces(row?.segments.orEmpty(), id, aliases) }
+    if (pieces.isEmpty()) return null
+    val edge = remember(handle) { PlaybackEdge() }
     val now = remember(handle) { mutableLongStateOf(handle.cardFeed.now()) }
     LaunchedEffect(animate, handle) {
         if (animate) while (true) withInfiniteAnimationFrameNanos { now.longValue = handle.cardFeed.now() }
     }
     val index = remember(text) { SpeechIndex(text, ::speakableReply) }
     return remember(index, pieces, animate) {
-        SpeechInk(index, spokenReply(pieces), derivedStateOf { spokenCharacters(pieces, now.longValue, animate) })
+        SpeechInk(index, spokenReply(pieces), derivedStateOf { edge.read(pieces, now.longValue, animate) })
     }
 }
 

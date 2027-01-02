@@ -160,7 +160,7 @@ internal class VoiceModeHandle internal constructor(
     /** Only the currently playing message owns the highlight. */
     internal val spokenMessage = kotlinx.coroutines.flow.combine(state, cardFeed.spokenSegments) { phase, pieces ->
         val playing = playbackPiece(phase, pieces)
-        playing?.messageId?.let { id -> SpokenMessage(id.value, pieces.filter { it.messageId == id }) }
+        playing?.messageId?.let { id -> SpokenMessage(id.value, pieces) }
     }
 
     internal val handover: StateFlow<LocalHandoverReason?> = controller.handover

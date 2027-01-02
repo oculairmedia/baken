@@ -1,10 +1,5 @@
 package ca.oculair.baken.ui.chat.voice
 
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.output.SpokenSegment
 import ca.oculair.baken.data.voice.speech.SentenceChunker
@@ -48,13 +43,25 @@ internal fun speakableReply(reply: String): String {
     return pieces.map { it.value.trim() }.filter { it.isNotEmpty() }.joinToString(SEPARATOR)
 }
 
-/** [text] with its first [spoken] characters in [bright] and the rest in [dim]. */
-internal fun spokenAnnotated(text: String, spoken: Int, bright: Color, dim: Color): AnnotatedString {
-    val split = spoken.coerceIn(0, text.length)
-    return buildAnnotatedString {
-        withStyle(SpanStyle(color = bright)) { append(text, 0, split) }
-        withStyle(SpanStyle(color = dim)) { append(text, split, text.length) }
-    }
+private const val SEPARATOR = " "
+
+/** Match all aliases of the playing row, not earlier messages of the same run. */
+internal fun messagePieces(history: List<SpokenSegment>, id: String, aliases: Set<String>): List<SpokenSegment> {
+    fun belongs(piece: SpokenSegment): Boolean = piece.messageId?.value.let { it == id || it in aliases }
+    if (history.lastOrNull()?.let(::belongs) != true) return emptyList()
+    return history.filter(::belongs)
 }
 
-private const val SEPARATOR = " "
+/** A longer duration estimate can slow the edge but never erase words already lit. */
+internal class PlaybackEdge {
+    private var first: SpokenSegment? = null
+    private var high = 0
+
+    fun read(pieces: List<SpokenSegment>, now: Long, animate: Boolean): Int {
+        val head = pieces.first()
+        if (first?.index != head.index || first?.startedAtMs != head.startedAtMs) high = 0
+        first = head
+        high = maxOf(high, spokenCharacters(pieces, now, animate))
+        return high
+    }
+}
