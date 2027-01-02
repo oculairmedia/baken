@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.map
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import ca.oculair.baken.ui.markdown.SpeechInk
+import ca.oculair.baken.ui.markdown.SpeechIndex
 
 /** Filter before crossing into Compose so a different message never invalidates this row. */
 @Composable
@@ -23,8 +24,8 @@ internal fun rememberSpeechInk(id: String?, text: String, animate: Boolean): Spe
     LaunchedEffect(animate, handle) {
         if (animate) while (true) withInfiniteAnimationFrameNanos { now.longValue = handle.cardFeed.now() }
     }
-    val clean = remember(text) { speakableReply(text) }
-    return remember(clean, pieces, animate) {
-        SpeechInk(clean, spokenReply(pieces), derivedStateOf { spokenCharacters(pieces, now.longValue, animate) }, ::speakableReply)
+    val index = remember(text) { SpeechIndex(text, ::speakableReply) }
+    return remember(index, pieces, animate) {
+        SpeechInk(index, spokenReply(pieces), derivedStateOf { spokenCharacters(pieces, now.longValue, animate) })
     }
 }

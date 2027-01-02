@@ -20,7 +20,7 @@ internal fun SpeechFollowProvider(follow: PagedFollow, content: @Composable () -
         onDispose { follow.speaking = false }
     }
     val driver = remember(follow) {
-        SpeechFollow { scroll -> if (follow.following) follow.ownScroll(scroll) }
+        SpeechFollow { _, scroll -> if (follow.following) follow.ownScroll(scroll) }
     }
     CompositionLocalProvider(LocalSpeechFollow provides driver, content = content)
 }

@@ -19,20 +19,23 @@ import com.mikepenz.markdown.compose.components.MarkdownComponentModel
 @Composable
 fun SpeechParagraph(model: MarkdownComponentModel) = GestureMarkdownParagraph(model, null)
 
-internal class SpeechInk(val clean: String, val spoken: String, val edge: State<Int>, val cleanPrefix: (String) -> String = { it })
+internal class SpeechInk(val index: SpeechIndex, spoken: String, edge: State<Int>) {
+    private val counts = spokenCounts(spoken)
+    val progress = androidx.compose.runtime.derivedStateOf { counts[edge.value.coerceIn(counts.indices)] }
+}
 internal val LocalSpeechInk = compositionLocalOf<SpeechInk?> { null }
 
 /** Dim only the unspoken suffix, leaving the original glyphs and accessibility tree intact. */
 @Composable
-internal fun Modifier.speechInk(text: String, prefix: String, layout: () -> TextLayoutResult?): Modifier {
+internal fun Modifier.speechInk(text: String, offset: Int, layout: () -> TextLayoutResult?): Modifier {
     val ink = LocalSpeechInk.current ?: return this
-    val edges = remember(ink, text, prefix) {
-        val start = ink.cleanPrefix(prefix).count { !it.isWhitespace() }
-        blockEdges(ink.clean, ink.spoken, text, start)
+    val block = remember(ink.index, text, offset) { ink.index.block(offset, text) }
+    val progress = remember(ink, block) {
+        androidx.compose.runtime.derivedStateOf { block.edge(ink.progress.value) }
     }
-    return followSpeech(ink, edges, layout).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    return followSpeech(ink, block, layout).graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         val shape = layout()
-        val edge = edges[ink.edge.value.coerceIn(edges.indices)]
+        val edge = progress.value
         drawContent()
         val hasSuffix = edge < text.length
         if (shape == null) return@drawWithContent
@@ -45,44 +48,12 @@ internal fun Modifier.speechInk(text: String, prefix: String, layout: () -> Text
     }
 }
 
-/** Map the cleaner's offsets back to glyphs once per block, never on a playback frame. */
-internal fun blockEdges(clean: String, spoken: String, rendered: String, start: Int = 0): IntArray {
-    val expected = clean.filterNot(Char::isWhitespace)
-    val actual = spoken.filterNot(Char::isWhitespace)
-    val block = rendered.filterNot(Char::isWhitespace)
-    val aligned = block.isNotEmpty() && expected.startsWith(block, start)
-    val speechMatches = expected.startsWith(actual)
-    if (!aligned || !speechMatches) return fallbackEdges(spoken, start, rendered.length)
-    val glyphs = rendered.indices.filterNot { rendered[it].isWhitespace() }
-    var count = 0
-    return IntArray(spoken.length + 1) { offset ->
-        if (offset > 0 && !spoken[offset - 1].isWhitespace()) count++
-        when {
-            count <= start -> 0
-            count >= start + glyphs.size -> rendered.length
-            else -> glyphs[count - start - 1] + 1
-        }
-    }
-}
-
 /** A silent Markdown block shares the preceding paragraph's playback boundary. */
 @Composable
 fun SpeechAside(model: MarkdownComponentModel, content: @Composable () -> Unit) {
     val ink = LocalSpeechInk.current
-    val boundary = remember(ink, model.content, model.node.startOffset) {
-        ink?.cleanPrefix?.invoke(model.content.take(model.node.startOffset))?.length ?: 0
-    }
+    val boundary = ink?.index?.start(model.node.startOffset) ?: 0
     Box(Modifier.graphicsLayer {
-        alpha = if (ink == null || asideReached(ink.edge.value, boundary)) 1f else 0.45f
+        alpha = if (ink == null || asideReached(ink.progress.value, boundary)) 1f else 0.45f
     }) { content() }
-}
-
-internal fun asideReached(edge: Int, boundary: Int): Boolean = edge >= boundary
-
-private fun fallbackEdges(spoken: String, start: Int, length: Int): IntArray {
-    var heard = 0
-    return IntArray(spoken.length + 1) { offset ->
-        if (offset > 0 && !spoken[offset - 1].isWhitespace()) heard++
-        if (heard > start) length else 0
-    }
 }
