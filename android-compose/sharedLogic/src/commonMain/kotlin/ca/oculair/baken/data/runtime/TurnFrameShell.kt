@@ -85,7 +85,7 @@ internal suspend fun AppServerTurnEngine.collectFrames(
             state = step.state
             for (effect in step.effects) when (effect) {
                 is Effect.StartTimer -> {
-                    if (armed[effect.kind] == effect.at && timers[effect.kind]?.isActive == true) continue
+                    if ((armed[effect.kind] ?: Long.MAX_VALUE) <= effect.at && timers[effect.kind]?.isActive == true) continue
                     timers.remove(effect.kind)?.cancel()
                     timers[effect.kind] = launch {
                         delay((effect.at - nowMs()).coerceAtLeast(0))
@@ -114,6 +114,7 @@ internal suspend fun AppServerTurnEngine.collectFrames(
             }
             delivery.wire?.let { withContext(NonCancellable) { terminalAcks.acknowledge(it) } }
         }
+        reader.join()
         val outcome = completion.outcome ?: checkNotNull(state.outcome)
         outcome.danglingReason()?.let { reason ->
             settleDanglingToolCalls(run.command, processor.emitted, processor.returned, run.emit, reason)

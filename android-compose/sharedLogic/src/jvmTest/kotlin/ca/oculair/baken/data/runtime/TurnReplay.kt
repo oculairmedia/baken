@@ -194,7 +194,7 @@ internal suspend fun TestScope.replay(steps: List<Move>, legacy: Boolean): List<
         trace += "active:$active"
     }
     others.forEach { it.cancel() }
-    jobs.values.forEach { it.cancel() }
+    jobs.values.forEach { it.cancel(); runCurrent() }
     runCurrent()
     router.detach()
     runCurrent()

@@ -31,7 +31,7 @@ internal fun State.reconnect(event: Event.Reconnected): Step {
 
 internal fun State.timer(event: Event.TimerFired): Step {
     val deadline = deadlines[event.kind] ?: return Step(this)
-    if (event.now < deadline) return Step(this)
+    if (event.now < deadline) return Step(this).arm(event.kind, deadline)
     return when (event.kind) {
         Timer.Idle -> finish(TurnOutcome.IdleTimedOut)
         Timer.Reconnect -> finish(TurnOutcome.StreamEnded)
