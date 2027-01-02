@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.runtime.collection.TurnReducer
+
 import kotlinx.atomicfu.atomic
 
 /**
@@ -33,7 +35,7 @@ internal class TurnCompletion(
     private val token: Long = 0,
     private val stopCollecting: () -> Unit,
 ) {
-    private val state = atomic(TurnReducer.State(token))
+    private val state = atomic(TurnReducer.State<TurnOutcome>(token))
     val outcome: TurnOutcome? get() = state.value.outcome
     val isSettled: Boolean get() = outcome != null
 
@@ -44,3 +46,12 @@ internal class TurnCompletion(
         if (step.effect != null && state.compareAndSet(before, step.state)) stopCollecting()
     }
 }
+
+internal fun TurnOutcome.releaseReason(): String = when (this) {
+        TurnOutcome.Completed -> TurnReleaseReason.NORMAL_COMPLETION
+        TurnOutcome.StreamEnded -> TurnReleaseReason.STREAM_ENDED
+        TurnOutcome.IdleTimedOut -> TurnReleaseReason.WATCHDOG_TIMEOUT
+    }
+
+internal fun TurnOutcome.danglingReason(): String? =
+        if (this == TurnOutcome.IdleTimedOut) "Tool execution interrupted by turn timeout" else null

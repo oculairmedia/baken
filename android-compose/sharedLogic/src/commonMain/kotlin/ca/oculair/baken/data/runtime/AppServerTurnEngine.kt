@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.runtime.collection.TurnReducer
+
 import ca.oculair.baken.data.model.MessageId
 import ca.oculair.baken.data.runtime.delivery.InputAcceptance
 import ca.oculair.baken.data.runtime.delivery.PlacementRetryDenied
@@ -668,7 +670,7 @@ class AppServerTurnEngine(
         queueHygiene.onAbortResponse(runtime, response)
         // A run-id-less abort ends whatever is active; a named run that was aborted was the active
         // one. Either way no earlier turn on the runtime is still running.
-        val effects = TurnReducer.abortEffects(runId, response.success, response.aborted)
+        val effects = TurnReducer.abortEffects(runId != null, response.success, response.aborted)
         if (effects.settle) {
             unsettled.settle(TurnRuntimeKey(runtime.agentId, runtime.conversationId))
         }
@@ -957,7 +959,7 @@ class AppServerTurnEngine(
 
     /** Records how the collector ended; an idle timeout also publishes its Failed terminal. */
     private suspend fun finishCollectedTurn(run: TurnRun, outcome: TurnOutcome) {
-        run.release.record(TurnReducer.releaseReason(outcome))
+        run.release.record(outcome.releaseReason())
         if (outcome == TurnOutcome.IdleTimedOut) {
             Telemetry.event(
                 "IrohTurn", "turn.idle_timeout", "agent" attr run.command.agentId.value, "idleMs" attr turnIdleTimeoutMs,
@@ -1462,7 +1464,7 @@ class AppServerTurnEngine(
                     .collect { received -> processAndAcknowledge(received, frameContext, projectionErrors) }
             }
             completion.complete(TurnOutcome.StreamEnded)
-            completion.settledOutcome().also { turnEndReason = TurnReducer.danglingReason(it) }
+            completion.settledOutcome().also { turnEndReason = it.danglingReason() }
         } catch (e: CancellationException) {
             // letta-mobile-oqfbj: settle on cancellation/abort — unless this is the clean stop
             // described above, which carries the turn's outcome.
@@ -1470,7 +1472,7 @@ class AppServerTurnEngine(
                 turnEndReason = "Tool execution interrupted by cancellation"
                 throw e
             }
-            turnEndReason = TurnReducer.danglingReason(outcome)
+            turnEndReason = outcome.danglingReason()
             outcome
         } catch (e: Throwable) {
             // letta-mobile-oqfbj: settle on collector failure.

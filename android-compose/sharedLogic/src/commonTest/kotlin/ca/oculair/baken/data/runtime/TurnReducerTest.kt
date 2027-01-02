@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.runtime.collection.TurnReducer
+
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,9 +16,9 @@ class TurnReducerTest {
         }
     }
 
-    private fun replay(seed: Int): List<TurnReducer.Step> {
+    private fun replay(seed: Int): List<TurnReducer.Step<TurnOutcome>> {
         val random = Random(seed)
-        val slots = mutableMapOf<Int, TurnReducer.State>()
+        val slots = mutableMapOf<Int, TurnReducer.State<TurnOutcome>>()
         val started = mutableSetOf<Long>()
         val ended = mutableSetOf<Long>()
         val outcomes = listOf(TurnOutcome.Completed, TurnOutcome.StreamEnded, TurnOutcome.IdleTimedOut)
@@ -24,7 +26,7 @@ class TurnReducerTest {
             val key = random.nextInt(4)
             val current = slots[key]
             val state = if (current == null || (current.outcome != null && random.nextBoolean())) {
-                TurnReducer.State(tick.toLong()).also { started.add(it.token) }
+                TurnReducer.State<TurnOutcome>(tick.toLong()).also { started.add(it.token) }
             } else current
             val token = if (random.nextBoolean()) state.token else random.nextLong(500L)
             val event = outcomes.random(random)
