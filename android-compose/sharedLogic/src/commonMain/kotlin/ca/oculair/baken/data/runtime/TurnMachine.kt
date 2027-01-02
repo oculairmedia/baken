@@ -41,7 +41,7 @@ internal object TurnMachine {
 
     sealed interface Event {
         val token: Long
-        data class Start(override val token: Long, val generation: Long, val policy: Policy = Policy()) : Event
+        data class Start(override val token: Long, val generation: Long, val policy: Policy = Policy(), val now: Long = 0) : Event
         data class Frame(override val token: Long, val received: Received, val now: Long) : Event
         data class TimerFired(override val token: Long, val kind: Timer, val now: Long) : Event
         data class Queued(override val token: Long, val id: String) : Event

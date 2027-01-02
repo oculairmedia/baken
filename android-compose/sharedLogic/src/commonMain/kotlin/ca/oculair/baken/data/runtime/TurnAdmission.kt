@@ -8,4 +8,4 @@ import ca.oculair.baken.data.runtime.TurnMachine.Step
 /** runTurn: reject overlap before acquiring the next lease. */
 internal fun State.admit(event: Event.Start): Step =
     if (phase != TurnLeasePhase.Terminal || event.token <= token) Step(this, listOf(Effect.Busy))
-    else Step(State(event.token, event.generation, TurnLeasePhase.Preparing, event.policy), listOf(Effect.Acquire))
+    else Step(State(event.token, event.generation, TurnLeasePhase.Preparing, event.policy), listOf(Effect.Acquire)).watch(event.now)
