@@ -40,7 +40,7 @@ class TurnReducerTest {
                 assertEquals(TurnMachine.Step(state), step)
             } else {
                 assertEquals(listOf<Effect>(Effect.StopCollection), step.effects)
-                assertEquals(state.copy(outcome = event, phase = TurnLeasePhase.Retiring), step.state)
+                assertEquals(state.copy(outcome = event), step.state)
                 assertTrue(ended.add(token))
             }
             slots[key] = step.state

@@ -14,7 +14,6 @@ import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
 import ca.oculair.baken.data.transport.appserver.snapshot
-import ca.oculair.baken.runtime.RuntimeRunStatus
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
 import kotlinx.coroutines.CompletableDeferred
@@ -34,7 +33,6 @@ private data class Delivery(val event: Event, val wire: AppServerReceivedFrame? 
 
 private fun AppServerReceivedFrame.facts(generation: Long): Received {
     val delta = frame as? AppServerInboundFrame.StreamDelta
-    val finished = frame as? AppServerInboundFrame.TurnFinished
     val external = frame as? AppServerInboundFrame.ExternalToolCallRequest
     val kind = when {
         external != null -> Kind.ExternalTool
@@ -42,9 +40,8 @@ private fun AppServerReceivedFrame.facts(generation: Long): Received {
     }
     return Received(
         kind, connectionGeneration ?: generation, frame.runtime?.let { TurnScope(it.agentId, it.conversationId) },
-        frameRunIdOrNull(), external?.toolCallId, frame.requestId, delta?.subagentId,
-        finished?.stopReason ?: stopReasonOrNull(), eventSeqOrNull(), syncReply = frame is AppServerInboundFrame.SyncResponse,
-        streamDelta = delta != null,
+        frameRunIdOrNull(), external?.toolCallId, delta?.subagentId,
+        syncReply = frame is AppServerInboundFrame.SyncResponse,
     )
 }
 
@@ -69,7 +66,7 @@ internal suspend fun AppServerTurnEngine.collectFrames(
     }
     val context = TurnFrameContext(scope, run.command, lease, processor, this, run.emit, completion)
     val policy = TurnMachine.Policy(
-        TurnScope(lease.key.agentId, lease.key.conversationId), quietMs = terminalSettleQuietMs, idleMs = turnIdleTimeoutMs,
+        TurnScope(lease.key.agentId, lease.key.conversationId), idleMs = turnIdleTimeoutMs,
     )
     val slot = lease.slot
     val budget = FrameProjectionErrorBudget()
@@ -157,13 +154,10 @@ private suspend fun AppServerTurnEngine.perform(loop: FrameLoop, delivery: Deliv
             if (effect.reason == "scope") completeScopeRejectedTurn(checkNotNull(delivery.wire), loop.context)
             Telemetry.event("TurnShell", "skip", "reason" attr effect.reason)
         }
-        is Effect.RecordTerminal -> engineTerminal(effect, lease)
-        is Effect.SettleTool -> publishSettlements(loop.run.command, setOf(effect.id), loop.run.emit, effect.reason)
         Effect.StopCollection -> loop.reader.cancel()
         Effect.ClearApprovals -> approvals.clearKey(lease.key)
         Effect.Superseded -> completeAbruptTurn(loop.context, AbruptTurnEnding.GenerationSuperseded)
-        Effect.Retired, Effect.Acquire, Effect.Busy, Effect.Release, Effect.SettleAbort,
-        is Effect.SubmitInput, is Effect.SendAbort, is Effect.AnswerApproval -> Unit
+        Effect.Retired, Effect.Acquire, Effect.Busy, Effect.Release, Effect.SettleAbort -> Unit
     }
 }
 
@@ -172,11 +166,6 @@ private suspend fun AppServerTurnEngine.dispatchExternal(loop: FrameLoop, wire: 
     if (!claimInboundControlDelivery(wire.frame, lease.token, lease.slot.state.generation)) return
     answerExternalToolCallIfPresent(wire, lease, toolHost ?: loop.scope)
     project(loop, wire, lease.slot.state.generation)
-}
-
-private fun AppServerTurnEngine.engineTerminal(effect: Effect.RecordTerminal, lease: LeaseRef) {
-    val status = RuntimeRunStatus.entries.firstOrNull { it.name == effect.status } ?: RuntimeRunStatus.Completed
-    noteOwnerTerminal(OwnerTerminalNote(status, source = effect.source), lease)
 }
 
 private suspend fun AppServerTurnEngine.project(loop: FrameLoop, wire: AppServerReceivedFrame, generation: Long) {

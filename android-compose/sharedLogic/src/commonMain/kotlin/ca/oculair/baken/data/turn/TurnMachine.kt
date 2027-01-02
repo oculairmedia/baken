@@ -11,10 +11,7 @@ import ca.oculair.baken.data.turn.effect.Timer
 internal object TurnMachine {
     data class Policy(
         val scope: TurnScope? = null,
-        val autoApprove: Boolean = false,
-        val quietMs: Long = 0,
         val idleMs: Long = 0,
-        val reconnectMs: Long = 0,
     )
     data class Owner(
         val runtimeId: String,
@@ -40,21 +37,14 @@ internal object TurnMachine {
         val cachedScope: TurnScope? = null,
         val superseded: Set<String> = emptySet(),
         val releaseReason: String? = null,
-        val pendingTerminal: Received? = null,
         val deadlines: Map<Timer, Long> = emptyMap(),
         val runId: String? = null,
         val children: Set<String> = emptySet(),
-        val openTools: Set<String> = emptySet(),
-        val approvals: Map<String, String> = emptyMap(),
-        val queuedInput: String? = null,
-        val interruptedAt: Long? = null,
-        val abortRequested: Boolean = false,
         val outcome: TurnOutcome? = null,
     )
 
     sealed interface Event {
         val token: Long
-        data class Start(override val token: Long, val generation: Long, val policy: Policy = Policy(), val now: Long = 0) : Event
         sealed interface LeaseEvent : Event
         data class AcquireLease(override val token: Long, val generation: Long, val owner: Owner) : LeaseEvent
         data class ScopeChanged(override val token: Long, val scope: TurnScope?) : LeaseEvent
@@ -88,11 +78,6 @@ internal object TurnMachine {
             val queued: Boolean = false,
             val generationLost: Boolean = false,
         ) : Event
-        data class Queued(override val token: Long, val id: String) : Event
-        data class Stop(override val token: Long, val runId: String?) : Event
-        data class Aborted(override val token: Long, val named: Boolean, val success: Boolean, val aborted: Boolean) : Event
-        data class Disconnected(override val token: Long, val now: Long) : Event
-        data class Reconnected(override val token: Long, val now: Long) : Event
         data class StreamClosed(override val token: Long) : Event
         data class Release(override val token: Long) : Event
     }
@@ -103,7 +88,6 @@ internal object TurnMachine {
         when (event) {
             is Event.AcquireLease -> return state.acquire(event)
             is Event.ScopeChanged -> return state.cache(event)
-            is Event.Start -> return state.admit(event)
             else -> return state.reduceHeld(event)
         }
     }
@@ -126,15 +110,9 @@ internal object TurnMachine {
         this is Event.Frame || this is Event.TimerFired || this is Event.Completed || this is Event.StreamClosed
 
     private fun State.transition(event: Event): Step = when (event) {
-        is Event.Start -> admit(event)
         is Event.LeaseEvent -> leaseStep(event)
         is Event.Frame -> receiveEvent(event)
         is Event.TimerFired -> timer(event)
-        is Event.Queued -> Step(copy(queuedInput = event.id, phase = if (outcome == null) TurnLeasePhase.Queued else phase))
-        is Event.Stop -> stop(event)
-        is Event.Aborted -> aborted(event)
-        is Event.Disconnected -> disconnect(event.now)
-        is Event.Reconnected -> reconnect(event)
         is Event.StreamClosed -> finish(TurnOutcome.StreamEnded)
         is Event.Release -> release()
     }

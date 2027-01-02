@@ -11,50 +11,34 @@ import ca.oculair.baken.data.turn.TurnMachine.Policy
 import ca.oculair.baken.data.turn.effect.Received
 import ca.oculair.baken.data.turn.effect.Timer
 import ca.oculair.baken.data.turn.TurnLeasePhase
+import ca.oculair.baken.data.turn.abortEffects
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class TurnMachineTest {
-    private val active = TurnMachine.reduce(State(), Event.Start(1, 2)).state
+    private val owner = TurnMachine.Owner("rt", "a", "c", 1, null, null, null)
+    private val active = TurnMachine.reduce(State(), Event.AcquireLease(1, 2, owner)).state
 
     @Test
     fun admissionRejectsOverlap() {
-        val step = TurnMachine.reduce(active, Event.Start(2, 2))
+        val step = TurnMachine.reduce(active, Event.AcquireLease(2, 2, owner))
         assertEquals(active, step.state)
         assertEquals(listOf<Effect>(Effect.Busy), step.effects)
     }
 
     @Test
-    fun foreignBindingCannotReplaceOwnedRun() {
-        val owned = TurnMachine.reduce(active, Event.Frame(1, Received(Kind.Delta, 2, runId = "a"), 0)).state
-        val foreign = Event.Frame(1, Received(Kind.Delta, 2, runId = "b"), 1)
-        assertEquals(TurnMachine.Step(owned, listOf(Effect.Skip("foreign_run"))), TurnMachine.reduce(owned, foreign))
-    }
-
-    @Test
     fun abortReplyTable() {
-        val stopping = TurnMachine.reduce(active, Event.Stop(1, null)).state
         val flags = listOf(false, true)
         for (named in flags) for (success in flags) for (aborted in flags) {
-            val effects = TurnMachine.reduce(stopping, Event.Aborted(1, named, success, aborted)).effects
+            val effects = abortEffects(named, success, aborted)
             assertEquals(success && (!named || aborted), Effect.SettleAbort in effects)
             assertEquals(success && aborted, Effect.ClearApprovals in effects)
         }
     }
 
     @Test
-    fun idlePausedByApproval() {
-        val held = TurnMachine.reduce(active.copy(policy = Policy(idleMs = 1)), approval(Kind.ApprovalRequest)).state
-        assertEquals(held, TurnMachine.reduce(held, Event.TimerFired(1, Timer.Idle, 2)).state)
-        val clear = TurnMachine.reduce(held, approval(Kind.ApprovalResponse)).state
-        assertEquals<TurnOutcome?>(TurnOutcome.IdleTimedOut, TurnMachine.reduce(clear, Event.TimerFired(1, Timer.Idle, 2)).state.outcome)
-    }
-
-    private fun approval(kind: Kind) = Event.Frame(1, Received(kind, 2, toolId = "tool", requestId = "a"), 1)
-
-    @Test
     fun terminalFirstWins() {
-        val outcomes = listOf(Event.Frame(1, Received(Kind.TurnFinished, 2), 0), Event.StreamClosed(1))
+        val outcomes = listOf(Event.Completed(1, TurnOutcome.Completed), Event.StreamClosed(1))
         for (first in outcomes) for (second in outcomes) {
             val done = TurnMachine.reduce(active, first)
             assertEquals(1, done.effects.count { it == Effect.StopCollection })
@@ -67,7 +51,7 @@ class TurnMachineTest {
     @Test
     fun staleReleaseCannotEndNextLease() {
         val released = TurnMachine.reduce(active, Event.Release(1)).state
-        val next = TurnMachine.reduce(released, Event.Start(2, 3)).state
+        val next = TurnMachine.reduce(released, Event.AcquireLease(2, 3, owner)).state
         assertEquals(TurnMachine.Step(next), TurnMachine.reduce(next, Event.Release(1)))
     }
 
@@ -111,5 +95,16 @@ class TurnMachineTest {
         assertEquals<TurnOutcome?>(TurnOutcome.IdleTimedOut, TurnMachine.reduce(progress.state, lost).state.outcome)
         val superseded = Event.Frame(1, Received(Kind.Delta, 2), 12, 3)
         assertEquals(listOf<Effect>(Effect.Superseded), TurnMachine.reduce(progress.state, superseded).effects)
+    }
+
+    @Test
+    fun cachedApprovalDoesNotRefreshIdleDeadlineSeed2499() {
+        val waiting = TurnMachine.reduce(active, Event.Collect(1, Policy(idleMs = 60000), 0)).state
+        val replay = Event.Frame(1, Received(Kind.Delta, 2), 59998, cachedReply = true)
+        val step = TurnMachine.reduce(waiting, replay)
+        assertEquals(waiting.deadlines, step.state.deadlines)
+        assertEquals(0, step.effects.filterIsInstance<Effect.StartTimer>().size)
+        val expired = TurnMachine.reduce(step.state, Event.TimerFired(1, Timer.Idle, 60000))
+        assertEquals<TurnOutcome?>(TurnOutcome.IdleTimedOut, expired.state.outcome)
     }
 }

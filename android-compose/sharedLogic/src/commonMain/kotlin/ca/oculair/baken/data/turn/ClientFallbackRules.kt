@@ -7,7 +7,7 @@ import ca.oculair.baken.data.turn.TurnMachine.Step
 import ca.oculair.baken.data.turn.effect.Effect
 import ca.oculair.baken.data.turn.effect.Timer
 
-/** collect: client-only quiet, idle and reconnect deadlines. */
+/** collect: client-only idle deadline. */
 internal fun Step.arm(kind: Timer, at: Long) = Step(
     state.copy(deadlines = state.deadlines + (kind to at)), effects + Effect.StartTimer(kind, at),
 )
@@ -18,17 +18,8 @@ internal fun Step.cancel(kind: Timer) = if (kind !in state.deadlines) this else 
 
 internal fun Step.watch(now: Long): Step {
     if (state.outcome != null) return cancel(Timer.Idle)
-    if (state.approvals.isNotEmpty() || state.policy.idleMs <= 0) return cancel(Timer.Idle)
+    if (state.policy.idleMs <= 0) return cancel(Timer.Idle)
     return arm(Timer.Idle, now + state.policy.idleMs)
-}
-
-internal fun State.disconnect(now: Long): Step = if (interruptedAt != null) Step(this)
-    else Step(copy(interruptedAt = now)).arm(Timer.Reconnect, now + policy.reconnectMs)
-
-internal fun State.reconnect(event: Event.Reconnected): Step {
-    val deadline = deadlines[Timer.Reconnect] ?: return Step(this)
-    return if (event.now >= deadline) finish(TurnOutcome.StreamEnded)
-    else Step(copy(interruptedAt = null)).cancel(Timer.Reconnect)
 }
 
 private fun Event.TimerFired.paused(): Boolean {
@@ -43,11 +34,7 @@ internal fun State.timer(event: Event.TimerFired): Step {
     }
     val deadline = deadlines[event.kind] ?: return Step(this)
     if (event.now < deadline) return Step(this).arm(event.kind, deadline)
-    return when (event.kind) {
-        Timer.Idle -> finish(TurnOutcome.IdleTimedOut)
-        Timer.Reconnect -> finish(TurnOutcome.StreamEnded)
-        Timer.Quiet -> pendingTerminal?.let { terminal(it) } ?: Step(this)
-    }
+    return finish(TurnOutcome.IdleTimedOut)
 }
 
 /** runTurn: reconcile only a streaming owner, and retire it only on positive death evidence. */
