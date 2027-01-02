@@ -341,7 +341,7 @@ assert_not_contains "$api_docs_job" $'- name: Setup Java 26\n        uses:'
 assert_contains "$api_docs_job" "- name: Setup Java 26
         if: steps.dokka_gate.outputs.run == 'true'
 "
-assert_contains "$api_docs_job" "grep -Eq '^android-compose/(sharedLogic|sharedUI|core/ids|core/runtime|plugin-api)/|^docs/|(^|/)Module\\.md$|^scripts/ci/api-doc-undocumented-baseline\\.txt$|^\\.github/workflows/android\\.yml$'"
+assert_contains "$api_docs_job" "grep -Eq '^android-compose/(sharedLogic|sharedUI|core/ffi|core/ids|core/runtime|plugin-api)/|^docs/|(^|/)Module\\.md$|^scripts/ci/api-doc-undocumented-baseline\\.txt$|^\\.github/workflows/android\\.yml$'"
 for invalid_docs_job in \
   "${api_docs_job/"$docs_precompile_step"/}" \
   "${api_docs_job/"$docs_precompile_step"/}"$'\n'"$docs_precompile_step" \
@@ -662,7 +662,7 @@ win_api_job="$(
 assert_contains "$win_api_job" 'runs-on: windows-latest'
 assert_contains "$win_api_job" '- name: Resolve whether the Windows API contract must run'
 assert_contains "$win_api_job" "if: steps.win_api.outputs.run == 'true'"
-assert_contains "$win_api_job" "grep -Eq '^android-compose/(sharedLogic|sharedUI|core/ids|core/runtime|plugin-api|gradle|build-logic)/|\\.api$|^\\.github/workflows/android\\.yml$'"
+assert_contains "$win_api_job" "grep -Eq '^android-compose/(sharedLogic|sharedUI|core/ffi|core/ids|core/runtime|plugin-api|gradle|build-logic)/|\\.api$|^\\.github/workflows/android\\.yml$'"
 assert_not_contains "$win_api_job" $'- name: Check Windows public API contracts\n        run:'
 assert_contains "$win_api_job" "- name: Check Windows public API contracts
         if: steps.win_api.outputs.run == 'true'
