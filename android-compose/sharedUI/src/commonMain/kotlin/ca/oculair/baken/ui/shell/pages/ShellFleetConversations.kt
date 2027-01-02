@@ -64,21 +64,15 @@ internal fun ShellFleetConversations(
             browser.load(search, filter)
         }
     }
-    val untitled = stringResource(Res.string.chats_untitled)
-    val unknown = stringResource(Res.string.chats_unknown)
     val summaries = if (active) recent.filterNot { browser.overrides[it.conversationId] == true }.map {
         ChatConversationSummary(it.conversationId, it.title, it.agentName, it.updatedAtLabel, it.preview, agentId = it.agentId)
-    } else browser.rows.filter { (browser.overrides[it.id.value] ?: (it.hidden == true)) == (filter == null) }.map {
-        val created = it.createdAt?.let { date -> TimeLabels.ageLabel(date) } ?: unknown
-        val preview = if (filter == null) stringResource(Res.string.chats_origin, created) else it.tags.joinToString()
-        ChatConversationSummary(it.id.value, it.summary?.takeIf(String::isNotBlank) ?: untitled, it.agentName ?: it.agentId.value,
-            it.updatedAt.orEmpty(), preview, agentId = it.agentId.value, archived = filter == ShellArchiveFilter.Archived)
-    }
+    } else browser.browseRows(filter)
     val input = ConversationsPageInput(conversations = summaries, archiveFilter = filter ?: ShellArchiveFilter.All,
         loading = browser.loading && summaries.isEmpty())
     val state = ConversationsPageMapping.state(input, Clock.System.now())
     val owners = summaries.associate { it.id to it.agentId }
     fun select(next: ShellArchiveFilter?, query: String = "") {
+        if (filter == next && search == query) return
         browser.reset()
         step = 0
         search = query
@@ -109,6 +103,18 @@ internal fun ShellFleetConversations(
         },
     )
     shellConversationsPage(state, actions).Content(ShellDestination.Chat(), modifier)
+}
+
+@Composable
+private fun VisibilityBrowser.browseRows(filter: ShellArchiveFilter?): List<ChatConversationSummary> {
+    val untitled = stringResource(Res.string.chats_untitled)
+    val unknown = stringResource(Res.string.chats_unknown)
+    return rows.filter { (overrides[it.id.value] ?: (it.hidden == true)) == (filter == null) }.map {
+        val created = it.createdAt?.let { date -> TimeLabels.ageLabel(date) } ?: unknown
+        val preview = if (filter == null) stringResource(Res.string.chats_origin, created) else it.tags.joinToString()
+        ChatConversationSummary(it.id.value, it.summary?.takeIf(String::isNotBlank) ?: untitled, it.agentName ?: it.agentId.value,
+            it.updatedAt.orEmpty(), preview, agentId = it.agentId.value, archived = filter == ShellArchiveFilter.Archived)
+    }
 }
 
 @Composable
