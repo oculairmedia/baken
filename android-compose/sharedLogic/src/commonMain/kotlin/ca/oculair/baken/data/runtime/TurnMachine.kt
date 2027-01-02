@@ -27,6 +27,7 @@ internal object TurnMachine {
         val generation: Long = 0,
         val phase: TurnLeasePhase = TurnLeasePhase.Terminal,
         val policy: Policy = Policy(),
+        val pendingTerminal: Received? = null,
         val deadlines: Map<Timer, Long> = emptyMap(),
         val seen: Set<Long> = emptySet(),
         val runId: String? = null,

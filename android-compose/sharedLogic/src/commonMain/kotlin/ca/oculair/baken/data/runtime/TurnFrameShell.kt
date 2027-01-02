@@ -53,6 +53,7 @@ internal suspend fun AppServerTurnEngine.collectFrames(
     lease.slot.beginLease(token, lease.queuedInput.clientMessageId)
     val (subscription, frames) = inboundSource.subscribe(scope)
     val queue = Channel<Delivery>(Channel.BUFFERED)
+    var quietFrame: AppServerReceivedFrame? = null
     val timers = mutableMapOf<Timer, Job>()
     val policy = TurnMachine.Policy(lease.key, quietMs = terminalSettleQuietMs, idleMs = turnIdleTimeoutMs)
     var state = TurnMachine.State()
@@ -71,13 +72,14 @@ internal suspend fun AppServerTurnEngine.collectFrames(
             for (effect in step.effects) when (effect) {
                 is Effect.StartTimer -> {
                     timers.remove(effect.kind)?.cancel()
+                    if (effect.kind == Timer.Quiet) quietFrame = delivery.wire
                     timers[effect.kind] = launch {
                         delay((effect.at - nowMs()).coerceAtLeast(0))
                         queue.send(Delivery(Event.TimerFired(token, effect.kind, maxOf(effect.at, nowMs()))))
                     }
                 }
                 is Effect.CancelTimer -> timers.remove(effect.kind)?.cancel()
-                is Effect.Emit -> project(run, checkNotNull(delivery.wire), budget)
+                is Effect.Emit -> project(run, checkNotNull(delivery.wire ?: quietFrame), budget)
                 is Effect.RunExternalTool -> {
                     val wire = checkNotNull(delivery.wire)
                     if (claimInboundControlDelivery(wire.frame, token, generation)) answerExternalToolCallIfPresent(wire, lease, this)

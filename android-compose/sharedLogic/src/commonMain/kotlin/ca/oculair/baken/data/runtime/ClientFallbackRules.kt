@@ -35,6 +35,6 @@ internal fun State.timer(event: Event.TimerFired): Step {
     return when (event.kind) {
         Timer.Idle -> finish(TurnOutcome.IdleTimedOut)
         Timer.Reconnect -> finish(TurnOutcome.StreamEnded)
-        Timer.Quiet -> finish(TurnOutcome.Completed)
+        Timer.Quiet -> pendingTerminal?.let { terminal(it) } ?: Step(this)
     }
 }
