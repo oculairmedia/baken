@@ -216,9 +216,11 @@ class VoiceSessionControlsTest {
                 emit(VoiceEarEvent.EndOfTurn(VoiceUtterance(VoiceText("said before"))))
             },
         )
-        // The level of silence for the switch, and nothing of the turn that was open: no words are sent.
-        val events = ListeningGate(inner, muted) {}.listen().take(1).toList()
-        assertTrue(events.single() is VoiceEarEvent.InputLevel)
+        // The open turn ends without its words.
+        val events = ListeningGate(inner, muted) {}.listen().take(3).toList()
+        assertEquals(VoiceEarEvent.SpeechStarted, events[0])
+        assertEquals(VoiceEarEvent.InputLevel(AudioLevel.Silent), events[1])
+        assertEquals(VoiceEarEvent.EndOfTurn(VoiceUtterance(VoiceText.Empty)), events[2])
     }
 
     @Test
@@ -250,7 +252,7 @@ class VoiceSessionControlsTest {
             VoiceEarEvent.EndOfTurn(VoiceUtterance(VoiceText("next question"))),
             VoiceEarEvent.PartialTranscript(VoiceText("and")),
         )
-        ListeningGate(ScriptedEar(heard), MutableStateFlow(false)) { starts++ }.listen().take(heard.size).toList()
+        ListeningGate(ScriptedEar(heard), MutableStateFlow(false), turnStarted = { starts++ }).listen().take(heard.size).toList()
         assertEquals(2, starts, "one start per turn, not per partial")
     }
 

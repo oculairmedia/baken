@@ -17,7 +17,9 @@ import ca.oculair.baken.data.voice.consent.VoiceEndpointGrants
 import ca.oculair.baken.data.voice.endpoint.SpeechSpeed
 import ca.oculair.baken.data.voice.engine.SpeechSegment
 import ca.oculair.baken.data.voice.engine.SpeechSegmentId
+import ca.oculair.baken.data.voice.engine.VoiceEar
 import ca.oculair.baken.data.voice.engine.VoiceEarEvent
+import ca.oculair.baken.data.voice.engine.VoiceMouth
 import ca.oculair.baken.data.voice.engine.VoiceMouthEvent
 import ca.oculair.baken.data.voice.responder.ClientMessageId
 import ca.oculair.baken.data.voice.responder.SentUtterance
@@ -32,40 +34,48 @@ import ca.oculair.baken.data.voice.session.VoiceSetupStore
 import ca.oculair.baken.data.voice.session.telemetry.VoiceTelemetry
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.emitAll
-import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.receiveAsFlow
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.runBlocking
-import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.yield
 import kotlin.math.sin
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import kotlin.time.TestTimeSource
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.yield
 
 /** The person's microphone as the platform hands it over: it opens only when collected, and counts every opening. */
 private class CountingMic : AudioFrameSource {
     override val format = AudioFrameFormat()
     override val echoCancelled = true
     val opens = MutableStateFlow(0)
+    val open = MutableStateFlow(false)
     private val input = Channel<AudioFrame>(Channel.UNLIMITED)
 
     override fun frames(): Flow<AudioFrame> = flow {
         opens.value += 1
-        emitAll(input.receiveAsFlow())
+        open.value = true
+        try {
+            emitAll(input.receiveAsFlow())
+        } finally {
+            open.value = false
+        }
     }
 
     /** [count] frames of speech for the voice-activity detector to hear. */
@@ -120,6 +130,8 @@ class VoiceSwitchCombinationsTest {
         val chat: ChatStub,
         val controls: VoiceSessionControls,
         val requests: MutableList<String>,
+        val ear: VoiceEar,
+        val mouth: VoiceMouth,
     ) {
         val synthesis: Int get() = requests.count { it.contains("audio/speech") }
     }
@@ -157,18 +169,20 @@ class VoiceSwitchCombinationsTest {
         val grants = VoiceEndpointGrantSource { VoiceEndpointGrants() }
         val request = VoiceEngineRequest(chat, setup, null, grants, scope, VoiceSessionServices(VoiceTelemetry(), controls))
         val set = factory.create(request)
-        Harness(mic, player, chat, controls, requests) to set
+        // The controller puts the switches in front of the engines; without this they would do nothing here.
+        val (ear, mouth) = controls.engines(set.engines.ear, set.engines.mouth)
+        Harness(mic, player, chat, controls, requests, ear, mouth) to set
     }
 
     /** Speaks one sentence through the session's mouth, and says whether anything was synthesised. */
-    private suspend fun say(set: VoiceEngineSet, words: String): List<VoiceMouthEvent> {
+    private suspend fun say(h: Harness, words: String): List<VoiceMouthEvent> {
         val heard = mutableListOf<VoiceMouthEvent>()
-        val collecting = CoroutineScope(Dispatchers.Default).launch { set.engines.mouth.events.collect { heard += it } }
+        val collecting = CoroutineScope(Dispatchers.Default).launch { h.mouth.events.collect { heard += it } }
         jobs += collecting
         yield()
         yield()
-        set.engines.mouth.speak(SpeechSegment(SpeechSegmentId(1), VoiceText(words)))
-        set.engines.mouth.flush()
+        h.mouth.speak(SpeechSegment(SpeechSegmentId(1), VoiceText(words)))
+        h.mouth.flush()
         withTimeout(2_000) { while (heard.none { it is VoiceMouthEvent.Finished }) yield() }
         return heard
     }
@@ -176,7 +190,7 @@ class VoiceSwitchCombinationsTest {
     @Test
     fun theMicrophoneOffOpensNothingAndReadAloudOffSynthesisesNothing() = runBlocking {
         val (h, set) = session(microphoneOff = true, readAloud = false)
-        val events = say(set, "The report is ready.")
+        val events = say(h, "The report is ready.")
         assertEquals(0, h.mic.opens.value, "no capture is opened while the microphone is off")
         assertEquals(0, h.synthesis, "no synthesis is requested while read aloud is off")
         assertEquals(emptyList(), h.player.streams, "and nothing is played")
@@ -190,7 +204,7 @@ class VoiceSwitchCombinationsTest {
         h.controls.setMicrophoneMuted(false)
         val last = CompletableDeferred<Unit>()
         val hearing = CoroutineScope(Dispatchers.Default).launch {
-            set.engines.ear.listen().collect { if (it is VoiceEarEvent.ListeningStarted) last.complete(Unit) }
+            h.ear.listen().collect { if (it is VoiceEarEvent.ListeningStarted) last.complete(Unit) }
         }
         jobs += hearing
         h.mic.speak(20)
@@ -203,20 +217,36 @@ class VoiceSwitchCombinationsTest {
     @Test
     fun turningTheMicrophoneOffClosesTheCapture() = runBlocking {
         val (h, set) = session(microphoneOff = false, readAloud = true)
-        var closed = false
-        val hearing = CoroutineScope(Dispatchers.Default).launch {
-            try {
-                set.engines.ear.listen().collect { }
-            } finally {
-                closed = true
-            }
-        }
+        val hearing = CoroutineScope(Dispatchers.Default).launch { h.ear.listen().collect { } }
         jobs += hearing
         h.mic.speak(4)
-        withTimeout(5_000) { while (h.mic.opens.value == 0) yield() }
+        withTimeout(5_000) { h.mic.open.first { it } }
         h.controls.setMicrophoneMuted(true)
-        withTimeout(5_000) { while (!closed) yield() }
-        assertEquals(1, h.mic.opens.value, "the capture is released by the switch, not reopened")
+        withTimeout(5_000) { h.mic.open.first { !it } }
+        assertEquals(1, h.mic.opens.value, "closed by the switch, not reopened")
+        h.controls.setMicrophoneMuted(false)
+        withTimeout(5_000) { h.mic.open.first { it } }
+        assertEquals(2, h.mic.opens.value, "and opened once when switched on")
+        set.release()
+    }
+
+    /** The switch decides whether speech is generated, not the microphone: three more of the four combinations. */
+    @Test
+    fun readAloudAloneDecidesWhetherSpeechIsRequested() = runBlocking {
+        for (microphoneOff in listOf(true, false)) {
+            val (h, set) = session(microphoneOff, readAloud = true)
+            val speaking = CoroutineScope(Dispatchers.Default).launch { h.mouth.events.collect { } }
+            jobs += speaking
+            yield()
+            h.mouth.speak(SpeechSegment(SpeechSegmentId(1), VoiceText("The report is ready.")))
+            h.mouth.flush()
+            withTimeout(5_000) { while (h.synthesis == 0) delay(5) }
+            assertEquals(0, h.mic.opens.value, "reading aloud opens no microphone")
+            set.release()
+        }
+        val (h, set) = session(microphoneOff = false, readAloud = false)
+        say(h, "Only text.")
+        assertEquals(0, h.synthesis)
         set.release()
     }
 
@@ -225,7 +255,7 @@ class VoiceSwitchCombinationsTest {
         val (h, set) = session(microphoneOff = false, readAloud = true)
         val listening = CompletableDeferred<Unit>()
         val hearing = CoroutineScope(Dispatchers.Default).launch {
-            set.engines.ear.listen().collect { if (it is VoiceEarEvent.ListeningStarted) listening.complete(Unit) }
+            h.ear.listen().collect { if (it is VoiceEarEvent.ListeningStarted) listening.complete(Unit) }
         }
         jobs += hearing
         h.mic.speak(4)
