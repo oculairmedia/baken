@@ -113,9 +113,11 @@ sealed interface VoiceReplyEvent {
 }
 
 /** Optional identity-preserving source for background replies and locally typed sends. */
+internal data class IncomingReply(val event: VoiceReplyEvent, val owner: Long? = null)
+
 internal interface IncomingReplies {
-    val incoming: Flow<VoiceReplyEvent>
+    val incoming: Flow<IncomingReply>
 }
 
-internal fun VoiceResponder.incomingReplies(): Flow<VoiceReplyEvent> =
-    (this as? IncomingReplies)?.incoming ?: unprompted.map { VoiceReplyEvent.Segment(it) }
+internal fun VoiceResponder.incomingReplies(): Flow<IncomingReply> =
+    (this as? IncomingReplies)?.incoming ?: unprompted.map { IncomingReply(VoiceReplyEvent.Segment(it)) }

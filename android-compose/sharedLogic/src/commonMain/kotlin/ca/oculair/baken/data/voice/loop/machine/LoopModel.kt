@@ -193,6 +193,9 @@ internal sealed interface LoopInput {
      */
     data class Unprompted(val text: VoiceText, val generation: Long = 0, val messageId: VoiceTimelineId? = null) : LoopInput
 
+    /** A locally typed reply. Negative keys keep its owner distinct from microphone turns. */
+    data class Typed(val turn: TurnKey, val signal: ReplySignal, val generation: Long) : LoopInput
+
     /** A requested interrupt of [turn] settled with [outcome]. */
     data class InterruptSettled(val turn: TurnKey, val outcome: VoiceCancelOutcome) : LoopInput
 

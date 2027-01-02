@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.responder
 
+import ca.oculair.baken.data.voice.engine.IncomingReply
 import ca.oculair.baken.data.voice.engine.IncomingReplies
 import kotlinx.coroutines.flow.mapNotNull
 import ca.oculair.baken.data.voice.VoiceError
@@ -90,7 +91,7 @@ internal class VoiceChatResponder(
      * may have produced ([Unattributed]) out of the follow-ups for good.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    override val incoming: Flow<VoiceReplyEvent> = flow {
+    override val incoming: Flow<IncomingReply> = flow {
         val start = session.state.value
         val admission = FollowUpAdmission(start, clock.now(), session.focusedAgentId)
         val typed = TypedReplies(start)
@@ -100,21 +101,21 @@ internal class VoiceChatResponder(
             val (state, gate) = offer ?: return@transformLatest
             val unattributed = gate.unattributed
             typed.advance(state, gate.voiceSends).forEach { emit(it) }
-            admission.offers(state, settled = false, unattributed).forEach { emit(it) }
+            admission.offers(state, settled = false, unattributed).forEach { emit(IncomingReply(it)) }
             delay(policy.followUpSettle)
-            admission.offers(state, settled = true, unattributed).forEach { emit(it) }
+            admission.offers(state, settled = true, unattributed).forEach { emit(IncomingReply(it)) }
         }
         emitAll(offers)
     }
 
     /** Host triage already speaks host replies; only local keyboard sends enter this feed. */
-    fun typedOnly(): Flow<VoiceReplyEvent> = flow {
+    fun typedOnly(): Flow<IncomingReply> = flow {
         val typed = TypedReplies(session.state.value)
         session.state.collect { state -> typed.advance(state, emptySet()).forEach { emit(it) } }
     }
 
-    override val unprompted = incoming.mapNotNull { event ->
-        when (event) {
+    override val unprompted = incoming.mapNotNull { offer ->
+        when (val event = offer.event) {
             is VoiceReplyEvent.Segment -> event.text
             is VoiceReplyEvent.Text -> event.delta
             else -> null

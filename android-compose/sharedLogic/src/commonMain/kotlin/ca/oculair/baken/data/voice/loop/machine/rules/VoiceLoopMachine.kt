@@ -19,6 +19,7 @@ internal object VoiceLoopMachine {
         val step = when (input) {
             is LoopInput.FromEar -> EarRules.on(model, input.event)
             is LoopInput.FromMouth -> MouthRules.on(model, input.event)
+            is LoopInput.Typed -> Turns.typed(model, input)
             is LoopInput.FromReply -> ReplyRules.on(model, input.turn, input.signal)
             LoopInput.WindowUnbounded -> FollowUps.unbounded(model)
             is LoopInput.InterruptSettled -> ReplyRules.settled(model, input.turn, input.outcome)

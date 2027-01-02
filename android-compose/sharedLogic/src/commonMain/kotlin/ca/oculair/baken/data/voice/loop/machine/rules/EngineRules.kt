@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.voice.loop.machine.rules
 
+import ca.oculair.baken.data.voice.loop.machine.ReplySignal
+import ca.oculair.baken.data.voice.loop.machine.LoopInput
 import ca.oculair.baken.data.voice.AudioLevel
 import ca.oculair.baken.data.voice.CallEscalation
 import ca.oculair.baken.data.voice.SpeechSkipReason
@@ -112,6 +114,15 @@ internal object EarRules {
 
 /** The person's finished turns: each non-empty one is sent and its answer queued behind the others. */
 internal object Turns {
+    /** The keyboard already sent the turn. Queue its answer without sending a second prompt. */
+    fun typed(model: LoopModel, input: LoopInput.Typed): Step {
+        if (input.signal != ReplySignal.TextStarted) return ReplyRules.on(model, input.turn, input.signal)
+        val bounded = makeRoom(model)
+        val reply = PendingReply(input.turn, textArrived = true)
+        val queued = bounded.model.withTurn { copy(replies = replies + reply) }
+        return Transitions.maybeFinish(queued).after(bounded.effects)
+    }
+
     /** Starts answering [utterance] (nothing for an empty one), then lets the pending answers move on. */
     fun start(model: LoopModel, utterance: VoiceUtterance): Step {
         val heard = model.withView { copy(transcript = utterance.text) }

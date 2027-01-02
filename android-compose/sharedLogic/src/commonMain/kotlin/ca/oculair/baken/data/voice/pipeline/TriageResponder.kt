@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.pipeline
 
+import ca.oculair.baken.data.voice.engine.IncomingReply
 import ca.oculair.baken.data.voice.engine.IncomingReplies
 import kotlinx.coroutines.flow.emptyFlow
 import ca.oculair.baken.data.voice.CallEscalation
@@ -42,7 +43,7 @@ internal class TriageResponder(
     private val turns: HostTurns,
     private val context: TriageContext = TriageContext.Primary,
     private val ids: TurnIds = TurnIds.Random,
-    override val incoming: Flow<VoiceReplyEvent> = emptyFlow(),
+    override val incoming: Flow<IncomingReply> = emptyFlow(),
 ) : VoiceResponder, IncomingReplies {
     override fun respond(utterance: VoiceUtterance): VoiceReply = HostTurnReply(turns, context, ids, utterance)
 }
