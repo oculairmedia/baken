@@ -135,6 +135,8 @@ enum class VoiceErrorCode(
 
     /** Any other engine failure. */
     ENGINE_FAILED(VoiceUserAction.RETRY),
+
+    MICROPHONE_UNAVAILABLE(VoiceUserAction.RETRY),
 }
 
 /** A tagged voice failure: a fixed [code] and the [port] it came from. Carries no text, audio or address. */
