@@ -389,8 +389,12 @@ subprojects {
             ?.toIntOrNull()
             ?.coerceAtLeast(1)
             ?: 4
-        maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2)
+        // UI JVM tests use the default 512 MiB test heap. Leave the heavier Android suites alone.
+        val cores = Runtime.getRuntime().availableProcessors()
+        val uiJvm = path in setOf(":sharedUI:jvmTest", ":desktop:test")
+        maxParallelForks = (if (uiJvm && Runtime.getRuntime().maxMemory() >= 4096L * 1024 * 1024) cores else cores / 2)
             .coerceIn(1, configuredForkCap)
+        if (uiJvm) logger.info("$path (${javaClass.simpleName}): $maxParallelForks test forks")
 
         // CI runs tests on Java 26. These flags acknowledge the reflective/native
         // access used by current test/runtime dependencies (MockK/ByteBuddy,
