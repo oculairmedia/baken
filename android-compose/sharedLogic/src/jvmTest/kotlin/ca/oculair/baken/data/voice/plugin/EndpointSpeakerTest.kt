@@ -29,15 +29,17 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.content.OutgoingContent
 import java.io.RandomAccessFile
+import kotlin.coroutines.ContinuationInterceptor
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 class EndpointSpeakerTest {
-    private class Server : HostVoiceEndpoint by HostVoiceRoutingTest.RecordingEndpoint() {
+    private class Server(private val eventLoop: CoroutineDispatcher) : HostVoiceEndpoint by HostVoiceRoutingTest.RecordingEndpoint() {
         val spoken = mutableListOf<String>()
         val url = SpeechEndpointUrl("http://127.0.0.1:8880")
         val origin = checkNotNull(EndpointOrigin.of(url))
@@ -45,10 +47,14 @@ class EndpointSpeakerTest {
         override fun synthesize(text: VoiceText, context: SpeechContext) = flowOf(PcmChunk(samples, PcmFormat())).also {
             spoken.add(text.value)
         }
-        fun engine() = MockEngine { request ->
-            val body = (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
-            spoken.add(listOf("first", "fail", "second", "last").single { body.contains("\"$it\"") })
-            respond(WavCodec.encode(PcmAudio(samples, PcmFormat())))
+        fun engine() = MockEngine.create {
+            // Two direct requests can be in flight. Record both on the test's event loop in submission order.
+            dispatcher = eventLoop
+            addHandler { request ->
+                val body = (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
+                spoken.add(listOf("first", "fail", "second", "last").single { body.contains("\"$it\"") })
+                respond(WavCodec.encode(PcmAudio(samples, PcmFormat())))
+            }
         }
         fun route(host: Boolean): VoiceRoute = if (host) {
             VoiceRoute.Host(this, HostVoiceSetupStatus(1, true, baseUrl = url.value), origin)
@@ -83,7 +89,7 @@ class EndpointSpeakerTest {
         withTimeout(6000) {
             Installed().use { fixture ->
                 if (chosen) fixture.install()
-                val server = Server()
+                val server = Server(coroutineContext[ContinuationInterceptor] as CoroutineDispatcher)
                 val audio = fixture.plugins.audio(SpeakingFactoryTest.Audio(fixture.port))
                 val factory = EndpointVoiceEngineFactory(audio, server::engine)
                 val setup = VoiceSetup(endpoint = VoiceEndpointSettings(server.url))

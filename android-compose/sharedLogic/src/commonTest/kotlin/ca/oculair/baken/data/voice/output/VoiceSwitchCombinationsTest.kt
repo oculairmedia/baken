@@ -39,6 +39,7 @@ import ca.oculair.baken.data.voice.session.telemetry.VoiceTelemetry
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -52,6 +53,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.plus
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -151,7 +153,9 @@ class VoiceSwitchCombinationsTest {
         val setup = VoiceSetup(endpoint = VoiceEndpointSettings(url), grants = VoiceEndpointGrants(allowed))
         val grants = VoiceEndpointGrantSource { setup.grants }
         val services = VoiceSessionServices(VoiceTelemetry(), controls)
-        return factory.create(VoiceEngineRequest(ChatStub(), setup, null, grants, backgroundScope, services))
+        // Ktor runs mock requests on a real dispatcher. Keep its timeouts on the same clock.
+        val workers = backgroundScope + Dispatchers.Default
+        return factory.create(VoiceEngineRequest(ChatStub(), setup, null, grants, workers, services))
     }
 
     private fun exercise(microphoneOff: Boolean, readAloud: Boolean, check: suspend Session.() -> Unit) = runTest {
