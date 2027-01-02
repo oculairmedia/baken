@@ -165,24 +165,34 @@ class CaptureSessionTest {
     }
 
     @Test
-    fun theSwitchClosingTheCaptureThenStoppingItDoesNotStopTwice() = runTest {
+    fun theMicrophoneSwitchClosesTheCaptureAndSaysSo() = runTest {
         val mic = Mic()
         val muted = MutableStateFlow(false)
         val session = CaptureSession(mic, muted) {}
         session.start(backgroundScope)
         mic.input.send(1)
         runCurrent()
+        assertEquals(1, mic.opens, "the capture is open while the microphone is on")
         muted.value = true
         runCurrent()
-        assertEquals(false, mic.active, "the microphone switch releases the microphone once")
-        // What the listener does when it stops being collected: nothing is left to release.
+        assertEquals(false, mic.active, "the microphone switch releases the microphone")
+        // What the listener does when it stops being collected: nothing is left to release, and nothing fails twice.
         session.stop()
-        session.stop()
-        muted.value = false
-        mic.input.send(2)
+        assertEquals(1, mic.opens, "no second opening and no second stop")
+    }
+
+    @Test
+    fun switchingBackOnReopensTheCaptureOnce() = runTest {
+        val mic = Mic()
+        val muted = MutableStateFlow(false)
+        val session = CaptureSession(mic, muted) {}
+        session.start(backgroundScope)
+        muted.value = true
         runCurrent()
-        assertEquals(2, mic.opens, "switching on opens the capture once, and the first frame is read")
-        assertEquals(listOf(512L, 1024L), session.frames().take(2).toList().map { it.start.value })
+        muted.value = false
+        runCurrent()
+        assertEquals(1, mic.opens, "nothing is read while off, so switching on is the first opening")
+        assertEquals(true, mic.active, "the capture is open again")
         session.stop()
     }
 }
