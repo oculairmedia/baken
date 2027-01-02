@@ -6,12 +6,21 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
-import { patchLettaCodeSourceResultForTest } from "../letta-code-patch-loader.mjs";
+import { patchLettaCodeSourceResultForTest as applyPatches } from "../letta-code-patch-loader.mjs";
 
 // Host-neutral skill paths and system prompt tracking: lcp-memory-dir-expand, lcp-skill-dir and
 // lcp-system-prompt-tracking. The static tests check each anchor against the deployed bundle; the
 // behavioural tests drive the real, runtime-patched functions in a child process, the way
 // patch-loader-host-neutral.test.ts does.
+
+// Cache only the pristine bundle. Drift and duplicate probes always exercise the loader.
+let pristine: { raw: string; result: ReturnType<typeof applyPatches> } | undefined;
+function patchLettaCodeSourceResultForTest(raw: string) {
+  if (pristine?.raw === raw) return pristine.result;
+  const result = applyPatches(raw);
+  if (!pristine && result.skippedPatches === 0) pristine = { raw, result };
+  return result;
+}
 
 const LOADER_URL = new URL("../letta-code-patch-loader.mjs", import.meta.url).href;
 

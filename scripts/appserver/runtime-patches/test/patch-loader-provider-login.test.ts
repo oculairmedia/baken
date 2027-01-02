@@ -46,7 +46,7 @@ test("401 wins over a retry flag; ordinary terminal 401s stay terminal", () => {
     return new Function("error", `
       ${source.includes("function __lcpRejectedLogin(") ? source.slice(source.indexOf("function __lcpRejectedLogin("), start) : ""}
       const isContextWindowOverflowError = () => false, isQuotaLimitErrorDetail = () => false;
-      const isLocalProviderOverflow = () => false;
+      const isLocalProviderOverflow = () => false, isNonRetryableProviderErrorDetail = () => false;
       const statusCode = e => e.status, localProviderErrorDetail = e => e.message;
       const isRecord2 = () => true, hasRetryableLocalProviderDetail = () => false;
       const shouldRetryPreStreamTransientError = ({status}) => status >= 500;

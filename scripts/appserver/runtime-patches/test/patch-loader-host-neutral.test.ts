@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
-import { patchLettaCodeSourceResultForTest } from "../letta-code-patch-loader.mjs";
+import { patchLettaCodeSourceResultForTest as applyPatches } from "../letta-code-patch-loader.mjs";
 
 // Host-neutral agent store: lcp-conversation-uuid, lcp-ui-msg-uuid, lcp-memory-lf,
 // lcp-session-cwd, lcp-agent-description and lcp-memory-dir-token. The static tests check each
@@ -15,6 +15,15 @@ import { patchLettaCodeSourceResultForTest } from "../letta-code-patch-loader.mj
 // tests do.
 
 const bundlePath = process.env.LETTA_CLI_PATH_REAL || resolveDeployedLettaBundle();
+// Cache only the pristine bundle. Drift and duplicate probes always exercise the loader.
+let pristine: { raw: string; result: ReturnType<typeof applyPatches> } | undefined;
+function patchLettaCodeSourceResultForTest(raw: string) {
+  if (pristine?.raw === raw) return pristine.result;
+  const result = applyPatches(raw);
+  if (!pristine && result.skippedPatches === 0) pristine = { raw, result };
+  return result;
+}
+
 const LOADER_URL = new URL("../letta-code-patch-loader.mjs", import.meta.url).href;
 
 // Like local-store-export-hook.mjs, but it also initialises the memory-git module and exports

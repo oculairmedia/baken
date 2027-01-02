@@ -7,7 +7,7 @@ import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { patchLettaCodeSourceResultForTest } from "../letta-code-patch-loader.mjs";
+import { patchLettaCodeSourceResultForTest as applyPatches } from "../letta-code-patch-loader.mjs";
 
 // The user's context cap on a profile-bound conversation. `/context-limit` (alias
 // `/set-max-context`) stores the cap in the same field every model switch fills with a catalog
@@ -20,6 +20,15 @@ import { patchLettaCodeSourceResultForTest } from "../letta-code-patch-loader.mj
 // the profile provider for real, the cap is set with letta-code's own applySetMaxContext against the
 // real local store, and the turn's settings come from the real effectiveAgentForConversation,
 // resolveAvailableLocalModelForTurn and resolvePiModelForAgent. Only the models runtime is fake.
+
+// Cache only the pristine bundle. Drift and duplicate probes always exercise the loader.
+let pristine: { raw: string; result: ReturnType<typeof applyPatches> } | undefined;
+function patchLettaCodeSourceResultForTest(raw: string) {
+  if (pristine?.raw === raw) return pristine.result;
+  const result = applyPatches(raw);
+  if (!pristine && result.skippedPatches === 0) pristine = { raw, result };
+  return result;
+}
 
 const LOADER_URL = new URL("../letta-code-patch-loader.mjs", import.meta.url).href;
 const MOD_URL = new URL("../mods/profile-provider.mjs", import.meta.url).href;
