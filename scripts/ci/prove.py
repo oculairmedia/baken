@@ -42,15 +42,19 @@ def plan(base):
         if any(p.startswith(d.as_posix() + "/") for p in paths)
     }
     if any(
-        p.startswith("android-compose/")
-        and (
-            "/src/" not in p
-            and "/api/" not in p
-            or p.startswith("android-compose/build-logic/")
-        )
+        p.startswith(("android-compose/build-logic/", "android-compose/gradle/"))
+        or p in {
+            "android-compose/build.gradle.kts",
+            "android-compose/settings.gradle.kts",
+            "android-compose/gradle.properties",
+            "android-compose/gradlew",
+            "android-compose/gradlew.bat",
+        }
         for p in paths
     ):
         changed = set(modules)
+    if "android-compose/slow-tests.txt" in paths:
+        changed.update({":desktop", ":sharedUI"})
     tasks = ALWAYS.copy()
     if any((dirs[m] / "api").exists() for m in changed):
         tasks.append("apiCheck")
