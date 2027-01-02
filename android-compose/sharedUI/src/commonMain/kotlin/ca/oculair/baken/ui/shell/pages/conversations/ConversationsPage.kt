@@ -96,7 +96,9 @@ private fun ColumnScope.ConversationsPageRefreshable(actions: ConversationsPageA
 
 @Composable
 private fun ColumnScope.ConversationsRoster(state: ConversationsPageState, actions: ConversationsPageActions) {
-    if (!actions.browseOnly) ConversationsFilterRow(state.archiveFilter, actions)
+    if (!actions.browseOnly || actions.hiddenLabel != null) ConversationsFilterRow(state.archiveFilter, actions)
+    actions.search?.invoke()
+    if (actions.hiddenLabel != null && state.rows.isEmpty()) actions.pageEnd?.invoke()
     val ui = remember { ShellConversationListUi() }
     val panel = actions.conversations
     val sections = remember(state.pinned, state.groups) { conversationSections(state) }
@@ -128,7 +130,7 @@ private fun ConversationsRosterList(
                 onSelect = { panel.onConversationSelected(it.id) }),
             actions = RosterActions(
                 menu = { model, row ->
-                    if (actions.browseOnly) emptyList()
+                    if (actions.browseOnly) actions.rowMenu(model)
                     else model.shellConversationMenu(conversationRowActions(model, panel), ui, row, verbs) + actions.rowMenu(model)
                 },
                 rename = panel.onRenameConversation?.let(::conversationRename),
@@ -139,11 +141,10 @@ private fun ConversationsRosterList(
         modifier = Modifier.fillMaxSize(),
     ) { model, row ->
         val rowActions = conversationRowActions(model, panel).copy(allowArchive = !actions.browseOnly)
-        if (actions.visibilityAction != null || (model == last && actions.pageEnd != null)) {
+        if (model == last && actions.pageEnd != null) {
             Column {
                 ShellConversationRow(model, rowActions, row, ui)
-                actions.visibilityAction?.invoke(model.id)
-                if (model == last) actions.pageEnd?.invoke()
+                actions.pageEnd.invoke()
             }
         } else {
             ShellConversationRow(model, rowActions, row, ui)
@@ -184,15 +185,21 @@ private fun ConversationsFilterRow(filter: ShellArchiveFilter, actions: Conversa
     ) {
         LettaSegmentedControl(
             choice = LettaSegmentedChoice(
-                segments = ShellArchiveFilter.entries.map { LettaSegment(key = it.name, label = it.label) },
-                selected = filter.name,
+                segments = ShellArchiveFilter.entries.map { LettaSegment(key = it.name, label = it.label) } +
+                    listOfNotNull(actions.hiddenLabel?.let { LettaSegment(key = HIDDEN, label = it) }),
+                selected = if (actions.showingHidden) HIDDEN else filter.name,
                 showCheck = false,
                 compact = true,
                 tagPrefix = ConversationsPageTags.FILTER_SEGMENT_PREFIX,
             ),
-            onSelect = { key -> actions.conversations.onArchiveFilterChange(ShellArchiveFilter.valueOf(key)) },
+            onSelect = { key ->
+                if (key == HIDDEN) actions.onHidden()
+                else actions.conversations.onArchiveFilterChange(ShellArchiveFilter.valueOf(key))
+            },
             modifier = Modifier.weight(1f).testTag(ConversationsPageTags.FILTER),
         )
         LettaRefreshAction(refreshing = false, onRefresh = actions.onReload, modifier = Modifier.testTag(ConversationsPageTags.REFRESH))
     }
 }
+
+private const val HIDDEN = "hidden"

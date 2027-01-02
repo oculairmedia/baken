@@ -7,6 +7,10 @@ import ca.oculair.baken.data.model.Conversation
 import ca.oculair.baken.data.serialization.LettaJson
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.json.contentOrNull
+import ca.oculair.baken.ui.shell.sidebar.ShellArchiveFilter
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -40,20 +44,55 @@ internal class VisibilityBrowser(
         }
     }
 
-    suspend fun more(search: String) {
+    var loading by mutableStateOf(false)
+    private var generation = 0
+
+    /** Invalidate before debouncing; an old transport call can still complete after cancellation. */
+    fun reset() {
+        generation++
+        after = null
+        rows = emptyList()
+        loading = false
+        failed = false
+    }
+
+    suspend fun load(search: String, filter: ShellArchiveFilter?) {
+        val token = generation
+        val target = rows.size + SCREEN
+        loading = true
+        try {
+            repeat(MAX_PAGES) {
+                more(search, filter)
+                if (token != generation || after == null || rows.size >= target) return
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            if (token == generation) failed = true
+        } finally {
+            if (token == generation) loading = false
+        }
+    }
+
+    suspend fun more(search: String, filter: ShellArchiveFilter? = null) {
+        val token = generation
         val query = buildJsonObject {
             put("include_hidden", true)
             after?.let { put("after", it) }
             if (search.isNotBlank()) put("summary_search", search)
         }
         val reply = rpc("conversation.list", "/v1/conversations", query.toString())
+        currentCoroutineContext().ensureActive()
+        if (token != generation) return
         check(reply.success)
         val page = checkNotNull(reply.result).jsonArray
         val chats = page.mapNotNull { row ->
-            if ((row as JsonObject)["agent_id"] !is JsonPrimitive || row["agent_id"].toString() == "null") null
+            if (((row as JsonObject)["agent_id"] as? JsonPrimitive)?.contentOrNull.isNullOrBlank()) null
             else LettaJson.adminRpc.decodeFromJsonElement<Conversation>(row)
         }
-        rows = (rows + chats).distinctBy { it.id }
+        rows = (rows + chats.filter {
+            if (filter == null) it.hidden == true else it.hidden != true && filter.admits(it.archived == true)
+        }).distinctBy { it.id }
         val cursor = (page.lastOrNull() as? JsonObject)?.get("id") as? JsonPrimitive
         after = cursor?.content?.takeIf { page.size == PAGE_SIZE && it != after }
     }
@@ -67,6 +106,8 @@ internal class VisibilityBrowser(
     }
 
     private companion object {
+        const val SCREEN = 20
+        const val MAX_PAGES = 4
         const val PAGE_SIZE = 40
     }
 }

@@ -39,4 +39,25 @@ class VisibilityBrowserTest {
         assertTrue(calls.last().contains(""""after":"39""""))
         assertNull(browser.after)
     }
+
+    @Test
+    fun onlyHiddenAndNoLateAnswer() = runTest {
+        lateinit var browser: VisibilityBrowser
+        var stale = false
+        browser = VisibilityBrowser { _, _, _ ->
+            if (stale) browser.reset()
+            val rows = Json.parseToJsonElement("""[{"id":"a","agent_id":"x"},{"id":"b","agent_id":"x","hidden":true}]""")
+            AdminRpcResponse("1", true, rows)
+        }
+        browser.more("")
+        assertEquals(listOf("b"), browser.rows.map { it.id.value })
+        stale = true
+        browser.more("old")
+        assertTrue(browser.rows.isEmpty())
+    }
+
+    @Test
+    fun visibilityMenuEntry() {
+        assertEquals("Make visible", visibilityMenu("Make visible", true) {}.single().label)
+    }
 }

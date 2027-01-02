@@ -1,11 +1,6 @@
 package ca.oculair.baken.ui.shell.pages
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -25,20 +20,26 @@ import ca.oculair.baken.sharedui.resources.chats_changed
 import ca.oculair.baken.sharedui.resources.chats_failure
 import ca.oculair.baken.sharedui.resources.chats_hidden
 import ca.oculair.baken.sharedui.resources.chats_hide
-import ca.oculair.baken.sharedui.resources.chats_more
 import ca.oculair.baken.sharedui.resources.chats_origin
 import ca.oculair.baken.sharedui.resources.chats_reveal
 import ca.oculair.baken.sharedui.resources.chats_search_titles
-import ca.oculair.baken.sharedui.resources.chats_show_hidden
-import ca.oculair.baken.sharedui.resources.chats_undo
 import ca.oculair.baken.sharedui.resources.chats_unknown
+import ca.oculair.baken.sharedui.resources.chats_untitled
+import ca.oculair.baken.ui.components.foundation.LettaMenuItem
+import ca.oculair.baken.ui.components.foundation.LettaSearchField
+import ca.oculair.baken.ui.components.foundation.LettaSearchOptions
+import ca.oculair.baken.ui.host.LocalOverlayHost
+import ca.oculair.baken.ui.host.Overlay
 import ca.oculair.baken.ui.shell.pages.conversations.ConversationsPageActions
 import ca.oculair.baken.ui.shell.pages.conversations.ConversationsPageInput
 import ca.oculair.baken.ui.shell.pages.conversations.ConversationsPageMapping
 import ca.oculair.baken.ui.shell.pages.home.RecentPageEnd
 import ca.oculair.baken.ui.shell.shellConversationsPage
 import ca.oculair.baken.ui.shell.sidebar.ShellAgentPanelActions
+import ca.oculair.baken.ui.shell.sidebar.ShellArchiveFilter
+import ca.oculair.baken.util.time.TimeLabels
 import kotlin.time.Clock
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
@@ -53,59 +54,84 @@ internal fun ShellFleetConversations(
     val homeState by home.state.collectAsState()
     val recent = homeState.fleet.recent
     val browser = remember(graph) { VisibilityBrowser(graph.channelTransport::adminRpc) }
-    val scope = rememberCoroutineScope()
-    var show by remember(graph) { mutableStateOf(false) }
+    var filter by remember(graph) { mutableStateOf<ShellArchiveFilter?>(ShellArchiveFilter.Active) }
     var search by remember(graph) { mutableStateOf("") }
-    LaunchedEffect(show, search, browser) {
-        browser.rows = emptyList()
-        browser.after = null
-        if (show) browser.attempt { browser.more(search) }
+    var step by remember(graph) { mutableStateOf(0) }
+    val active = filter == ShellArchiveFilter.Active
+    LaunchedEffect(browser, filter, search, step) {
+        if (!active) {
+            if (step == 0 && search.isNotEmpty()) delay(SEARCH_DELAY)
+            browser.load(search, filter)
+        }
     }
-    val indexed = browser.rows.associateBy { it.id.value }
-    fun hidden(id: String) = browser.overrides[id] ?: (indexed[id]?.hidden == true)
-    val summaries = if (show) browser.rows.map {
-        ChatConversationSummary(it.id.value, it.summary ?: it.id.value, it.agentName ?: it.agentId.value,
-            it.updatedAt.orEmpty(), it.tags.joinToString(), agentId = it.agentId.value)
-    } else recent.filterNot { hidden(it.conversationId) }.map {
+    val untitled = stringResource(Res.string.chats_untitled)
+    val unknown = stringResource(Res.string.chats_unknown)
+    val summaries = if (active) recent.filterNot { browser.overrides[it.conversationId] == true }.map {
         ChatConversationSummary(it.conversationId, it.title, it.agentName, it.updatedAtLabel, it.preview, agentId = it.agentId)
+    } else browser.rows.filter { (browser.overrides[it.id.value] ?: (it.hidden == true)) == (filter == null) }.map {
+        val created = it.createdAt?.let { date -> TimeLabels.ageLabel(date) } ?: unknown
+        val preview = if (filter == null) stringResource(Res.string.chats_origin, created) else it.tags.joinToString()
+        ChatConversationSummary(it.id.value, it.summary?.takeIf(String::isNotBlank) ?: untitled, it.agentName ?: it.agentId.value,
+            it.updatedAt.orEmpty(), preview, agentId = it.agentId.value, archived = filter == ShellArchiveFilter.Archived)
     }
-    val state = ConversationsPageMapping.state(ConversationsPageInput(conversations = summaries), Clock.System.now())
+    val input = ConversationsPageInput(conversations = summaries, archiveFilter = filter ?: ShellArchiveFilter.All,
+        loading = browser.loading && summaries.isEmpty())
+    val state = ConversationsPageMapping.state(input, Clock.System.now())
     val owners = summaries.associate { it.id to it.agentId }
+    fun select(next: ShellArchiveFilter?, query: String = "") {
+        browser.reset()
+        step = 0
+        search = query
+        filter = next
+    }
+    val menu = visibilityMenuAction(browser, filter == null)
     val actions = ConversationsPageActions(
-        conversations = ShellAgentPanelActions(onConversationSelected = { navigator.openFleetConversation(it, owners[it]) }),
+        conversations = ShellAgentPanelActions(
+            onConversationSelected = { navigator.openFleetConversation(it, owners[it]) },
+            onArchiveFilterChange = { select(it) },
+        ),
         browseOnly = true,
-        visibilityAction = { id ->
-            if (hidden(id)) {
-                Text(stringResource(Res.string.chats_hidden))
-                Text(stringResource(Res.string.chats_origin, indexed[id]?.createdAt ?: stringResource(Res.string.chats_unknown)))
-            }
-            TextButton(enabled = !browser.busy, onClick = { scope.launch { browser.change(id, !hidden(id)) } }) {
-                Text(stringResource(if (hidden(id)) Res.string.chats_reveal else Res.string.chats_hide))
+        hiddenLabel = stringResource(Res.string.chats_hidden),
+        showingHidden = filter == null,
+        onHidden = { select(null) },
+        onReload = { if (!active && !browser.loading) step++ },
+        rowMenu = { menu(it.id) },
+        search = {
+            if (!active) LettaSearchField(search, { select(filter, it) },
+                options = LettaSearchOptions(placeholder = stringResource(Res.string.chats_search_titles)))
+            if (browser.failed) Text(stringResource(Res.string.chats_failure))
+        },
+        pageEnd = {
+            if (active) RecentPageEnd(home, recent.size)
+            else if (!browser.loading && !browser.failed && browser.after != null) {
+                LaunchedEffect(browser.after) { step++ }
             }
         },
-        pageEnd = { if (!show) RecentPageEnd(home, recent.size) },
     )
-    Column(modifier) {
-        FilterChip(selected = show, enabled = !browser.busy, onClick = { show = !show },
-            label = { Text(stringResource(Res.string.chats_show_hidden)) })
-        if (show) {
-            OutlinedTextField(search, { search = it }, singleLine = true,
-                label = { Text(stringResource(Res.string.chats_search_titles)) })
-            if (browser.after != null) {
-                TextButton(enabled = !browser.busy, onClick = { scope.launch { browser.attempt { browser.more(search) } } }) {
-                    Text(stringResource(Res.string.chats_more))
+    shellConversationsPage(state, actions).Content(ShellDestination.Chat(), modifier)
+}
+
+@Composable
+private fun visibilityMenuAction(browser: VisibilityBrowser, hidden: Boolean): (String) -> List<LettaMenuItem> {
+    val scope = rememberCoroutineScope()
+    val overlays = LocalOverlayHost.current
+    val label = stringResource(if (hidden) Res.string.chats_reveal else Res.string.chats_hide)
+    val changed = stringResource(Res.string.chats_changed)
+    return { id ->
+        visibilityMenu(label, !browser.busy) {
+            scope.launch {
+                browser.change(id, !hidden)
+                if (!browser.failed) {
+                    overlays?.show(Overlay.undo(changed, key = "chat-visibility-$id", onUndo = {
+                        scope.launch { browser.change(id, hidden, undo = true) }
+                    }, onCommit = {}))
                 }
             }
         }
-        if (browser.failed) Text(stringResource(Res.string.chats_failure))
-        browser.changed?.let { (id, previous) ->
-            Row {
-                Text(stringResource(Res.string.chats_changed))
-                TextButton(onClick = { scope.launch { browser.change(id, previous, undo = true) } }) {
-                    Text(stringResource(Res.string.chats_undo))
-                }
-            }
-        }
-        shellConversationsPage(state, actions).Content(ShellDestination.Chat(), Modifier.weight(1f))
     }
 }
+
+internal fun visibilityMenu(label: String, enabled: Boolean, toggle: () -> Unit): List<LettaMenuItem> =
+    listOf(LettaMenuItem(label, enabled = enabled, onClick = toggle))
+
+private const val SEARCH_DELAY = 300L
