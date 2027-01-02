@@ -102,7 +102,7 @@ jobs:
           printf 'changed files:\n%s\n' "$changed"
           rust=false
           host=false
-          if grep -Eq '^core/|^docs/reference/contracts/|^android-compose/sharedLogic/src/jvmAndAndroid/generated/uniffi/|^\.github/workflows/core\.yml$|^\.github/actions/baken-core/' <<<"$changed"; then
+          if grep -Eq '^core/|^docs/reference/contracts/|^android-compose/core/ffi/|^\.github/workflows/core\.yml$|^\.github/actions/baken-core/' <<<"$changed"; then
             rust=true
             host=true
           elif grep -Eq '^android-compose/iroh-wrapper-cli/((build|core-library)\.gradle\.kts$|src/(main|test)/kotlin/ca/oculair/baken/cli/commands/(runtime/|AppServerServeIrohCommand\.kt$))' <<<"$changed"; then
@@ -283,7 +283,7 @@ jobs:
           out="$RUNNER_TEMP/uniffi"
           cargo run --locked -p core-ffi --features bindgen --bin uniffi-bindgen -- generate \
             --library target/debug/libbaken_core.so --language kotlin --no-format --out-dir "$out"
-          diff -ru ../android-compose/sharedLogic/src/jvmAndAndroid/generated/uniffi "$out" \
+          diff -ru ../android-compose/core/ffi/src/jvmAndAndroid/generated/uniffi "$out" \
             || { echo "::error::Regenerate the bindings (docs/reference/contracts/ffi/ffi-v1.md F-6)"; exit 1; }
       - name: Size report (report-only)
         env:

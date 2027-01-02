@@ -220,12 +220,10 @@ kotlin {
         // Compose UI moved to :sharedUI in Phase 3b.
         val jvmAndAndroid by creating {
             dependsOn(commonMain.get())
-            // The Rust core's UniFFI bindings, generated from the core-ffi library and committed
-            // (docs/reference/contracts/ffi/ffi-v1.md). They compile against JNA here; at run time
-            // JNA comes with the Iroh artifacts below (the jar on the JVM, the AAR with its native
-            // dispatch library on Android), so it is never packaged twice.
-            kotlin.srcDir("src/jvmAndAndroid/generated/uniffi")
             dependencies {
+                // CoreNodeHandle and CoreNodeSlice expose generated types in their public API.
+                api(project(":core:ffi"))
+                // BindingProbes also uses JNA directly.
                 compileOnly(libs.jna)
                 // Former :core:domain contracts (IMessageRepository,
                 // IAllConversationsRepository) live in this source set because they

@@ -47,6 +47,7 @@ dependencyLocking {
 dependencies {
     add("dokka", project(":sharedLogic"))
     add("dokka", project(":sharedUI"))
+    add("dokka", project(":core:ffi"))
     add("dokka", project(":core:ids"))
     add("dokka", project(":core:runtime"))
     add("dokka", project(":plugin-api"))
