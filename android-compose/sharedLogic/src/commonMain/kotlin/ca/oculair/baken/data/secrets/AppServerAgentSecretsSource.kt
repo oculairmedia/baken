@@ -117,6 +117,7 @@ internal object AgentSecretsRedaction {
 
     /** A `secret.apply` admin_rpc carries the values in `params.set`; a `provider.connect` its credentials. */
     private fun redactRelayedRequest(frame: JsonObject): JsonObject = when (frame.text("method")) {
+        ca.oculair.baken.data.secrets.request.SecretRequestMethods.SUBMIT -> frame.replace("params") { Redacted }
         RELAYED_SECRET_APPLY -> frame.replace("params") { params -> (params as? JsonObject)?.replace("set", ::redactValues) ?: Redacted }
         RELAYED_PROVIDER_CONNECT -> frame.replace("params") { params ->
             (params as? JsonObject)?.let(::redactProviderCredentials) ?: Redacted

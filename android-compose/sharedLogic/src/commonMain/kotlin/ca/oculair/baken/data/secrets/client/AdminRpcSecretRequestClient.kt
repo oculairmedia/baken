@@ -10,6 +10,7 @@ import ca.oculair.baken.data.secrets.request.SecretRequestState
 import ca.oculair.baken.data.secrets.wire.SecretRequestRouteWire
 import ca.oculair.baken.data.secrets.wire.SecretValueBase64
 import ca.oculair.baken.data.serialization.LettaJson
+import ca.oculair.baken.data.transport.api.IChannelTransport
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.util.runCatchingCancellable
 import kotlinx.coroutines.currentCoroutineContext
@@ -135,4 +136,13 @@ private fun <T> decodeOrNull(serializer: KSerializer<T>, element: JsonElement): 
 private fun SecretRequestScope.covers(record: SecretRequestRecord): Boolean = when (this) {
     SecretRequestScope.Everyone -> true
     is SecretRequestScope.Agent -> record.details.requestingAgent == agent
+}
+
+/** Bind to one channel only; check the negotiated capability again before every operation. */
+fun IChannelTransport.secretRequests(): SecretRequestClient = AdminRpcSecretRequestClient(secretLink())
+
+internal fun IChannelTransport.secretLink(): SecretRequestLink = object : SecretRequestLink {
+    override val hostCapabilities: Set<String> get() = this@secretLink.hostCapabilities
+
+    override suspend fun call(method: String, body: String) = adminRpc(method, "", body)
 }

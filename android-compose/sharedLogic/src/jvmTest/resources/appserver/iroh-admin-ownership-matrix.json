@@ -2883,6 +2883,21 @@
       "post_shim_fallback": "deny_fail_closed"
     },
     {
+      "method": "secret.request.give",
+      "handler": "SecretRequestFeature.kt",
+      "current_backend": "host keystore through SecretRequestService (keystore SPI provider + secret-requests journal), JVM host Iroh admin_rpc only",
+      "owner": "controller_native",
+      "public_contract": "docs/reference/contracts/secret-request-v1.md",
+      "authorization_class": "admin_write",
+      "data_store": "controller_state_file",
+      "fallback": "deny_fail_closed",
+      "migration_slice": "none",
+      "notes": "letta-mobile-n2stx.2.4: registered only on the JVM host with a paired-peers-only auth policy and a configured keystore provider (methods omitted otherwise). Human side; same principal. Names its target agent, so the router's agent scope guard refuses another agent before the handler. Creates a pending request and carries no value; the value travels only with secret.request.submit.",
+      "production_first_route": "controller_native",
+      "post_shim_owner": "controller_native",
+      "post_shim_fallback": "deny_fail_closed"
+    },
+    {
       "method": "secret.request.submit",
       "handler": "SecretRequestFeature.kt",
       "current_backend": "host keystore through SecretRequestService (keystore SPI provider + secret-requests journal), JVM host Iroh admin_rpc only",

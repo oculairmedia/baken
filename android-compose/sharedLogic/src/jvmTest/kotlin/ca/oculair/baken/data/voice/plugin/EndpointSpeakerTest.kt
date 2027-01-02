@@ -29,6 +29,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.content.OutgoingContent
 import java.io.RandomAccessFile
+import java.util.Collections
 import kotlin.io.path.createTempDirectory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -38,21 +39,33 @@ import kotlinx.coroutines.withTimeout
 
 class EndpointSpeakerTest {
     private class Server : HostVoiceEndpoint by HostVoiceRoutingTest.RecordingEndpoint() {
-        val spoken = mutableListOf<String>()
+        /** The sentences asked for. Two requests may be open at once, so their arrival order says nothing. */
+        val spoken: MutableList<String> = Collections.synchronizedList(mutableListOf())
         val url = SpeechEndpointUrl("http://127.0.0.1:8880")
         val origin = checkNotNull(EndpointOrigin.of(url))
-        val samples = shortArrayOf(1, 2, 3)
-        override fun synthesize(text: VoiceText, context: SpeechContext) = flowOf(PcmChunk(samples, PcmFormat())).also {
+        override fun synthesize(text: VoiceText, context: SpeechContext) = flowOf(PcmChunk(samplesOf(text.value), PcmFormat())).also {
             spoken.add(text.value)
         }
         fun engine() = MockEngine { request ->
             val body = (request.body as OutgoingContent.ByteArrayContent).bytes().decodeToString()
-            spoken.add(listOf("first", "fail", "second", "last").single { body.contains("\"$it\"") })
-            respond(WavCodec.encode(PcmAudio(samples, PcmFormat())))
+            val word = WORDS.single { body.contains("\"$it\"") }
+            spoken.add(word)
+            respond(WavCodec.encode(PcmAudio(samplesOf(word), PcmFormat())))
         }
         fun route(host: Boolean): VoiceRoute = if (host) {
             VoiceRoute.Host(this, HostVoiceSetupStatus(1, true, baseUrl = url.value), origin)
         } else VoiceRoute.Direct
+    }
+
+    private companion object {
+        val WORDS = listOf("first", "fail", "second", "last")
+
+        /** The first sample of a sentence's audio names the sentence. */
+        const val FIRST_SAMPLE = 100
+
+        fun wordOf(sample: Short): String = WORDS[sample - FIRST_SAMPLE]
+
+        fun samplesOf(word: String): ShortArray = shortArrayOf((FIRST_SAMPLE + WORDS.indexOf(word)).toShort(), 2, 3)
     }
 
     private class Installed : AutoCloseable {
@@ -84,7 +97,8 @@ class EndpointSpeakerTest {
             Installed().use { fixture ->
                 if (chosen) fixture.install()
                 val server = Server()
-                val audio = fixture.plugins.audio(SpeakingFactoryTest.Audio(fixture.port))
+                val output = SpeakingFactoryTest.Audio(fixture.port)
+                val audio = fixture.plugins.audio(output)
                 val factory = EndpointVoiceEngineFactory(audio, server::engine)
                 val setup = VoiceSetup(endpoint = VoiceEndpointSettings(server.url))
                 val grant = VoiceEndpointGrant(server.origin, VoiceEndpointPayload.TEXT_FOR_SYNTHESIS)
@@ -99,7 +113,9 @@ class EndpointSpeakerTest {
                     set.engines.mouth.flush()
                     fixture.port.done.await()
                     val expected = if (!chosen) words else if (fail) words.drop(1) else emptyList()
-                    assertEquals(expected, server.spoken)
+                    assertEquals(expected.toSet(), server.spoken.toSet())
+                    assertEquals(expected.size, server.spoken.size, "each sentence is asked for once")
+                    if (!chosen) assertEquals(words, output.heard.map(::wordOf), "heard in the order of the reply")
                     assertEquals(words - expected.toSet(), fixture.port.words)
                     assertEquals(fail, fixture.setup.speakerFailed.value)
                     if (!chosen) assertEquals(0, fixture.reads)

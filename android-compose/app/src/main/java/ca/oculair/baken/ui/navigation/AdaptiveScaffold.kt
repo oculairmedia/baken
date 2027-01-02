@@ -142,7 +142,7 @@ internal fun AndroidShellWorkspace(start: ShellDestination, config: LettaConfig?
         LettaShellWorkspace(
             state = androidState(shell, agents, fleet),
             host = androidHost(shell, agents, graph.conversationLanes),
-            mailboxRpc = sources.dreamingRpc,
+            secretChannel = graph.channelTransport, mailboxRpc = sources.dreamingRpc,
         )
     }
 }

@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.controller.node.iroh.secrets
 
+import ca.oculair.baken.data.controller.node.iroh.AgentScopeGuard
 import ca.oculair.baken.data.controller.extras.identity.CallerIdentity
 import ca.oculair.baken.data.controller.extras.ExternalToolResult
 import ca.oculair.baken.data.controller.node.iroh.AdminRpcRequestContext
@@ -60,11 +61,16 @@ class SecretRequestPrincipalMatrixTest {
         SecretRequestRoute.LIST -> "ok"
         SecretRequestRoute.GET -> "unknown_request"
         SecretRequestRoute.SUBMIT, SecretRequestRoute.CANCEL -> "not_pending"
+        // The only route that names an agent: the router's scope guard refuses it before the handler.
+        SecretRequestRoute.GIVE -> AgentScopeGuard.DENIED
         else -> forbidden
     }
 
     private fun params(route: SecretRequestRoute, id: SecretRequestId): JsonObject? = when (route) {
         SecretRequestRoute.REQUEST -> JsonObject(createInput() - "action")
+        SecretRequestRoute.GIVE -> JsonObject(mapOf(
+            "agentId" to JsonPrimitive(REQUESTER.agentId.value), "fieldName" to JsonPrimitive("FAKE_KEY"),
+        ))
         SecretRequestRoute.LIST -> null
         SecretRequestRoute.SUBMIT -> submitParams(id, TestSecret("matrix-value"))
         else -> idParams(id)

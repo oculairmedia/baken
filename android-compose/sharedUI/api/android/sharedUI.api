@@ -5689,7 +5689,7 @@ public final class ca/oculair/baken/ui/shell/workspace/LettaShellWorkspaceHost {
 }
 
 public final class ca/oculair/baken/ui/shell/workspace/LettaShellWorkspaceKt {
-	public static final fun LettaShellWorkspace (Lca/oculair/baken/ui/shell/workspace/LettaShellWorkspaceState;Lca/oculair/baken/ui/shell/workspace/LettaShellWorkspaceHost;Landroidx/compose/ui/Modifier;Lca/oculair/baken/data/repository/modelcontrol/AdminRpcInvoker;Ljava/util/Set;Lca/oculair/baken/ui/mailbox/MailboxModuleActions;Landroidx/compose/runtime/Composer;II)V
+	public static final fun LettaShellWorkspace (Lca/oculair/baken/ui/shell/workspace/LettaShellWorkspaceState;Lca/oculair/baken/ui/shell/workspace/LettaShellWorkspaceHost;Landroidx/compose/ui/Modifier;Lca/oculair/baken/data/transport/api/IChannelTransport;Lca/oculair/baken/data/repository/modelcontrol/AdminRpcInvoker;Ljava/util/Set;Lca/oculair/baken/ui/mailbox/MailboxModuleActions;Landroidx/compose/runtime/Composer;II)V
 }
 
 public final class ca/oculair/baken/ui/shell/workspace/LettaShellWorkspaceSlots {
@@ -6359,6 +6359,7 @@ public final class ca/oculair/baken/ui/theme/LettaDimens$Pane {
 	public final fun getContentMaxWidth-D9Ej5fM ()F
 	public final fun getDualViewBreakpoint-D9Ej5fM ()F
 	public final fun getEditorMinHeight-D9Ej5fM ()F
+	public final fun getFormBodyMaxHeight-D9Ej5fM ()F
 	public final fun getHeaderIdentityMaxWidth-D9Ej5fM ()F
 	public final fun getModalMaxHeight-D9Ej5fM ()F
 	public final fun getModalWidth-D9Ej5fM ()F

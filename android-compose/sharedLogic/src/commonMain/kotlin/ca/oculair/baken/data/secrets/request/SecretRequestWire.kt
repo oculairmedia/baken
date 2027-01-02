@@ -5,6 +5,9 @@ import kotlinx.serialization.Serializable
 
 /** The method names of the secret request contract (`docs/reference/contracts/secret-request-v1.md`). */
 internal object SecretRequestMethods {
+    /** Paired owner starts a request for a selected agent. */
+    const val GIVE: String = "secret.request.give"
+
     /** Agent: create a request. */
     const val REQUEST: String = "secret.request"
 
