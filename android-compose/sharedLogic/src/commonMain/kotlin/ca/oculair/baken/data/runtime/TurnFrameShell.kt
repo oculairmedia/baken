@@ -14,6 +14,8 @@ import ca.oculair.baken.util.attr
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -54,7 +56,8 @@ internal suspend fun AppServerTurnEngine.collectFrames(
     val modeReading = relayModes?.run {
         learnFor(run.command, scope, { learn(scope, client, requestIdFactory) }, processor::releaseApprovals)
     }
-    val context = TurnFrameContext(scope, run.command, lease, processor, this, run.emit, completion)
+    val external = CoroutineScope(coroutineContext.minusKey(Job) + SupervisorJob())
+    val context = TurnFrameContext(scope, run.command, lease, processor, external, run.emit, completion)
     val timers = mutableMapOf<Timer, Job>()
     val policy = TurnMachine.Policy(lease.key, quietMs = terminalSettleQuietMs, idleMs = turnIdleTimeoutMs)
     var state = TurnMachine.State()
@@ -84,7 +87,10 @@ internal suspend fun AppServerTurnEngine.collectFrames(
                 is Effect.Emit -> project(run, checkNotNull(delivery.wire), budget, context)
                 is Effect.RunExternalTool -> {
                     val wire = checkNotNull(delivery.wire)
-                    if (claimInboundControlDelivery(wire.frame, token, generation)) answerExternalToolCallIfPresent(wire, lease, this)
+                    if (claimInboundControlDelivery(wire.frame, token, generation)) {
+                        answerExternalToolCallIfPresent(wire, lease, external)
+                        project(run, wire, budget, context)
+                    }
                 }
                 is Effect.Skip -> {
                     if (effect.reason == "scope") completeScopeRejectedTurn(checkNotNull(delivery.wire), context)
@@ -99,7 +105,11 @@ internal suspend fun AppServerTurnEngine.collectFrames(
             }
             delivery.wire?.let { withContext(NonCancellable) { terminalAcks.acknowledge(it) } }
         }
-        completion.outcome ?: checkNotNull(state.outcome)
+        val outcome = completion.outcome ?: checkNotNull(state.outcome)
+        outcome.danglingReason()?.let { reason ->
+            settleDanglingToolCalls(run.command, processor.emitted, processor.returned, run.emit, reason)
+        }
+        outcome
     } finally {
         reader.cancel()
         timers.values.forEach { it.cancel() }
