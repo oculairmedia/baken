@@ -7,4 +7,5 @@ exec timeout 600 gradle-slot ./gradlew :sharedLogic:jvmTest \
   --tests '*AppServerTurnEngineAbortTest' \
   --tests '*AppServerTurnEngineReconnectGraceTest' \
   --tests '*AppServerTurnEngineBusyReleaseTest' \
+  --tests '*TurnReducerTest' --tests '*TurnCompletionTest' \
   --tests '*IrohDropTokenReconcileReproTest'
