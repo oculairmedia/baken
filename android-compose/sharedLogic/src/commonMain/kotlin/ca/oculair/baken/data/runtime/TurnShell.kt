@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.TurnMachine.Event
+
 import ca.oculair.baken.data.turn.TurnLeasePhase
 import ca.oculair.baken.data.turn.TurnReleaseReason
 import ca.oculair.baken.data.turn.TurnOutcome
@@ -56,10 +58,6 @@ internal class TurnShell(private val engine: AppServerTurnEngine) {
             relayListeners.update { it + (leaseToken to relay) }
             coroutineContext.job.invokeOnCompletion { relayListeners.update { it - leaseToken } }
         }
-        slot.updateLease { cur ->
-            if (cur?.token == leaseToken) cur.copy(ownerJob = coroutineContext[Job]) else cur
-        }
-        slot.owner = lease.toInitialOwner()
         Telemetry.event(
             "AppServerTurnEngine", "activeTurn.acquired",
             "runtimeId" attr command.runtimeId.value,
@@ -73,7 +71,7 @@ internal class TurnShell(private val engine: AppServerTurnEngine) {
             "watchdogDeadlineMs" attr engine.turnIdleTimeoutMs,
         )
         noteConcurrentLeases(slot)
-        val run = TurnRun(command, leaseRef, TurnReleaseRecord()) { draft -> send(draft) }
+        val run = TurnRun(command, leaseRef, TurnReleaseRecord(leaseRef)) { draft -> send(draft) }
         var collector: Job? = null
         try {
             val scope = startRuntimeOrFail(run) ?: return@channelFlow
@@ -104,9 +102,7 @@ internal class TurnShell(private val engine: AppServerTurnEngine) {
         collectorReady: CompletableDeferred<Unit>,
     ): Job = launch {
         try {
-            run.lease.slot.updateLease { cur ->
-                if (cur?.token == run.lease.token) cur.copy(phase = TurnLeasePhase.Streaming) else cur
-            }
+            run.lease.slot.apply(Event.PhaseChanged(run.lease.token, TurnLeasePhase.Streaming))
             val outcome = engine.collectFrames(run, scope, collectorReady)
             finishCollectedTurn(run, outcome)
         } catch (cancellation: CancellationException) {
@@ -157,9 +153,7 @@ internal class TurnShell(private val engine: AppServerTurnEngine) {
     }
     private suspend fun startRuntime(command: TurnCommand, lease: LeaseRef): AppServerRuntimeScope {
         val turnPermissionMode = engine.permissionModeProvider(command)
-        lease.slot.updateLease { cur ->
-            if (cur?.token == lease.token) cur.copy(phase = TurnLeasePhase.Starting) else cur
-        }
+        lease.slot.apply(Event.PhaseChanged(lease.token, TurnLeasePhase.Starting))
         Telemetry.event("IrohTurn", "ensureRuntime.begin", "agent" attr command.agentId.value)
         return ensureRuntime(command, turnPermissionMode, lease.slot).also { scope ->
             Telemetry.event("IrohTurn", "ensureRuntime.ok", "scopeAgent" attr scope.agentId, "scopeConv" attr scope.conversationId)

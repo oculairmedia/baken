@@ -57,7 +57,7 @@ internal suspend fun AppServerTurnEngine.collectFrames(
     lease.slot.beginLease(token, lease.queuedInput.clientMessageId)
     val (subscription, frames) = inboundSource.subscribe(scope)
     val queue = Channel<Delivery>(Channel.BUFFERED)
-    val completion = TurnCompletion(token) { queue.trySend(Delivery(Event.StreamClosed(token))) }
+    val completion = TurnCompletion(token, lease.slot) { queue.trySend(Delivery(Event.StreamClosed(token))) }
     val processor = newTurnDraftProcessor(TurnDraftWiring(scope, run.command, lease, completion), run.emit, this)
     val modeReading = relayModes?.run {
         learnFor(run.command, scope, { learn(scope, client, requestIdFactory) }, processor::releaseApprovals)
@@ -124,6 +124,7 @@ internal suspend fun AppServerTurnEngine.collectFrames(
             }
             delivery.wire?.let { withContext(NonCancellable) { terminalAcks.acknowledge(it) } }
         }
+        reader.cancel()
         reader.join()
         val outcome = completion.outcome ?: checkNotNull(slot.state.outcome)
         outcome.danglingReason()?.let { reason ->

@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.TurnMachine.Event
+
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.runtime.RuntimeEventDraft
 import ca.oculair.baken.runtime.TurnCommand
@@ -20,15 +22,15 @@ import ca.oculair.baken.util.Telemetry
  * wins: the collector and the input path can both observe the same ending (a stream error cancels
  * the input wait; an input failure cancels the collector), and the one that saw it first knows why.
  */
-internal class TurnReleaseRecord {
-    var reason: String? = null
-        private set
+internal class TurnReleaseRecord(private val lease: LeaseRef? = null) {
+    private var standalone: String? = null
+    val reason: String? get() = lease?.current?.releaseReason ?: standalone
     var cause: Throwable? = null
         private set
 
     fun record(reason: String, cause: Throwable? = null) {
         if (this.reason != null) return
-        this.reason = reason
+        if (lease == null) standalone = reason else lease.slot.apply(Event.Exit(lease.token, reason))
         this.cause = cause
     }
 

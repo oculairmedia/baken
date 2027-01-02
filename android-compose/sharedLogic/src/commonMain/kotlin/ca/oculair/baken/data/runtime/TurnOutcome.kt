@@ -1,8 +1,10 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.TurnMachine.Event
+
 import ca.oculair.baken.data.turn.TurnOutcome
 
-import ca.oculair.baken.data.runtime.settle.TurnReducer
+import ca.oculair.baken.data.turn.TurnMachine.Effect
 
 import kotlinx.atomicfu.atomic
 
@@ -26,17 +28,17 @@ import kotlinx.atomicfu.atomic
  */
 internal class TurnCompletion(
     private val token: Long = 0,
+    private val slot: TurnLeaseSlot? = null,
     private val stopCollecting: () -> Unit,
 ) {
-    private val state = atomic(TurnReducer.State<TurnOutcome>(token))
-    val outcome: TurnOutcome? get() = state.value.outcome
+    private val standalone = atomic<TurnOutcome?>(null)
+    val outcome: TurnOutcome? get() = slot?.state?.takeIf { it.token == token }?.outcome ?: standalone.value
     val isSettled: Boolean get() = outcome != null
 
     fun complete(outcome: TurnOutcome) {
-        val before = state.value
-        // No timestamp is available on stream closure. Avoid sampling the clock on the CAS path.
-        val step = TurnReducer.reduce(before, token, outcome, now = 0L)
-        if (step.effect != null && state.compareAndSet(before, step.state)) stopCollecting()
+        val won = if (slot != null) Effect.StopCollection in slot.apply(Event.Completed(token, outcome)).effects
+        else standalone.compareAndSet(null, outcome)
+        if (won) stopCollecting()
     }
 }
 

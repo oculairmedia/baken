@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.TurnMachine.Event
+
 import ca.oculair.baken.util.attr
 import ca.oculair.baken.data.model.ModelCatalogNormalizer
 import ca.oculair.baken.runtime.RuntimeEventDraft
@@ -15,13 +17,13 @@ internal fun AppServerTurnEngine.noteOwnerScopeDecision(
     lease: LeaseRef,
 ) {
     if (lease.current == null) return
-    val current = lease.slot.owner ?: return
-    lease.slot.owner = current.copy(
+    val current = lease.current ?: return
+    lease.slot.apply(Event.Observed(lease.token, current.metadata().copy(
         lastTerminalScopeMatched = scopeMatched,
         lastTerminalSource = source,
         lastTerminalAtMs = nowMs(),
         lastTerminalSeq = seq ?: current.lastTerminalSeq,
-    )
+    )))
 }
 internal fun AppServerTurnEngine.noteCompletedSettle(frameSeq: Long?, lease: LeaseRef) {
     lease.slot.boundaryGate.noteSettled(lease.current?.runId)

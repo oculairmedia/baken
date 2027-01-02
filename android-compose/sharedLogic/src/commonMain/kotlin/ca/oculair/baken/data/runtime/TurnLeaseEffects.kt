@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.TurnMachine.Event
+
 import ca.oculair.baken.data.turn.TurnReleaseReason
 
 import ca.oculair.baken.util.attr
@@ -44,8 +46,7 @@ internal suspend fun AppServerTurnEngine.releaseLease(run: TurnRun) {
             leaseToken = leaseToken,
             connectionGeneration = releasedLease.connectionGeneration,
         )
-        slot.updateLease { held -> held?.takeUnless { it.token == leaseToken } }
-        slot.casOwner(releasedOwner, null)
+        slot.apply(Event.Release(leaseToken))
     }
     if (releasedOwner?.lastTerminal == null || releaseReason != TurnReleaseReason.NORMAL_COMPLETION) {
         Telemetry.event(
@@ -82,9 +83,6 @@ internal suspend fun AppServerTurnEngine.releaseLease(run: TurnRun) {
 internal fun AppServerTurnEngine.noteOwnerTerminal(note: OwnerTerminalNote, lease: LeaseRef) {
     if (lease.current == null) return
     val slot = lease.slot
-    val current = slot.owner ?: return
-    slot.owner = current.withTerminal(note, nowMs())
-    slot.updateLease { held ->
-        if (held?.token != lease.token) held else held.withTerminal(note, nowMs())
-    }
+    val current = lease.current ?: return
+    slot.apply(Event.Observed(lease.token, current.withTerminal(note, nowMs()).metadata()))
 }

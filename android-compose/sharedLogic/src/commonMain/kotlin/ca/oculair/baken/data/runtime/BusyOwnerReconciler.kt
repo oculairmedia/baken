@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.TurnMachine.Event
+
 import ca.oculair.baken.data.turn.TurnLeasePhase
 import ca.oculair.baken.data.turn.BusyAction
 import ca.oculair.baken.data.turn.busyAction
@@ -101,8 +103,7 @@ internal class BusyOwnerReconciler(
     }
 
     private fun clearSlotOwner(slot: TurnLeaseSlot, owner: TurnLease) {
-        slot.updateLease { cur -> if (cur?.token == owner.token) null else cur }
-        slot.updateOwner { telemetry -> telemetry?.takeUnless { it.isFor(owner) } }
+        slot.apply(Event.Release(owner.token))
     }
 
     /** Moves the live lease with [token] to Retiring; null when no such live lease remains. */
