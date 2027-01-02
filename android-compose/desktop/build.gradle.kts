@@ -197,13 +197,24 @@ val stageDesktopBrandIcon = tasks.register<Sync>("stageDesktopBrandIcon") {
     into(layout.buildDirectory.dir("generated/brand-resources/icons"))
 }
 
+// Desktop tests also build jar. Omit the native resource at its source only for
+// verification invocations, never for mixed packaging/run and test requests.
+val verificationOnly = gradle.startParameter.taskNames.let { tasks ->
+    tasks.any { it.substringAfterLast(':') in setOf("test", "jvmTest", "compileTestKotlin") } &&
+        tasks.all {
+            val name = it.substringAfterLast(':')
+            name.startsWith("compile") || name.startsWith("test") || name.endsWith("Test") ||
+                name.endsWith("Check") || name.startsWith("check") || name.contains("Detekt") || name == "clean"
+        }
+}
 sourceSets.main {
+    if (!verificationOnly) resources.srcDir(mermaidNativeDir)
     resources.srcDir(stageDesktopBrandIcon.map { it.destinationDir.parentFile })
 }
 
-// Tests exercise the fallback renderer. Stage the native binary for distribution and run only.
-tasks.named<Jar>("jar") {
-    from(stageDesktopMermaidNative)
+tasks.named("processResources") {
+    if (!verificationOnly) dependsOn(stageDesktopMermaidNative)
+    dependsOn(stageDesktopBrandIcon)
 }
 // The native image's resource registration reads the same staged directories (-PnucleusGraalvm=true).
 tasks.configureEach {
@@ -1387,7 +1398,6 @@ tasks.configureEach {
 // working touch keyboard on Compose Multiplatform).
 afterEvaluate {
     tasks.named<JavaExec>("run") {
-        classpath(stageDesktopMermaidNative)
         // Dev launches keep a class-data-sharing archive of what startup loaded: the first run
         // writes it, later runs map it instead of loading and verifying those classes again. The
         // JVM rewrites it by itself when the JDK or the jars change.
