@@ -71,6 +71,8 @@
     <string name="voice_error_not_delivered">Voice couldn't load the conversation or deliver your message. Try again.</string>
     <string name="voice_error_unattributed">The reply is in the chat but couldn't be spoken.</string>
     <string name="voice_error_run_failed">The agent's reply failed.</string>
+    <string name="voice_error_microphone">The microphone isn't available. Check your input device and try again.</string>
+    <string name="voice_error_speaker">Playback failed. Check your speaker or headphones and try again.</string>
     <string name="voice_error_audio">The microphone or speaker isn't available.</string>
     <string name="voice_error_generic">Voice mode stopped on an error.</string>
 
