@@ -798,6 +798,16 @@ const TOOL_RETURN_CONTENT_VARIANTS = [
   {
     token: `function coerceToolReturnContent(value) {
   if (isToolReturnContent(value))
+    return asSdkToolReturn(value);
+  return normalizeToolReturnText(value);
+}`,
+    replacement: `function coerceToolReturnContent(value) {
+  return asSdkToolReturn(globalThis.__lcpCoerceToolReturnContent(value));
+}`,
+  },
+  {
+    token: `function coerceToolReturnContent(value) {
+  if (isToolReturnContent(value))
     return value;
   return normalizeToolReturnText(value);
 }`,
@@ -2731,6 +2741,9 @@ function release145Site(site) {
   }
   return mapSite(site, text => text
     .replaceAll("isStringArray4(bodyRecord.tags)", "isStringArray3(bodyRecord.tags)")
+    .replace('event.message_type !== "usage_statistics")', 'event.message_type !== "usage_statistics" && event.message_type !== "stop_reason")')
+    .replace('} else {\n          flushPendingProgressText(state2, subagentId);', '} else if (event.message_type !== "stop_reason") {\n          flushPendingProgressText(state2, subagentId);')
+    .replace('flushPendingProgressText(state2, subagentId);', 'flushPendingProgressText(state2, subagentId, "commentary");')
     .replaceAll("path33", "path34").replaceAll("openSync5", "openSync4")
     .replaceAll("readSync4", "readSync3").replaceAll("closeSync5", "closeSync4")
     .replace("turnFinishedMessage && preparedTurnFinished && !options.teleportHandoff) {", "turnFinishedMessage)")
@@ -4409,7 +4422,8 @@ const CRON_PLACEMENT_SITES = [
 
 function cronPlacement(state) {
   if (state.patched.includes(CRON_PLACEMENT_MARK)) return;
-  const counts = CRON_PLACEMENT_SITES.map(({ token }) => countOccurrences(state.patched, token));
+  const sites = isRelease145(state.patched) ? CRON_PLACEMENT_SITES.map(site => mapSite(site, s => s.replaceAll("resolve49", "resolve59"))) : CRON_PLACEMENT_SITES;
+  const counts = sites.map(({ token }) => countOccurrences(state.patched, token));
   if (counts.some((count) => count !== 1)) {
     state.skippedPatches += 1;
     if (state.warn) process.stderr.write(
@@ -4418,7 +4432,7 @@ function cronPlacement(state) {
     );
     return;
   }
-  for (const { token, replacement } of CRON_PLACEMENT_SITES) state.patched = state.patched.replace(token, () => replacement);
+  for (const { token, replacement } of sites) state.patched = state.patched.replace(token, () => replacement);
   state.patched = injectHelperAfterShebang(state.patched, CRON_PLACEMENT_HELPER);
   state.appliedPatches += 1;
 }
