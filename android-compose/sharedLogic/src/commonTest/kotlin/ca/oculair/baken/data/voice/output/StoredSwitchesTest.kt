@@ -18,25 +18,25 @@ import kotlin.time.TestTimeSource
 class StoredSwitchesTest {
     private fun store(settings: InMemorySecureSettingsStore) = VoiceSetupStore(settings, null)
 
-    /** A session's controls over [settings], as the controller builds them. */
-    private fun controls(settings: InMemorySecureSettingsStore, store: VoiceSetupStore): VoiceSessionControls =
+    /** A session's controls over [store], as the controller builds them. */
+    private fun controls(store: VoiceSetupStore): VoiceSessionControls =
         VoiceSessionControls(
             TestTimeSource(),
             MutableStateFlow(SpeechSpeed.Normal),
             saveSpeed = {},
-            storedMicrophoneOff = store.switches().microphoneOff,
-            saveMicrophoneOff = { off -> store.switches().microphoneTurned(off) },
-            storedReadAloudOff = !store.switches().readAloud,
-            saveReadAloudOff = { muted -> store.switches().readAloudTurned(!muted) },
+            storedMicrophoneOff = store.switches.microphoneOff,
+            saveMicrophoneOff = { off -> store.switches.microphoneTurned(off) },
+            storedReadAloudOff = !store.switches.readAloud,
+            saveReadAloudOff = { muted -> store.switches.readAloudTurned(!muted) },
         )
 
     @Test
     fun bothSwitchesStartOnForSomeoneWhoNeverTouchedThem() = runBlocking {
         val settings = InMemorySecureSettingsStore()
         val store = store(settings)
-        assertFalse(store.switches().microphoneOff, "the microphone is on")
-        assertTrue(store.switches().readAloud, "replies are read aloud")
-        val controls = controls(settings, store)
+        assertFalse(store.switches.microphoneOff, "the microphone is on")
+        assertTrue(store.switches.readAloud, "replies are read aloud")
+        val controls = controls(store)
         assertFalse(controls.microphoneMuted.value)
         assertFalse(controls.speakerMuted.value)
         assertEquals(emptyList(), controls.spokenProgress.value)
@@ -45,7 +45,7 @@ class StoredSwitchesTest {
     @Test
     fun theSwitchesOutliveTheSessionAndARestart() = runBlocking {
         val settings = InMemorySecureSettingsStore()
-        val first = controls(settings, store(settings))
+        val first = controls(store(settings))
         first.setMicrophoneMuted(true)
         first.setSpeakerMuted(true)
         first.endSession()
@@ -55,7 +55,7 @@ class StoredSwitchesTest {
         val restarted = store(settings)
         assertTrue(restarted.switches().microphoneOff)
         assertFalse(restarted.switches().readAloud)
-        val second = controls(settings, restarted)
+        val second = controls(restarted)
         assertTrue(second.microphoneMuted.value, "the microphone is still off")
         assertTrue(second.speakerMuted.value, "read aloud is still off")
         second.setMicrophoneMuted(false)
@@ -74,7 +74,7 @@ class StoredSwitchesTest {
         store.setPipelineAndWakeWord(store.setup.value.pipeline, wakeWord = true)
         store.setEndOfTurnSilence(store.setup.value.tuning.endOfTurnSilence)
         store.clearEndpoint()
-        assertFalse(store.switches().microphoneOff, "the microphone is still on")
-        assertTrue(store.switches().readAloud, "replies are still read aloud")
+        assertFalse(store.switches.microphoneOff, "the microphone is still on")
+        assertTrue(store.switches.readAloud, "replies are still read aloud")
     }
 }

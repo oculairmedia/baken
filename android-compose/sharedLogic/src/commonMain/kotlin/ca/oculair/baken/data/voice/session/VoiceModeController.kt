@@ -146,16 +146,15 @@ class VoiceModeController(
      * segments, the current turn and its clock, the microphone switch and read aloud, and the speech
      * speed (stored in the setup). The switches are the person's and are kept across sessions.
      */
-    private val startSwitches = store.switches()
     val controls: VoiceSessionControls = VoiceSessionControls(
         timeSource,
         DerivedStateFlow(store.setup.map { it.tuning.speechSpeed }) { store.setup.value.tuning.speechSpeed },
         saveSpeed = store::setSpeechSpeed,
-        // Read once for the session's start; the switches themselves are written through the store.
-        storedMicrophoneOff = startSwitches.microphoneOff,
-        saveMicrophoneOff = store.switches()::microphoneTurned,
-        storedReadAloudOff = !startSwitches.readAloud,
-        saveReadAloudOff = { muted -> store.switches().readAloudTurned(!muted) },
+        // The stored switches, written through the store as the person changes them.
+        storedMicrophoneOff = store.switches.microphoneOff,
+        saveMicrophoneOff = store.switches::microphoneTurned,
+        storedReadAloudOff = !store.switches.readAloud,
+        saveReadAloudOff = { muted -> store.switches.readAloudTurned(!muted) },
     )
     // overflow: one consumer applying presses in order; dropping one could lose a stop.
     private val commands = Channel<Command>(Channel.UNLIMITED)
