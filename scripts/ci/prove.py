@@ -1,4 +1,6 @@
 import json, os, re, sys, subprocess as sp, time, xml.etree.ElementTree as ET
+import signal
+from threading import Timer
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -109,6 +111,48 @@ def valid(data, sha):
     )
 
 
+def run_build(tasks, limit=900):
+    queued = time.monotonic()
+    started = None
+    expired = False
+    with sp.Popen(
+        ["bash", "-c", 'exec gradle-slot ./gradlew -Parchitecture.strict=true "$@"', "prove", *tasks],
+        cwd=ROOT, stdout=sp.PIPE, stderr=sp.STDOUT, text=True, errors="replace",
+        start_new_session=os.name == "posix",
+    ) as proc:
+        def stop():
+            if os.name == "posix":
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+            else:
+                sp.run(["taskkill", "/T", "/F", "/PID", str(proc.pid)])
+
+        def expire():
+            nonlocal expired
+            expired = True
+            stop()
+
+        timer = Timer(limit, expire)
+        try:
+            for line in proc.stdout:
+                if started is None and line.startswith((
+                    "[gradle-slot] acquired slot ", "[remote-gate] acquired Windows slot ",
+                )):
+                    started = time.monotonic()
+                    timer.start()
+                print(line, end="", flush=True)
+            rc = proc.wait()
+        except BaseException:
+            stop()
+            raise
+        finally:
+            timer.cancel()
+    end = time.monotonic()
+    return 124 if expired else rc, round((started or end) - queued), round(end - (started or end))
+
+
 def main():
     os.chdir(git("rev-parse", "--show-toplevel"))
     file = Path(git("rev-parse", "--git-path", "proof.md"))
@@ -129,18 +173,9 @@ def main():
         ["bash", HERE / "fast-rules.sh"], env=dict(os.environ, BASE=base)
     ).returncode
     print("rules and selection seconds", round(time.monotonic() - start), flush=True)
-    rc = sp.run(
-        [
-            "bash",
-            "-c",
-            'timeout 900 gradle-slot ./gradlew -Parchitecture.strict=true "$@"',
-            "prove",
-            *tasks,
-        ],
-        cwd=ROOT,
-    ).returncode
+    rc, waited, built = run_build(tasks)
     count = 0
-    for t in tasks:
+    for t in ([] if rc == 124 else tasks):
         if t.startswith(":"):
             m, task = t[1:].rsplit(":", 1)
             for xml in (ROOT / m.replace(":", "/") / "build/test-results" / task).glob(
@@ -153,6 +188,9 @@ def main():
         modules=mods,
         tasks=tasks,
         tests=count,
+        waited=waited,
+        built=built,
+        timed_out=rc == 124,
         seconds=round(time.monotonic() - start),
         green=not (
             rc
@@ -163,7 +201,8 @@ def main():
         ),
         excluded="Rust, workflow execution, packaging, web/native, device, screenshots and unselected tests",
     )
-    block = f"Proof {sha[:10]} vs {base[:10]}: {'PASS' if data['green'] else 'FAIL'}, {count} tests, {data['seconds']}s\nModules: {', '.join(mods)}\nTasks: {' '.join(t for t in tasks if not t.startswith(('*','--')))}\nNOT covered: {data['excluded']}\n<!--\nBAKEN-PROOF {json.dumps(data)}\n-->\n"
+    result = "BUILD TIMEOUT (900s limit)" if rc == 124 else f"{'PASS' if data['green'] else 'FAIL'}, {count} tests"
+    block = f"Proof {sha[:10]} vs {base[:10]}: {result}, {data['seconds']}s (waited {waited}s, built {built}s)\nModules: {', '.join(mods)}\nTasks: {' '.join(t for t in tasks if not t.startswith(('*','--')))}\nNOT covered: {data['excluded']}\n<!--\nBAKEN-PROOF {json.dumps(data)}\n-->\n"
     file.write_text(block, "utf8")
     print(block, file)
     return not data["green"]
