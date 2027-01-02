@@ -7,7 +7,7 @@ import ca.oculair.baken.data.runtime.TurnMachine.Timer
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
-import ca.oculair.baken.runtime.RuntimeEventPayload
+import ca.oculair.baken.data.transport.appserver.snapshot
 import ca.oculair.baken.runtime.RuntimeRunStatus
 import ca.oculair.baken.util.Telemetry
 import ca.oculair.baken.util.attr
@@ -28,11 +28,7 @@ private fun AppServerReceivedFrame.facts(generation: Long): TurnMachine.Received
     val finished = frame as? AppServerInboundFrame.TurnFinished
     val external = frame as? AppServerInboundFrame.ExternalToolCallRequest
     val kind = when {
-        finished != null -> Kind.TurnFinished
         external != null -> Kind.ExternalTool
-        frame is AppServerInboundFrame.ControlRequest -> Kind.ApprovalRequest
-        terminalMessageTypeOrNull() == "stop_reason" -> Kind.StopReason
-        terminalMessageTypeOrNull() == "error_message" -> Kind.Error
         else -> Kind.Delta
     }
     return TurnMachine.Received(
@@ -53,7 +49,11 @@ internal suspend fun AppServerTurnEngine.collectFrames(
     lease.slot.beginLease(token, lease.queuedInput.clientMessageId)
     val (subscription, frames) = inboundSource.subscribe(scope)
     val queue = Channel<Delivery>(Channel.BUFFERED)
-    var quietFrame: AppServerReceivedFrame? = null
+    val completion = TurnCompletion(token) { queue.trySend(Delivery(Event.StreamClosed(token))) }
+    val processor = newTurnDraftProcessor(TurnDraftWiring(scope, run.command, lease, completion), run.emit, this)
+    val modeReading = relayModes?.run {
+        learnFor(run.command, scope, { learn(scope, client, requestIdFactory) }, processor::releaseApprovals)
+    }
     val timers = mutableMapOf<Timer, Job>()
     val policy = TurnMachine.Policy(lease.key, quietMs = terminalSettleQuietMs, idleMs = turnIdleTimeoutMs)
     var state = TurnMachine.State()
@@ -67,19 +67,20 @@ internal suspend fun AppServerTurnEngine.collectFrames(
         ready.complete(Unit)
         while (state.outcome == null) {
             val delivery = queue.receive()
-            val step = TurnMachine.reduce(state, delivery.event)
+            val step = if (delivery.event is Event.TimerFired && approvals.hasOutstanding(lease.key)) {
+                TurnMachine.Step(state).arm(Timer.Idle, nowMs() + minOf(turnIdleTimeoutMs, AppServerTurnEngine.WATCHDOG_PAUSE_RECHECK_MS))
+            } else TurnMachine.reduce(state, delivery.event)
             state = step.state
             for (effect in step.effects) when (effect) {
                 is Effect.StartTimer -> {
                     timers.remove(effect.kind)?.cancel()
-                    if (effect.kind == Timer.Quiet) quietFrame = delivery.wire
                     timers[effect.kind] = launch {
                         delay((effect.at - nowMs()).coerceAtLeast(0))
                         queue.send(Delivery(Event.TimerFired(token, effect.kind, maxOf(effect.at, nowMs()))))
                     }
                 }
                 is Effect.CancelTimer -> timers.remove(effect.kind)?.cancel()
-                is Effect.Emit -> project(run, checkNotNull(delivery.wire ?: quietFrame), budget)
+                is Effect.Emit -> project(run, checkNotNull(delivery.wire), budget, processor, scope)
                 is Effect.RunExternalTool -> {
                     val wire = checkNotNull(delivery.wire)
                     if (claimInboundControlDelivery(wire.frame, token, generation)) answerExternalToolCallIfPresent(wire, lease, this)
@@ -94,10 +95,12 @@ internal suspend fun AppServerTurnEngine.collectFrames(
             }
             delivery.wire?.let { withContext(NonCancellable) { terminalAcks.acknowledge(it) } }
         }
-        checkNotNull(state.outcome)
+        completion.outcome ?: checkNotNull(state.outcome)
     } finally {
         reader.cancel()
         timers.values.forEach { it.cancel() }
+        modeReading?.cancel()
+        processor.terminalSettleJob?.cancel()
         queue.cancel()
         approvals.clearKey(lease.key)
         inboundSource.unsubscribe(subscription)
@@ -109,7 +112,10 @@ private fun AppServerTurnEngine.engineTerminal(effect: Effect.RecordTerminal, le
     noteOwnerTerminal(OwnerTerminalNote(status, source = effect.source), lease)
 }
 
-private suspend fun AppServerTurnEngine.project(run: TurnRun, wire: AppServerReceivedFrame, budget: FrameProjectionErrorBudget) {
+private suspend fun AppServerTurnEngine.project(run: TurnRun, wire: AppServerReceivedFrame, budget: FrameProjectionErrorBudget, processor: TurnDraftProcessor, scope: AppServerRuntimeScope) {
+    if (approvalSender.reanswerCachedReplay(wire.frame, scope, kotlinx.coroutines.CoroutineScope(kotlin.coroutines.coroutineContext))) return
+    if (wire.frame is AppServerInboundFrame.ControlRequest && !claimInboundControlDelivery(wire.frame, run.lease.token, connectionGenerationProvider())) return
+    (wire.frame as? AppServerInboundFrame.UpdateDeviceStatus)?.snapshot?.currentPermissionMode?.let { onPermissionModeInForce(scope, it) }
     val drafts = try {
         mapper.map(run.command, wire).also { budget.recordSuccess() }
     } catch (error: Exception) {
@@ -119,10 +125,6 @@ private suspend fun AppServerTurnEngine.project(run: TurnRun, wire: AppServerRec
     relayListeners.value[run.lease.token]?.observeMappedTerminal(wire.frame, drafts)
     drafts.forEach { draft ->
         draft.runId?.let { run.lease.slot.runIdGate.promote(it.value, run.lease.token) }
-        (draft.payload as? RuntimeEventPayload.ApprovalRequested)?.request?.let { request ->
-            approvals.park(run.lease.key, request)
-            approvals.record(run.lease.key, ApprovalRegistry.Gate(request.callId.value, request.approvalId.value))
-        }
-        run.emit(draft)
+        processor.process(draft, wire.eventSeqOrNull(), wire.frame is AppServerInboundFrame.TurnFinished)
     }
 }
