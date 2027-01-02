@@ -45,11 +45,6 @@ import ca.oculair.baken.ui.chat.AgentIdentityPill
 import ca.oculair.baken.ui.chat.placement.LocalChatExecution
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import ca.oculair.baken.ui.secrets.LocalGiveAgents
-import ca.oculair.baken.ui.secrets.LocalGiveChannel
-import ca.oculair.baken.ui.secrets.LocalSecretRequestHost
-import ca.oculair.baken.ui.secrets.SecretRequestHost
-import ca.oculair.baken.ui.secrets.rememberSecretRequestHost
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
@@ -103,6 +98,8 @@ import ca.oculair.baken.ui.mailbox.ProvideAdminRpcMailboxModule
 import ca.oculair.baken.ui.mailbox.MailboxModuleActions
 import ca.oculair.baken.data.mailbox.client.AdminRpcMailboxClient
 import ca.oculair.baken.data.repository.modelcontrol.AdminRpcInvoker
+import ca.oculair.baken.data.transport.api.IChannelTransport
+import ca.oculair.baken.ui.secrets.ProvideSecretEntry
 
 /**
  * Shared shell workspace mounted by the desktop window, the browser and the Android activity.
@@ -122,17 +119,18 @@ fun LettaShellWorkspace(
     state: LettaShellWorkspaceState,
     host: LettaShellWorkspaceHost,
     modifier: Modifier = Modifier,
-    secretChannel: ca.oculair.baken.data.transport.api.IChannelTransport? = null,
+    secretChannel: IChannelTransport? = null,
     mailboxRpc: AdminRpcInvoker? = null,
     authorizedMailboxContexts: Set<String> = emptySet(),
     mailboxActions: MailboxModuleActions = MailboxModuleActions(),
 ) {
     ReleaseCachesUnderPressure()
-    val secrets = rememberSecretRequestHost(secretChannel, state.navigation.rail.agents)
     val mailboxClient = remember(mailboxRpc) { mailboxRpc?.let(::AdminRpcMailboxClient) }
     ProvideShortcutHub {
         ProvideWorkspaceMailboxModule(state, mailboxClient, authorizedMailboxContexts, mailboxActions) {
-            WorkspaceSurface(state, host, modifier, secrets, secretChannel)
+            ProvideSecretEntry(secretChannel, state.navigation.rail.agents) {
+                WorkspaceSurface(state, host, modifier)
+            }
         }
     }
 }
@@ -142,13 +140,12 @@ private fun WorkspaceSurface(
     state: LettaShellWorkspaceState,
     host: LettaShellWorkspaceHost,
     modifier: Modifier,
-    secretRequests: SecretRequestHost?,
-    secretChannel: ca.oculair.baken.data.transport.api.IChannelTransport?,
 ) {
     val placementTabs = rememberPlacementTabs(state.layout.lanesStore)
     val ownViewers = remember { CanvasDocumentViewerRegistry() }
     val viewers = LocalCanvasDocumentViewerRegistry.current ?: ownViewers
-        Surface(modifier = modifier.probeDraw("root").fillMaxSize().testTag(LettaShellWorkspaceTags.WORKSPACE),
+        Surface(
+            modifier = modifier.probeDraw("root").fillMaxSize().testTag(LettaShellWorkspaceTags.WORKSPACE),
             color = MaterialTheme.colorScheme.background,
         ) {
             // The window's one overlay queue (snackbars, undo, banners), drawn over the whole shell.
@@ -168,6 +165,7 @@ private fun WorkspaceSurface(
                         val fit = workspaceFit(state.layout, width)
                         ProvideWorkspaceIdiom(fit) {
                             val purposes = rememberConversationPurposes(state.navigation.panel.conversations)
+                            val sharedNotes = rememberSharedNoteBrowser()
                             CompositionLocalProvider(
                                 LocalSearchWindow provides state.header.search?.window,
                                 LocalConversationLanes provides host.conversationLanes,
@@ -176,14 +174,11 @@ private fun WorkspaceSurface(
                                 LocalRailLane provides remember(state.layout.lanes) { state.layout.lanes.railLane().map { it.view } },
                                 LocalPanelLane provides remember(state.layout.lanes) { state.layout.lanes.panelLane().map { it.view } },
                                 LocalShellLayoutReset provides rememberShellLayoutReset(),
-                                LocalShellSharedNotes provides rememberSharedNoteBrowser(),
+                                LocalShellSharedNotes provides sharedNotes,
                                 LocalBrowserLayout provides state.layout.lanesStore,
                                 LocalPlacementTabs provides placementTabs.takeUnless { fit.compact },
                                 LocalSharedNotesToggle provides
-                                    rememberSharedNotesToggle(LocalShellSharedNotes.current, state.layout.lanesStore, fit.compact),
-                                LocalSecretRequestHost provides secretRequests,
-                                LocalGiveChannel provides secretChannel,
-                                LocalGiveAgents provides state.navigation.rail.agents,
+                                    rememberSharedNotesToggle(sharedNotes, state.layout.lanesStore, fit.compact),
                             ) {
                                 ProvideCanvasDocumentViewerRegistry(viewers) {
                                     ProvideOpenAgentViews(state, fit) {

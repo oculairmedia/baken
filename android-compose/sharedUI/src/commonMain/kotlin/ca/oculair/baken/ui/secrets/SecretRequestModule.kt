@@ -69,17 +69,26 @@ internal class SecretRequestHost(
 internal val LocalSecretRequestHost = staticCompositionLocalOf<SecretRequestHost?> { null }
 
 /**
- * The requests that travel over [channel], with each agent named as in [agents]; without a channel the host
- * provided further up, if any.
+ * Shows the secret requests that travel over [channel] and lets the person give one of [agents] a key.
+ * Without a channel the host provided further up, if any, stays in place.
  */
 @Composable
-internal fun rememberSecretRequestHost(channel: IChannelTransport?, agents: List<Pair<String, String>>): SecretRequestHost? {
+internal fun ProvideSecretEntry(channel: IChannelTransport?, agents: List<Pair<String, String>>, content: @Composable () -> Unit) {
+    CompositionLocalProvider(
+        LocalSecretRequestHost provides (rememberSecretRequestHost(channel, agents) ?: LocalSecretRequestHost.current),
+        LocalGiveChannel provides channel,
+        LocalGiveAgents provides agents,
+        content = content,
+    )
+}
+
+/** The host for requests over [channel], with each agent named as in [agents]; null without a channel. */
+@Composable
+private fun rememberSecretRequestHost(channel: IChannelTransport?, agents: List<Pair<String, String>>): SecretRequestHost? {
     val names by rememberUpdatedState(agents)
-    val provided = LocalSecretRequestHost.current
-    val own = remember(channel) {
+    return remember(channel) {
         channel?.let { SecretRequestHost(it.secretRequests(), agentName = { id -> names.firstOrNull { it.first == id.value }?.second }) }
     }
-    return own ?: provided
 }
 
 /** Lets the shell inside [content] show and answer secret requests through [host]. */
