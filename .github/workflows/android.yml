@@ -119,14 +119,14 @@ jobs:
             echo "Windows apiCheck: failed to diff ${base}...HEAD" >&2
             exit 1
           fi
-          if grep -Eq '^android-compose/(sharedLogic|sharedUI|core/ids|core/runtime|plugin-api|gradle|build-logic)/|\.api$|^\.github/workflows/android\.yml$' <<<"$changed"; then
+          if grep -Eq '^android-compose/(sharedLogic|sharedUI|core/ffi|core/ids|core/runtime|plugin-api|gradle|build-logic)/|\.api$|^\.github/workflows/android\.yml$' <<<"$changed"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             echo "Windows apiCheck: public-API/gradle/workflow paths changed vs the PR base; running." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
             {
               echo "Windows apiCheck: skipped on this PR."
-              echo "No file vs the PR base touches a public-API module (\`sharedLogic\`, \`sharedUI\`, \`core/ids\`, \`core/runtime\`, \`plugin-api\`), an \`*.api\` dump, \`android-compose/gradle/**\`, \`android-compose/build-logic/**\` or this workflow. Linux apiCheck still runs in required \`shared-multiplatform\`; main pushes always run this job in full."
+              echo "No file vs the PR base touches a public-API module (\`sharedLogic\`, \`sharedUI\`, \`core/ffi\`, \`core/ids\`, \`core/runtime\`, \`plugin-api\`), an \`*.api\` dump, \`android-compose/gradle/**\`, \`android-compose/build-logic/**\` or this workflow. Linux apiCheck still runs in required \`shared-multiplatform\`; main pushes always run this job in full."
             } >> "$GITHUB_STEP_SUMMARY"
             echo "Windows apiCheck: skipped (no public-API path changed vs ${base})"
           fi
@@ -1188,14 +1188,14 @@ jobs:
             echo "Dokka HTML: failed to diff ${base}...HEAD" >&2
             exit 1
           fi
-          if grep -Eq '^android-compose/(sharedLogic|sharedUI|core/ids|core/runtime|plugin-api)/|^docs/|(^|/)Module\.md$|^scripts/ci/api-doc-undocumented-baseline\.txt$|^\.github/workflows/android\.yml$' <<<"$changed"; then
+          if grep -Eq '^android-compose/(sharedLogic|sharedUI|core/ffi|core/ids|core/runtime|plugin-api)/|^docs/|(^|/)Module\.md$|^scripts/ci/api-doc-undocumented-baseline\.txt$|^\.github/workflows/android\.yml$' <<<"$changed"; then
             echo "run=true" >> "$GITHUB_OUTPUT"
             echo "Dokka HTML: public-API/docs paths changed vs the PR base; running." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"
             {
               echo "Dokka HTML: skipped on this PR; the fast KDoc-hygiene, API-package-coverage and wire-contract checks all ran."
-              echo "No file vs the PR base touches a public-API module (\`sharedLogic\`, \`sharedUI\`, \`core/ids\`, \`core/runtime\`, \`plugin-api\`), \`docs/**\`, a \`Module.md\` overview, the KDoc baseline, or this workflow. Main pushes always build the full reference."
+              echo "No file vs the PR base touches a public-API module (\`sharedLogic\`, \`sharedUI\`, \`core/ffi\`, \`core/ids\`, \`core/runtime\`, \`plugin-api\`), \`docs/**\`, a \`Module.md\` overview, the KDoc baseline, or this workflow. Main pushes always build the full reference."
             } >> "$GITHUB_STEP_SUMMARY"
             echo "Dokka HTML: skipped (no public-API/docs path changed vs ${base})"
           fi
@@ -1272,7 +1272,7 @@ jobs:
       - name: Check aggregate and module entry points
         if: steps.dokka_gate.outputs.run == 'true'
         run: |
-          for module in . sharedLogic sharedUI core/ids core/runtime plugin-api; do
+          for module in . sharedLogic sharedUI core/ffi core/ids core/runtime plugin-api; do
             test -s "android-compose/build/dokka/html/$module/index.html"
           done
       - name: Check authored links into the generated reference
