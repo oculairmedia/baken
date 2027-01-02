@@ -63,7 +63,7 @@ internal class VisibilityBrowser(
         try {
             repeat(MAX_PAGES) {
                 more(search, filter)
-                if (token != generation || after == null || rows.size >= target) return
+                if (finishedStep(token, target)) return
             }
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -73,6 +73,9 @@ internal class VisibilityBrowser(
             if (token == generation) loading = false
         }
     }
+
+    private fun finishedStep(token: Int, target: Int): Boolean =
+        token != generation || after == null || rows.size >= target
 
     suspend fun more(search: String, filter: ShellArchiveFilter? = null) {
         val token = generation
