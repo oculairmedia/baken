@@ -74,6 +74,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Engines that never run: the handle's state, words and feed are pinned by the test. */
@@ -398,6 +399,12 @@ class VoiceModeCardUiTest {
         onNodeWithTag(VoiceModeTags.CARD_SPEAKER_MUTE)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Off"))
+        onNodeWithTag(VoiceModeTags.CARD_MIC).performClick()
+        waitForIdle()
+        assertFalse(feed.micMuted.value, "the microphone is switched back on")
+        onNodeWithTag(VoiceModeTags.CARD_MIC)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "On"))
 
         onNodeWithTag(VoiceModeTags.CARD_SPEED)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))

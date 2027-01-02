@@ -270,9 +270,9 @@ private fun InterruptButton(handle: VoiceModeHandle) {
 @Composable
 private fun MuteToggle(switch: VoiceCardSwitch, look: VoiceCardMuteLook) {
     val muted by switch.on.collectAsState()
-    // The microphone switch reads its state directly; read aloud is stored as a mute.
-    val on = if (look.tag == VoiceModeTags.CARD_SPEAKER_MUTE) !muted else muted
-    val off = !on
+    // Both switches are stored as mutes, so on (the active state) is "not muted" for each of them.
+    val on = !muted
+    val off = muted
     val state = stringResource(if (on) Res.string.voice_card_toggle_on else Res.string.voice_card_toggle_off)
     RoundButton(
         glyph = if (off) look.mutedGlyph else look.glyph,

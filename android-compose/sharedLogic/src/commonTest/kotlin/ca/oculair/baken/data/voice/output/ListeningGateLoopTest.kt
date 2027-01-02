@@ -4,7 +4,6 @@ import ca.oculair.baken.data.voice.VoiceConversationMode
 import ca.oculair.baken.data.voice.VoiceLoopConfig
 import ca.oculair.baken.data.voice.VoicePhase
 import ca.oculair.baken.data.voice.VoiceText
-import ca.oculair.baken.data.voice.engine.VoiceEar
 import ca.oculair.baken.data.voice.engine.VoiceEarEvent
 import ca.oculair.baken.data.voice.loop.EngineLog
 import ca.oculair.baken.data.voice.loop.FakeEar
@@ -17,7 +16,6 @@ import ca.oculair.baken.data.voice.activation.VoiceActivationKind
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
-import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
