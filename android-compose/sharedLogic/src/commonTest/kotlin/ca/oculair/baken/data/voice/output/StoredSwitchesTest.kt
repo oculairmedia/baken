@@ -1,6 +1,8 @@
 package ca.oculair.baken.data.voice.output
 
 import ca.oculair.baken.data.storage.InMemorySecureSettingsStore
+import ca.oculair.baken.data.voice.audio.PcmChunk
+import ca.oculair.baken.data.voice.audio.PcmFormat
 import ca.oculair.baken.data.voice.endpoint.SpeechSpeed
 import ca.oculair.baken.data.voice.session.VoiceSetupStore
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -76,5 +78,30 @@ class StoredSwitchesTest {
         store.clearEndpoint()
         assertFalse(store.switches.microphoneOff, "the microphone is still on")
         assertTrue(store.switches.readAloud, "replies are still read aloud")
+    }
+
+    @Test
+    fun aLiveCallStartedWithReadAloudOffPlaysNothing() = runBlocking {
+        val settings = InMemorySecureSettingsStore()
+        val controls = controls(store(settings))
+        controls.setSpeakerMuted(true)
+        val speaker = controls.callSpeaker()
+        // Whatever the call streams, nothing is taken and no device is touched: the chunk is never collected.
+        val taken = mutableListOf<Int>()
+        val chunks = kotlinx.coroutines.flow.flow {
+            taken += 8
+            emit(PcmChunk(ShortArray(8), PcmFormat()))
+        }
+        speaker.play(chunks) { }
+        speaker.playTracked(chunks, { }, { })
+        assertEquals(emptyList(), taken, "the call's audio is counted by the host, never played")
+        assertEquals(false, speaker is LivePlayback, "not a live playback either, which would play it in silence")
+    }
+
+    @Test
+    fun readAloudOnGivesALiveCallTheRealSpeaker() = runBlocking {
+        val settings = InMemorySecureSettingsStore()
+        val controls = controls(store(settings))
+        assertTrue(controls.callSpeaker() is SilencedPlayer, "read aloud off at the call's start")
     }
 }
