@@ -975,6 +975,9 @@ const SYS_PROMPT_MEMO_HELPER_DEFINITION =
 
 // The three fs bindings are numbered by the minifier and renumber on most releases, so they
 // are captured rather than spelled. Everything else here is the behaviour being replaced.
+const SYS_PROMPT_ATOMIC_PATTERN =
+  /  persistCompiledSystemPrompt\(conversationId, agentId\) \{\n    if \(!this\.storageDir\)\n      return;\n    const (key[A-Za-z0-9]*) = this\.conversationKey\(conversationId, agentId\);\n    const prompt = this\.compiledSystemPromptByConversationKey\.get\(\1\);\n    if \(!prompt\)\n      return;\n    const conversationDir = (join\d+)\(this\.storageDir, "conversations", encodePathSegment\(\1\)\);\n    (mkdirSync\d+)\(conversationDir, \{ recursive: true \}\);\n    (writeLocalJson)\(\2\(conversationDir, "system-prompt\.json"\), prompt\);\n  \}/g;
+
 const SYS_PROMPT_PERSIST_PATTERN =
   /  persistCompiledSystemPrompt\(conversationId, agentId\) \{\n    if \(!this\.storageDir\)\n      return;\n    const (key[A-Za-z0-9]*) = this\.conversationKey\(conversationId, agentId\);\n    const prompt = this\.compiledSystemPromptByConversationKey\.get\(\1\);\n    if \(!prompt\)\n      return;\n    const conversationDir = (join\d+)\(this\.storageDir, "conversations", encodePathSegment\(\1\)\);\n    (mkdirSync\d+)\(conversationDir, \{ recursive: true \}\);\n    (writeFileSync\d+)\(\2\(conversationDir, "system-prompt\.json"\), `\$\{JSON\.stringify\(prompt, null, 2\)\}\n`\);\n  \}/g;
 
@@ -998,7 +1001,9 @@ function sysPromptPersistReplacement(key, join, mkdirSync, writeFileSync) {
     "      return;\n" +
     `    const conversationDir = ${join}(this.storageDir, "conversations", encodePathSegment(${key}));\n` +
     `    ${mkdirSync}(conversationDir, { recursive: true });\n` +
-    `    ${writeFileSync}(${join}(conversationDir, "system-prompt.json"), json + "\\n");\n` +
+    (writeFileSync === "writeLocalJson"
+      ? `    writeLocalJson(${join}(conversationDir, "system-prompt.json"), prompt);\n`
+      : `    ${writeFileSync}(${join}(conversationDir, "system-prompt.json"), json + "\\n");\n`) +
     `    globalThis.__lcpSysPromptJson.set(${key}, json);\n` +
     "  }"
   );
@@ -1830,7 +1835,7 @@ function systemPrompt(state) {
   // FAIL-OPEN with a unique-match assertion: anchor absent OR matched more
   // than once → warn + skip, never throw at boot.
   {
-    const persist = matchOnce(patched, SYS_PROMPT_PERSIST_PATTERN);
+    const persist = matchOnce(patched, isRelease145(patched) ? SYS_PROMPT_ATOMIC_PATTERN : SYS_PROMPT_PERSIST_PATTERN);
     if (persist) {
       const [token, key, join, mkdirSync, writeFileSync] = persist;
       patched = patched.replace(
@@ -2080,10 +2085,11 @@ function contextCap(state) {
   // clients. Keep the default as the fallback for unknown models but trust an
   // advertised value. Unique-match assertion; fail-open to the stock clamp.
   {
-    const token = "Math.min(metadata.contextLength ?? LOCAL_ENDPOINT_DEFAULT_CONTEXT_WINDOW, LOCAL_ENDPOINT_DEFAULT_CONTEXT_WINDOW)";
+    const length = isRelease145(patched) ? "contextLength" : "metadata.contextLength";
+    const token = `Math.min(${length} ?? LOCAL_ENDPOINT_DEFAULT_CONTEXT_WINDOW, LOCAL_ENDPOINT_DEFAULT_CONTEXT_WINDOW)`;
     const occurrences = countOccurrences(patched, token);
     if (occurrences === 1) {
-      patched = patched.replace(token, "(metadata.contextLength ?? LOCAL_ENDPOINT_DEFAULT_CONTEXT_WINDOW)");
+      patched = patched.replace(token, `(${length} ?? LOCAL_ENDPOINT_DEFAULT_CONTEXT_WINDOW)`);
       appliedPatches += 1;
     } else {
       skippedPatches += 1;
@@ -2724,6 +2730,7 @@ function release145Site(site) {
     };
   }
   return mapSite(site, text => text
+    .replaceAll("isStringArray4(bodyRecord.tags)", "isStringArray3(bodyRecord.tags)")
     .replaceAll("path33", "path34").replaceAll("openSync5", "openSync4")
     .replaceAll("readSync4", "readSync3").replaceAll("closeSync5", "closeSync4")
     .replace("turnFinishedMessage && preparedTurnFinished && !options.teleportHandoff) {", "turnFinishedMessage)")
