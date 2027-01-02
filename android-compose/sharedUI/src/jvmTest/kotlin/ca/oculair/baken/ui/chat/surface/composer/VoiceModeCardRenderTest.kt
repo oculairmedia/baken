@@ -77,6 +77,11 @@ class VoiceModeCardRenderTest {
         )
 
     @Test
+    fun speakingOnPhone() {
+        render(Scene.Speaking, 360, dark = true)
+    }
+
+    @Test
     fun theCardRendersAtEveryReviewWidthInBothThemes() {
         for (dark in listOf(true, false)) {
             for (width in WIDTHS) {
