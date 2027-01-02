@@ -7,7 +7,8 @@ import ca.oculair.baken.ui.chat.voice.speakableReply
 import ca.oculair.baken.ui.chat.voice.spokenAnnotated
 import ca.oculair.baken.ui.chat.voice.spokenCharacters
 import ca.oculair.baken.ui.markdown.asideReached
-import ca.oculair.baken.ui.markdown.blockEdges
+import ca.oculair.baken.ui.markdown.SpeechBlock
+import ca.oculair.baken.ui.markdown.spokenCounts
 import androidx.compose.ui.graphics.Color
 import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.output.SpokenSegment
@@ -148,4 +149,9 @@ class VoiceSpokenTextTest {
         val edge = spokenCharacters(reply, 2_000, false)
         assertEquals(spoken.length, blockEdges(spoken, spoken, spoken)[edge])
     }
+}
+
+private fun blockEdges(clean: String, spoken: String, rendered: String, start: Int = 0): IntArray {
+    val block = SpeechBlock(clean.filterNot(Char::isWhitespace), start, rendered)
+    return spokenCounts(spoken).map(block::edge).toIntArray()
 }

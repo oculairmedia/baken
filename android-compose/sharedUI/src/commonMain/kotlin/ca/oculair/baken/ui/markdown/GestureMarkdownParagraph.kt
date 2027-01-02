@@ -56,7 +56,7 @@ internal fun GestureMarkdownParagraph(model: MarkdownComponentModel, background:
             style = style,
             sourceContent = model.content,
             onTextLayout = { result, _ -> layout = result },
-            modifier = role.speechInk(text.text, model.content.take(model.node.startOffset)) { layout }.pointerInput(background) {
+            modifier = role.speechInk(text.text, model.node.startOffset) { layout }.pointerInput(background) {
                 if (background == null) return@pointerInput
                 awaitPointerEventScope {
                     while (true) {
