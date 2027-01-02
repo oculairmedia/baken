@@ -46,7 +46,8 @@ private fun State.project(frame: Received, now: Long): Step {
         }
         Kind.ApprovalResponse -> if (request == null) skip("missing_request") else Step(copy(approvals = approvals - request), emit)
         Kind.TurnFinished, Kind.StopReason -> if (!AppServerStopReason.isTerminal(frame.stopReason)) Step(this, emit)
-            else if (frame.kind == Kind.StopReason && policy.quietMs > 0) Step(copy(pendingTerminal = frame)).arm(Timer.Quiet, now + policy.quietMs)
+            else if (frame.kind == Kind.StopReason && policy.quietMs > 0)
+                Step(copy(pendingTerminal = frame)).arm(Timer.Quiet, now + policy.quietMs)
             else terminal(frame)
         Kind.Error -> terminal(frame)
     }

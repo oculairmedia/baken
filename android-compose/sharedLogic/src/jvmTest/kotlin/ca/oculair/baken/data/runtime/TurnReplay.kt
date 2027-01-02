@@ -54,7 +54,9 @@ private class Peer(val fake: FakeAppServerClient = FakeAppServerClient()) : AppS
     override suspend fun abort(command: AppServerCommand.AbortMessage): AppServerInboundFrame.AbortMessageResponse {
         trace += "abort:$command"
         if (abortReply == Move.LostStop) awaitCancellation()
-        return AppServerInboundFrame.AbortMessageResponse(requireNotNull(command.requestId), command.runtime, abortReply != Move.RefusedStop, true)
+        return AppServerInboundFrame.AbortMessageResponse(
+            requireNotNull(command.requestId), command.runtime, abortReply != Move.RefusedStop, true,
+        )
     }
     override suspend fun sendExternalToolResponse(command: AppServerCommand.ExternalToolCallResponse) {
         trace += "external:$command"

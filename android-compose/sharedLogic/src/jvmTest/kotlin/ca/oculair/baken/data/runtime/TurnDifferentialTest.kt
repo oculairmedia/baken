@@ -2,6 +2,9 @@ package ca.oculair.baken.data.runtime
 
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertTrue
+import kotlin.test.assertEquals
+import kotlinx.coroutines.CancellationException
 import kotlin.time.Duration.Companion.minutes
 
 class TurnDifferentialTest : AppServerTurnEngineFixture() {
@@ -9,26 +12,26 @@ class TurnDifferentialTest : AppServerTurnEngineFixture() {
     fun generationLossPrecedesChildSuppression() = runTest {
         val moves = listOf(Move.Start, Move.Generation, Move.Child)
         val actual = replay(moves, legacy = false)
-        check(actual.any { "Connection generation superseded" in it })
-        check(actual == replay(moves, legacy = true))
+        assertTrue(actual.any { "Connection generation superseded" in it })
+        assertEquals(replay(moves, legacy = true), actual)
     }
 
     @Test
     fun equalIdleDeadlinesKeepRegistrationOrder() = runTest {
         val moves = listOf(Move.Start, Move.Parallel, Move.Call, Move.Idle)
-        check(replay(moves, legacy = true) == replay(moves, legacy = false))
+        assertEquals(replay(moves, legacy = true), replay(moves, legacy = false))
     }
 
     @Test
     fun extendedIdleWindowRechecksAtOriginalDeadline() = runTest {
         val moves = listOf(Move.Start, Move.Blip, Move.Parallel, Move.External, Move.Idle)
-        check(replay(moves, legacy = true) == replay(moves, legacy = false))
+        assertEquals(replay(moves, legacy = true), replay(moves, legacy = false))
     }
 
     @Test
     fun clearingPausedGateRestoresFullIdleWindow() = runTest {
         val moves = listOf(Move.Start, Move.Ask, Move.Idle, Move.Stop, Move.Blip)
-        check(replay(moves, legacy = true) == replay(moves, legacy = false))
+        assertEquals(replay(moves, legacy = true), replay(moves, legacy = false))
     }
 
     @Test
@@ -40,17 +43,14 @@ class TurnDifferentialTest : AppServerTurnEngineFixture() {
             try {
                 val expected = replay(moves, legacy = true)
                 val actual = replay(moves, legacy = false)
-                check(expected == actual) { difference(expected, actual) }
+                assertEquals(expected, actual)
                 val repeated = replay(moves, legacy = false)
-                check(actual == repeated) { difference(actual, repeated) }
+                assertEquals(actual, repeated)
+            } catch (cancel: CancellationException) {
+                throw cancel
             } catch (failure: Throwable) {
                 throw AssertionError("seed=$seed $moves", failure)
             }
         }
-    }
-
-    private fun difference(a: List<String>, b: List<String>): String {
-        val i = (0 until maxOf(a.size, b.size)).first { a.getOrNull(it) != b.getOrNull(it) }
-        return "at $i after ${a.take(i).lastOrNull()}: ${a.getOrNull(i)} vs ${b.getOrNull(i)}"
     }
 }

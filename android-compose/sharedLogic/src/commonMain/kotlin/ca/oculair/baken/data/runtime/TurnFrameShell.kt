@@ -66,7 +66,9 @@ internal suspend fun AppServerTurnEngine.collectFrames(
     val budget = FrameProjectionErrorBudget()
     queue.send(Delivery(Event.Start(token, generation, policy, nowMs())))
     val reader = launch(start = CoroutineStart.UNDISPATCHED) {
-        SessionLossCutOff(processor, run.command, lease, inboundSource.sessionLink).endOnDetach(frames).collect { queue.send(Delivery(Event.Frame(token, it.facts(generation), nowMs()), it)) }
+        SessionLossCutOff(processor, run.command, lease, inboundSource.sessionLink).endOnDetach(frames).collect {
+            queue.send(Delivery(Event.Frame(token, it.facts(generation), nowMs()), it))
+        }
         queue.send(Delivery(Event.StreamClosed(token)))
     }
     try {
@@ -78,17 +80,22 @@ internal suspend fun AppServerTurnEngine.collectFrames(
                 withContext(NonCancellable) { terminalAcks.acknowledge(delivery.wire) }
                 continue
             }
-            val step = if (delivery.event is Event.TimerFired && (approvals.hasOutstanding(lease.key) || lease.queuedInput.isWatchdogPaused(isConnectionGenerationSuperseded(lease)))) {
+            val step = if (delivery.event is Event.TimerFired &&
+                (approvals.hasOutstanding(lease.key) || lease.queuedInput.isWatchdogPaused(isConnectionGenerationSuperseded(lease)))
+            ) {
                 TurnMachine.Step(state).arm(Timer.Idle, nowMs() + turnIdleTimeoutMs)
             } else TurnMachine.reduce(state, delivery.event)
             val armed = state.deadlines
             state = step.state
             for (effect in step.effects) when (effect) {
                 is Effect.StartTimer -> {
-                    if ((armed[effect.kind] ?: Long.MAX_VALUE) <= effect.at && timers[effect.kind]?.isActive == true) continue
+                    if (delivery.event !is Event.TimerFired && (armed[effect.kind] ?: Long.MAX_VALUE) <= effect.at &&
+                        timers[effect.kind]?.isActive == true
+                    ) continue
                     timers.remove(effect.kind)?.cancel()
                     timers[effect.kind] = launch {
-                        delay((effect.at - nowMs()).coerceAtLeast(0))
+                        val fired = (delivery.event as? Event.TimerFired)?.now ?: 0L
+                        delay((effect.at - maxOf(nowMs(), fired)).coerceAtLeast(0))
                         queue.send(Delivery(Event.TimerFired(token, effect.kind, maxOf(effect.at, nowMs()))))
                     }
                 }
@@ -136,15 +143,22 @@ private fun AppServerTurnEngine.engineTerminal(effect: Effect.RecordTerminal, le
     noteOwnerTerminal(OwnerTerminalNote(status, source = effect.source), lease)
 }
 
-private suspend fun AppServerTurnEngine.project(run: TurnRun, wire: AppServerReceivedFrame, budget: FrameProjectionErrorBudget, context: TurnFrameContext) {
+private suspend fun AppServerTurnEngine.project(
+    run: TurnRun,
+    wire: AppServerReceivedFrame,
+    budget: FrameProjectionErrorBudget,
+    context: TurnFrameContext,
+) {
     val scope = context.runtimeScope
     val processor = context.draftProcessor
     if (context.completion.isSettled) return
     if (!run.lease.slot.runIdGate.accepts(wire, run.lease.token)) return
     val childDelta = (wire.frame as? AppServerInboundFrame.StreamDelta)?.delta as? JsonObject
     if (childDelta != null && !admitsParentStreamDelta(childDelta, scope)) return
-    if (approvalSender.reanswerCachedReplay(wire.frame, scope, kotlinx.coroutines.CoroutineScope(kotlin.coroutines.coroutineContext))) return
-    if (wire.frame is AppServerInboundFrame.ControlRequest && !claimInboundControlDelivery(wire.frame, run.lease.token, connectionGenerationProvider())) return
+    if (approvalSender.reanswerCachedReplay(wire.frame, scope, context.externalToolDispatchScope)) return
+    if (wire.frame is AppServerInboundFrame.ControlRequest &&
+        !claimInboundControlDelivery(wire.frame, run.lease.token, connectionGenerationProvider())
+    ) return
     (wire.frame as? AppServerInboundFrame.UpdateDeviceStatus)?.snapshot?.currentPermissionMode?.let { onPermissionModeInForce(scope, it) }
     val ownership = run.lease.slot.bindRun(wire, run.lease.token)
     if (ownership == RunOwnership.Foreign) return
@@ -161,7 +175,8 @@ private suspend fun AppServerTurnEngine.project(run: TurnRun, wire: AppServerRec
     val drafts = try {
         mapper.map(run.command, wire).also { budget.recordSuccess() }
     } catch (error: Exception) {
-        if (error is kotlinx.coroutines.CancellationException || budget.recordFailure() > FrameProjectionErrorBudget.MAX_CONSECUTIVE) throw error
+        if (error is kotlinx.coroutines.CancellationException) throw error
+        if (budget.recordFailure() > FrameProjectionErrorBudget.MAX_CONSECUTIVE) throw error
         return
     }
     relayListeners.value[run.lease.token]?.observeMappedTerminal(wire.frame, drafts)
