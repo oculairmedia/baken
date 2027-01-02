@@ -9,6 +9,8 @@ import ca.oculair.baken.data.voice.audio.line.PcmInputLine
 import ca.oculair.baken.data.voice.audio.line.PcmOutputDevice
 import ca.oculair.baken.data.voice.audio.line.PcmOutputLine
 import ca.oculair.baken.data.voice.audio.pcm.VoiceAudioException
+import ca.oculair.baken.util.Telemetry
+import ca.oculair.baken.util.attr
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.sound.sampled.DataLine
@@ -49,14 +51,41 @@ internal fun lineFor(selection: AudioDeviceSelection, info: DataLine.Info): Line
     }
 }
 
-/** Microphone lines on `TargetDataLine`, 16-bit little-endian in exactly the asked format. */
-internal class JavaSoundInputDevice(private val selection: AudioDeviceSelection) : PcmInputDevice {
-    override fun open(format: AudioFrameFormat): PcmInputLine =
-        openMicrophone(format, System.getProperty("os.name").startsWith("Windows"), ::openAt)
+private const val RELEASE_GRACE_MS = 120L
 
-    private fun openAt(format: AudioFrameFormat): PcmInputLine = javaSound {
+// A driver may still refuse an exclusive open just after close returns. Only retry acquisition,
+// never a read or write. No device names or exception messages in the flight record.
+private fun <T> openLine(kind: String, rate: Int, acquire: () -> T): T = javaSound {
+    fun attempt(number: Int): T = runCatching(acquire).also { result ->
+        val status = result.exceptionOrNull()?.javaClass?.simpleName ?: "opened"
+        Telemetry.event("VoiceMode", "audio.line", "code" attr "$kind:$rate:$number:$status")
+    }.getOrThrow()
+    try {
+        attempt(1)
+    } catch (_: LineUnavailableException) {
+        Thread.sleep(RELEASE_GRACE_MS)
+        attempt(2)
+    }
+}
+
+internal typealias LineLookup = (AudioDeviceSelection, DataLine.Info) -> Line
+
+/** Microphone lines on `TargetDataLine`, 16-bit little-endian in exactly the asked format. */
+internal class JavaSoundInputDevice(
+    private val selection: AudioDeviceSelection,
+    private val lookup: LineLookup = ::lineFor,
+) : PcmInputDevice {
+    override fun open(format: AudioFrameFormat): PcmInputLine =
+        try {
+            openMicrophone(format, System.getProperty("os.name").startsWith("Windows"), ::openAt)
+        } catch (failure: VoiceAudioException) {
+            if (failure.code != VoiceErrorCode.UNAVAILABLE) throw failure
+            throw VoiceAudioException(VoiceErrorCode.MICROPHONE_UNAVAILABLE)
+        }
+
+    private fun openAt(format: AudioFrameFormat): PcmInputLine = openLine("microphone", format.sampleRateHz) {
         val audioFormat = pcm16(format.sampleRateHz, format.channels)
-        val line = lineFor(selection, DataLine.Info(TargetDataLine::class.java, audioFormat)) as TargetDataLine
+        val line = lookup(selection, DataLine.Info(TargetDataLine::class.java, audioFormat)) as TargetDataLine
         runCatching {
             line.open(audioFormat, format.samplesPerFrame * BYTES_PER_SAMPLE * BUFFERED_FRAMES)
             line.start()
@@ -90,6 +119,7 @@ private class JavaSoundInputLine(private val line: TargetDataLine) : PcmInputLin
 
     override fun release() {
         line.close()
+        Telemetry.event("VoiceMode", "audio.line", "code" attr "microphone:closed")
     }
 }
 
@@ -100,6 +130,7 @@ private class JavaSoundInputLine(private val line: TargetDataLine) : PcmInputLin
 internal class JavaSoundOutputDevice(
     private val selection: AudioDeviceSelection,
     private val fallbackRateHz: Int = FALLBACK_RATE_HZ,
+    private val lookup: LineLookup = ::lineFor,
 ) : PcmOutputDevice {
     override fun open(format: PcmFormat): PcmOutputLine {
         val asked = runCatching { openAt(format.sampleRateHz) }
@@ -108,11 +139,13 @@ internal class JavaSoundOutputDevice(
         return openAt(fallbackRateHz)
     }
 
-    private fun openAt(sampleRateHz: Int): PcmOutputLine = javaSound {
+    private fun openAt(sampleRateHz: Int): PcmOutputLine = openLine("speaker", sampleRateHz) {
         val audioFormat = pcm16(sampleRateHz, 1)
-        val line = lineFor(selection, DataLine.Info(SourceDataLine::class.java, audioFormat)) as SourceDataLine
-        line.open(audioFormat, outputBufferBytes(sampleRateHz))
-        line.start()
+        val line = lookup(selection, DataLine.Info(SourceDataLine::class.java, audioFormat)) as SourceDataLine
+        runCatching {
+            line.open(audioFormat, outputBufferBytes(sampleRateHz))
+            line.start()
+        }.onFailure { line.close() }.getOrThrow()
         JavaSoundOutputLine(line, PcmFormat(sampleRateHz))
     }
 
@@ -149,5 +182,6 @@ private class JavaSoundOutputLine(private val line: SourceDataLine, override val
 
     override fun release() {
         line.close()
+        Telemetry.event("VoiceMode", "audio.line", "code" attr "speaker:closed")
     }
 }
