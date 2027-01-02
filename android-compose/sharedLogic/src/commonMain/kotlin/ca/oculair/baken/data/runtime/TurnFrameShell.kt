@@ -14,6 +14,7 @@ import ca.oculair.baken.util.attr
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
+import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.NonCancellable
@@ -37,6 +38,7 @@ private fun AppServerReceivedFrame.facts(generation: Long): TurnMachine.Received
         kind, connectionGeneration ?: generation, frame.runtime?.let { TurnRuntimeKey(it.agentId, it.conversationId) },
         frameRunIdOrNull(), external?.toolCallId, frame.requestId, delta?.subagentId,
         finished?.stopReason ?: stopReasonOrNull(), eventSeqOrNull(), syncReply = frame is AppServerInboundFrame.SyncResponse,
+        streamDelta = delta != null,
     )
 }
 
@@ -131,6 +133,9 @@ private suspend fun AppServerTurnEngine.project(run: TurnRun, wire: AppServerRec
     val processor = context.draftProcessor
     if (context.completion.isSettled) return
     if (isConnectionGenerationSuperseded(run.lease)) return completeAbruptTurn(context, AbruptTurnEnding.GenerationSuperseded)
+    if (!run.lease.slot.runIdGate.accepts(wire, run.lease.token)) return
+    val childDelta = (wire.frame as? AppServerInboundFrame.StreamDelta)?.delta as? JsonObject
+    if (childDelta != null && !admitsParentStreamDelta(childDelta, scope)) return
     if (approvalSender.reanswerCachedReplay(wire.frame, scope, kotlinx.coroutines.CoroutineScope(kotlin.coroutines.coroutineContext))) return
     if (wire.frame is AppServerInboundFrame.ControlRequest && !claimInboundControlDelivery(wire.frame, run.lease.token, connectionGenerationProvider())) return
     (wire.frame as? AppServerInboundFrame.UpdateDeviceStatus)?.snapshot?.currentPermissionMode?.let { onPermissionModeInForce(scope, it) }
@@ -142,6 +147,10 @@ private suspend fun AppServerTurnEngine.project(run: TurnRun, wire: AppServerRec
     }
     if (context.queuedFrames.skip(wire, run.lease.current?.runId, ownership)) return
     if (ownership != RunOwnership.Own && run.lease.holdsWhileQueued(wire)) return
+    val slot = run.lease.slot
+    val boundary = slot.boundaryGate.decideOrDrop(
+        TurnBoundaryInput(wire, run.lease.current?.runId, approvals.hasOutstanding(slot.key)), scope,
+    ) ?: return
     val drafts = try {
         mapper.map(run.command, wire).also { budget.recordSuccess() }
     } catch (error: Exception) {
@@ -149,9 +158,9 @@ private suspend fun AppServerTurnEngine.project(run: TurnRun, wire: AppServerRec
         return
     }
     relayListeners.value[run.lease.token]?.observeMappedTerminal(wire.frame, drafts)
-    drafts.forEach { draft ->
-        draft.runId?.let { run.lease.slot.runIdGate.promote(it.value, run.lease.token) }
-        processor.process(draft, wire.eventSeqOrNull(), wire.frame is AppServerInboundFrame.TurnFinished)
+    slot.runIdGate.promoteAtBoundary(boundary, drafts, run.lease.token)
+    boundary.withLoopIdleTerminal(drafts, run.command, run.lease.current?.runId).forEach { draft ->
+        processor.process(draft, wire.eventSeqOrNull(), boundary.isAuthoritative)
     }
     if (removal.cancelsLeaseOnceProjected(true)) completeAbruptTurn(context, AbruptTurnEnding.QueuedInputCancelled)
 }

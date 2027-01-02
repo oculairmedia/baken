@@ -17,12 +17,11 @@ internal fun State.receive(frame: Received, now: Long): Step {
     if (frame.scope != null && policy.scope != null && frame.scope != policy.scope) return skip("scope")
     if (frame.childId != null) return copy(children = children + frame.childId).skip("child")
     if (frame.runId in children) return skip("child")
-    if (runId != null && frame.runId != null && runId != frame.runId) return skip("foreign_run")
-    if (frame.sequence in seen) return skip("duplicate")
+    if (runId != null && frame.runId != null && runId != frame.runId && !frame.streamDelta) return skip("foreign_run")
+    // Sequence belongs to the delivery cursor, not the identity of individual deltas.
     val accepted = copy(
         runId = runId ?: frame.runId,
         phase = TurnLeasePhase.Streaming,
-        seen = frame.sequence?.let { (seen + it).toList().takeLast(256).toSet() } ?: seen,
     )
     return accepted.project(frame, now).watch(now)
 }

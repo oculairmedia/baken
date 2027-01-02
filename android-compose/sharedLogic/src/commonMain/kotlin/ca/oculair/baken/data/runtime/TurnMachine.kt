@@ -15,6 +15,7 @@ internal object TurnMachine {
         val sequence: Long? = null,
         val errorClass: String? = null,
         val syncReply: Boolean = false,
+        val streamDelta: Boolean = false,
     )
     data class Policy(
         val scope: TurnRuntimeKey? = null,
@@ -30,7 +31,6 @@ internal object TurnMachine {
         val policy: Policy = Policy(),
         val pendingTerminal: Received? = null,
         val deadlines: Map<Timer, Long> = emptyMap(),
-        val seen: Set<Long> = emptySet(),
         val runId: String? = null,
         val children: Set<String> = emptySet(),
         val openTools: Set<String> = emptySet(),
