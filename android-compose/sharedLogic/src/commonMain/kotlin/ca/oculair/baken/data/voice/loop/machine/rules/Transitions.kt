@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.voice.loop.machine.rules
 
+import ca.oculair.baken.data.voice.loop.machine.ReplySignal
+import ca.oculair.baken.data.voice.VoiceTimelineId
 import ca.oculair.baken.data.voice.AudioLevel
 import ca.oculair.baken.data.voice.FollowUp
 import ca.oculair.baken.data.voice.SpeechSkipReason
@@ -8,7 +10,6 @@ import ca.oculair.baken.data.voice.VoiceConversationMode
 import ca.oculair.baken.data.voice.VoiceError
 import ca.oculair.baken.data.voice.VoicePhase
 import ca.oculair.baken.data.voice.VoiceText
-import ca.oculair.baken.data.voice.VoiceTurnRef
 import ca.oculair.baken.data.voice.engine.SpeechSegment
 import ca.oculair.baken.data.voice.engine.SpeechSegmentId
 import ca.oculair.baken.data.voice.loop.machine.LateState
@@ -18,7 +19,6 @@ import ca.oculair.baken.data.voice.loop.machine.LoopView
 import ca.oculair.baken.data.voice.loop.machine.PendingReply
 import ca.oculair.baken.data.voice.loop.machine.SpeechQueue
 import ca.oculair.baken.data.voice.loop.machine.Step
-import ca.oculair.baken.data.voice.loop.machine.TurnKey
 import ca.oculair.baken.data.voice.loop.machine.TurnState
 import ca.oculair.baken.data.voice.tone.ToneCues
 
@@ -81,29 +81,34 @@ internal object Transitions {
      * tone cue the text starts with ([ToneCues.tag]) becomes the segment's tone, not its words: only
      * the words are kept as outstanding, so the speaking view never shows a cue.
      */
-    fun speak(model: LoopModel, text: VoiceText): Step {
+    fun speak(model: LoopModel, text: VoiceText, source: VoiceTimelineId? = null): Step {
         val id = SpeechSegmentId(model.speech.nextId)
         val (tone, untagged) = ToneCues.untag(text.value)
         val words = VoiceText(untagged)
         val speech = model.speech.copy(outstanding = model.speech.outstanding + (id to words), nextId = model.speech.nextId + 1)
-        return Step(model.copy(speech = speech), listOf(LoopEffect.Speak(SpeechSegment(id, words, tone, speech.ownerTurn))))
+        val piece = SpeechSegment(id, words, tone, speech.ownerTurn, source)
+        return Step(model.copy(speech = speech), listOf(LoopEffect.Speak(piece)))
     }
 
     /**
-     * Queues every text in [texts] for [owner] (null: standalone speech), moves to speaking and
+     * Queues every text in [texts] for [reply] (null: standalone speech), moves to speaking and
      * flushes: these texts are complete, so a buffering mouth must not wait for more.
      */
-    fun speakAll(model: LoopModel, texts: List<VoiceText>, owner: TurnKey? = null, ownerTurn: VoiceTurnRef? = null): Step {
-        val speaking = model.copy(phase = VoicePhase.SPEAKING, speech = model.speech.copy(owner = owner, ownerTurn = ownerTurn))
+    fun speakAll(model: LoopModel, texts: List<VoiceText>, reply: PendingReply? = null): Step =
+        speakLate(model, texts.mapIndexed { i, text -> ReplySignal.Segment(text, reply?.heldIds?.getOrNull(i)) }, reply)
+
+    fun speakLate(model: LoopModel, texts: List<ReplySignal.Segment>, reply: PendingReply? = null): Step {
+        val owned = model.speech.copy(owner = reply?.key, ownerTurn = reply?.utterance?.turn)
+        val speaking = model.copy(phase = VoicePhase.SPEAKING, speech = owned)
         return texts.fold(Step(speaking)) { step, text ->
-            val next = speak(step.model, text)
+            val next = speak(step.model, text.text, text.messageId)
             Step(next.model, step.effects + next.effects)
         } + listOf(LoopEffect.FlushMouth)
     }
 
     /** Speaks the late text held while the person was speaking. */
     fun speakHeld(model: LoopModel): Step =
-        speakAll(model.copy(late = model.late.copy(held = emptyList())), model.late.held)
+        speakLate(model.copy(late = model.late.copy(held = emptyList())), model.late.held)
 
     /** After the queue drained (or nothing was playing): the pending answers move on. */
     fun maybeFinish(model: LoopModel): Step = if (model.outputActive) Step(model) else resume(model)
@@ -130,8 +135,10 @@ internal object Transitions {
     private fun promote(model: LoopModel, head: PendingReply): Step {
         // An answer to words offered early waits, whatever it holds, until the turn confirms them.
         if (head.key == model.turn.tentative) return Step(model.copy(phase = VoicePhase.THINKING))
-        val emptied = model.withTurn { if (head.open) update(head.key) { copy(held = emptyList()) } else without(head.key) }
-        return speakAll(emptied, head.held, owner = head.key, ownerTurn = head.utterance?.turn)
+        val emptied = model.withTurn {
+            if (head.open) update(head.key) { copy(held = emptyList(), heldIds = emptyList()) } else without(head.key)
+        }
+        return speakAll(emptied, head.held, reply = head)
     }
 
     /**

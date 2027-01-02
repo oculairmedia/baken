@@ -1,7 +1,10 @@
 package ca.oculair.baken.data.voice.loop
 
+import ca.oculair.baken.data.voice.engine.IncomingReply
 import ca.oculair.baken.data.voice.VoicePhase
-import ca.oculair.baken.data.voice.VoiceText
+import ca.oculair.baken.data.voice.VoiceLoopConfig
+import ca.oculair.baken.data.voice.engine.VoiceReplyEvent
+import ca.oculair.baken.data.voice.loop.machine.TurnKey
 import ca.oculair.baken.data.voice.loop.machine.LoopInput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -19,7 +22,8 @@ import kotlinx.coroutines.launch
  * ([isStale]) even when an activation overtakes it. Used from the loop's processing coroutine.
  */
 internal class FollowUpFeed(
-    private val source: Flow<VoiceText>,
+    private val source: Flow<IncomingReply>,
+    private val config: VoiceLoopConfig,
     private val scope: CoroutineScope,
     private val inputs: SendChannel<LoopInput>,
 ) {
@@ -27,7 +31,11 @@ internal class FollowUpFeed(
     private var generation = 0L
 
     /** True for an offer from a collection a return to rest ended. */
-    fun isStale(input: LoopInput): Boolean = input is LoopInput.Unprompted && input.generation != generation
+    fun isStale(input: LoopInput): Boolean = when (input) {
+        is LoopInput.Unprompted -> input.generation != generation
+        is LoopInput.Typed -> input.generation != generation
+        else -> false
+    }
 
     /** Follows the replies while [phase] is out of rest, and stops following them at rest. */
     fun follow(phase: VoicePhase) {
@@ -39,8 +47,25 @@ internal class FollowUpFeed(
         val tag = generation
         // Follow-ups are optional: a feed that fails ends them, never the call.
         job = scope.launch {
-            val error = runCatching { source.collect { inputs.send(LoopInput.Unprompted(it, tag)) } }.exceptionOrNull()
+            val error = runCatching { forward(tag) }.exceptionOrNull()
             if (error is CancellationException) throw error
+        }
+    }
+
+    private suspend fun forward(tag: Long) {
+        val readers = mutableMapOf<Long, ReplyForwarder>()
+        source.collect { offer ->
+            val owner = offer.owner
+            val event = offer.event
+            if (owner != null) {
+                val reader = readers.getOrPut(owner) {
+                    ReplyForwarder(config) { inputs.send(LoopInput.Typed(TurnKey(owner), it, tag)) }
+                }
+                reader.forward(event)
+                if (event == VoiceReplyEvent.Completed) readers.remove(owner)
+            } else if (event is VoiceReplyEvent.Segment) {
+                inputs.send(LoopInput.Unprompted(event.text, tag, event.messageId))
+            }
         }
     }
 

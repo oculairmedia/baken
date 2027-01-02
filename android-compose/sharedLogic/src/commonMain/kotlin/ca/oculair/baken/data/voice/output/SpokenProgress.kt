@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.voice.output
 
+import ca.oculair.baken.data.voice.VoiceTurnRef
+import ca.oculair.baken.data.voice.VoiceTimelineId
 import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.endpoint.SpeechSpeed
 import ca.oculair.baken.data.voice.engine.SpeechAudioMeter
@@ -36,6 +38,12 @@ data class SpokenSegment(
     val audioDurationMs: Long?,
     /** When it finished playing, or was stopped; null while it plays. */
     val finishedAtMs: Long?,
+    /** Timeline row supplying this speech. */
+    val messageId: VoiceTimelineId? = null,
+    /** Host turn, independent of the local timeline identity. */
+    val ownerTurn: VoiceTurnRef? = null,
+    /** The full audio duration has arrived rather than being estimated. */
+    val durationKnown: Boolean = false,
 )
 
 /** Who holds the current turn. */
@@ -75,7 +83,7 @@ internal class SpokenProgressTracker(
     private val speed: () -> SpeechSpeed,
 ) : SpeechAudioMeter {
     private val lock = SynchronizedObject()
-    private val texts = mutableMapOf<SpeechSegmentId, VoiceText>()
+    private val texts = mutableMapOf<SpeechSegmentId, SpeechSegment>()
     private val speeds = mutableMapOf<SpeechSegmentId, SpeechSpeed>()
     private var charactersPerSecond = DEFAULT_CHARACTERS_PER_SECOND
     private var calibrated = false
@@ -96,7 +104,7 @@ internal class SpokenProgressTracker(
         this.audio[id] = SegmentAudio(audio, complete)
         if (complete) learnRate(id, audio)
         val index = indices[id] ?: return@synchronized
-        edit(index) { it.copy(audioDurationMs = durationMs(it.text, id)) }
+        edit(index) { it.copy(audioDurationMs = durationMs(it.text, id), durationKnown = complete) }
     }
 
     /** Clears the current reply: the person started a new turn, or the session ended. */
@@ -108,15 +116,19 @@ internal class SpokenProgressTracker(
     }
 
     private fun queued(segment: SpeechSegment) = synchronized(lock) {
-        texts[segment.id] = segment.text
+        texts[segment.id] = segment
         speeds[segment.id] = speed()
     }
 
     private fun started(id: SpeechSegmentId) = synchronized(lock) {
-        val text = texts.remove(id) ?: return@synchronized
+        val piece = texts.remove(id) ?: return@synchronized
+        val text = piece.text
         val index = mutableSegments.value.size
         indices[id] = index
-        mutableSegments.value += SpokenSegment(index, text, clock(), durationMs(text, id), finishedAtMs = null)
+        mutableSegments.value += SpokenSegment(
+            index, text, clock(), durationMs(text, id), finishedAtMs = null,
+            messageId = piece.messageId, ownerTurn = piece.turn, durationKnown = audio[id]?.complete == true,
+        )
     }
 
     private fun finished(id: SpeechSegmentId) = synchronized(lock) {
@@ -142,7 +154,7 @@ internal class SpokenProgressTracker(
 
     /** Learns the voice's rate at normal speed from segment [id], whose audio of [length] has fully arrived. */
     private fun learnRate(id: SpeechSegmentId, length: Duration) {
-        val text = texts[id] ?: indices[id]?.let { mutableSegments.value.getOrNull(it)?.text } ?: return
+        val text = texts[id]?.text ?: indices[id]?.let { mutableSegments.value.getOrNull(it)?.text } ?: return
         val seconds = length.inWholeMilliseconds / MILLIS_PER_SECOND
         if (seconds < MIN_CALIBRATION_SECONDS || text.value.isBlank()) return
         val atNormal = text.value.length / seconds / (speeds[id] ?: speed()).value

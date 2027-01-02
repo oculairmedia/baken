@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.loop.machine.rules
 
+import ca.oculair.baken.data.voice.loop.machine.LoopInput
 import ca.oculair.baken.data.voice.LateReplyPolicy
 import ca.oculair.baken.data.voice.SpeechSkipReason
 import ca.oculair.baken.data.voice.SpeechStopReason
@@ -7,7 +8,6 @@ import ca.oculair.baken.data.voice.VoiceError
 import ca.oculair.baken.data.voice.VoiceErrorCode
 import ca.oculair.baken.data.voice.VoicePhase
 import ca.oculair.baken.data.voice.VoicePort
-import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.VoiceUserAction
 import ca.oculair.baken.data.voice.engine.VoiceCancelOutcome
 import ca.oculair.baken.data.voice.loop.machine.LoopEffect
@@ -64,7 +64,7 @@ internal object HeadReplyRules {
     fun on(model: LoopModel, signal: ReplySignal): Step {
         val head = checkNotNull(model.turn.head)
         return when (signal) {
-            is ReplySignal.Segment -> segment(model, head, signal.text)
+            is ReplySignal.Segment -> segment(model, head, signal)
             ReplySignal.TextStarted -> Step(model.withTurn { update(head.key) { copy(textArrived = true) } })
             ReplySignal.Delegated -> close(model, head, delegate = true)
             ReplySignal.Completed -> close(model, head, delegate = false)
@@ -78,13 +78,16 @@ internal object HeadReplyRules {
      * Spoken at once while the loop is answering, the person is quiet and no other answer's speech
      * is still playing; held on the answer otherwise, and spoken when it gets its turn.
      */
-    private fun segment(model: LoopModel, head: PendingReply, text: VoiceText): Step {
-        if (!canSpeak(model, head)) return Step(model.withTurn { update(head.key) { copy(held = held + text) } })
+    private fun segment(model: LoopModel, head: PendingReply, signal: ReplySignal.Segment): Step {
+        val text = signal.text
+        if (!canSpeak(model, head)) return Step(model.withTurn {
+            update(head.key) { copy(held = held + text, heldIds = heldIds + signal.messageId) }
+        })
         val owned = model.copy(
             phase = VoicePhase.SPEAKING,
             speech = model.speech.copy(owner = head.key, ownerTurn = head.utterance?.turn),
         )
-        return Transitions.speak(owned, text)
+        return Transitions.speak(owned, text, signal.messageId)
     }
 
     private fun canSpeak(model: LoopModel, head: PendingReply): Boolean {
@@ -120,7 +123,9 @@ internal object QueuedReplyRules {
     fun on(model: LoopModel, turn: TurnKey, signal: ReplySignal): Step {
         val reply = checkNotNull(model.turn.find(turn))
         return when (signal) {
-            is ReplySignal.Segment -> Step(model.withTurn { update(turn) { copy(held = held + signal.text) } })
+            is ReplySignal.Segment -> Step(model.withTurn {
+                update(turn) { copy(held = held + signal.text, heldIds = heldIds + signal.messageId) }
+            })
             ReplySignal.TextStarted -> Step(model.withTurn { update(turn) { copy(textArrived = true) } })
             ReplySignal.Delegated -> Step(closed(model, turn).copy(late = model.late.copy(delegated = model.late.delegated + turn)))
             ReplySignal.Completed -> Step(closed(model, turn))
@@ -175,7 +180,7 @@ internal object Recovery {
 /** Text from a delegated answer: spoken when the person is quiet, held otherwise, or discarded by policy. */
 internal object LateReplyRules {
     fun on(model: LoopModel, turn: TurnKey, signal: ReplySignal): Step = when (signal) {
-        is ReplySignal.Segment -> lateSegment(model, signal.text)
+        is ReplySignal.Segment -> lateSegment(model, signal)
         ReplySignal.Completed, is ReplySignal.Failed -> Step(model.copy(late = model.late.copy(delegated = model.late.delegated - turn)))
         else -> Step(model)
     }
@@ -185,15 +190,15 @@ internal object LateReplyRules {
      * the call: spoken when the person is quiet and nothing else is answered or played, held
      * otherwise and spoken at the next pause. A loop at rest (the call ended or was stopped) drops it.
      */
-    fun unprompted(model: LoopModel, text: VoiceText): Step = when {
-        text.isBlank -> Step(model)
+    fun unprompted(model: LoopModel, input: LoopInput.Unprompted): Step = when {
+        input.text.isBlank -> Step(model)
         model.phase == VoicePhase.IDLE || model.phase == VoicePhase.FAILED -> Step(model)
-        else -> lateSegment(model, text)
+        else -> lateSegment(model, ReplySignal.Segment(input.text, input.messageId))
     }
 
-    private fun lateSegment(model: LoopModel, text: VoiceText): Step = when {
+    private fun lateSegment(model: LoopModel, text: ReplySignal.Segment): Step = when {
         model.config.lateReplies == LateReplyPolicy.DISCARD -> Step(model)
-        canSpeakLate(model) -> Transitions.speakAll(model, listOf(text))
+        canSpeakLate(model) -> Transitions.speakLate(model, listOf(text))
         else -> Step(hold(model, text))
     }
 
@@ -204,7 +209,7 @@ internal object LateReplyRules {
         else -> model.phase == VoicePhase.IDLE
     }
 
-    private fun hold(model: LoopModel, text: VoiceText): LoopModel {
+    private fun hold(model: LoopModel, text: ReplySignal.Segment): LoopModel {
         val held = (model.late.held + text).takeLast(model.config.maxHeldLateSegments)
         return model.copy(late = model.late.copy(held = held))
     }

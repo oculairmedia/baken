@@ -71,9 +71,9 @@ import ca.oculair.baken.data.voice.session.words.LiveCallWords
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /** Engines that never run: the handle's state, words and feed are pinned by the test. */
@@ -130,8 +130,6 @@ class VoiceModeCardUiTest {
     private val liveWords = MutableStateFlow<LiveCallWords?>(null)
     private var reply by mutableStateOf<String?>(null)
 
-    /** The reply's lit edge as last drawn (LocalSpokenEdgeProbe). */
-    private var litEdge = -1
 
     @Composable
     private fun rememberHandle(feed: VoiceCardFeed): VoiceModeHandle {
@@ -154,7 +152,7 @@ class VoiceModeCardUiTest {
     private fun ComposeUiTest.showCard(feed: VoiceCardFeed, width: Dp = 760.dp, reducedMotion: Boolean = false) = setContent {
         val handle = rememberHandle(feed)
         MaterialTheme {
-            CompositionLocalProvider(LocalReducedMotion provides reducedMotion, LocalSpokenEdgeProbe provides { litEdge = it }) {
+            CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
                 Box(Modifier.width(width)) {
                     VoiceModeCard(handle, VoiceCardConversation("Scout", reply), seamGlow = { Color.Transparent })
                 }
@@ -220,6 +218,20 @@ class VoiceModeCardUiTest {
     }
 
     @Test
+    fun withTheMicrophoneOffTheBarSaysSoInPlaceOfListening() = runComposeUiTest {
+        val feed = FakeVoiceCardFeed()
+        showCard(feed)
+        waitForIdle()
+        onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true).assert(hasText("Listening"))
+        feed.micMuted.value = true
+        frame()
+        onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true).assert(hasText("Microphone off"))
+        state.value = VoiceModeState.WaitingForReply
+        frame()
+        onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true).assert(hasText("Thinking…"))
+    }
+
+    @Test
     fun eachRunningStateShowsWhoseTurnItIsAndWhatTheyAreSaying() = runComposeUiTest {
         showCard(FakeVoiceCardFeed())
         waitForIdle()
@@ -239,13 +251,14 @@ class VoiceModeCardUiTest {
         waitForIdle()
         onNodeWithTag(VoiceModeTags.CARD_SPEAKER, useUnmergedTree = true).assert(hasText("Scout"))
         onNodeWithTag(VoiceModeTags.CARD_STATUS, useUnmergedTree = true).assert(hasText("Thinking…"))
-        // While the reply is awaited, the person's last words stay in view.
-        inCard("what time is it in Lisbon").assertExists()
+        // Ordinary chat already shows the submitted utterance.
+        inCard("what time is it in Lisbon").assertDoesNotExist()
 
         reply = "It is just after nine in the evening there."
         state.value = VoiceModeState.Speaking
         waitForIdle()
-        inCard("It is just after nine in the evening there.").assertExists()
+        inCard("It is just after nine in the evening there.").assertDoesNotExist()
+        onNodeWithTag(VoiceModeTags.CARD_BODY, useUnmergedTree = true).assertDoesNotExist()
         inCard("Speaking… — press to interrupt").assertDoesNotExist()
         onNodeWithTag(VoiceModeTags.CARD_INTERRUPT).assertContentDescriptionEquals("Stop speaking and listen")
 
@@ -280,100 +293,36 @@ class VoiceModeCardUiTest {
     }
 
     @Test
-    fun theSpokenWordsLightUpAsTheReplyPlays() = litAsItPlays(reducedMotion = false)
-
-    @Test
-    fun underReducedMotionTheReplyLightsAPieceAtATime() = litAsItPlays(reducedMotion = true)
-
-    private fun litAsItPlays(reducedMotion: Boolean) = runComposeUiTest {
-        val feed = FakeVoiceCardFeed(clock = 0)
-        state.value = VoiceModeState.Speaking
-        mainClock.autoAdvance = false
-        showCard(feed, reducedMotion = reducedMotion)
-        val first = "I can help refactor code,"
-        val second = "draft pull requests,"
-        // The chat's reply holds the words not yet spoken: they show dimmed after the lit ones.
-        reply = "$first $second or summarize complex documents."
-        feed.spokenSegments.value = listOf(
-            SpokenSegment(0, VoiceText(first), startedAtMs = 0, audioDurationMs = 2_000, finishedAtMs = 2_000),
-            SpokenSegment(1, VoiceText(second), startedAtMs = 2_000, audioDurationMs = 2_000, finishedAtMs = null),
-        )
-        feed.clock = 2_000
-        frame()
-        assertEquals(if (reducedMotion) first.length + 1 + second.length else first.length, litCharacters())
-        feed.clock = 3_000
-        frame()
-        val halfway = first.length + ((1 + second.length) * 0.5f).roundToInt()
-        assertEquals(if (reducedMotion) first.length + 1 + second.length else halfway, litCharacters())
-        feed.spokenSegments.value = feed.spokenSegments.value.map { if (it.index == 1) it.copy(finishedAtMs = 4_000) else it }
-        feed.clock = 4_000
-        frame()
-        assertEquals(first.length + 1 + second.length, litCharacters(), "a finished piece lights whole")
-        assertEquals(reply, bodyText().text, "the rest of the reply shows, dimmed")
-    }
-
-    /** How many characters of the card's body are in the bright ink (the body's first span). */
-    @Suppress("UnusedReceiverParameter")
-    private fun ComposeUiTest.litCharacters(): Int = litEdge
-
-    private fun ComposeUiTest.bodyText() =
-        onNodeWithTag(VoiceModeTags.CARD_BODY, useUnmergedTree = true).fetchSemanticsNode().config[SemanticsProperties.Text].single()
-
-    /**
-     * The card shows only the reply being spoken: an earlier reply's pieces still in the feed (they
-     * started before the agent's turn) are left out, and a chat reply that is not the one being spoken
-     * (the newest reply has not reached the chat yet) is never shown in its place.
-     */
-    @Test
-    fun theBodyShowsOnlyTheReplyBeingSpokenNow() = runComposeUiTest {
-        val feed = FakeVoiceCardFeed(clock = 1_000)
-        state.value = VoiceModeState.Speaking
-        mainClock.autoAdvance = false
-        showCard(feed)
-        val first = "That one is about the first question."
-        reply = first
-        feed.spokenSegments.value = listOf(
-            SpokenSegment(0, VoiceText(first), startedAtMs = 1_200, audioDurationMs = 800, finishedAtMs = 2_000),
-        )
-        feed.clock = 2_000
-        frame()
-        assertEquals(first, bodyText().text)
-
-        // The person speaks, then the agent's next turn: its earlier pieces are still in the feed.
-        feed.clock = 3_000
-        state.value = VoiceModeState.Hearing
-        frame()
-        feed.clock = 4_000
-        state.value = VoiceModeState.WaitingForReply
-        frame()
-        val second = "And this answers the second one."
-        feed.spokenSegments.value = feed.spokenSegments.value +
-            SpokenSegment(1, VoiceText(second), startedAtMs = 4_500, audioDurationMs = 1_000, finishedAtMs = null)
-        feed.clock = 5_000
-        state.value = VoiceModeState.Speaking
-        frame()
-        assertEquals(second, bodyText().text, "only the second reply, though the chat still holds the first")
-
-        reply = "$second Shall I go on?"
-        frame()
-        assertEquals("$second Shall I go on?", bodyText().text, "the second reply's rest, dimmed")
-    }
-
-    @Test
-    fun theMutesAndTheSpeedAreLabelledControlsThatSetTheFeed() = runComposeUiTest {
+    fun theSwitchesAndTheSpeedAreLabelledControlsThatSetTheFeed() = runComposeUiTest {
         val feed = FakeVoiceCardFeed()
         showCard(feed, width = 1200.dp)
         waitForIdle()
+        // Both read the same way: "Microphone" and "Read aloud", with the state on or off; on is the active one.
         onNodeWithTag(VoiceModeTags.CARD_MIC)
-            .assertContentDescriptionEquals("Mute microphone")
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+            .assertContentDescriptionEquals("Microphone")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "On"))
             .performClick()
         waitForIdle()
-        assertTrue(feed.micMuted.value, "the microphone mute is set")
-        onNodeWithTag(VoiceModeTags.CARD_MIC).assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
-        onNodeWithTag(VoiceModeTags.CARD_SPEAKER_MUTE).assertContentDescriptionEquals("Mute speaker").performClick()
+        assertTrue(feed.micMuted.value, "the microphone is switched off")
+        onNodeWithTag(VoiceModeTags.CARD_MIC)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Off"))
+        onNodeWithTag(VoiceModeTags.CARD_SPEAKER_MUTE)
+            .assertContentDescriptionEquals("Read aloud")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+            .performClick()
         waitForIdle()
-        assertTrue(feed.speakerMuted.value, "the speaker mute is set")
+        assertTrue(feed.speakerMuted.value, "read aloud is switched off")
+        onNodeWithTag(VoiceModeTags.CARD_SPEAKER_MUTE)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.Off))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Off"))
+        onNodeWithTag(VoiceModeTags.CARD_MIC).performClick()
+        waitForIdle()
+        assertFalse(feed.micMuted.value, "the microphone is switched back on")
+        onNodeWithTag(VoiceModeTags.CARD_MIC)
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.ToggleableState, ToggleableState.On))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "On"))
 
         onNodeWithTag(VoiceModeTags.CARD_SPEED)
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))

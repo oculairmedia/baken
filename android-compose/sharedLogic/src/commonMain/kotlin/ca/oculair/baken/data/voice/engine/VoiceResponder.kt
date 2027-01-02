@@ -1,11 +1,14 @@
 package ca.oculair.baken.data.voice.engine
 
+import ca.oculair.baken.data.voice.VoiceTurnRef
+import ca.oculair.baken.data.voice.VoiceTimelineId
 import ca.oculair.baken.data.voice.CallEscalation
 import ca.oculair.baken.data.voice.VoiceError
 import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.VoiceUtterance
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.map
 
 /**
  * Who answers an utterance.
@@ -62,6 +65,10 @@ sealed interface VoiceReplyEvent {
     data class Text(
         /** The new text. */
         val delta: VoiceText,
+        /** Timeline row supplying this delta. */
+        val messageId: VoiceTimelineId? = null,
+        /** Host turn when the responder provides one. */
+        val ownerTurn: VoiceTurnRef? = null,
     ) : VoiceReplyEvent
 
     /**
@@ -72,6 +79,8 @@ sealed interface VoiceReplyEvent {
     data class Segment(
         /** The words of the segment. */
         val text: VoiceText,
+        /** Timeline row, absent for standalone host acknowledgements. */
+        val messageId: VoiceTimelineId? = null,
     ) : VoiceReplyEvent
 
     /** The current part of the answer is complete; any partial sentence may be spoken now. */
@@ -102,3 +111,13 @@ sealed interface VoiceReplyEvent {
         val error: VoiceError,
     ) : VoiceReplyEvent
 }
+
+/** Optional identity-preserving source for background replies and locally typed sends. */
+internal data class IncomingReply(val event: VoiceReplyEvent, val owner: Long? = null)
+
+internal interface IncomingReplies {
+    val incoming: Flow<IncomingReply>
+}
+
+internal fun VoiceResponder.incomingReplies(): Flow<IncomingReply> =
+    (this as? IncomingReplies)?.incoming ?: unprompted.map { IncomingReply(VoiceReplyEvent.Segment(it)) }

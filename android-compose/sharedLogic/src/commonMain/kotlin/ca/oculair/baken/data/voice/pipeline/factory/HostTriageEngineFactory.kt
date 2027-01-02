@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.pipeline.factory
 
+import ca.oculair.baken.data.voice.responder.VoiceChatResponder
 import ca.oculair.baken.data.voice.FollowUp
 import ca.oculair.baken.data.voice.audio.CapturingEar
 import ca.oculair.baken.data.voice.local.PreparedRecognizer
@@ -98,7 +99,9 @@ class HostTriageEngineFactory(
         val deviceSpeech = audio.openSpeech(request.scope)
         val options = MouthOptions(maxInFlight = 1, prefetch = 1, speed = request.controls::speed)
         val mouth = TelemetryMouth(VoiceHostMouth(turns, speaker, request.scope, options, deviceSpeech), telemetry)
-        val engines = VoiceEngines(ear, TriageResponder(turns, context), mouth, standby() ?: MicrophoneHandoff.None)
+        val typed = VoiceChatResponder(request.session).typedOnly()
+        val responder = TriageResponder(turns, context, incoming = typed)
+        val engines = VoiceEngines(ear, responder, mouth, standby() ?: MicrophoneHandoff.None)
         return VoiceEngineSet(engines, hearing.echoCancelled, hearing.bargeInByVoice, hearing.handover, usesHostDevice = true) {
             hearing.close()
             deviceSpeech?.close()

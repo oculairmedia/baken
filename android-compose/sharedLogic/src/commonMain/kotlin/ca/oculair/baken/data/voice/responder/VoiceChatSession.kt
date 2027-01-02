@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.responder
 
+import ca.oculair.baken.data.voice.VoiceTimelineId
 import ca.oculair.baken.data.voice.VoiceText
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.jvm.JvmInline
@@ -135,3 +136,6 @@ interface VoiceChatSession {
      */
     fun stopRun()
 }
+
+/** Convert the conversation adapter's namespaced row key to the timeline key. */
+internal fun VoiceRowKey.timelineIdentity(): VoiceTimelineId = VoiceTimelineId(value.removePrefix("row:"))

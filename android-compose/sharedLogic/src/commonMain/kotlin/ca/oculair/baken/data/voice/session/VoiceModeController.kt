@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
@@ -141,13 +142,18 @@ class VoiceModeController(
 
     /**
      * The voice card's controls and what voice mode is saying: the current reply's spoken
-     * segments, the current turn and its clock, microphone and speaker mute, and the speech speed
-     * (stored in the setup). Mutes are cleared when a session ends.
+     * segments, the current turn and its clock, the microphone switch and read aloud, and the speech
+     * speed (stored in the setup). The switches are the person's and are kept across sessions.
      */
     val controls: VoiceSessionControls = VoiceSessionControls(
         timeSource,
         DerivedStateFlow(store.setup.map { it.tuning.speechSpeed }) { store.setup.value.tuning.speechSpeed },
-        store::setSpeechSpeed,
+        saveSpeed = store::setSpeechSpeed,
+        // The stored switches, written through the store as the person changes them.
+        storedMicrophoneOff = store.switches.microphoneOff,
+        saveMicrophoneOff = store.switches::microphoneTurned,
+        storedReadAloudOff = !store.switches.readAloud,
+        saveReadAloudOff = { muted -> store.switches.readAloudTurned(!muted) },
     )
     // overflow: one consumer applying presses in order; dropping one could lose a stop.
     private val commands = Channel<Command>(Channel.UNLIMITED)
@@ -223,11 +229,15 @@ class VoiceModeController(
     init {
         engines.wakeActivations?.let { standby ->
             runtime.scope.launch(runtime.dispatcher) {
-                store.setup.map { it.wakeWord }.distinctUntilChanged().collect { standby.listening(it) }
+                // The wake phrase is paused while the microphone is off: it is a microphone like the ear.
+                combine(store.setup, controls.microphoneMuted) { setup, muted -> setup.wakeWord && !muted }
+                    .distinctUntilChanged().collect { standby.listening(it) }
             }
             runtime.scope.launch(runtime.dispatcher) {
                 standby.activations.collect { event ->
-                    if (!closing.value && event is VoiceActivationEvent.Activated) {
+                    // A hit from the moment before the microphone went off starts nothing.
+                    val listening = !closing.value && !controls.microphoneMuted.value
+                    if (listening && event is VoiceActivationEvent.Activated) {
                         offer(Command.Start(sessions.open(), VoiceActivationKind.WAKE_WORD))
                     }
                 }

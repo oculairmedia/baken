@@ -174,3 +174,10 @@ data class VoiceUtterance(
             else -> text.isBlank
         }
 }
+
+/** The exact chat row supplying a spoken piece, independent of its host turn. */
+@JvmInline
+value class VoiceTimelineId(
+    /** The timeline's message identifier. */
+    val value: String,
+)

@@ -22,8 +22,7 @@ internal object VoiceLoopMachine {
             is LoopInput.FromReply -> ReplyRules.on(model, input.turn, input.signal)
             LoopInput.WindowUnbounded -> FollowUps.unbounded(model)
             is LoopInput.InterruptSettled -> ReplyRules.settled(model, input.turn, input.outcome)
-            is LoopInput.Unprompted -> LateReplyRules.unprompted(model, input.text)
-            else -> ControlRules.on(model, input)
+            else -> incomingOrControl(model, input)
         }
         return closeMicView(handOff(model, step))
     }
@@ -41,6 +40,12 @@ internal object VoiceLoopMachine {
             !wasResting && resting -> step + listOf(LoopEffect.ReturnMicrophone)
             else -> step
         }
+    }
+
+    private fun incomingOrControl(model: LoopModel, input: LoopInput): Step = when (input) {
+        is LoopInput.Typed -> Turns.typed(model, input)
+        is LoopInput.Unprompted -> LateReplyRules.unprompted(model, input)
+        else -> ControlRules.on(model, input)
     }
 
     private val VoicePhase.resting: Boolean get() = this == VoicePhase.IDLE || this == VoicePhase.FAILED

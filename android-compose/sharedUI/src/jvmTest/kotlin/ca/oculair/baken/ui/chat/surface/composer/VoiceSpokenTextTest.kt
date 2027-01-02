@@ -1,5 +1,14 @@
 package ca.oculair.baken.ui.chat.surface.composer
 
+import ca.oculair.baken.ui.chat.voice.playbackPiece
+import ca.oculair.baken.data.voice.session.VoiceModeState
+import ca.oculair.baken.ui.chat.voice.spokenReply
+import ca.oculair.baken.ui.chat.voice.speakableReply
+import ca.oculair.baken.ui.chat.voice.spokenAnnotated
+import ca.oculair.baken.ui.chat.voice.spokenCharacters
+import ca.oculair.baken.ui.markdown.speech.asideReached
+import ca.oculair.baken.ui.markdown.speech.SpeechBlock
+import ca.oculair.baken.ui.markdown.speech.spokenCounts
 import androidx.compose.ui.graphics.Color
 import ca.oculair.baken.data.voice.VoiceText
 import ca.oculair.baken.data.voice.output.SpokenSegment
@@ -71,15 +80,6 @@ class VoiceSpokenTextTest {
         assertEquals(Triple(0, 11, Color.White), Triple(all.start, all.end, all.item.color))
     }
 
-    @Test
-    fun theReplysTextSuppliesWhatIsStillToBeSaid() {
-        // Pieces arrive only as they start playing: the chat's reply shows the rest, dimmed.
-        val reply = "I can help refactor code, draft pull requests, or summarize documents."
-        assertEquals(reply, replyToShow("I can help refactor code,", reply))
-        assertEquals("I can help", replyToShow("I can help", null))
-        assertEquals("Longer spoken text than the reply", replyToShow("Longer spoken text than the reply", "Short"))
-    }
-
     /**
      * A formatted reply lights by the same words that are spoken: the card shows it as the speech path
      * speaks it (no markdown, link target or code block), so the spoken pieces' character count ends
@@ -93,7 +93,7 @@ class VoiceSpokenTextTest {
         val chunker = SentenceChunker()
         val pieces = chunker.push(VoiceText(reply)) + chunker.flush()
         val spoken = listOf(piece(0, pieces[0].value, startedAtMs = 0, durationMs = 1_000, finishedAtMs = 1_000))
-        val shown = replyToShow(spokenReply(spoken), reply)
+        val shown = speakableReply(reply)
         val lit = spokenCharacters(spoken, nowMs = 1_000, interpolate = true)
 
         assertEquals("Use bold words and see the guide first. Then run it again.", shown)
@@ -106,4 +106,52 @@ class VoiceSpokenTextTest {
         assertEquals(listOf("0.75", "1", "1.25", "1.5"), listOf(0.75f, 1f, 1.25f, 1.5f).map(::speedText))
         assertEquals(listOf("0:00", "0:06", "1:35", "12:04"), listOf(-5L, 6_400L, 95_000L, 724_999L).map(::formatElapsed))
     }
+
+    @Test
+    fun cleanedSpeechMapsToRenderedGlyphs() {
+        for (source in listOf("Go now", "**Go** now", "[Go](https://example.org) now", "- Go now", "> Go now", "`Go` now",
+            "```\nGo now\n```\nGo now")) {
+            assertEquals(2, blockEdges(speakableReply(source), "Go now", "Go now")[2], source)
+        }
+        assertEquals(6, blockEdges("Dr. Go Go", "Dr. Go Go", "Dr. Go Go")[6])
+        assertEquals(0, blockEdges("Go Go", "Go", "Go")[0])
+        assertEquals(2, blockEdges("Go Go", "Go", "Go", 0)[2])
+        assertEquals(0, blockEdges("Go Go", "Go", "Go", 2)[2])
+        assertEquals(1, blockEdges("Go Go", "Go Go", "Go", 2)[4])
+    }
+
+    @Test
+    fun noChangeOfInkBetweenPieces() {
+        val pieces = listOf(first)
+        assertEquals(first, playbackPiece(VoiceModeState.Speaking, pieces))
+        assertEquals(null, playbackPiece(VoiceModeState.WaitingForReply, pieces))
+        assertEquals(null, playbackPiece(VoiceModeState.Hearing, pieces))
+    }
+
+    @Test
+    fun silentBlocksWaitForTheirPrecedingParagraph() {
+        val boundary = speakableReply("Go now.").length
+        assertEquals(false, asideReached(boundary - 1, boundary))
+        assertEquals(true, asideReached(boundary, boundary))
+    }
+
+    @Test
+    fun theSpokenWordsLightUpAsTheReplyPlays() {
+        val spoken = spokenReply(reply)
+        val edge = spokenCharacters(reply, 3_000, true)
+        val growing = spoken + " more"
+        assertEquals(edge, blockEdges(growing, spoken, growing)[edge])
+    }
+
+    @Test
+    fun underReducedMotionTheReplyLightsAPieceAtATime() {
+        val spoken = spokenReply(reply)
+        val edge = spokenCharacters(reply, 2_000, false)
+        assertEquals(spoken.length, blockEdges(spoken, spoken, spoken)[edge])
+    }
+}
+
+private fun blockEdges(clean: String, spoken: String, rendered: String, start: Int = 0): IntArray {
+    val block = SpeechBlock(clean.filterNot(Char::isWhitespace), start, rendered)
+    return spokenCounts(spoken).map(block::edge).toIntArray()
 }

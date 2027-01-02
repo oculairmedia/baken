@@ -29,7 +29,7 @@ import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.seconds
 
 /** A chat session whose rows the test sets; nothing is ever sent through it. */
-private class StaticSession : VoiceChatSession {
+internal class StaticSession : VoiceChatSession {
     val rows = MutableStateFlow(VoiceChatState(conversation = VoiceConversationKey("conv")))
 
     override val state: StateFlow<VoiceChatState> = rows

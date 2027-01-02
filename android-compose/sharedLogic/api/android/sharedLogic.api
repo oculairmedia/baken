@@ -67278,6 +67278,20 @@ public final class ca/oculair/baken/data/voice/VoiceText$Companion {
 	public final fun getEmpty-VgQ-2t0 ()Ljava/lang/String;
 }
 
+public final class ca/oculair/baken/data/voice/VoiceTimelineId {
+	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/voice/VoiceTimelineId;
+	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
+	public fun equals (Ljava/lang/Object;)Z
+	public static fun equals-impl (Ljava/lang/String;Ljava/lang/Object;)Z
+	public static final fun equals-impl0 (Ljava/lang/String;Ljava/lang/String;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public static fun hashCode-impl (Ljava/lang/String;)I
+	public fun toString ()Ljava/lang/String;
+	public static fun toString-impl (Ljava/lang/String;)Ljava/lang/String;
+	public final synthetic fun unbox-impl ()Ljava/lang/String;
+}
+
 public final class ca/oculair/baken/data/voice/VoiceTurnRef {
 	public static final synthetic fun box-impl (Ljava/lang/String;)Lca/oculair/baken/data/voice/VoiceTurnRef;
 	public static fun constructor-impl (Ljava/lang/String;)Ljava/lang/String;
@@ -68121,16 +68135,18 @@ public final class ca/oculair/baken/data/voice/engine/SpeechAudioMeter$Companion
 }
 
 public final class ca/oculair/baken/data/voice/engine/SpeechSegment {
-	public synthetic fun <init> (JLjava/lang/String;Lca/oculair/baken/data/voice/tone/ToneModule;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
-	public synthetic fun <init> (JLjava/lang/String;Lca/oculair/baken/data/voice/tone/ToneModule;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (JLjava/lang/String;Lca/oculair/baken/data/voice/tone/ToneModule;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (JLjava/lang/String;Lca/oculair/baken/data/voice/tone/ToneModule;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-ssXtdpg ()J
 	public final fun component2-VgQ-2t0 ()Ljava/lang/String;
 	public final fun component3-7cNLIMI ()Lca/oculair/baken/data/voice/tone/ToneModule;
 	public final fun component4-52MZ9XA ()Ljava/lang/String;
-	public final fun copy-6JY68tU (JLjava/lang/String;Lca/oculair/baken/data/voice/tone/ToneModule;Ljava/lang/String;)Lca/oculair/baken/data/voice/engine/SpeechSegment;
-	public static synthetic fun copy-6JY68tU$default (Lca/oculair/baken/data/voice/engine/SpeechSegment;JLjava/lang/String;Lca/oculair/baken/data/voice/tone/ToneModule;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/voice/engine/SpeechSegment;
+	public final fun component5-NpH5Q5M ()Ljava/lang/String;
+	public final fun copy-wNzHd44 (JLjava/lang/String;Lca/oculair/baken/data/voice/tone/ToneModule;Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/voice/engine/SpeechSegment;
+	public static synthetic fun copy-wNzHd44$default (Lca/oculair/baken/data/voice/engine/SpeechSegment;JLjava/lang/String;Lca/oculair/baken/data/voice/tone/ToneModule;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/voice/engine/SpeechSegment;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getId-ssXtdpg ()J
+	public final fun getMessageId-NpH5Q5M ()Ljava/lang/String;
 	public final fun getText-VgQ-2t0 ()Ljava/lang/String;
 	public final fun getTone-7cNLIMI ()Lca/oculair/baken/data/voice/tone/ToneModule;
 	public final fun getTurn-52MZ9XA ()Ljava/lang/String;
@@ -68379,23 +68395,31 @@ public final class ca/oculair/baken/data/voice/engine/VoiceReplyEvent$PartEnded 
 }
 
 public final class ca/oculair/baken/data/voice/engine/VoiceReplyEvent$Segment : ca/oculair/baken/data/voice/engine/VoiceReplyEvent {
-	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-VgQ-2t0 ()Ljava/lang/String;
-	public final fun copy-lw41CXA (Ljava/lang/String;)Lca/oculair/baken/data/voice/engine/VoiceReplyEvent$Segment;
-	public static synthetic fun copy-lw41CXA$default (Lca/oculair/baken/data/voice/engine/VoiceReplyEvent$Segment;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/voice/engine/VoiceReplyEvent$Segment;
+	public final fun component2-NpH5Q5M ()Ljava/lang/String;
+	public final fun copy-Z9OqhGE (Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/voice/engine/VoiceReplyEvent$Segment;
+	public static synthetic fun copy-Z9OqhGE$default (Lca/oculair/baken/data/voice/engine/VoiceReplyEvent$Segment;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/voice/engine/VoiceReplyEvent$Segment;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMessageId-NpH5Q5M ()Ljava/lang/String;
 	public final fun getText-VgQ-2t0 ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
 public final class ca/oculair/baken/data/voice/engine/VoiceReplyEvent$Text : ca/oculair/baken/data/voice/engine/VoiceReplyEvent {
-	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1-VgQ-2t0 ()Ljava/lang/String;
-	public final fun copy-lw41CXA (Ljava/lang/String;)Lca/oculair/baken/data/voice/engine/VoiceReplyEvent$Text;
-	public static synthetic fun copy-lw41CXA$default (Lca/oculair/baken/data/voice/engine/VoiceReplyEvent$Text;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/voice/engine/VoiceReplyEvent$Text;
+	public final fun component2-NpH5Q5M ()Ljava/lang/String;
+	public final fun component3-52MZ9XA ()Ljava/lang/String;
+	public final fun copy-HoNae98 (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/voice/engine/VoiceReplyEvent$Text;
+	public static synthetic fun copy-HoNae98$default (Lca/oculair/baken/data/voice/engine/VoiceReplyEvent$Text;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/voice/engine/VoiceReplyEvent$Text;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getDelta-VgQ-2t0 ()Ljava/lang/String;
+	public final fun getMessageId-NpH5Q5M ()Ljava/lang/String;
+	public final fun getOwnerTurn-52MZ9XA ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -69113,14 +69137,17 @@ public final class ca/oculair/baken/data/voice/host/client/turn/HostTurnItem$Qui
 }
 
 public final class ca/oculair/baken/data/voice/host/client/turn/HostTurnItem$ReplyText : ca/oculair/baken/data/voice/host/client/turn/HostTurnItem {
-	public synthetic fun <init> (Lca/oculair/baken/data/voice/host/client/turn/ReplyKind;ILjava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lca/oculair/baken/data/voice/host/client/turn/ReplyKind;ILjava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (Lca/oculair/baken/data/voice/host/client/turn/ReplyKind;ILjava/lang/String;Ljava/lang/String;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Lca/oculair/baken/data/voice/host/client/turn/ReplyKind;
 	public final fun component2 ()I
 	public final fun component3-VgQ-2t0 ()Ljava/lang/String;
-	public final fun copy-UDjJAR8 (Lca/oculair/baken/data/voice/host/client/turn/ReplyKind;ILjava/lang/String;)Lca/oculair/baken/data/voice/host/client/turn/HostTurnItem$ReplyText;
-	public static synthetic fun copy-UDjJAR8$default (Lca/oculair/baken/data/voice/host/client/turn/HostTurnItem$ReplyText;Lca/oculair/baken/data/voice/host/client/turn/ReplyKind;ILjava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/voice/host/client/turn/HostTurnItem$ReplyText;
+	public final fun component4-NpH5Q5M ()Ljava/lang/String;
+	public final fun copy-GNjM-MU (Lca/oculair/baken/data/voice/host/client/turn/ReplyKind;ILjava/lang/String;Ljava/lang/String;)Lca/oculair/baken/data/voice/host/client/turn/HostTurnItem$ReplyText;
+	public static synthetic fun copy-GNjM-MU$default (Lca/oculair/baken/data/voice/host/client/turn/HostTurnItem$ReplyText;Lca/oculair/baken/data/voice/host/client/turn/ReplyKind;ILjava/lang/String;Ljava/lang/String;ILjava/lang/Object;)Lca/oculair/baken/data/voice/host/client/turn/HostTurnItem$ReplyText;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getKind ()Lca/oculair/baken/data/voice/host/client/turn/ReplyKind;
+	public final fun getMessageId-NpH5Q5M ()Ljava/lang/String;
 	public final fun getSegment ()I
 	public final fun getText-VgQ-2t0 ()Ljava/lang/String;
 	public fun hashCode ()I
@@ -70317,18 +70344,25 @@ public final class ca/oculair/baken/data/voice/loop/VoiceLoopState {
 }
 
 public final class ca/oculair/baken/data/voice/output/SpokenSegment {
-	public synthetic fun <init> (ILjava/lang/String;JLjava/lang/Long;Ljava/lang/Long;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ILjava/lang/String;JLjava/lang/Long;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (ILjava/lang/String;JLjava/lang/Long;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;ZLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
 	public final fun component2-VgQ-2t0 ()Ljava/lang/String;
 	public final fun component3 ()J
 	public final fun component4 ()Ljava/lang/Long;
 	public final fun component5 ()Ljava/lang/Long;
-	public final fun copy-peYJ-n4 (ILjava/lang/String;JLjava/lang/Long;Ljava/lang/Long;)Lca/oculair/baken/data/voice/output/SpokenSegment;
-	public static synthetic fun copy-peYJ-n4$default (Lca/oculair/baken/data/voice/output/SpokenSegment;ILjava/lang/String;JLjava/lang/Long;Ljava/lang/Long;ILjava/lang/Object;)Lca/oculair/baken/data/voice/output/SpokenSegment;
+	public final fun component6-NpH5Q5M ()Ljava/lang/String;
+	public final fun component7-52MZ9XA ()Ljava/lang/String;
+	public final fun component8 ()Z
+	public final fun copy-2WIOK5Y (ILjava/lang/String;JLjava/lang/Long;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;Z)Lca/oculair/baken/data/voice/output/SpokenSegment;
+	public static synthetic fun copy-2WIOK5Y$default (Lca/oculair/baken/data/voice/output/SpokenSegment;ILjava/lang/String;JLjava/lang/Long;Ljava/lang/Long;Ljava/lang/String;Ljava/lang/String;ZILjava/lang/Object;)Lca/oculair/baken/data/voice/output/SpokenSegment;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getAudioDurationMs ()Ljava/lang/Long;
+	public final fun getDurationKnown ()Z
 	public final fun getFinishedAtMs ()Ljava/lang/Long;
 	public final fun getIndex ()I
+	public final fun getMessageId-NpH5Q5M ()Ljava/lang/String;
+	public final fun getOwnerTurn-52MZ9XA ()Ljava/lang/String;
 	public final fun getStartedAtMs ()J
 	public final fun getText-VgQ-2t0 ()Ljava/lang/String;
 	public fun hashCode ()I
@@ -70353,6 +70387,17 @@ public final class ca/oculair/baken/data/voice/output/VoiceSpeaker : java/lang/E
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
 	public static fun valueOf (Ljava/lang/String;)Lca/oculair/baken/data/voice/output/VoiceSpeaker;
 	public static fun values ()[Lca/oculair/baken/data/voice/output/VoiceSpeaker;
+}
+
+public final class ca/oculair/baken/data/voice/output/VoiceSwitches {
+	public static final field Companion Lca/oculair/baken/data/voice/output/VoiceSwitches$Companion;
+	public final fun getMicrophoneOff ()Z
+	public final fun getReadAloud ()Z
+	public final fun microphoneTurned (Z)V
+	public final fun readAloudTurned (Z)V
+}
+
+public final class ca/oculair/baken/data/voice/output/VoiceSwitches$Companion {
 }
 
 public final class ca/oculair/baken/data/voice/output/VoiceTurnClock {
@@ -71125,6 +71170,7 @@ public final class ca/oculair/baken/data/voice/session/VoiceSetupStore {
 	public final fun getSetup ()Lkotlinx/coroutines/flow/StateFlow;
 	public final fun getSpeakingEngineId ()Ljava/lang/String;
 	public final fun getSpeakingPreset ()Ljava/lang/String;
+	public final fun getSwitches ()Lca/oculair/baken/data/voice/output/VoiceSwitches;
 	public final fun keyAfter (Lca/oculair/baken/data/voice/session/VoiceSetupDraft;)Ljava/lang/String;
 	public final fun save (Lca/oculair/baken/data/voice/session/VoiceSetupDraft;)Lca/oculair/baken/data/voice/VoiceErrorCode;
 	public final fun setDeviceOnly (Z)V

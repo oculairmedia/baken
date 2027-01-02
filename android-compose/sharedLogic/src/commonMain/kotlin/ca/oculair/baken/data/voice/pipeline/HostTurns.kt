@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.pipeline
 
+import ca.oculair.baken.data.voice.VoiceTimelineId
 import ca.oculair.baken.data.voice.VoiceActionDecision
 import ca.oculair.baken.data.voice.VoiceErrorCode
 import ca.oculair.baken.data.voice.VoiceText
@@ -68,7 +69,7 @@ data class TurnBinding(
 /** One piece of a turn's reply as the responder consumes it. */
 internal sealed interface TurnText {
     /** One host sentence, whole. */
-    data class Sentence(val kind: ReplyKind, val text: VoiceText) : TurnText
+    data class Sentence(val kind: ReplyKind, val text: VoiceText, val messageId: VoiceTimelineId? = null) : TurnText
 
     /** The turn is over: how it ended, or why it failed. */
     data class End(val end: TurnEnd?, val failure: VoiceErrorCode?) : TurnText
@@ -238,7 +239,7 @@ class HostTurns(
                 return
             }
             settle { it }
-            text.trySend(TurnText.Sentence(item.kind, item.text))
+            text.trySend(TurnText.Sentence(item.kind, item.text, item.messageId))
         }
 
         private fun speech(item: HostTurnItem.Speech) {

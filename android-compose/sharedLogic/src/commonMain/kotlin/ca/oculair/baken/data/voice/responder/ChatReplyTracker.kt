@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.voice.responder
 
+import ca.oculair.baken.data.voice.engine.VoiceReplyEvent
+
 import ca.oculair.baken.data.voice.VoiceText
 
 /**
@@ -45,12 +47,14 @@ internal class ChatReplyTracker(start: VoiceChatState, private val sent: ClientM
         return runs.any { it in state.failedRuns } || ownRows(state, runs).any { it.kind == VoiceRowKind.ERROR }
     }
 
-    /** The run's assistant text added since the last call, or null when nothing new arrived. */
-    fun advance(state: VoiceChatState): VoiceText? {
-        val texts = ownRows(state, ownRuns(state)).filter { it.kind == VoiceRowKind.ASSISTANT_TEXT }
-        val pieces = texts.mapNotNull(::newText)
-        return if (pieces.isEmpty()) null else VoiceText(pieces.joinToString(""))
-    }
+    /** Preserve the row boundary even when several messages land in one update. */
+    fun deltas(state: VoiceChatState): List<VoiceReplyEvent.Text> = ownRows(state, ownRuns(state))
+        .filter { it.kind == VoiceRowKind.ASSISTANT_TEXT }
+        .mapNotNull { row ->
+            newText(row)?.let { delta ->
+                VoiceReplyEvent.Text(VoiceText(delta), row.key.timelineIdentity())
+            }
+        }
 
     /**
      * True, once per assistant text row already spoken from, when a later row of the run follows it

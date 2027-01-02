@@ -136,45 +136,40 @@ private fun PagedTimelineBody(
     val motion = rememberTimelineRowMotionGate(listState, rows.liveCount > 0 || params.state.isRunInFlight)
 
     Box(modifier.then(rememberFirstFrameMarker(presentation, hasRows = rows.size > rows.leading))) {
-        TimelineListFrame(
-            listState = listState,
-            bindings = bindings,
-            overlays = TimelineFrameOverlays(
-                pinnedPrompt = pinned,
-                // Anchored on a search target, index 0 is the newest row of THAT window, not the conversation's.
-                showScrollToLatest = rememberScrollToLatestVisible(
-                    listState,
-                    eligible = !follow.following,
-                    newerContentPending = anchoredTarget != null,
-                ),
-                onScrollToLatest = {
-                    follow.following = true
-                    scope.launch {
-                        if (anchoredTarget != null) presentation.navigate(null)
-                        follow.ownScroll { glide.toNewest() }
-                        // It ends on the newest edge.
+        SpeechFollowProvider(follow) {
+            TimelineListFrame(
+                listState = listState,
+                bindings = bindings,
+                overlays = TimelineFrameOverlays(
+                    pinnedPrompt = pinned,
+                    // Anchored on a search target, index 0 is the newest row of THAT window, not the conversation's.
+                    showScrollToLatest = rememberScrollToLatestVisible(
+                        listState,
+                        eligible = !follow.following,
+                        newerContentPending = anchoredTarget != null,
+                    ),
+                    onScrollToLatest = {
                         follow.following = true
-                    }
-                },
-                glide = glide,
-                bottomReserve = params.bottomReserve,
-                topReserve = params.topReserve,
-            ),
-            modifier = Modifier.fillMaxSize(),
-            // Paging appends older history and prepends newer: a page boundary is not an edge.
-            olderHistoryComplete = { settled.loadState.append.endOfPaginationReached },
-            newerHistoryComplete = { settled.loadState.prepend.endOfPaginationReached },
-        ) {
-            pagedRows(PagedRowsScope(rows, settled, params, calendar, bindings, motion))
+                        scope.launch {
+                            if (anchoredTarget != null) presentation.navigate(null)
+                            follow.ownScroll { glide.toNewest() }
+                            // It ends on the newest edge.
+                            follow.following = true
+                        }
+                    },
+                    glide = glide,
+                    bottomReserve = params.bottomReserve,
+                    topReserve = params.topReserve,
+                ),
+                modifier = Modifier.fillMaxSize(),
+                // Paging appends older history and prepends newer: a page boundary is not an edge.
+                olderHistoryComplete = { settled.loadState.append.endOfPaginationReached },
+                newerHistoryComplete = { settled.loadState.prepend.endOfPaginationReached },
+            ) {
+                pagedRows(PagedRowsScope(rows, settled, params, calendar, bindings, motion))
+            }
         }
-        ca.oculair.baken.ui.shell.workspace.searchNotice(params.state.conversationState, presentation)?.let { missing ->
-            Text(
-                text = stringResource(Res.string.timeline_missing_target, missing),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.align(Alignment.TopCenter).padding(top = params.topReserve).padding(LettaDimens.Space.sm),
-            )
-        }
+        MissingTimelineTarget(params)
     }
 }
 
@@ -468,4 +463,16 @@ private fun RecordReadingPosition(
 private fun ChatRenderItem.isEmptyQueuedPrompt(): Boolean {
     val row = (this as? ChatRenderItem.Single)?.message ?: return false
     return row.role == "user" && row.clientMessageId != null && row.content.isBlank() && row.attachments.isEmpty()
+}
+
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.MissingTimelineTarget(params: PagedTimelineParams) {
+    ca.oculair.baken.ui.shell.workspace.searchNotice(params.state.conversationState, params.presentation)?.let { missing ->
+        Text(
+            text = stringResource(Res.string.timeline_missing_target, missing),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = params.topReserve).padding(LettaDimens.Space.sm),
+        )
+    }
 }

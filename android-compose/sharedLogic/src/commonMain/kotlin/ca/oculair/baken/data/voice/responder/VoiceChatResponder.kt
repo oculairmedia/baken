@@ -1,5 +1,8 @@
 package ca.oculair.baken.data.voice.responder
 
+import ca.oculair.baken.data.voice.engine.IncomingReply
+import ca.oculair.baken.data.voice.engine.IncomingReplies
+import kotlinx.coroutines.flow.mapNotNull
 import ca.oculair.baken.data.voice.VoiceError
 import ca.oculair.baken.data.voice.VoiceErrorCode
 import ca.oculair.baken.data.voice.VoicePort
@@ -75,7 +78,7 @@ internal class VoiceChatResponder(
     private val session: VoiceChatSession,
     private val policy: ChatReplyPolicy = ChatReplyPolicy(),
     private val clock: Clock = Clock.System,
-) : VoiceResponder {
+) : VoiceResponder, IncomingReplies {
     private val context = ReplyContext(session, policy, PendingStops())
     private var latest: VoiceChatReply? = null
 
@@ -88,17 +91,37 @@ internal class VoiceChatResponder(
      * may have produced ([Unattributed]) out of the follow-ups for good.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
-    override val unprompted: Flow<VoiceText> = flow {
-        val admission = FollowUpAdmission(session.state.value, clock.now(), session.focusedAgentId)
+    override val incoming: Flow<IncomingReply> = flow {
+        val start = session.state.value
+        val admission = FollowUpAdmission(start, clock.now(), session.focusedAgentId)
+        val typed = TypedReplies(start)
         val offers = combine(session.state, context.gate) { state, gate ->
-            state.takeIf { gate.waiting.isEmpty() }?.let { it to gate.unattributed }
+            state.takeIf { gate.waiting.isEmpty() }?.let { it to gate }
         }.transformLatest { offer ->
-            val (state, unattributed) = offer ?: return@transformLatest
-            admission.ready(state, settled = false, unattributed).forEach { emit(it) }
+            val (state, gate) = offer ?: return@transformLatest
+            val unattributed = gate.unattributed
+            typed.advance(state, gate.voiceSends).forEach { emit(it) }
+            admission.offers(state, settled = false, unattributed).forEach { emit(IncomingReply(it)) }
             delay(policy.followUpSettle)
-            admission.ready(state, settled = true, unattributed).forEach { emit(it) }
+            admission.offers(state, settled = true, unattributed).forEach { emit(IncomingReply(it)) }
         }
         emitAll(offers)
+    }
+
+    /** Host triage already speaks host replies; only local keyboard sends enter this feed. */
+    fun typedOnly(): Flow<IncomingReply> = flow {
+        val typed = TypedReplies(session.state.value)
+        combine(session.state, context.gate) { state, gate -> state to gate }.collect { (state, gate) ->
+            if (gate.waiting.isEmpty()) typed.advance(state, gate.voiceSends).forEach { emit(it) }
+        }
+    }
+
+    override val unprompted = incoming.mapNotNull { offer ->
+        when (val event = offer.event) {
+            is VoiceReplyEvent.Segment -> event.text
+            is VoiceReplyEvent.Text -> event.delta
+            else -> null
+        }
     }
 
     override fun respond(utterance: VoiceUtterance): VoiceReply {
@@ -109,7 +132,11 @@ internal class VoiceChatResponder(
 }
 
 /** Which replies still wait for their run, and what replies whose run was never published may have produced. */
-private data class FollowUpGate(val waiting: Set<VoiceReply> = emptySet(), val unattributed: Unattributed = Unattributed())
+private data class FollowUpGate(
+    val waiting: Set<VoiceReply> = emptySet(),
+    val unattributed: Unattributed = Unattributed(),
+    val voiceSends: Set<ClientMessageId> = emptySet(),
+)
 
 /** Where one reply is in its life. */
 private enum class ReplyStage { NEW, PREPARING, SENDING, SENT, FINISHED, CANCELLED }
@@ -154,6 +181,7 @@ private class VoiceChatReply(
             if (!stage.compareAndSet(ReplyStage.PREPARING, ReplyStage.SENDING)) return@flow
             val start = session.state.value
             val sent = session.send(text).id
+            gate.update { it.copy(voiceSends = it.voiceSends + sent) }
             sentId.complete(sent)
             if (stage.compareAndSet(ReplyStage.SENDING, ReplyStage.SENT)) {
                 follow(ChatReplyTracker(start, sent))
@@ -261,7 +289,7 @@ private class VoiceChatReply(
     ): Boolean {
         if (now == ReplyStage.CANCELLED) return true
         val changed = tracker.conversationChanged(state)
-        if (!changed) tracker.advance(state)?.let { emit(VoiceReplyEvent.Text(it)) }
+        if (!changed) tracker.deltas(state).forEach { emit(it) }
         if (!changed && tracker.partEnded(state)) emit(VoiceReplyEvent.PartEnded)
         return ending(tracker, state)?.let { finish(it) } ?: false
     }

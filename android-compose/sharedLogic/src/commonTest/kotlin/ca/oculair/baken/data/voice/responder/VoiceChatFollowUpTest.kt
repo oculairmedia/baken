@@ -298,4 +298,40 @@ class VoiceChatFollowUpTest {
         pause()
         assertEquals(listOf("Background result."), heard)
     }
+
+    @Test
+    fun typedRunStreamsOnlyNewWordsAndNeverReplaysHistory() = runTest {
+        val session = FollowUpSession()
+        session.add(assistant("old", "Already read."))
+        val heard = listen(session)
+        val run = VoiceRunId("typed")
+        session.update { copy(startedRuns = mapOf(ClientMessageId("local") to setOf(run)), activeRuns = setOf(run)) }
+        session.add(assistant("row:first", "First sentence. ", run.value))
+        runCurrent()
+        assertEquals(listOf("First sentence. "), heard)
+        session.replace(assistant("row:first", "First sentence. Second.", run.value))
+        runCurrent()
+        session.update { copy(activeRuns = emptySet()) }
+        pause()
+        assertEquals(listOf("First sentence. ", "Second."), heard)
+    }
+
+    @Test
+    fun hostKeyboardFeedExcludesSpokenFallbackAndRemoteRows() = runTest {
+        val session = FollowUpSession()
+        val responder = responder(session)
+        val seen = mutableListOf<VoiceReplyEvent>()
+        backgroundScope.launch { responder.typedOnly().collect { seen += it.event } }
+        runCurrent()
+        backgroundScope.launch { responder.respond(VoiceUtterance(VoiceText("ask"))).events.collect {} }
+        runCurrent()
+        session.update {
+            copy(
+                startedRuns = mapOf(ClientMessageId("f1") to setOf(VoiceRunId("fallback"))),
+                rows = listOf(assistant("spoken", "Yes.", "fallback"), assistant("remote", "Yes.", "host")),
+            )
+        }
+        pause()
+        assertEquals(emptyList(), seen)
+    }
 }

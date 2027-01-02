@@ -157,6 +157,13 @@ internal class VoiceModeHandle internal constructor(
     private val canCall: () -> Boolean = { false },
     internal val pipelineStore: VoiceSetupStore? = null,
 ) {
+    internal val inkTrace = InkTrace()
+
+    /** Only the currently playing message owns the highlight. */
+    internal val spokenMessage = kotlinx.coroutines.flow.combine(state, cardFeed.spokenSegments) { phase, pieces ->
+        if (playbackPiece(phase, pieces) == null) null else pieces.playingId()?.let { SpokenMessage(it, pieces) }
+    }
+
     internal val handover: StateFlow<LocalHandoverReason?> = controller.handover
 
     /** When the current call started, so a voice strip that leaves and returns keeps its clock. */
@@ -216,3 +223,13 @@ internal fun VoiceSetupPaneHost(handle: VoiceModeHandle?) {
         if (saved) handle.press()
     }
 }
+
+/** One timeline row and its own playback history. */
+internal data class SpokenMessage(
+    val id: String,
+    val segments: List<ca.oculair.baken.data.voice.output.SpokenSegment>,
+)
+
+/** Gaps between audio pieces do not end a speaking turn. */
+internal fun playbackPiece(phase: VoiceModeState, pieces: List<ca.oculair.baken.data.voice.output.SpokenSegment>) =
+    pieces.lastOrNull()?.takeIf { phase == VoiceModeState.Speaking }

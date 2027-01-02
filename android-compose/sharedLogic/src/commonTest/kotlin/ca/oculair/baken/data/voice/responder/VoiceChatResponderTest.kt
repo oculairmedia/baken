@@ -112,6 +112,20 @@ class VoiceChatResponderTest {
     private val session = FakeVoiceChatSession()
     private val responder = VoiceChatResponder(session)
 
+    @Test
+    fun identicalRepliesKeepOnlyTheOwnedRowsInOrder() {
+        val sent = ClientMessageId("sent")
+        val run = VoiceRunId("owned")
+        val rows = listOf(
+            reply(VoiceRowKey("row:old"), Say.ASK, VoiceRunId("old")),
+            reply(VoiceRowKey("row:first"), Say.ASK, run),
+            reply(VoiceRowKey("row:second"), Say.ASK, run),
+        )
+        val state = VoiceChatState(rows = rows, startedRuns = mapOf(sent to setOf(run)))
+        val events = ChatReplyTracker(VoiceChatState(), sent).deltas(state)
+        assertEquals(listOf("first", "second"), events.map { it.copy().messageId?.value })
+    }
+
     private fun ask(words: VoiceText = Say.ASK): VoiceReply = responder.respond(VoiceUtterance(words))
 
     private fun TestScope.collect(reply: VoiceReply): MutableList<VoiceReplyEvent> {
@@ -161,14 +175,22 @@ class VoiceChatResponderTest {
             add(reply(Keys.M1, VoiceText("First."), Runs.R1), reply(Keys.M2, VoiceText("Second."), Runs.R1))
         }
         settle { end(Runs.R1) }
-        assertEquals(listOf("First.\nSecond."), texts(events))
+        val messages = events.filterIsInstance<VoiceReplyEvent.Text>()
+        assertEquals(
+            listOf(
+                VoiceReplyEvent.Text(VoiceText("First."), Keys.M1.timelineIdentity()),
+                VoiceReplyEvent.Text(VoiceText("\nSecond."), Keys.M2.timelineIdentity()),
+            ),
+            messages,
+        )
+        assertEquals("First.\nSecond.", messages.joinToString("") { it.delta.value })
     }
 
     @Test
     fun aMessagesTextEndsWhenALaterRowOfItsRunFollowsNotOnlyWhenTheRunEnds() = runTest {
         val events = collect(ask())
         settle { start(Sent.FIRST, Runs.R1); add(reply(Keys.M1, VoiceText("Let me check."), Runs.R1)) }
-        assertEquals(listOf<VoiceReplyEvent>(VoiceReplyEvent.Text(VoiceText("Let me check."))), events)
+        assertEquals(listOf<VoiceReplyEvent>(VoiceReplyEvent.Text(VoiceText("Let me check."), Keys.M1.timelineIdentity())), events)
         settle { add(marker(Keys.THINK, VoiceRowKind.OTHER, Runs.R1)) }
         assertEquals(VoiceReplyEvent.PartEnded, events.last())
         settle { add(reply(Keys.M2, VoiceText("Sunny."), Runs.R1)) }

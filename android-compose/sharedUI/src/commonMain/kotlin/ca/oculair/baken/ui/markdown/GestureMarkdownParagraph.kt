@@ -10,6 +10,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import org.intellij.markdown.MarkdownElementTypes
+import org.intellij.markdown.MarkdownTokenTypes
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -27,21 +31,20 @@ import ca.oculair.baken.ui.text.SeparateRootSelection
 import com.mikepenz.markdown.annotator.AnnotatorSettings
 import com.mikepenz.markdown.annotator.annotatorSettings
 import com.mikepenz.markdown.annotator.buildMarkdownAnnotatedString
-import com.mikepenz.markdown.compose.elements.MarkdownParagraph
 import com.mikepenz.markdown.compose.elements.MarkdownText
 import com.mikepenz.markdown.compose.components.MarkdownComponentModel
 
 @Composable
 internal fun GestureMarkdownParagraph(model: MarkdownComponentModel, background: ((String) -> Unit)?) {
-    val style = model.typography.paragraph
-    if (background == null) {
-        MarkdownParagraph(model.content, model.node, style = style)
-        return
+    val title = model.node.children.firstOrNull {
+        it.type == MarkdownTokenTypes.ATX_CONTENT || it.type == MarkdownTokenTypes.SETEXT_CONTENT
     }
+    val style = model.blockStyle()
+    val role = if (title == null) Modifier else Modifier.semantics { heading() }
     val settings = annotatorSettings()
     val text = buildAnnotatedString {
         pushStyle(style.toSpanStyle())
-        buildMarkdownAnnotatedString(content = model.content, node = model.node, annotatorSettings = settings)
+        buildMarkdownAnnotatedString(content = model.content, node = title ?: model.node, annotatorSettings = settings)
         pop()
     }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -53,7 +56,8 @@ internal fun GestureMarkdownParagraph(model: MarkdownComponentModel, background:
             style = style,
             sourceContent = model.content,
             onTextLayout = { result, _ -> layout = result },
-            modifier = Modifier.pointerInput(background) {
+            modifier = role.speechInk(text.text, model.node.startOffset) { layout }.pointerInput(background) {
+                if (background == null) return@pointerInput
                 awaitPointerEventScope {
                     while (true) {
                         val event = awaitPointerEvent(PointerEventPass.Initial)
@@ -73,7 +77,7 @@ internal fun GestureMarkdownParagraph(model: MarkdownComponentModel, background:
             SeparateRootSelection {
                 DropdownMenuItem(text = { Text("Open in new tab") }, onClick = {
                     menuUrl = null
-                    if (url != null) background(url)
+                    if (url != null) background?.invoke(url)
                 })
             }
         }
@@ -103,4 +107,14 @@ private fun PointerEvent.opensBackgroundLink(): Boolean {
     if (type != PointerEventType.Press) return false
     val modified = buttons.isPrimaryPressed && (keyboardModifiers.isCtrlPressed || keyboardModifiers.isMetaPressed)
     return buttons.isSecondaryPressed || modified
+}
+
+private fun MarkdownComponentModel.blockStyle() = when (node.type) {
+    MarkdownElementTypes.ATX_1, MarkdownElementTypes.SETEXT_1 -> typography.h1
+    MarkdownElementTypes.ATX_2, MarkdownElementTypes.SETEXT_2 -> typography.h2
+    MarkdownElementTypes.ATX_3 -> typography.h3
+    MarkdownElementTypes.ATX_4 -> typography.h4
+    MarkdownElementTypes.ATX_5 -> typography.h5
+    MarkdownElementTypes.ATX_6 -> typography.h6
+    else -> typography.paragraph
 }

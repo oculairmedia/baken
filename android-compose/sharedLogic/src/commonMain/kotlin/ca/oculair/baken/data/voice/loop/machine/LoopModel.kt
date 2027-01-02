@@ -1,5 +1,6 @@
 package ca.oculair.baken.data.voice.loop.machine
 
+import ca.oculair.baken.data.voice.VoiceTimelineId
 import ca.oculair.baken.data.voice.AudioLevel
 import ca.oculair.baken.data.voice.CallEscalation
 import ca.oculair.baken.data.voice.CapturedAudioHandle
@@ -37,6 +38,7 @@ internal data class PendingReply(
     val textArrived: Boolean = false,
     /** Segments that arrived before this answer could be spoken. */
     val held: List<VoiceText> = emptyList(),
+    val heldIds: List<VoiceTimelineId?> = emptyList(),
     /** What the person said, kept so a failed answer can be asked again. */
     val utterance: VoiceUtterance? = null,
 )
@@ -102,7 +104,7 @@ internal data class SpeechQueue(
 /** Delegated answers that may still arrive, and late text held until the person is quiet. */
 internal data class LateState(
     val delegated: Set<TurnKey> = emptySet(),
-    val held: List<VoiceText> = emptyList(),
+    val held: List<ReplySignal.Segment> = emptyList(),
 )
 
 /** What the page sees that does not drive transitions. */
@@ -138,7 +140,7 @@ internal data class LoopModel(
     val escalation: CallEscalation? = null,
     /** What the ear decided about listening after the latest answered turn. */
     val followUp: FollowUp = FollowUp.LOOP_MODE,
-    /** A bounded follow-up window is open: the ear closes it ([ca.oculair.baken.data.voice.engine.VoiceEarEvent.FollowUpClosed]) when nothing is said. */
+    /** A bounded follow-up window is open: the ear closes it (FollowUpClosed) when nothing is said. */
     val window: Boolean = false,
 ) {
     /** Whether the microphone should be open: always while listening, while answering only for barge-in. */
@@ -189,7 +191,10 @@ internal sealed interface LoopInput {
      * A reply the agent produced that no utterance asked for (a follow-up landing later), to say when
      * the person is quiet; the driver drops it unless [generation] is the running follow-up feed's.
      */
-    data class Unprompted(val text: VoiceText, val generation: Long = 0) : LoopInput
+    data class Unprompted(val text: VoiceText, val generation: Long = 0, val messageId: VoiceTimelineId? = null) : LoopInput
+
+    /** A locally typed reply. Negative keys keep its owner distinct from microphone turns. */
+    data class Typed(val turn: TurnKey, val signal: ReplySignal, val generation: Long) : LoopInput
 
     /** A requested interrupt of [turn] settled with [outcome]. */
     data class InterruptSettled(val turn: TurnKey, val outcome: VoiceCancelOutcome) : LoopInput
@@ -207,7 +212,7 @@ internal sealed interface ReplySignal {
     data object TextStarted : ReplySignal
 
     /** One speakable segment. */
-    data class Segment(val text: VoiceText) : ReplySignal
+    data class Segment(val text: VoiceText, val messageId: VoiceTimelineId? = null) : ReplySignal
 
     /** The rest arrives later. */
     data object Delegated : ReplySignal
