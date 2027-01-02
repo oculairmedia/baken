@@ -66,7 +66,7 @@ internal suspend fun AppServerTurnEngine.collectFrames(
     val budget = FrameProjectionErrorBudget()
     queue.send(Delivery(Event.Start(token, generation, policy, nowMs())))
     val reader = launch(start = CoroutineStart.UNDISPATCHED) {
-        frames.collect { queue.send(Delivery(Event.Frame(token, it.facts(generation), nowMs()), it)) }
+        SessionLossCutOff(processor, run.command, lease, inboundSource.sessionLink).endOnDetach(frames).collect { queue.send(Delivery(Event.Frame(token, it.facts(generation), nowMs()), it)) }
         queue.send(Delivery(Event.StreamClosed(token)))
     }
     try {
