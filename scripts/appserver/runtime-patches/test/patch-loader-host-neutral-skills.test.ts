@@ -1,3 +1,4 @@
+import { rememberPristine } from "./pristine-bundle.ts";
 import { resolveDeployedLettaBundle } from "./bundle-fixtures.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -6,12 +7,14 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
-import { patchLettaCodeSourceResultForTest } from "../letta-code-patch-loader.mjs";
+import { patchLettaCodeSourceResultForTest as applyPatches } from "../letta-code-patch-loader.mjs";
 
 // Host-neutral skill paths and system prompt tracking: lcp-memory-dir-expand, lcp-skill-dir and
 // lcp-system-prompt-tracking. The static tests check each anchor against the deployed bundle; the
 // behavioural tests drive the real, runtime-patched functions in a child process, the way
 // patch-loader-host-neutral.test.ts does.
+
+const patchLettaCodeSourceResultForTest = rememberPristine(applyPatches);
 
 const LOADER_URL = new URL("../letta-code-patch-loader.mjs", import.meta.url).href;
 

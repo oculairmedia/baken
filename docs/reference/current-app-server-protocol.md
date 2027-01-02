@@ -11,23 +11,23 @@ Regenerate with `node scripts/appserver/generate-protocol-reference.mjs --write`
 | Field | Pinned value |
 | --- | --- |
 | Package | @letta-ai/letta-code |
-| Version | 0.34.98 |
+| Version | 0.34.145 |
 | Node | v24.22.1 |
 | Upstream source Git SHA | Unavailable: the inventory fixture does not record an upstream source Git SHA. |
-| Capture date (contract baseline) | 2026-12-12 |
+| Capture date (contract baseline) | 2027-01-02 |
 | Public declaration export | dist/types/types/app-server-protocol.d.ts |
 | Protocol declaration | dist/types/types/protocol&#95;v2.d.ts |
-| Protocol SHA-256 | 2029c3d77037766b07a6b83fab664adb2147fb355912ed3685679c2e7dcf94ff |
-| Declaration corpus SHA-256 | 94e22d7cef4b1b44233309f667421118599e02361601e040e35bd4b5c285d388 |
+| Protocol SHA-256 | dd6ee78d835f27fae54cddcc73d5c9aa158f9f36c0169015cbfdad271fdfe49d |
+| Declaration corpus SHA-256 | 89b056ffd567a137781b6c9870e9b760eb604511c8973b6e90e9541915a69fda |
 | Upstream recapture command | scripts/appserver/verify-contract-baseline.mjs --package-root &lt;installed-package-root-or-npm-prefix&gt; |
 
 The upstream source commit is distinct from the Git blob identities below. Hashes use UTF-8 fixture bytes with CRLF normalized to LF, matching Git text normalization, so Windows and CI render identical provenance. They include historical notes but do not identify the upstream package commit or a deployed release. SHA-256 fingerprints the normalized bytes. The SHA-1 column preserves compatibility with historical Git blob IDs. No current checkout HEAD is embedded, so regeneration remains deterministic across commits.
 
 | Authoritative fixture | SHA-256 (LF-normalized bytes) | Git blob SHA-1 (LF-normalized bytes) |
 | --- | --- | --- |
-| android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json | 834c64902e863f4f55f53c6f6b8e0ee4db8d92049b784ff5260ef576bef30402 | 2b6893d0a7ce7c96582632d8106a8a4ceea2d130 |
+| android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json | b87c02884f41bd7a7cab96cb4ac67d4da7c95bb0d8c0a0a8e7cc58381f8695e0 | b5ff9e9aba9f72f13c09176dd3f5a4d8c1bd032f |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json | ac3d29346ced48a06277a208cc08c43ae6c2bf7817a43cacceb667e720353ff5 | e4bf288e76cef92ddcaaab09e39d0c8cdbcda79d |
-| android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json | a26ff6ed9f90eda757df8f414b7179bda60f33be880e3b286d62d325879e044b | bca407c5d6c27cbbeeefb2dd20f7fd4e097336ad |
+| android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json | a907ba66ef99a47a0c8b69123ae2c0e8eb6cf5868cb0f9abe8254c4d25dbc703 | 71a9f629f00871a931c345fb54fe33a42f4d1686 |
 
 Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json), [admin ownership matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json) and [contract matrix](../../android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json). These source files may contain dated annotations; this generator does not upgrade their evidence dates.
 
@@ -66,7 +66,7 @@ Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jv
 | dist/types/types/toolset-protocol.d.ts |
 | dist/types/types/turn-finished-protocol.d.ts |
 
-## Upstream commands (106)
+## Upstream commands (107)
 
 | Discriminant |
 | --- |
@@ -137,6 +137,7 @@ Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jv
 | get&#95;tree |
 | grep&#95;in&#95;files |
 | input |
+| input&#95;batch |
 | launch&#95;subagent |
 | list&#95;connect&#95;providers |
 | list&#95;in&#95;directory |
@@ -177,7 +178,7 @@ Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jv
 | write&#95;file |
 | write&#95;memory&#95;file |
 
-## Upstream messages (117)
+## Upstream messages (118)
 
 | Discriminant |
 | --- |
@@ -255,6 +256,7 @@ Sources: [installed protocol inventory](../../android-compose/sharedLogic/src/jv
 | get&#95;tree&#95;response |
 | grep&#95;in&#95;files&#95;response |
 | input&#95;accepted |
+| input&#95;batch&#95;accepted |
 | launch&#95;subagent&#95;response |
 | list&#95;connect&#95;providers&#95;response |
 | list&#95;in&#95;directory&#95;response |

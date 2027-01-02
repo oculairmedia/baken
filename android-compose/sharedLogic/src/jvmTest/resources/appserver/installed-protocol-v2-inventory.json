@@ -1,12 +1,12 @@
 {
   "source": {
     "package": "@letta-ai/letta-code",
-    "version": "0.34.98",
+    "version": "0.34.145",
     "node_version": "v24.22.1",
     "public_export": "dist/types/types/app-server-protocol.d.ts",
     "protocol_declaration": "dist/types/types/protocol_v2.d.ts",
-    "protocol_sha256": "2029c3d77037766b07a6b83fab664adb2147fb355912ed3685679c2e7dcf94ff",
-    "protocol_corpus_sha256": "94e22d7cef4b1b44233309f667421118599e02361601e040e35bd4b5c285d388",
+    "protocol_sha256": "dd6ee78d835f27fae54cddcc73d5c9aa158f9f36c0169015cbfdad271fdfe49d",
+    "protocol_corpus_sha256": "89b056ffd567a137781b6c9870e9b760eb604511c8973b6e90e9541915a69fda",
     "protocol_corpus_files": [
       "dist/types/backend/api/ephemeral-conversations.d.ts",
       "dist/types/experiments/types.d.ts",
@@ -46,6 +46,7 @@
   "commands": [
     "turn_finished_ack",
     "input",
+    "input_batch",
     "change_device_state",
     "abort_message",
     "resume_queue",
@@ -155,6 +156,7 @@
     "browser_device_mcp_oauth_response",
     "control_request",
     "input_accepted",
+    "input_batch_accepted",
     "teleport_probe_response",
     "teleport_failed_ack",
     "teleport_ready",
@@ -273,10 +275,11 @@
   "capabilities": [
     {
       "id": "runtime_turns",
-      "classification": "exposed",
+      "classification": "partial",
       "commands": [
         "runtime_start",
         "input",
+        "input_batch",
         "sync",
         "abort_message",
         "change_device_state",
@@ -303,13 +306,17 @@
         "launch_subagent_response",
         "app_server_info_response",
         "input_accepted",
+        "input_batch_accepted",
         "turn_finished",
         "resume_queue_response",
         "teleport_probe_response",
         "teleport_ready",
         "teleport_failed_ack"
       ],
-      "client_note": "teleport_failed_ack is not required by the client and decodes as an unknown frame."
+      "client_note": "teleport_failed_ack is not required by the client and decodes as an unknown frame.",
+      "absent_operations": [
+        "input_batch: clients send single inputs only; input_batch_accepted reports per-input results to batch callers only"
+      ]
     },
     {
       "id": "agent_crud",

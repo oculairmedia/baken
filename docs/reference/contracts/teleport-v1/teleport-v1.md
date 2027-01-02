@@ -20,23 +20,24 @@ The spec sits in this directory because new Markdown under `docs/reference/contr
 
 ## 1. Upstream baseline (frozen)
 
-Package `@letta-ai/letta-code@0.34.98`, integrity
-`sha512-h4Lt2HUTaZSEfLMHG/TKB6o6lWopvvtj7mJgDUnv1bB6DabKaaLy0ak0AnAxklkkPShM6wy9KAruGWhcRPzs+g==` (the repository's one
+Package `@letta-ai/letta-code@0.34.145`, integrity
+`sha512-K/3yetSBoMEZiVRPEYr4Dv+U0RujYOj8lMY9PaLdv4/G7Uk4qPqvZvX0KWthSgqERpd4rmXWlT3KGYWdpLu63g==` (the repository's one
 letta-code pin, `lettaCodeIntegrity` in `android-compose/letta-code-runtime/letta-code-runtime.properties`), Apache-2.0,
-copyright Letta. The vendored teleport `.d.ts` files are byte-identical since 0.34.70. The four files are unmodified
-copies of `dist/types/types/<name>`:
+copyright Letta. `input-command.d.ts` changed with 0.34.145 by additions only (batched input, sync command, recovery
+owner); the other three are byte-identical to the 0.34.98 copies. The four files are unmodified copies of
+`dist/types/types/<name>`:
 
 | Vendored file | sha256 |
 | --- | --- |
 | `upstream/teleport-protocol.d.ts` | `b5a6f39544aa05059e353fa8112ff0bdc213f0f0ad8f99a0ecdef7f412b07be1` |
 | `upstream/runtime-scope.d.ts` | `9e9604a8d888cd8f95bb0aa8fe60c44a1a28db92951024891630f5a37e576ec4` |
 | `upstream/client-preferences.d.ts` | `39a1cb4bacd5c19b2f8869843df3bb5649803d640b1b80edd4642e438f8edd67` |
-| `upstream/input-command.d.ts` | `e174d97121d662e0f0bc4b629d4b6aa0c90e14bc6e74a8fb077ddeb60b3e6042` |
+| `upstream/input-command.d.ts` | `b5d010083a33c08db2f00f2cbf0d261b44973547b20a53a3ed86fa28a2e8743e` |
 
 `ApprovalCreate["approvals"]` (from `@letta-ai/letta-client`) stays raw JSON everywhere in Baken: a continuation's
 approvals are relayed, never interpreted or rewritten. The continuation as a whole is relayed the same way.
 
-What the declarations do not say, observed in the same package's `letta.js` (modules `websocket/listener/teleport.ts`,
+What the declarations do not say, observed in the `letta.js` of 0.34.98 and not re-read for 0.34.145 (modules `websocket/listener/teleport.ts`,
 `teleport-continue-input.ts`, `teleport-failed-ack.ts`, `cli/subcommands/teleport.ts`, `backend/backend-mode.ts`):
 
 - **U-1 Probe.** `supported` is `resolveBackendMode() === "api"`; the three guarantee flags are always `true`. So

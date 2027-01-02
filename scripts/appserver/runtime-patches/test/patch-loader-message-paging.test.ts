@@ -23,7 +23,9 @@ test("paging suffix decodes each byte range once and matches the original doubli
     return fs.readSync(fd, b, off, len, pos);
   };
   const { incremental, original } = new Function(
-    "existsSync31", "statSync12", "openSync5", "closeSync5", "readSync4", "path",
+    ...(raw.includes("function readJsonlFileSuffix(path34,")
+      ? ["existsSync29", "statSync11", "openSync4", "closeSync4", "readSync3"]
+      : ["existsSync31", "statSync12", "openSync5", "closeSync5", "readSync4"]), "path",
     `${source}; return {incremental: __lcpSuffixReader(path), original: readJsonlFileSuffix};`,
   )(fs.existsSync, fs.statSync, fs.openSync, fs.closeSync, read, path);
   const rows = Array.from({ length: 220 }, (_, i) => JSON.stringify({ id: i, text: "é".repeat(i % 7 ? 200 : 4000) }));

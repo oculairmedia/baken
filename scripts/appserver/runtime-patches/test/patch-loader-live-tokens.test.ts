@@ -320,6 +320,11 @@ test("live tokens: three unique anchors, one counted patch, atomic on drift", (t
     drifts[0] = "    resultStats: null,";
     drifts[2] = "processStreamEvent(line, state2, subagentId, publishInit = true)";
   }
+  if (bundle.includes('event.message_type !== "usage_statistics" && event.message_type !== "stop_reason"')) {
+    anchors[1] = anchors[1].replace('!== "usage_statistics"', '!== "usage_statistics" && event.message_type !== "stop_reason"')
+      .replace('flushPendingProgressText(state2, subagentId);', 'flushPendingProgressText(state2, subagentId, "commentary");');
+    drifts[1] = '          flushPendingProgressText(state2, subagentId, "commentary");';
+  }
   for (const anchor of anchors) {
     assert.equal(count(bundle, anchor), 1, "each anchor is unique in the deployed bundle");
   }

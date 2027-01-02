@@ -1,3 +1,4 @@
+import { rememberPristine } from "./pristine-bundle.ts";
 import { resolveDeployedLettaBundle } from "./bundle-fixtures.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -7,7 +8,7 @@ import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { patchLettaCodeSourceResultForTest } from "../letta-code-patch-loader.mjs";
+import { patchLettaCodeSourceResultForTest as applyPatches } from "../letta-code-patch-loader.mjs";
 
 // The user's context cap on a profile-bound conversation. `/context-limit` (alias
 // `/set-max-context`) stores the cap in the same field every model switch fills with a catalog
@@ -20,6 +21,8 @@ import { patchLettaCodeSourceResultForTest } from "../letta-code-patch-loader.mj
 // the profile provider for real, the cap is set with letta-code's own applySetMaxContext against the
 // real local store, and the turn's settings come from the real effectiveAgentForConversation,
 // resolveAvailableLocalModelForTurn and resolvePiModelForAgent. Only the models runtime is fake.
+
+const patchLettaCodeSourceResultForTest = rememberPristine(applyPatches);
 
 const LOADER_URL = new URL("../letta-code-patch-loader.mjs", import.meta.url).href;
 const MOD_URL = new URL("../mods/profile-provider.mjs", import.meta.url).href;
@@ -322,7 +325,7 @@ test("profile user cap: every anchor matches once in the deployed bundle and is 
   const bundle = readFileSync(bundlePath, "utf8");
   const anchors = bundle.includes("function effectiveAgentForConversation(agent2, conversation) {")
     ? USER_CAP_ANCHORS.map(anchor => anchor.replace("(agent, conversation)", "(agent2, conversation)")
-        .replace("isStringArray2(bodyRecord.tags)", "isStringArray4(bodyRecord.tags)"))
+        .replace("isStringArray2(bodyRecord.tags)", bundle.includes("if (isStringArray3(bodyRecord.tags))") ? "isStringArray3(bodyRecord.tags)" : "isStringArray4(bodyRecord.tags)"))
     : USER_CAP_ANCHORS;
   for (const anchor of anchors) assert.equal(count(bundle, anchor), 1, `anchor is unique: ${anchor.slice(0, 80)}`);
   const baseline = patchLettaCodeSourceResultForTest(bundle);

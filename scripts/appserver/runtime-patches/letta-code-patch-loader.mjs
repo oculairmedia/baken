@@ -798,6 +798,16 @@ const TOOL_RETURN_CONTENT_VARIANTS = [
   {
     token: `function coerceToolReturnContent(value) {
   if (isToolReturnContent(value))
+    return asSdkToolReturn(value);
+  return normalizeToolReturnText(value);
+}`,
+    replacement: `function coerceToolReturnContent(value) {
+  return asSdkToolReturn(globalThis.__lcpCoerceToolReturnContent(value));
+}`,
+  },
+  {
+    token: `function coerceToolReturnContent(value) {
+  if (isToolReturnContent(value))
     return value;
   return normalizeToolReturnText(value);
 }`,
@@ -975,6 +985,9 @@ const SYS_PROMPT_MEMO_HELPER_DEFINITION =
 
 // The three fs bindings are numbered by the minifier and renumber on most releases, so they
 // are captured rather than spelled. Everything else here is the behaviour being replaced.
+const SYS_PROMPT_ATOMIC_PATTERN =
+  /  persistCompiledSystemPrompt\(conversationId, agentId\) \{\n    if \(!this\.storageDir\)\n      return;\n    const (key[A-Za-z0-9]*) = this\.conversationKey\(conversationId, agentId\);\n    const prompt = this\.compiledSystemPromptByConversationKey\.get\(\1\);\n    if \(!prompt\)\n      return;\n    const conversationDir = (join\d+)\(this\.storageDir, "conversations", encodePathSegment\(\1\)\);\n    (mkdirSync\d+)\(conversationDir, \{ recursive: true \}\);\n    (writeLocalJson)\(\2\(conversationDir, "system-prompt\.json"\), prompt\);\n  \}/g;
+
 const SYS_PROMPT_PERSIST_PATTERN =
   /  persistCompiledSystemPrompt\(conversationId, agentId\) \{\n    if \(!this\.storageDir\)\n      return;\n    const (key[A-Za-z0-9]*) = this\.conversationKey\(conversationId, agentId\);\n    const prompt = this\.compiledSystemPromptByConversationKey\.get\(\1\);\n    if \(!prompt\)\n      return;\n    const conversationDir = (join\d+)\(this\.storageDir, "conversations", encodePathSegment\(\1\)\);\n    (mkdirSync\d+)\(conversationDir, \{ recursive: true \}\);\n    (writeFileSync\d+)\(\2\(conversationDir, "system-prompt\.json"\), `\$\{JSON\.stringify\(prompt, null, 2\)\}\n`\);\n  \}/g;
 
@@ -998,7 +1011,9 @@ function sysPromptPersistReplacement(key, join, mkdirSync, writeFileSync) {
     "      return;\n" +
     `    const conversationDir = ${join}(this.storageDir, "conversations", encodePathSegment(${key}));\n` +
     `    ${mkdirSync}(conversationDir, { recursive: true });\n` +
-    `    ${writeFileSync}(${join}(conversationDir, "system-prompt.json"), json + "\\n");\n` +
+    (writeFileSync === "writeLocalJson"
+      ? `    writeLocalJson(${join}(conversationDir, "system-prompt.json"), prompt);\n`
+      : `    ${writeFileSync}(${join}(conversationDir, "system-prompt.json"), json + "\\n");\n`) +
     `    globalThis.__lcpSysPromptJson.set(${key}, json);\n` +
     "  }"
   );
@@ -1533,6 +1548,11 @@ function currentConversationBindings(source) {
 }
 CONVERSATION_LIST_MTIME_VARIANTS.push(mapSite(CONVERSATION_LIST_MTIME_VARIANTS[1], currentConversationBindings));
 
+CONVERSATION_LIST_MTIME_VARIANTS.push(mapSite(CONVERSATION_LIST_MTIME_VARIANTS.at(-1), source => source
+  .replaceAll("readFileSync26", "readFileSync24").replaceAll("join81", "join88")
+  .replaceAll("statSync14", "statSync13").replaceAll("existsSync32", "existsSync30")
+  .replaceAll("readdirSync13", "readdirSync10")));
+
 function conversationListMtime(state) {
   let { patched, appliedPatches, skippedPatches } = state;
   const { path, warn } = state;
@@ -1825,7 +1845,7 @@ function systemPrompt(state) {
   // FAIL-OPEN with a unique-match assertion: anchor absent OR matched more
   // than once → warn + skip, never throw at boot.
   {
-    const persist = matchOnce(patched, SYS_PROMPT_PERSIST_PATTERN);
+    const persist = matchOnce(patched, isRelease145(patched) ? SYS_PROMPT_ATOMIC_PATTERN : SYS_PROMPT_PERSIST_PATTERN);
     if (persist) {
       const [token, key, join, mkdirSync, writeFileSync] = persist;
       patched = patched.replace(
@@ -2075,10 +2095,11 @@ function contextCap(state) {
   // clients. Keep the default as the fallback for unknown models but trust an
   // advertised value. Unique-match assertion; fail-open to the stock clamp.
   {
-    const token = "Math.min(metadata.contextLength ?? LOCAL_ENDPOINT_DEFAULT_CONTEXT_WINDOW, LOCAL_ENDPOINT_DEFAULT_CONTEXT_WINDOW)";
+    const length = isRelease145(patched) ? "contextLength" : "metadata.contextLength";
+    const token = `Math.min(${length} ?? LOCAL_ENDPOINT_DEFAULT_CONTEXT_WINDOW, LOCAL_ENDPOINT_DEFAULT_CONTEXT_WINDOW)`;
     const occurrences = countOccurrences(patched, token);
     if (occurrences === 1) {
-      patched = patched.replace(token, "(metadata.contextLength ?? LOCAL_ENDPOINT_DEFAULT_CONTEXT_WINDOW)");
+      patched = patched.replace(token, `(${length} ?? LOCAL_ENDPOINT_DEFAULT_CONTEXT_WINDOW)`);
       appliedPatches += 1;
     } else {
       skippedPatches += 1;
@@ -2689,20 +2710,53 @@ const SYSTEM_PROMPT_TRACKING_NORMALIZE_REPLACEMENT =
  * @param {{ token: string; replacement: string }[]} sites
  * @param {string} consequence what running without the patch means
  */
-// Select a coherent release shape even where individual tokens are shared.
-function releaseSites(legacy, current) {
-  return { legacy, current };
-}
-
 function mapSite(site, rename) {
   return { token: rename(site.token), replacement: rename(site.replacement) };
 }
 
+// 0.34.145 retains the current execution state but changed listener and storage sites.
+function release145Site(site) {
+  if (site.token.startsWith("      close().then")) {
+    return mapSite(site, text => text.replace("      close().then(() => {", "      await shutdownMonitors();")
+      .replace("        console.log(", "    }\n    console.log("));
+  }
+  if (site.token.startsWith("  if (params.command.run_id &&")) {
+    const pause = `    if (scopedRuntime.queueRuntime.pause({ taskNotifications: true }) === 0)
+      return false;
+    resolvedDeps.emitRuntimeStateUpdates(scopedRuntime, scope);
+    return true;`;
+    return {
+      token: site.token.replace("!hasPendingApprovals) {\n    return false;", "!hasPendingApprovals) {\n" + pause),
+      replacement: site.replacement.replace("    try {", `    if (!params.command.run_id && scopedRuntime.queueRuntime.pause({ taskNotifications: true }) > 0) {
+      resolvedDeps.emitRuntimeStateUpdates(scopedRuntime, scope);
+      return true;
+    }
+    try {`),
+    };
+  }
+  return mapSite(site, text => text
+    .replaceAll("isStringArray4(bodyRecord.tags)", "isStringArray3(bodyRecord.tags)")
+    .replace('event.message_type !== "usage_statistics")', 'event.message_type !== "usage_statistics" && event.message_type !== "stop_reason")')
+    .replace('} else {\n          flushPendingProgressText(state2, subagentId);', '} else if (event.message_type !== "stop_reason") {\n          flushPendingProgressText(state2, subagentId);')
+    .replace('flushPendingProgressText(state2, subagentId);', 'flushPendingProgressText(state2, subagentId, "commentary");')
+    .replaceAll("existsSync31", "existsSync29").replaceAll("statSync12", "statSync11")
+    .replaceAll("path33", "path34").replaceAll("openSync5", "openSync4")
+    .replaceAll("readSync4", "readSync3").replaceAll("closeSync5", "closeSync4")
+    .replace("turnFinishedMessage && preparedTurnFinished && !options.teleportHandoff) {", "turnFinishedMessage)")
+    .replaceAll("isRuntimeScope(c.runtime)", "isRuntimeScope2(c.runtime)"));
+}
+
+function isRelease145(source) {
+  return source.includes("function readJsonlFileSuffix(path34, maxBytes) {");
+}
+
+function forRelease(source, group) {
+  return isRelease145(source) ? group.map(release145Site) : group;
+}
+
 function exactOncePatch(id, sites, consequence) {
   return (state) => {
-    const release = Array.isArray(sites) ? sites :
-      (state.patched.includes("function newExecutionState(agentId, conversationId, parentAgentId) {") ? sites.current : sites.legacy);
-    const choices = release.map(site => Array.isArray(site) ? site : [site]);
+    const choices = sites.map(site => forRelease(state.patched, Array.isArray(site) ? site : [site]));
     const counts = choices.map(group => group.reduce((n, site) => n + countOccurrences(state.patched, site.token), 0));
     if (!counts.every((count) => count === 1)) {
       state.skippedPatches += 1;
@@ -3145,18 +3199,22 @@ globalThis.__lcpTurnLock ??= (() => {
 const TURN_LOCK_WAIT_NOTICE =
   '"Waiting for the turn already running on this conversation (" + (lcpOwner.unreadable ? "unknown owner" : lcpOwner.holder ?? "pid " + lcpOwner.pid) + ") to finish."';
 
+const TURN_LOCK_ENTRY = "  try {\n" +
+      "    const nextSlice = listenerWorkBudget.enter();\n" +
+      "    if (nextSlice) {\n" +
+      "      await nextSlice;\n" +
+      "      if (finishIfInterrupted())\n" +
+      "        return;\n" +
+      "    }\n" +
+      "    runtime.lastTerminalLoopErrorMessage = null;\n" +
+      "    runtime.lastTerminalLoopErrorRunId = null;\n";
 const TURN_LOCK_SITES = [
   {
     // App Server: the release slot, declared before the turn body's try.
-    token:
-      "  try {\n" +
-      "    runtime.lastTerminalLoopErrorMessage = null;\n" +
-      "    runtime.lastTerminalLoopErrorRunId = null;\n",
+    token: TURN_LOCK_ENTRY,
     replacement:
-      `  let lcpReleaseTurnLock = () => {}; ${TURN_LOCK_MARK}\n` +
-      "  try {\n" +
-      "    runtime.lastTerminalLoopErrorMessage = null;\n" +
-      "    runtime.lastTerminalLoopErrorRunId = null;\n",
+      '  let lcpReleaseTurnLock = () => {}; // lcp-conversation-turn-lock\n' +
+      TURN_LOCK_ENTRY,
   },
   {
     // App Server: wait inside the turn, after its lease began and its state went out, before the
@@ -3164,7 +3222,7 @@ const TURN_LOCK_SITES = [
     token:
       "    telemetry.setCurrentAgentId(agentId ?? null);\n" +
       "    let turnToolContextId = null;\n" +
-      "    const setup = await prepareListenerTurn({\n",
+      "    const queuedConsumer = () => createQueuedTurnConsumer({\n",
     replacement:
       "    telemetry.setCurrentAgentId(agentId ?? null);\n" +
       "    lcpReleaseTurnLock = await globalThis.__lcpTurnLock.acquire(getBackend(), agentId, conversationId, \"app-server pid \" + process.pid, {\n" +
@@ -3172,24 +3230,19 @@ const TURN_LOCK_SITES = [
       `      onWait: (lcpOwner) => emitStatusDelta(socket, runtime, { message: ${TURN_LOCK_WAIT_NOTICE}, level: "info", agentId: agentId ?? undefined, conversationId })\n` +
       `    }); ${TURN_LOCK_MARK}\n` +
       "    let turnToolContextId = null;\n" +
-      "    const setup = await prepareListenerTurn({\n",
+      "    const queuedConsumer = () => createQueuedTurnConsumer({\n",
   },
   {
     // App Server: release in the turn's last finally, after its terminal and cleanup ran.
     token:
-      "    } finally {\n" +
-      "      releaseListenerTurnContext({ runtime, agentId, conversationId });\n" +
-      "    }\n" +
-      "    evictConversationRuntimeIfIdle(runtime);\n" +
+      "  } finally {\n" +
+      "    await finalizer2.close(connectionId, msgRunIds.at(-1));\n" +
       "  }\n" +
       "}\n" +
       "var init_turn = __esm(() => {\n",
     replacement:
-      "    } finally {\n" +
-      "      releaseListenerTurnContext({ runtime, agentId, conversationId });\n" +
-      `      lcpReleaseTurnLock(); ${TURN_LOCK_MARK}\n` +
-      "    }\n" +
-      "    evictConversationRuntimeIfIdle(runtime);\n" +
+      "  } finally {\n" +
+      "    try { await finalizer2.close(connectionId, msgRunIds.at(-1)); } finally { lcpReleaseTurnLock(); } // lcp-conversation-turn-lock\n" +
       "  }\n" +
       "}\n" +
       "var init_turn = __esm(() => {\n",
@@ -3202,7 +3255,7 @@ const TURN_LOCK_SITES = [
       "  setConversationId(conversationId);\n",
     replacement:
       '  markMilestone("HEADLESS_CONVERSATION_READY");\n' +
-      `  await globalThis.__lcpTurnLock.acquireForHeadless(backend3, agent.id, conversationId, { remote: usesRemoteEnvironment, bidirectional: isBidirectionalMode }); ${TURN_LOCK_MARK}\n` +
+      `  await globalThis.__lcpTurnLock.acquireForHeadless(backend3, agent2.id, conversationId, { remote: usesRemoteEnvironment, bidirectional: isBidirectionalMode }); ${TURN_LOCK_MARK}\n` +
       "  setConversationId(conversationId);\n",
   },
   {
@@ -3251,99 +3304,6 @@ const TURN_LOCK_SITES = [
       "    clearRecoveredApprovalState(runtime);\n" +
       "    return;\n" +
       "  }\n",
-  },
-  {
-    // SendAgentMessage on the local backend: say the message is queued when the target is busy.
-    token:
-      "      (deps.spawnLocal ?? spawnDetached)(launcher.command, launcher.args);\n" +
-      "      return {\n" +
-      "        content: JSON.stringify({\n" +
-      '          status: "spawned",\n' +
-      "          conversation_id: destination.conversationId\n" +
-      "        }),\n",
-    replacement:
-      `      const lcpBusyTurn = globalThis.__lcpTurnLock.holder(backend3, destination.agentId, destination.conversationId); ${TURN_LOCK_MARK}\n` +
-      "      (deps.spawnLocal ?? spawnDetached)(launcher.command, launcher.args);\n" +
-      "      return {\n" +
-      "        content: JSON.stringify(lcpBusyTurn ? {\n" +
-      '          status: "queued",\n' +
-      "          conversation_id: destination.conversationId,\n" +
-      '          delivery: "after_current_turn",\n' +
-      "          note: \"The recipient had a turn in progress when you sent this. Your message waits and runs as one of the recipient's next turns, in order; don't resend it.\"\n" +
-      "        } : {\n" +
-      '          status: "spawned",\n' +
-      "          conversation_id: destination.conversationId\n" +
-      "        }),\n",
-  },
-];
-
-const TURN_LOCK_CURRENT_ENTRY = "  try {\n" +
-      "    const nextSlice = listenerWorkBudget.enter();\n" +
-      "    if (nextSlice) {\n" +
-      "      await nextSlice;\n" +
-      "      if (finishIfInterrupted())\n" +
-      "        return;\n" +
-      "    }\n" +
-      "    runtime.lastTerminalLoopErrorMessage = null;\n" +
-      "    runtime.lastTerminalLoopErrorRunId = null;\n";
-const TURN_LOCK_CURRENT = [
-  {
-    // App Server: the release slot, declared before the turn body's try.
-    token: TURN_LOCK_CURRENT_ENTRY,
-    replacement:
-      '  let lcpReleaseTurnLock = () => {}; // lcp-conversation-turn-lock\n' +
-      TURN_LOCK_CURRENT_ENTRY,
-  },
-  {
-    // App Server: wait inside the turn, after its lease began and its state went out, before the
-    // turn touches the store. Stop aborts turnAbortSignal; the catch below finishes it as cancelled.
-    token:
-      "    telemetry.setCurrentAgentId(agentId ?? null);\n" +
-      "    let turnToolContextId = null;\n" +
-      "    const queuedConsumer = () => createQueuedTurnConsumer({\n",
-    replacement:
-      "    telemetry.setCurrentAgentId(agentId ?? null);\n" +
-      "    lcpReleaseTurnLock = await globalThis.__lcpTurnLock.acquire(getBackend(), agentId, conversationId, \"app-server pid \" + process.pid, {\n" +
-      "      signal: turnAbortSignal,\n" +
-      `      onWait: (lcpOwner) => emitStatusDelta(socket, runtime, { message: ${TURN_LOCK_WAIT_NOTICE}, level: "info", agentId: agentId ?? undefined, conversationId })\n` +
-      `    }); ${TURN_LOCK_MARK}\n` +
-      "    let turnToolContextId = null;\n" +
-      "    const queuedConsumer = () => createQueuedTurnConsumer({\n",
-  },
-  {
-    // App Server: release in the turn's last finally, after its terminal and cleanup ran.
-    token:
-      "  } finally {\n" +
-      "    await finalizer2.close(connectionId, msgRunIds.at(-1));\n" +
-      "  }\n" +
-      "}\n" +
-      "var init_turn = __esm(() => {\n",
-    replacement:
-      "  } finally {\n" +
-      "    try { await finalizer2.close(connectionId, msgRunIds.at(-1)); } finally { lcpReleaseTurnLock(); } // lcp-conversation-turn-lock\n" +
-      "  }\n" +
-      "}\n" +
-      "var init_turn = __esm(() => {\n",
-  },
-  {
-    // letta -p: the conversation is known here and nothing has touched its transcript yet; the
-    // stale-approval recovery and the turn come after.
-    token:
-      '  markMilestone("HEADLESS_CONVERSATION_READY");\n' +
-      "  setConversationId(conversationId);\n",
-    replacement:
-      '  markMilestone("HEADLESS_CONVERSATION_READY");\n' +
-      `  await globalThis.__lcpTurnLock.acquireForHeadless(backend3, agent2.id, conversationId, { remote: usesRemoteEnvironment, bidirectional: isBidirectionalMode }); ${TURN_LOCK_MARK}\n` +
-      "  setConversationId(conversationId);\n",
-  },
-  {
-    ...TURN_LOCK_SITES[4],
-  },
-  {
-    ...TURN_LOCK_SITES[5],
-  },
-  {
-    ...TURN_LOCK_SITES[6],
   },
   {
     // SendAgentMessage on the local backend: say the message is queued when the target is busy.
@@ -3486,6 +3446,10 @@ function agentMessageTurns(state) {
       const headers = request.headers;
       const target = getConversationPermissionModeState(runtime, headers['x-turn-agent'], headers['x-turn-conversation']);
       if (!lcpModeMatches(headers, target.mode)) return socket.destroy();
+      // The sender hangs up once its input is accepted. Without another open connection the server then drops the
+      // turn with its message, so nobody watching means: refuse here, and the sender starts the stock detached turn.
+      const scope = {agent_id:headers['x-turn-agent'], conversation_id:headers['x-turn-conversation']};
+      if (getSubscribedListenerConnections(runtime, scope).length === 0) return socket.destroy();
       wss.handleUpgrade(request, socket, head, handleWebSocketConnection);
     }}).catch(() => options.onLog?.('Local turn socket unavailable'));
   }`],
@@ -3506,7 +3470,13 @@ function agentMessageTurns(state) {
 
 function conversationTurnLock(state) {
   if (state.patched.includes(TURN_LOCK_MARK)) return;
-  const sites = state.patched.includes("function newExecutionState(agentId, conversationId, parentAgentId) {") ? TURN_LOCK_CURRENT : TURN_LOCK_SITES;
+  const sites = [...TURN_LOCK_SITES];
+  if (isRelease145(state.patched)) {
+    // Sync recovery now claims its own owner; decline before it races a headless holder.
+    const token = '  await withSyncRecovery(runtime, async (owner2) => {';
+    sites[6] = { token, replacement: `  if (globalThis.__lcpTurnLock.holder(getBackend(), agentId, conversationId)) throw declined; ${TURN_LOCK_MARK}
+${token}` };
+  }
   const counts = sites.map(({ token }) => countOccurrences(state.patched, token));
   if (!counts.every((count) => count === 1)) {
     state.skippedPatches += 1;
@@ -3549,15 +3519,11 @@ function mailboxChatReceipts(state) {
 // 1), so the running total is their sum and the cumulative result envelope still wins at
 // completion. The total lives on state2 (per subagent, dropped when the child exits), only the
 // number is read, and the write never goes below the reported total (a retry reuses the id).
-const liveTokens = exactOncePatch("lcp-live-tokens", releaseSites([
-  { token: "    const state2 = {\n      agentId: existingAgentId || null,\n      conversationId: existingConversationId || null,\n      finalResult: null,\n      finalError: null,\n      enqueueReceipt: null,\n      resultStats: null,\n      displayedToolCalls: new Set,\n      toolCallStatuses: new Map\n    };", replacement: "    const state2 = {\n      agentId: existingAgentId || null,\n      conversationId: existingConversationId || null,\n      finalResult: null,\n      finalError: null,\n      enqueueReceipt: null,\n      resultStats: null,\n      usageTokens: 0, // lcp-live-tokens\n      displayedToolCalls: new Set,\n      toolCallStatuses: new Map\n    };" },
-  { token: '        if (event.message_type === "assistant_message" || event.message_type === "reasoning_message") {\n          handleTextChunk(event, state2, subagentId);\n        } else if (event.message_type !== "usage_statistics") {\n          flushPendingProgressText(state2, subagentId);\n        }', replacement: '        if (event.message_type === "assistant_message" || event.message_type === "reasoning_message") {\n          handleTextChunk(event, state2, subagentId);\n        } else if (event.message_type === "usage_statistics") { // lcp-live-tokens\n          recordLiveUsageStatistics(event, state2, subagentId);\n        } else {\n          flushPendingProgressText(state2, subagentId);\n        }' },
-  { token: "function processStreamEvent(line, state2, subagentId) {", replacement: "// lcp-live-tokens: sum the per-step usage_statistics chunks into the per-subagent state\n// and publish the running total the way the external coding-agent path does. The guard\n// keeps the store's reported total monotonic; the final result envelope overwrites it.\nfunction recordLiveUsageStatistics(event, state2, subagentId) {\n  const stepTokens = event.total_tokens;\n  if (typeof stepTokens !== \"number\" || !Number.isFinite(stepTokens) || stepTokens <= 0) {\n    return;\n  }\n  state2.usageTokens += stepTokens;\n  const agent = store2.agents.get(subagentId);\n  if (agent && state2.usageTokens >= agent.totalTokens) {\n    updateSubagent(subagentId, { totalTokens: state2.usageTokens });\n  }\n}\nfunction processStreamEvent(line, state2, subagentId) {" },
-], [
+const liveTokens = exactOncePatch("lcp-live-tokens", [
   { token: "    resultStats: null,\n    displayedToolCalls: new Set,", replacement: "    resultStats: null,\n    usageTokens: 0, // lcp-live-tokens\n    displayedToolCalls: new Set," },
   { token: '        if (event.message_type === "assistant_message" || event.message_type === "reasoning_message") {\n          handleTextChunk(event, state2, subagentId);\n        } else if (event.message_type !== "usage_statistics") {\n          flushPendingProgressText(state2, subagentId);\n        }', replacement: '        if (event.message_type === "assistant_message" || event.message_type === "reasoning_message") {\n          handleTextChunk(event, state2, subagentId);\n        } else if (event.message_type === "usage_statistics") { // lcp-live-tokens\n          recordLiveUsageStatistics(event, state2, subagentId);\n        } else {\n          flushPendingProgressText(state2, subagentId);\n        }' },
   { token: "function processStreamEvent(line, state2, subagentId, publishInit = true) {", replacement: "// lcp-live-tokens: sum the per-step usage_statistics chunks into the per-subagent state\n// and publish the running total the way the external coding-agent path does. The guard\n// keeps the store's reported total monotonic; the final result envelope overwrites it.\nfunction recordLiveUsageStatistics(event, state2, subagentId) {\n  const stepTokens = event.total_tokens;\n  if (typeof stepTokens !== \"number\" || !Number.isFinite(stepTokens) || stepTokens <= 0) {\n    return;\n  }\n  state2.usageTokens += stepTokens;\n  const agent = store.agents.get(subagentId);\n  if (agent && state2.usageTokens >= agent.totalTokens) {\n    updateSubagent(subagentId, { totalTokens: state2.usageTokens });\n  }\n}\nfunction processStreamEvent(line, state2, subagentId, publishInit = true) {" },
-]), "running local subagents keep reporting no tokens until they finish");
+], "running local subagents keep reporting no tokens until they finish");
 
 // Listener close drains server work, but detached Bash groups still own referenced
 // pipes. Reuse Bash's own TERM/KILL escalation; let Node drain writes naturally.
@@ -3630,10 +3596,9 @@ const leanSubagentSites = [
     "replacement": "function resolveSubagentHarnessTools(type, config2, childDepth = getCurrentSubagentDepth() + 1) {\n  if (config2.harnessTools === \"none\") return [];"
   }
 ];
-const leanSubagent = exactOncePatch("lcp-lean-subagent", releaseSites(
-  leanSubagentSites,
+const leanSubagent = exactOncePatch("lcp-lean-subagent",
   leanSubagentSites.map(site => mapSite(site, text => text.replace("config2.disableSkills", "config3.disableSkills"))),
-), "lean subagent controls unavailable");
+"lean subagent controls unavailable");
 
 // lcp-subagent-model-settings: a custom subagent's frontmatter can set its context window,
 // output limit and reasoning effort. The parent passes them in LETTA_SUBAGENT_MODEL_SETTINGS; the
@@ -3732,30 +3697,7 @@ async function resolveConversationModelHandle(conversationId) {
   return typeof agentId === "string" ? resolveAgentModelHandle(getBackend(), agentId) : null;
 }
 `;
-const subagentModelSettings = exactOncePatch("lcp-subagent-model-settings", releaseSites([
-  {
-    token: '    launchProfile: parseLaunchProfile(getStringField(frontmatter, "launchProfile"))\n  };',
-    replacement: '    launchProfile: parseLaunchProfile(getStringField(frontmatter, "launchProfile")),\n    modelSettings: parseSubagentModelSettings(frontmatter) // lcp-subagent-model-settings\n  };',
-  },
-  {
-    token: '    launchProfile: hasFrontmatterField(frontmatter, "launchProfile") ? parseLaunchProfile(getStringField(frontmatter, "launchProfile")) : inherited.launchProfile',
-    replacement: '    launchProfile: hasFrontmatterField(frontmatter, "launchProfile") ? parseLaunchProfile(getStringField(frontmatter, "launchProfile")) : inherited.launchProfile,\n    modelSettings: overlaySubagentModelSettings(frontmatter, inherited) // lcp-subagent-model-settings',
-  },
-  {
-    token: '    delete childEnv[SUBAGENT_CLOUD_OPTIONS_ENV];\n    if (cloudOptions)\n      childEnv[SUBAGENT_CLOUD_OPTIONS_ENV] = JSON.stringify(cloudOptions);',
-    replacement: '    delete childEnv[SUBAGENT_CLOUD_OPTIONS_ENV];\n    if (cloudOptions)\n      childEnv[SUBAGENT_CLOUD_OPTIONS_ENV] = JSON.stringify(cloudOptions);\n    delete childEnv[SUBAGENT_MODEL_SETTINGS_ENV];\n    if (config2.modelSettings)\n      childEnv[SUBAGENT_MODEL_SETTINGS_ENV] = JSON.stringify(config2.modelSettings); // lcp-subagent-model-settings',
-  },
-  // After lcp-conversation-turn-lock's acquire, which already follows HEADLESS_CONVERSATION_READY:
-  // the settings land while this child holds the conversation, before its first turn.
-  {
-    token: '{ remote: usesRemoteEnvironment, bidirectional: isBidirectionalMode }); // lcp-conversation-turn-lock\n  setConversationId(conversationId);',
-    replacement: '{ remote: usesRemoteEnvironment, bidirectional: isBidirectionalMode }); // lcp-conversation-turn-lock\n  await applySubagentModelSettings(agent.id, conversationId); // lcp-subagent-model-settings\n  setConversationId(conversationId);',
-  },
-  {
-    token: "function takeSubagentCloudOptions() {",
-    replacement: SUBAGENT_MODEL_SETTINGS_HELPERS + "function takeSubagentCloudOptions() {",
-  },
-], [
+const subagentModelSettings = exactOncePatch("lcp-subagent-model-settings", [
   {
     token: '    launchProfile,\n    sandbox: parseSandboxProfile(getStringField(frontmatter, "sandbox"), launchProfile)\n  };',
     replacement: '    launchProfile,\n    modelSettings: parseSubagentModelSettings(frontmatter), // lcp-subagent-model-settings\n    sandbox: parseSandboxProfile(getStringField(frontmatter, "sandbox"), launchProfile)\n  };',
@@ -3778,7 +3720,7 @@ const subagentModelSettings = exactOncePatch("lcp-subagent-model-settings", rele
     token: "function takeSubagentCloudOptions() {",
     replacement: SUBAGENT_MODEL_SETTINGS_HELPERS + "function takeSubagentCloudOptions() {",
   },
-]), "custom subagents cannot set their context window, output limit or reasoning effort");
+], "custom subagents cannot set their context window, output limit or reasoning effort");
 
 // lcp-subagent-no-tools: `tools: none` gives a custom subagent zero tools. Stock parseTools maps an
 // empty tool list to "all", and buildSubagentArgs only emits --tools for a non-empty list, so there
@@ -3795,24 +3737,7 @@ function subagentToolsArgs(config3, extraTools) {
   return Array.from(new Set([...config3.allowedTools, ...extraTools ?? []])).join(",");
 }
 `;
-const subagentNoTools = exactOncePatch("lcp-subagent-no-tools", releaseSites([
-  {
-    token: '    allowedTools: parseTools(getStringField(frontmatter, "tools")),',
-    replacement: '    allowedTools: parseSubagentTools(frontmatter), // lcp-subagent-no-tools',
-  },
-  {
-    token: '    allowedTools: hasFrontmatterField(frontmatter, "tools") ? parseTools(getStringField(frontmatter, "tools")) : cloneAllowedTools(inherited.allowedTools),',
-    replacement: '    allowedTools: hasFrontmatterField(frontmatter, "tools") ? parseSubagentTools(frontmatter) : cloneAllowedTools(inherited.allowedTools), // lcp-subagent-no-tools',
-  },
-  {
-    token: '  if (config2.allowedTools !== "all" && Array.isArray(config2.allowedTools) && config2.allowedTools.length > 0) {\n    const scopedTools = Array.from(new Set([...config2.allowedTools ?? [], ...options.extraTools ?? []]));\n    args.push("--tools", scopedTools.join(","));\n  }',
-    replacement: '  const scopedToolsArg = subagentToolsArgs(config2, options.extraTools); // lcp-subagent-no-tools\n  if (scopedToolsArg !== undefined) {\n    args.push("--tools", scopedToolsArg);\n  }',
-  },
-  {
-    token: "function cloneAllowedTools(allowedTools) {",
-    replacement: SUBAGENT_NO_TOOLS_HELPERS + "function cloneAllowedTools(allowedTools) {",
-  },
-], [
+const subagentNoTools = exactOncePatch("lcp-subagent-no-tools", [
   {
     token: '    allowedTools: parseTools(getStringField(frontmatter, "tools")),',
     replacement: '    allowedTools: parseSubagentTools(frontmatter), // lcp-subagent-no-tools',
@@ -3829,7 +3754,7 @@ const subagentNoTools = exactOncePatch("lcp-subagent-no-tools", releaseSites([
     token: "function cloneAllowedTools(allowedTools) {",
     replacement: SUBAGENT_NO_TOOLS_HELPERS + "function cloneAllowedTools(allowedTools) {",
   },
-]), "a custom subagent cannot be given zero tools; tools: none falls back to every tool");
+], "a custom subagent cannot be given zero tools; tools: none falls back to every tool");
 
 // The deployed async collector takes a revision snapshot and accepts an AbortSignal.
 // The older synchronous collector reads HEAD and skips unreadable files. Preserve each
@@ -4357,7 +4282,8 @@ const CRON_PLACEMENT_SITES = [
 
 function cronPlacement(state) {
   if (state.patched.includes(CRON_PLACEMENT_MARK)) return;
-  const counts = CRON_PLACEMENT_SITES.map(({ token }) => countOccurrences(state.patched, token));
+  const sites = isRelease145(state.patched) ? CRON_PLACEMENT_SITES.map(site => mapSite(site, s => s.replaceAll("resolve49", "resolve59"))) : CRON_PLACEMENT_SITES;
+  const counts = sites.map(({ token }) => countOccurrences(state.patched, token));
   if (counts.some((count) => count !== 1)) {
     state.skippedPatches += 1;
     if (state.warn) process.stderr.write(
@@ -4366,7 +4292,7 @@ function cronPlacement(state) {
     );
     return;
   }
-  for (const { token, replacement } of CRON_PLACEMENT_SITES) state.patched = state.patched.replace(token, () => replacement);
+  for (const { token, replacement } of sites) state.patched = state.patched.replace(token, () => replacement);
   state.patched = injectHelperAfterShebang(state.patched, CRON_PLACEMENT_HELPER);
   state.appliedPatches += 1;
 }
@@ -4570,7 +4496,8 @@ function providerAbort(state) {
   const resolution = "...this.abortSignal ? { abortSignal: this.abortSignal } : {}";
   const request = "...this.abortSignal ? { signal: this.abortSignal } : {}";
   const backoff = "await sleepWithAbort(delayMs, this.abortSignal);";
-  const counts = [[PROVIDER_EXECUTE, 1], [assignment, 1], [resolution, 2], [request, 1], [backoff, 1], ["this.abortSignal", 8]];
+  const resolutions = isRelease145(state.patched) ? 1 : 2;
+  const counts = [[PROVIDER_EXECUTE, 1], [assignment, 1], [resolution, resolutions], [request, 1], [backoff, 1], ["this.abortSignal", 4 + 2 * resolutions]];
   if (counts.some(([token, count]) => countOccurrences(state.patched, token) !== count)) {
     state.skippedPatches += 1;
     if (state.warn) process.stderr.write(`[letta-code-patch] WARN: lcp-provider-request-cancel anchors drifted in ${state.path}; Stop does not abort the provider request\n`);

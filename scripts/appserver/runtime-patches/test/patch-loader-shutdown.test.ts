@@ -9,7 +9,13 @@ import { patchLettaCodeSourceForTest } from '../letta-code-patch-loader.mjs';
 const bundle = process.env.LETTA_CLI_PATH_REAL;
 test('listener SIGTERM releases shells but drains writes and git', {skip: !bundle || process.platform === 'win32'}, () => {
   const source = patchLettaCodeSourceForTest(readFileSync(bundle, 'utf8'));
-  const handler = source.match(/async function waitForShutdown\(close\) \{[\s\S]*?\n\}/)?.[0];
+  const signalHandler = source.match(/function waitForShutdown\(\) \{[\s\S]*?\n\}/)?.[0];
+  const drain = source.match(/    const signal = await waitForShutdown\(\);[\s\S]*?Stopped App Server[^;]+;/)?.[0];
+  const handler = signalHandler && drain ? `
+    const stopMonitorsForProcessExit = () => {}, shutdownMonitors = async () => {};
+    ${signalHandler}
+    async function drainListener(close) { const handle2 = { close }; ${drain} }
+  ` : source.match(/async function waitForShutdown\(close\) \{[\s\S]*?\n\}/)?.[0];
   assert.ok(handler);
   const cwd = mkdtempSync(join(tmpdir(), 'listener-stop-'));
   try {
@@ -23,7 +29,7 @@ test('listener SIGTERM releases shells but drains writes and git', {skip: !bundl
       const shell = setTimeout(() => process.exitCode = 2, 7000);
       const backgroundProcesses = [{status:'running',foregroundBash:false,terminate(){clearTimeout(shell)}}];
       ${handler}
-      const stopped = waitForShutdown(async () => {});
+      const stopped = ${signalHandler ? "drainListener" : "waitForShutdown"}(async () => {});
       async function write(path) {
         const file = await fs.open(path,'w');
         await file.write('{"value":');

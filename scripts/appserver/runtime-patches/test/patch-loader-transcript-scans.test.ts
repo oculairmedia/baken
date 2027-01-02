@@ -20,14 +20,15 @@ test("measure unread head revalidation and unknown cursor", { skip: !bundle }, a
   fs.symlinkSync(process.env.TRANSCRIPT_NODE_MODULES ?? join(dirname(bundle!), "node_modules"), join(dir, "node_modules"));
   const patched = patchLettaCodeSourceResultForTest(fs.readFileSync(bundle!, "utf8"));
   assert.ok(patched.appliedIds.includes("messagePaging"));
+  const readBinding = patched.source.includes("function readJsonlFileSuffix(path34,") ? "readSync3" : "readSync4";
   const source = patched.source.replace(ENTRY, EXPORTS)
-    .replace("readSync as readSync4,", "readSync as readSyncRaw,");
+    .replace(`readSync as ${readBinding},`, "readSync as readSyncRaw,");
   assert.notEqual(source, patched.source);
   const modulePath = join(dir, "patched.mjs");
   fs.writeFileSync(modulePath, source + `
 export let bytes = 0, reads = 0;
 export function reset() { bytes = reads = 0; }
-function readSync4(...args) { const n = readSyncRaw(...args); bytes += n; reads++; return n; }
+function ${readBinding}(...args) { const n = readSyncRaw(...args); bytes += n; reads++; return n; }
 `);
   const mod = await import(pathToFileURL(modulePath).href);
   const agent_id = "agent-scan";

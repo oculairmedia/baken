@@ -311,6 +311,8 @@ private val SHARP_PACKAGE_JSON_PATHS = listOf(
  *  - Package readmes, change logs and npm's offline manuals are not runtime inputs.
  *  - GenAI resolves both import and require through its node condition on nodejs-mobile;
  *    the browser and generic fallback bundles duplicate the Node distribution.
+ *  - react-dom and the web workers of `@pierre/diffs` are for its browser components. letta.js imports
+ *    only `@pierre/diffs` and `@pierre/diffs/ssr`, which load neither when they render a diff.
  */
 internal val HOST_ONLY_NODE_MODULES: List<String> = listOf(
     "**/node-pty/prebuilds/**",
@@ -340,6 +342,8 @@ internal val HOST_ONLY_NODE_MODULES: List<String> = listOf(
     "**/CHANGELOG.md",
     "npm/docs/**",
     "npm/man/**",
+    "**/@letta-ai/letta-code/node_modules/react-dom/**",
+    "**/@pierre/diffs/dist/worker/**",
     "**/@google/genai/dist/web/**",
     "**/@google/genai/dist/index.cjs",
     "**/@google/genai/dist/index.mjs",

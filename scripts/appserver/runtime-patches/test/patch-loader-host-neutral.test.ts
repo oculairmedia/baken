@@ -1,3 +1,4 @@
+import { rememberPristine } from "./pristine-bundle.ts";
 import { resolveDeployedLettaBundle } from "./bundle-fixtures.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -6,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { spawnSync } from "node:child_process";
 
-import { patchLettaCodeSourceResultForTest } from "../letta-code-patch-loader.mjs";
+import { patchLettaCodeSourceResultForTest as applyPatches } from "../letta-code-patch-loader.mjs";
 
 // Host-neutral agent store: lcp-conversation-uuid, lcp-ui-msg-uuid, lcp-memory-lf,
 // lcp-session-cwd, lcp-agent-description and lcp-memory-dir-token. The static tests check each
@@ -15,6 +16,8 @@ import { patchLettaCodeSourceResultForTest } from "../letta-code-patch-loader.mj
 // tests do.
 
 const bundlePath = process.env.LETTA_CLI_PATH_REAL || resolveDeployedLettaBundle();
+const patchLettaCodeSourceResultForTest = rememberPristine(applyPatches);
+
 const LOADER_URL = new URL("../letta-code-patch-loader.mjs", import.meta.url).href;
 
 // Like local-store-export-hook.mjs, but it also initialises the memory-git module and exports

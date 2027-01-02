@@ -52,7 +52,21 @@ if (invoked) {
   const { patchLettaCodeBundle, bootSummary } = await import('./letta-code-patch-loader.mjs');
   const file = patchTarget();
   const { source, summary } = applyLcpPatches(readFileSync(file, 'utf8'), patchLettaCodeBundle, bootSummary);
-  writeFileSync(file, patchDeviceProvider(source));
+  writeFileSync(file, patchDeviceNode18(patchDeviceProvider(source)));
   writeFileSync(join(dirname(file), STATUS_FILE), `${summary}\n`);
   console.log(`[embedded-lettacode] ${summary}`);
+}
+
+// The old pin has neither constraint. Reject partial upgrades or ambiguous matches.
+export function patchDeviceNode18(source) {
+  if (!/MINIMUM_NODE_VERSION|openAsBlob/.test(source)) return source;
+  const floor = 'MINIMUM_NODE_VERSION = "22.0.0"';
+  const imports = [...source.matchAll(/import \{ promises as (\w+), openAsBlob \} from "node:fs";/g)];
+  if (source.split(floor).length !== 2 || imports.length !== 1) {
+    throw new Error('Unexpected Node 18 compatibility anchors');
+  }
+  const [[statement, fs]] = imports;
+  return source.replace(floor, 'MINIMUM_NODE_VERSION = "18.20.4"')
+    .replace(statement, `import { promises as ${fs} } from "node:fs";
+async function openAsBlob(path, options) { return new Blob([await ${fs}.readFile(path)], options); }`);
 }
