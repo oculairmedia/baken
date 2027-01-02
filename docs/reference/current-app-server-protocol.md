@@ -25,7 +25,7 @@ The upstream source commit is distinct from the Git blob identities below. Hashe
 
 | Authoritative fixture | SHA-256 (LF-normalized bytes) | Git blob SHA-1 (LF-normalized bytes) |
 | --- | --- | --- |
-| android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json | 7a67c8830076329bc3455132337f968bc09d1a43ffee6d9bc01be12f0c2196f0 | a4a866c03f0eb2c7a4710034255c9aa7e6bd1a5a |
+| android-compose/sharedLogic/src/jvmTest/resources/appserver/installed-protocol-v2-inventory.json | b87c02884f41bd7a7cab96cb4ac67d4da7c95bb0d8c0a0a8e7cc58381f8695e0 | b5ff9e9aba9f72f13c09176dd3f5a4d8c1bd032f |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/iroh-admin-ownership-matrix.json | ebb7a18090549ef7f66965b74856242f41f878be11d96b6d4f7a2c3542d346f7 | 6bd602f8ec7878e81352fb23756b850cb99307c8 |
 | android-compose/sharedLogic/src/jvmTest/resources/appserver/app-server-v2-contract-matrix.json | a907ba66ef99a47a0c8b69123ae2c0e8eb6cf5868cb0f9abe8254c4d25dbc703 | 71a9f629f00871a931c345fb54fe33a42f4d1686 |
 
