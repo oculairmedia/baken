@@ -4,6 +4,7 @@ import ca.oculair.baken.data.voice.VoiceError
 import ca.oculair.baken.data.voice.VoiceErrorCode
 import ca.oculair.baken.data.voice.VoicePort
 import ca.oculair.baken.data.voice.VoiceText
+import ca.oculair.baken.data.voice.VoiceTimelineId
 import ca.oculair.baken.data.voice.VoiceUtterance
 import ca.oculair.baken.data.voice.engine.VoiceCancelOutcome
 import ca.oculair.baken.data.voice.engine.VoiceReply
@@ -175,14 +176,23 @@ class VoiceChatResponderTest {
             add(reply(Keys.M1, VoiceText("First."), Runs.R1), reply(Keys.M2, VoiceText("Second."), Runs.R1))
         }
         settle { end(Runs.R1) }
-        assertEquals(listOf("First.\nSecond."), texts(events))
+        val messages = events.filterIsInstance<VoiceReplyEvent.Text>()
+        assertEquals(
+            listOf(
+                VoiceReplyEvent.Text(VoiceText("First."), VoiceTimelineId("m1")),
+                VoiceReplyEvent.Text(VoiceText("\nSecond."), VoiceTimelineId("m2")),
+            ),
+            messages,
+        )
+        assertEquals("First.\nSecond.", messages.joinToString("") { it.delta.value })
     }
 
     @Test
     fun aMessagesTextEndsWhenALaterRowOfItsRunFollowsNotOnlyWhenTheRunEnds() = runTest {
         val events = collect(ask())
         settle { start(Sent.FIRST, Runs.R1); add(reply(Keys.M1, VoiceText("Let me check."), Runs.R1)) }
-        assertEquals(listOf<VoiceReplyEvent>(VoiceReplyEvent.Text(VoiceText("Let me check."))), events)
+        val first = VoiceReplyEvent.Text(VoiceText("Let me check."), VoiceTimelineId("m1"))
+        assertEquals(listOf<VoiceReplyEvent>(first), events)
         settle { add(marker(Keys.THINK, VoiceRowKind.OTHER, Runs.R1)) }
         assertEquals(VoiceReplyEvent.PartEnded, events.last())
         settle { add(reply(Keys.M2, VoiceText("Sunny."), Runs.R1)) }

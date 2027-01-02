@@ -47,18 +47,6 @@ internal class ChatReplyTracker(start: VoiceChatState, private val sent: ClientM
         return runs.any { it in state.failedRuns } || ownRows(state, runs).any { it.kind == VoiceRowKind.ERROR }
     }
 
-    /** The run's assistant text added since the last call, or null when nothing new arrived. */
-    fun advance(state: VoiceChatState): VoiceText? {
-        val texts = ownRows(state, ownRuns(state)).filter { it.kind == VoiceRowKind.ASSISTANT_TEXT }
-        val pieces = texts.mapNotNull(::newText)
-        return if (pieces.isEmpty()) null else VoiceText(pieces.joinToString(""))
-    }
-
-    /**
-     * True, once per assistant text row already spoken from, when a later row of the run follows it
-     * (a tool call, reasoning, another message): that row's text is complete, so its last sentence
-     * can be spoken now rather than when the run ends.
-     */
     /** Preserve the row boundary even when several messages land in one update. */
     fun deltas(state: VoiceChatState): List<VoiceReplyEvent.Text> = ownRows(state, ownRuns(state))
         .filter { it.kind == VoiceRowKind.ASSISTANT_TEXT }
@@ -68,6 +56,7 @@ internal class ChatReplyTracker(start: VoiceChatState, private val sent: ClientM
             }
         }
 
+    /** A later row completes the preceding message, allowing speech to finish it before the run ends. */
     fun partEnded(state: VoiceChatState): Boolean {
         val rows = ownRows(state, ownRuns(state))
         val ended = rows.dropLast(1).filter { it.key in forwardedText && it.key !in endedParts }
