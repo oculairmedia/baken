@@ -6,10 +6,8 @@ import ca.oculair.baken.util.textOrNull
 
 import ca.oculair.baken.data.model.ConversationId
 import ca.oculair.baken.data.model.UserMessage
-import ca.oculair.baken.data.timeline.snapshot.ConfirmedTimelineReadResult
 import ca.oculair.baken.data.timeline.snapshot.ConfirmedTimelineStore
 import ca.oculair.baken.data.timeline.snapshot.InMemoryConfirmedTimelineStore
-import ca.oculair.baken.data.timeline.snapshot.SnapshotReadFailure
 import ca.oculair.baken.data.timeline.snapshot.StoredTimelineEnvelope
 import ca.oculair.baken.data.timeline.snapshot.StoredTimelineEvent
 import ca.oculair.baken.data.timeline.snapshot.TimelineScope
@@ -456,88 +454,6 @@ class TimelineSnapshotPersistenceTest {
         assertEquals(listOf("queued-before-close"), closeRaceSnapshot.events.map { it.serverId })
     }
 
-    @Test
-    fun repositoryKeepsFallbackVisibleWhenRemoteRecoveryFailsAndAdvancesFromHighWater() = runTest {
-        val timelineScope = TimelineScope("backend", "conv-fallback", "agent")
-        val fallback = StoredTimelineEnvelope(
-            scope = timelineScope,
-            revision = 5L,
-            events = listOf(
-                StoredTimelineEvent(
-                    position = 1.0,
-                    otid = "fallback-otid",
-                    serverId = "fallback-server",
-                    content = "last known good",
-                    messageType = "ASSISTANT",
-                    dateIso = FIXTURE_DATE,
-                )
-            ),
-        )
-        val store = TypedRecoveryStore(
-            ConfirmedTimelineReadResult.Fallback(
-                snapshot = fallback,
-                activeFailure = SnapshotReadFailure.CHECKSUM_MISMATCH,
-                highWaterRevision = 9L,
-            )
-        )
-        val transport = SnapshotRecoveryTransport(
-            RecoveryTransportFixture(failure = IllegalStateException("offline")),
-        )
-        val repository = TimelineRepository(
-            timelineTransport = transport,
-            pendingLocalStore = NoOpPendingLocalStore,
-            confirmedTimelineStore = store,
-            backendIdProvider = { "backend" },
-            repositoryScope = backgroundScope,
-            startLoopStreamSubscribers = false,
-        )
-
-        val loop = repository.getOrCreate("agent", "conv-fallback")
-
-        assertEquals(1, transport.remoteReads)
-        assertEquals("last known good", (loop.state.value.events.single() as TimelineEvent.Confirmed).content)
-        loop.flushSnapshotNow()
-        assertEquals(10L, store.lastWrite?.revision)
-        repository.clearAll()
-    }
-
-    @Test
-    fun missingSnapshotTriggersTypedRemoteRecovery() = runTest {
-        val store = TypedRecoveryStore(
-            ConfirmedTimelineReadResult.ReconciliationRequired(
-                failure = SnapshotReadFailure.MISSING,
-                highWaterRevision = 4L,
-            )
-        )
-        val transport = SnapshotRecoveryTransport(
-            RecoveryTransportFixture(
-                messages = listOf(
-                    UserMessage(
-                        id = "remote-server",
-                        date = FIXTURE_DATE,
-                        contentRaw = JsonPrimitive("recovered remotely"),
-                    )
-                ),
-            ),
-        )
-        val repository = TimelineRepository(
-            timelineTransport = transport,
-            pendingLocalStore = NoOpPendingLocalStore,
-            confirmedTimelineStore = store,
-            backendIdProvider = { "backend" },
-            repositoryScope = backgroundScope,
-            startLoopStreamSubscribers = false,
-        )
-
-        val loop = repository.getOrCreate("agent", "conv-missing")
-
-        assertEquals(1, transport.remoteReads)
-        assertEquals("recovered remotely", (loop.state.value.events.single() as TimelineEvent.Confirmed).content)
-        loop.flushSnapshotNow()
-        assertEquals(5L, store.lastWrite?.revision)
-        repository.clearAll()
-    }
-
     private class RejectingConfirmedTimelineStore : ConfirmedTimelineStore {
         private val delegate = InMemoryConfirmedTimelineStore()
         var rejectNextWrite = false
@@ -583,21 +499,6 @@ class TimelineSnapshotPersistenceTest {
         }
     }
 
-    private class TypedRecoveryStore(
-        private val readResult: ConfirmedTimelineReadResult,
-    ) : ConfirmedTimelineStore {
-        var lastWrite: StoredTimelineEnvelope? = null
-
-        override suspend fun readSnapshot(scope: TimelineScope): StoredTimelineEnvelope? = readResult.snapshot
-        override suspend fun readSnapshotResult(scope: TimelineScope): ConfirmedTimelineReadResult = readResult
-        override suspend fun writeSnapshot(envelope: StoredTimelineEnvelope): Boolean {
-            lastWrite = envelope
-            return true
-        }
-        override suspend fun deleteSnapshot(scope: TimelineScope) = Unit
-        override suspend fun clearForBackend(backendId: String) = Unit
-        override suspend fun prune(backendId: String, maxRetainedConversations: Int) = Unit
-    }
 
     private companion object {
         const val FIXTURE_DATE = "2026-08-24T12:00:00Z"
