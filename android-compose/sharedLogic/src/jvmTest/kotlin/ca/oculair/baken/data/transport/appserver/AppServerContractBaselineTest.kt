@@ -153,7 +153,10 @@ class AppServerContractBaselineTest {
         )
         assertEquals(baseline["protocol_corpus_files"], source["protocol_corpus_files"])
         assertTrue(fixtureText("cli-version.txt").startsWith(baseline.requiredString("version")))
-        assertEquals("installed-protocol-v2-inventory.json", matrix["observed_installed_contract"]!!.jsonObject.requiredString("protocol_inventory_fixture"))
+        assertEquals(
+            "installed-protocol-v2-inventory.json",
+            matrix["observed_installed_contract"]!!.jsonObject.requiredString("protocol_inventory_fixture"),
+        )
     }
 
     @Test
