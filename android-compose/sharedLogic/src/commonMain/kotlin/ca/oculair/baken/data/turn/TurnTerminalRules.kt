@@ -1,10 +1,10 @@
 package ca.oculair.baken.data.turn
 
-import ca.oculair.baken.data.turn.TurnMachine.Effect
+import ca.oculair.baken.data.turn.effect.Effect
 import ca.oculair.baken.data.turn.TurnMachine.State
 import ca.oculair.baken.data.turn.TurnMachine.Step
 
-import ca.oculair.baken.data.turn.TurnMachine.Received
+import ca.oculair.baken.data.turn.effect.Received
 
 /** draft / collect: settle tools before publishing the final draft. */
 internal fun State.terminal(frame: Received): Step {

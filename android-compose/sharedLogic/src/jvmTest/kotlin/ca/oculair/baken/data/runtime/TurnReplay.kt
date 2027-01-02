@@ -15,6 +15,7 @@ import ca.oculair.baken.runtime.TurnInput
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
@@ -72,13 +73,23 @@ private class Peer(val fake: FakeAppServerClient = FakeAppServerClient()) : AppS
 
 @OptIn(ExperimentalCoroutinesApi::class)
 internal suspend fun TestScope.replay(steps: List<Move>): List<String> = coroutineScope {
-    val peer = Peer()
+    val session = ReplaySession(this@replay, this)
+    steps.forEachIndexed(session::step)
+    session.close()
+    val trace = session.trace
+    val idsSeen = mutableMapOf<String, Int>()
+    trace.map { line -> randomId.replace(line) { "id-${idsSeen.getOrPut(it.value) { idsSeen.size }}" } }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private class ReplaySession(private val test: TestScope, private val parent: CoroutineScope) {
+    private val peer = Peer()
     val trace = peer.trace
-    val router = AppServerRuntimeEventRouter(fanout = RuntimeEventFanout()).also { it.attach(this, peer.events) }
+    val router = AppServerRuntimeEventRouter(fanout = RuntimeEventFanout()).also { it.attach(parent, peer.events) }
     var generation = 1L
     var serial = 0
     val ids = { "request-${++serial}" }
-    val clock = { testScheduler.currentTime }
+    val clock = { test.testScheduler.currentTime }
     val engine = AppServerTurnEngine(
         peer, requestIdFactory = ids, nowMs = clock, eventRouter = router,
         connectionGenerationProvider = { generation }, turnIdleTimeoutMs = 60000, terminalSettleQuietMs = 5,
@@ -93,7 +104,7 @@ internal suspend fun TestScope.replay(steps: List<Move>): List<String> = corouti
         val command = AppServerTurnEngineTest.command.copy(
             conversationId = ConversationId(conversation), input = TurnInput.UserMessage(localMessageId = "m$id", text = "input$id"),
         )
-        jobs[id] = launch {
+        jobs[id] = parent.launch {
             try {
                 engine.runTurn(command).collect { draft ->
                     trace += "$id:${draft.runId}:${draft.payload}"
@@ -110,15 +121,15 @@ internal suspend fun TestScope.replay(steps: List<Move>): List<String> = corouti
                 trace += "closed:$id"
             } catch (e: CancellationException) {
                 trace += "cancelled:$id"
-            } catch (e: Exception) {
-                if (e is IllegalStateException && e.message?.contains("active", true) != true) throw e
+            } catch (e: IllegalStateException) {
+                if (e.message?.contains("active", true) != true) throw e
                 trace += "exception:$id:${e.javaClass.simpleName}:${e.message}"
             } finally {
                 active.remove(conversation, id)
             }
         }
     }
-    steps.forEachIndexed { index, move ->
+    fun step(index: Int, move: Move) {
         trace += "step:$index:$move"
         val parallel = active["parallel"]
         val seq = listOf(1L, 1L, 5L, 3L)[index % 4]
@@ -135,7 +146,7 @@ internal suspend fun TestScope.replay(steps: List<Move>): List<String> = corouti
                 val refusal = buildJsonObject { put("error", "placement denied") }
                 engine.placementRefusal = { if (move == Move.Refuse) refusal else null }
                 start(index, "unavailable-$index")
-                runCurrent()
+                test.runCurrent()
                 peer.fail = false
                 engine.placementRefusal = { null }
             }
@@ -154,7 +165,7 @@ internal suspend fun TestScope.replay(steps: List<Move>): List<String> = corouti
                     put("input", buildJsonObject {})
                 },
             ))
-            Move.Answer -> others += launch {
+            Move.Answer -> others += parent.launch {
                 val reply = ApprovalSubmission(runtime, "approval", AppServerApprovalResponseDecision.Allow(message = "ok"))
                 engine.submitApprovalResponse(reply)
             }
@@ -163,36 +174,36 @@ internal suspend fun TestScope.replay(steps: List<Move>): List<String> = corouti
             ))
             Move.Stop, Move.NamedStop, Move.RefusedStop, Move.LostStop -> {
                 peer.abortReply = move
-                others += launch {
+                others += parent.launch {
                     val run = "own".takeIf { move == Move.NamedStop }
                     engine.abort(runtime, run)
                 }
-                runCurrent()
+                test.runCurrent()
                 check(active["parallel"] == parallel)
                 peer.abortReply = Move.Stop
             }
             Move.Blip, Move.Disconnect -> {
                 router.interruptSession("offline")
-                runCurrent()
-                advanceTimeBy(SESSION_RECONNECT_GRACE_MS + if (move == Move.Blip) -1 else 1)
+                test.runCurrent()
+                test.advanceTimeBy(SESSION_RECONNECT_GRACE_MS + if (move == Move.Blip) -1 else 1)
                 router.restoreSession()
             }
             Move.Generation -> generation++
-            Move.Idle -> advanceTimeBy(60001)
+            Move.Idle -> test.advanceTimeBy(60001)
             Move.Cancel -> active[runtime.conversationId]?.let { jobs[it]?.cancel() }
         }
-        runCurrent()
-        if (move == Move.Finish) advanceTimeBy(6)
-        runCurrent()
+        test.runCurrent()
+        if (move == Move.Finish) test.advanceTimeBy(6)
+        test.runCurrent()
         trace += "active:$active"
     }
-    others.forEach { it.cancel() }
-    jobs.values.forEach { it.cancel(); runCurrent() }
-    runCurrent()
-    router.detach()
-    runCurrent()
-    val idsSeen = mutableMapOf<String, Int>()
-    trace.map { line -> randomId.replace(line) { "id-${idsSeen.getOrPut(it.value) { idsSeen.size }}" } }
+    fun close() {
+        others.forEach { it.cancel() }
+        jobs.values.forEach { it.cancel(); test.runCurrent() }
+        test.runCurrent()
+        router.detach()
+        test.runCurrent()
+    }
 }
 
 private val randomId = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")

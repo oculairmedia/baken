@@ -3,7 +3,7 @@ package ca.oculair.baken.data.runtime
 import ca.oculair.baken.data.turn.TurnLeasePhase
 
 import ca.oculair.baken.data.turn.abortEffects
-import ca.oculair.baken.data.turn.TurnMachine.Effect
+import ca.oculair.baken.data.turn.effect.Effect
 import ca.oculair.baken.data.model.MessageId
 import ca.oculair.baken.data.runtime.delivery.InputAcceptance
 import ca.oculair.baken.data.runtime.delivery.PlacementRetryDenied

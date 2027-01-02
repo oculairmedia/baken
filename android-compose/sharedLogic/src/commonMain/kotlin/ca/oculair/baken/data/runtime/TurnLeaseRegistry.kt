@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.effect.Effect
+
 import ca.oculair.baken.data.turn.TurnLeasePhase
 
 import ca.oculair.baken.util.attr
@@ -11,7 +13,7 @@ import kotlinx.atomicfu.locks.synchronized
 import kotlinx.atomicfu.update
 import ca.oculair.baken.data.turn.TurnMachine
 import ca.oculair.baken.data.turn.TurnMachine.Event
-import ca.oculair.baken.data.turn.TurnScope
+import ca.oculair.baken.data.turn.effect.TurnScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -93,64 +95,22 @@ internal class TurnLeaseSlot(val key: TurnRuntimeKey) {
             o.lastTerminalScopeMatched, o.settleDeadlineMs, o.watchdogDeadlineMs, releaseReason)
     }
 
-    var lease: TurnLease?
-        get() = state.leaseView()
-        set(value) { updateLease { value } }
+    val lease: TurnLease? get() = state.leaseView()
 
-    fun casLease(expect: TurnLease?, update: TurnLease?): Boolean {
-        val before = state
-        if (before.leaseView() != expect) return false
-        val event = when {
-            update == null -> Event.Release(before.token)
-            expect == null -> Event.AcquireLease(update.token, update.connectionGeneration, update.metadata())
-            else -> Event.PhaseChanged(update.token, update.phase)
-        }
-        val step = TurnMachine.reduce(before, event)
-        if (step.state === before) return false
-        if (expect == null && update?.ownerJob != null) jobs.update { it + (update.token to update.ownerJob) }
-        val changed = stateRef.compareAndSet(before, step.state)
-        if (!changed && expect == null && update != null) jobs.update { it - update.token }
-        return changed
+    // Register before publishing the token; rejected contenders remove only their own job.
+    fun acquire(candidate: TurnLease): Boolean {
+        val token = candidate.token
+        candidate.ownerJob?.let { job -> jobs.update { it + (token to job) } }
+        val step = apply(Event.AcquireLease(token, candidate.connectionGeneration, candidate.metadata()))
+        val accepted = Effect.Acquire in step.effects
+        if (!accepted) jobs.update { it - token }
+        return accepted
     }
 
-    fun updateLease(block: (TurnLease?) -> TurnLease?) {
-        while (true) {
-            val before = state
-            val previous = before.leaseView()
-            val next = block(previous)
-            if (next == previous) return
-            if (next == null) { apply(Event.Release(before.token)); return }
-            if (previous == null || previous.token != next.token) {
-                if (previous != null) apply(Event.Release(previous.token))
-                if (!casLease(null, next)) return
-            }
-            if (next.phase != state.phase) apply(Event.PhaseChanged(next.token, next.phase))
-            if (next.connectionGeneration != state.generation) apply(Event.Carried(next.token, next.connectionGeneration))
-            if (next.runId != null && next.runId != state.runId) apply(Event.Promoted(next.token, next.runId))
-            if (next.metadata() != state.owner) apply(Event.Observed(next.token, next.metadata()))
-            return
-        }
-    }
-
-    var owner: AppServerTurnEngine.ActiveTurnOwner?
+    val owner: AppServerTurnEngine.ActiveTurnOwner?
         get() = lease?.let { it.toInitialOwner().copy(runId = it.runId, lastTerminal = it.lastTerminal,
             lastTerminalSource = it.lastTerminalSource, lastTerminalAtMs = it.lastTerminalAtMs,
             lastTerminalSeq = it.lastTerminalSeq, lastTerminalScopeMatched = it.lastTerminalScopeMatched) }
-        set(value) {
-            val current = lease ?: return
-            if (value != null) apply(Event.Observed(current.token, current.metadata().copy(
-                lastTerminal = value.lastTerminal, lastTerminalSource = value.lastTerminalSource,
-                lastTerminalAtMs = value.lastTerminalAtMs, lastTerminalSeq = value.lastTerminalSeq,
-                lastTerminalScopeMatched = value.lastTerminalScopeMatched)))
-        }
-
-    fun casOwner(expect: AppServerTurnEngine.ActiveTurnOwner?, update: AppServerTurnEngine.ActiveTurnOwner?): Boolean {
-        if (owner != expect) return false
-        owner = update
-        return true
-    }
-
-    fun updateOwner(block: (AppServerTurnEngine.ActiveTurnOwner?) -> AppServerTurnEngine.ActiveTurnOwner?) { owner = block(owner) }
 
     /** The cached runtime scope, or the key's own scope when none was cached yet. */
     fun runtimeScopeOrDefault(): AppServerRuntimeScope =

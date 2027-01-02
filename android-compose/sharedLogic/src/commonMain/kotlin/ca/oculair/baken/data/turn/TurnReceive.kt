@@ -1,11 +1,11 @@
 package ca.oculair.baken.data.turn
 
-import ca.oculair.baken.data.turn.TurnMachine.Effect
-import ca.oculair.baken.data.turn.TurnMachine.Kind
-import ca.oculair.baken.data.turn.TurnMachine.Received
+import ca.oculair.baken.data.turn.effect.Effect
+import ca.oculair.baken.data.turn.effect.Kind
+import ca.oculair.baken.data.turn.effect.Received
 import ca.oculair.baken.data.turn.TurnMachine.State
 import ca.oculair.baken.data.turn.TurnMachine.Step
-import ca.oculair.baken.data.turn.TurnMachine.Timer
+import ca.oculair.baken.data.turn.effect.Timer
 
 internal fun State.skip(reason: String) = Step(this, listOf(Effect.Skip(reason)))
 
@@ -37,12 +37,7 @@ private fun State.project(frame: Received, now: Long): Step {
             openTools = openTools - id, approvals = approvals.filterValues { it != id },
         ), emit)
         Kind.ExternalTool -> if (id == null) skip("missing_tool") else Step(this, listOf(Effect.RunExternalTool(id)))
-        Kind.ApprovalRequest -> when {
-            request == null -> skip("missing_request")
-            request in approvals -> skip("duplicate_approval")
-            policy.autoApprove -> Step(this, listOf(Effect.AnswerApproval(request, true)))
-            else -> Step(copy(approvals = approvals + (request to id.orEmpty())), emit).cancel(Timer.Quiet)
-        }
+        Kind.ApprovalRequest -> approval(frame)
         Kind.ApprovalResponse -> if (request == null) skip("missing_request") else Step(copy(approvals = approvals - request), emit)
         Kind.TurnFinished, Kind.StopReason -> if (!AppServerStopReason.isTerminal(frame.stopReason)) Step(this, emit)
             else if (frame.kind == Kind.StopReason && policy.quietMs > 0)
@@ -50,4 +45,20 @@ private fun State.project(frame: Received, now: Long): Step {
             else terminal(frame)
         Kind.Error -> terminal(frame)
     }
+}
+
+internal fun State.receiveEvent(event: TurnMachine.Event.Frame): Step {
+    if (generation < (event.liveGeneration ?: generation)) return Step(this, listOf(Effect.Superseded))
+    val step = receive(event.received, event.now)
+    return step.copy(effects = step.effects.filterNot {
+        it is Effect.StartTimer && (deadlines[it.kind] ?: Long.MAX_VALUE) <= it.at
+    })
+}
+
+private fun State.approval(frame: Received): Step {
+    val request = frame.requestId ?: return skip("missing_request")
+    if (request in approvals) return skip("duplicate_approval")
+    if (policy.autoApprove) return Step(this, listOf(Effect.AnswerApproval(request, true)))
+    val pending = approvals + (request to frame.toolId.orEmpty())
+    return Step(copy(approvals = pending), listOf(Effect.Emit(frame))).cancel(Timer.Quiet)
 }

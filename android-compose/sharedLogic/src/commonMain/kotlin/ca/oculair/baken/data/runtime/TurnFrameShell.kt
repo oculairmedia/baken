@@ -1,13 +1,15 @@
 package ca.oculair.baken.data.runtime
 
-import ca.oculair.baken.data.turn.TurnScope
+import ca.oculair.baken.data.turn.effect.Received
+
+import ca.oculair.baken.data.turn.effect.TurnScope
 import ca.oculair.baken.data.turn.TurnMachine
 import ca.oculair.baken.data.turn.TurnOutcome
 
-import ca.oculair.baken.data.turn.TurnMachine.Effect
+import ca.oculair.baken.data.turn.effect.Effect
 import ca.oculair.baken.data.turn.TurnMachine.Event
-import ca.oculair.baken.data.turn.TurnMachine.Kind
-import ca.oculair.baken.data.turn.TurnMachine.Timer
+import ca.oculair.baken.data.turn.effect.Kind
+import ca.oculair.baken.data.turn.effect.Timer
 import ca.oculair.baken.data.transport.appserver.AppServerInboundFrame
 import ca.oculair.baken.data.transport.appserver.AppServerReceivedFrame
 import ca.oculair.baken.data.transport.appserver.AppServerRuntimeScope
@@ -20,7 +22,6 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.serialization.json.JsonObject
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -30,7 +31,7 @@ import kotlinx.coroutines.withContext
 
 private data class Delivery(val event: Event, val wire: AppServerReceivedFrame? = null)
 
-private fun AppServerReceivedFrame.facts(generation: Long): TurnMachine.Received {
+private fun AppServerReceivedFrame.facts(generation: Long): Received {
     val delta = frame as? AppServerInboundFrame.StreamDelta
     val finished = frame as? AppServerInboundFrame.TurnFinished
     val external = frame as? AppServerInboundFrame.ExternalToolCallRequest
@@ -38,7 +39,7 @@ private fun AppServerReceivedFrame.facts(generation: Long): TurnMachine.Received
         external != null -> Kind.ExternalTool
         else -> Kind.Delta
     }
-    return TurnMachine.Received(
+    return Received(
         kind, connectionGeneration ?: generation, frame.runtime?.let { TurnScope(it.agentId, it.conversationId) },
         frameRunIdOrNull(), external?.toolCallId, frame.requestId, delta?.subagentId,
         finished?.stopReason ?: stopReasonOrNull(), eventSeqOrNull(), syncReply = frame is AppServerInboundFrame.SyncResponse,
@@ -53,7 +54,7 @@ internal suspend fun AppServerTurnEngine.collectFrames(
 ): TurnOutcome = coroutineScope {
     val lease = run.lease
     val token = lease.token
-    val generation = lease.current?.connectionGeneration ?: return@coroutineScope TurnOutcome.StreamEnded
+    if (lease.current == null) return@coroutineScope TurnOutcome.StreamEnded
     lease.slot.beginLease(token, lease.queuedInput.clientMessageId)
     val (subscription, frames) = inboundSource.subscribe(scope)
     val queue = Channel<Delivery>(Channel.BUFFERED)
@@ -62,9 +63,7 @@ internal suspend fun AppServerTurnEngine.collectFrames(
     val modeReading = relayModes?.run {
         learnFor(run.command, scope, { learn(scope, client, requestIdFactory) }, processor::releaseApprovals)
     }
-    val external = CoroutineScope(coroutineContext.minusKey(Job) + SupervisorJob())
-    val context = TurnFrameContext(scope, run.command, lease, processor, external, run.emit, completion)
-    val timers = mutableMapOf<Timer, Job>()
+    val context = TurnFrameContext(scope, run.command, lease, processor, this, run.emit, completion)
     val policy = TurnMachine.Policy(
         TurnScope(lease.key.agentId, lease.key.conversationId), quietMs = terminalSettleQuietMs, idleMs = turnIdleTimeoutMs,
     )
@@ -77,55 +76,10 @@ internal suspend fun AppServerTurnEngine.collectFrames(
         }
         queue.send(Delivery(Event.StreamClosed(token)))
     }
+    val loop = FrameLoop(context, queue, this, run, reader, budget)
     try {
         ready.complete(Unit)
-        while (slot.state.outcome == null) {
-            val delivery = queue.receive()
-            if (delivery.wire != null && isConnectionGenerationSuperseded(lease)) {
-                completeAbruptTurn(context, AbruptTurnEnding.GenerationSuperseded)
-                withContext(NonCancellable) { terminalAcks.acknowledge(delivery.wire) }
-                continue
-            }
-            val armed = slot.state.deadlines
-            val step = if (delivery.event is Event.TimerFired &&
-                (approvals.hasOutstanding(lease.key) || lease.queuedInput.isWatchdogPaused(isConnectionGenerationSuperseded(lease)))
-            ) {
-                slot.apply(Event.Collect(token, policy, nowMs()))
-            } else slot.apply(delivery.event)
-            for (effect in step.effects) when (effect) {
-                is Effect.StartTimer -> {
-                    if (delivery.event !is Event.TimerFired && (armed[effect.kind] ?: Long.MAX_VALUE) <= effect.at &&
-                        timers[effect.kind]?.isActive == true
-                    ) continue
-                    timers.remove(effect.kind)?.cancel()
-                    timers[effect.kind] = launch {
-                        val fired = (delivery.event as? Event.TimerFired)?.now ?: 0L
-                        delay((effect.at - maxOf(nowMs(), fired)).coerceAtLeast(0))
-                        queue.send(Delivery(Event.TimerFired(token, effect.kind, maxOf(effect.at, nowMs()))))
-                    }
-                }
-                is Effect.CancelTimer -> timers.remove(effect.kind)?.cancel()
-                is Effect.Emit -> project(run, checkNotNull(delivery.wire), budget, context)
-                is Effect.RunExternalTool -> {
-                    val wire = checkNotNull(delivery.wire)
-                    if (claimInboundControlDelivery(wire.frame, token, generation)) {
-                        answerExternalToolCallIfPresent(wire, lease, external)
-                        project(run, wire, budget, context)
-                    }
-                }
-                is Effect.Skip -> {
-                    if (effect.reason == "scope") completeScopeRejectedTurn(checkNotNull(delivery.wire), context)
-                    Telemetry.event("TurnShell", "skip", "reason" attr effect.reason)
-                }
-                is Effect.RecordTerminal -> engineTerminal(effect, lease)
-                is Effect.SettleTool -> settleDanglingToolCalls(run.command, setOf(effect.id), mutableSetOf(), run.emit, effect.reason)
-                Effect.StopCollection -> reader.cancel()
-                Effect.ClearApprovals -> approvals.clearKey(lease.key)
-                Effect.Acquire, Effect.Busy, Effect.Release, Effect.SettleAbort,
-                is Effect.SubmitInput, is Effect.SendAbort, is Effect.AnswerApproval -> Unit
-            }
-            delivery.wire?.let { withContext(NonCancellable) { terminalAcks.acknowledge(it) } }
-        }
+        drain(loop)
         reader.cancel()
         reader.join()
         val outcome = completion.outcome ?: checkNotNull(slot.state.outcome)
@@ -135,13 +89,82 @@ internal suspend fun AppServerTurnEngine.collectFrames(
         outcome
     } finally {
         reader.cancel()
-        timers.values.forEach { it.cancel() }
+        loop.timers.values.forEach { it.cancel() }
         modeReading?.cancel()
         processor.terminalSettleJob?.cancel()
         queue.cancel()
         approvals.clearKey(lease.key)
         inboundSource.unsubscribe(subscription)
     }
+}
+
+private class FrameLoop(
+    val context: TurnFrameContext,
+    val queue: Channel<Delivery>,
+    val scope: CoroutineScope,
+    val run: TurnRun,
+    val reader: Job,
+    val budget: FrameProjectionErrorBudget,
+) {
+    val timers = mutableMapOf<Timer, Job>()
+    val lease get() = run.lease
+
+    fun schedule(effect: Effect.StartTimer, clock: () -> Long, cause: Event) {
+        timers.remove(effect.kind)?.cancel()
+        timers[effect.kind] = scope.launch {
+            val fired = (cause as? Event.TimerFired)?.now ?: 0L
+            delay((effect.at - maxOf(clock(), fired)).coerceAtLeast(0))
+            queue.send(Delivery(Event.TimerFired(lease.token, effect.kind, maxOf(effect.at, clock()))))
+        }
+    }
+}
+
+private fun AppServerTurnEngine.withFacts(event: Event, lease: LeaseRef): Event = when (event) {
+    is Event.Frame -> event.copy(liveGeneration = connectionGenerationProvider())
+    is Event.TimerFired -> event.copy(
+        approvals = approvals.hasOutstanding(lease.key),
+        queued = lease.queuedInput.isQueued,
+        generationLost = isConnectionGenerationSuperseded(lease),
+    )
+    else -> event
+}
+
+private suspend fun AppServerTurnEngine.drain(loop: FrameLoop) {
+    val slot = loop.lease.slot
+    while (slot.state.outcome == null) {
+        val delivery = loop.queue.receive()
+        val step = slot.apply(withFacts(delivery.event, loop.lease))
+        step.effects.forEach { perform(loop, delivery, it) }
+        delivery.wire?.let { withContext(NonCancellable) { terminalAcks.acknowledge(it) } }
+    }
+}
+
+private suspend fun AppServerTurnEngine.perform(loop: FrameLoop, delivery: Delivery, effect: Effect) {
+    val lease = loop.lease
+    when (effect) {
+        is Effect.StartTimer -> loop.schedule(effect, nowMs, delivery.event)
+        is Effect.CancelTimer -> loop.timers.remove(effect.kind)?.cancel()
+        is Effect.Emit -> project(loop.run, checkNotNull(delivery.wire), loop.budget, loop.context)
+        is Effect.RunExternalTool -> dispatchExternal(loop, checkNotNull(delivery.wire))
+        is Effect.Skip -> {
+            if (effect.reason == "scope") completeScopeRejectedTurn(checkNotNull(delivery.wire), loop.context)
+            Telemetry.event("TurnShell", "skip", "reason" attr effect.reason)
+        }
+        is Effect.RecordTerminal -> engineTerminal(effect, lease)
+        is Effect.SettleTool -> settleDanglingToolCalls(loop.run.command, setOf(effect.id), mutableSetOf(), loop.run.emit, effect.reason)
+        Effect.StopCollection -> loop.reader.cancel()
+        Effect.ClearApprovals -> approvals.clearKey(lease.key)
+        Effect.Superseded -> completeAbruptTurn(loop.context, AbruptTurnEnding.GenerationSuperseded)
+        Effect.Retired, Effect.Acquire, Effect.Busy, Effect.Release, Effect.SettleAbort,
+        is Effect.SubmitInput, is Effect.SendAbort, is Effect.AnswerApproval -> Unit
+    }
+}
+
+private suspend fun AppServerTurnEngine.dispatchExternal(loop: FrameLoop, wire: AppServerReceivedFrame) {
+    val lease = loop.lease
+    if (!claimInboundControlDelivery(wire.frame, lease.token, lease.slot.state.generation)) return
+    answerExternalToolCallIfPresent(wire, lease, loop.scope)
+    project(loop.run, wire, loop.budget, loop.context)
 }
 
 private fun AppServerTurnEngine.engineTerminal(effect: Effect.RecordTerminal, lease: LeaseRef) {
@@ -157,15 +180,8 @@ private suspend fun AppServerTurnEngine.project(
 ) {
     val scope = context.runtimeScope
     val processor = context.draftProcessor
-    if (context.completion.isSettled) return
-    if (!run.lease.slot.runIdGate.accepts(wire, run.lease.token)) return
-    val childDelta = (wire.frame as? AppServerInboundFrame.StreamDelta)?.delta as? JsonObject
-    if (childDelta != null && !admitsParentStreamDelta(childDelta, scope)) return
-    if (approvalSender.reanswerCachedReplay(wire.frame, scope, context.externalToolDispatchScope)) return
-    if (wire.frame is AppServerInboundFrame.ControlRequest &&
-        !claimInboundControlDelivery(wire.frame, run.lease.token, connectionGenerationProvider())
-    ) return
-    (wire.frame as? AppServerInboundFrame.UpdateDeviceStatus)?.snapshot?.currentPermissionMode?.let { onPermissionModeInForce(scope, it) }
+    if (!acceptsProjection(context, wire)) return
+    reportMode(wire, scope)
     val ownership = run.lease.slot.bindRun(wire, run.lease.token)
     if (ownership == RunOwnership.Foreign) return
     queueHygiene.observeTurnFrame(wire.frame)
@@ -178,17 +194,36 @@ private suspend fun AppServerTurnEngine.project(
     val boundary = slot.boundaryGate.decideOrDrop(
         TurnBoundaryInput(wire, run.lease.current?.runId, approvals.hasOutstanding(slot.key)), scope,
     ) ?: return
-    val drafts = try {
-        mapper.map(run.command, wire).also { budget.recordSuccess() }
-    } catch (error: Exception) {
-        if (error is kotlinx.coroutines.CancellationException) throw error
-        if (budget.recordFailure() > FrameProjectionErrorBudget.MAX_CONSECUTIVE) throw error
-        return
-    }
+    val drafts = mapFrame(run, wire, budget) ?: return
     relayListeners.value[run.lease.token]?.observeMappedTerminal(wire.frame, drafts)
     slot.runIdGate.promoteAtBoundary(boundary, drafts, run.lease.token)
     boundary.withLoopIdleTerminal(drafts, run.command, run.lease.current?.runId).forEach { draft ->
         processor.process(draft, wire.eventSeqOrNull(), boundary.isAuthoritative)
     }
     if (removal.cancelsLeaseOnceProjected(true)) completeAbruptTurn(context, AbruptTurnEnding.QueuedInputCancelled)
+}
+
+private suspend fun AppServerTurnEngine.acceptsProjection(context: TurnFrameContext, wire: AppServerReceivedFrame): Boolean {
+    val scope = context.runtimeScope
+    if (context.completion.isSettled) return false
+    if (!context.lease.slot.runIdGate.accepts(wire, context.lease.token)) return false
+    val childDelta = (wire.frame as? AppServerInboundFrame.StreamDelta)?.delta as? JsonObject
+    if (childDelta != null && !admitsParentStreamDelta(childDelta, scope)) return false
+    if (approvalSender.reanswerCachedReplay(wire.frame, scope, context.externalToolDispatchScope)) return false
+    if (wire.frame is AppServerInboundFrame.ControlRequest &&
+        !claimInboundControlDelivery(wire.frame, context.lease.token, connectionGenerationProvider())
+    ) return false
+    return true
+}
+
+private fun AppServerTurnEngine.mapFrame(run: TurnRun, wire: AppServerReceivedFrame, budget: FrameProjectionErrorBudget) =
+    runCatching { mapper.map(run.command, wire) }.onSuccess { budget.recordSuccess() }.getOrElse { error ->
+        if (error is kotlinx.coroutines.CancellationException) throw error
+        if (budget.recordFailure() > FrameProjectionErrorBudget.MAX_CONSECUTIVE) throw error
+        null
+    }
+
+private fun AppServerTurnEngine.reportMode(wire: AppServerReceivedFrame, scope: AppServerRuntimeScope) {
+    val status = wire.frame as? AppServerInboundFrame.UpdateDeviceStatus ?: return
+    status.snapshot?.currentPermissionMode?.let { onPermissionModeInForce(scope, it) }
 }

@@ -4,7 +4,7 @@ import ca.oculair.baken.data.turn.TurnMachine.Event
 
 import ca.oculair.baken.data.turn.TurnOutcome
 
-import ca.oculair.baken.data.turn.TurnMachine.Effect
+import ca.oculair.baken.data.turn.effect.Effect
 
 import kotlinx.atomicfu.atomic
 

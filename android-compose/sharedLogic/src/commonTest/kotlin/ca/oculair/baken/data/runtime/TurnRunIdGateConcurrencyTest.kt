@@ -33,8 +33,7 @@ class TurnRunIdGateConcurrencyTest {
     }
 
     private suspend fun assertRoundSettles(round: Int) = coroutineScope {
-        val slot = TurnLeaseSlot(TurnRuntimeKey("agent-1", "conv-$round"))
-        slot.lease = TurnLease(
+        val slot = slotHolding(TurnLease(
             token = LEASE_TOKEN,
             runtimeId = "rt",
             agentId = "agent-1",
@@ -42,15 +41,7 @@ class TurnRunIdGateConcurrencyTest {
             acquiredAtMs = 0L,
             phase = TurnLeasePhase.Starting,
             runId = run(0),
-        )
-        slot.owner = AppServerTurnEngine.ActiveTurnOwner(
-            runId = run(0),
-            runtimeId = "rt",
-            agentId = "agent-1",
-            conversationId = "conv-$round",
-            acquiredAtMs = 0L,
-            lastTerminal = null,
-        )
+        ))
         val gate = slot.runIdGate
         check(slot.state.token == LEASE_TOKEN)
         val promoter = launch { (1..PROMOTIONS).forEach { gate.promote(run(it), LEASE_TOKEN) } }

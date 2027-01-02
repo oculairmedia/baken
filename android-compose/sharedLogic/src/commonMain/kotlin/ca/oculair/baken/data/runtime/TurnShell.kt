@@ -54,22 +54,8 @@ internal class TurnShell(private val engine: AppServerTurnEngine) {
             watchdogDeadlineMs = engine.turnIdleTimeoutMs,
         )
         busyOwnerReconciler.acquireOrReject(slot, lease)
-        coroutineContext[TurnInputAcknowledgementListener]?.takeIf { it.relaysInput }?.let { relay ->
-            relayListeners.update { it + (leaseToken to relay) }
-            coroutineContext.job.invokeOnCompletion { relayListeners.update { it - leaseToken } }
-        }
-        Telemetry.event(
-            "AppServerTurnEngine", "activeTurn.acquired",
-            "runtimeId" attr command.runtimeId.value,
-            "agentId" attr command.agentId.value,
-            "conversationId" attr command.conversationId.value,
-            "key" attr slot.key.toString(),
-            "acquiredAtMs" attr acquiredAtMs,
-            "processRole" attr ownerProcessRole,
-            "leaseToken" attr leaseToken,
-            "settleDeadlineMs" attr engine.terminalSettleQuietMs,
-            "watchdogDeadlineMs" attr engine.turnIdleTimeoutMs,
-        )
+        attachRelay(leaseToken)
+        logAcquisition(command, lease, slot.key)
         noteConcurrentLeases(slot)
         val run = TurnRun(command, leaseRef, TurnReleaseRecord(leaseRef)) { draft -> send(draft) }
         var collector: Job? = null
@@ -224,4 +210,24 @@ internal class TurnShell(private val engine: AppServerTurnEngine) {
     }
     private fun AppServerRuntimeScope.matches(command: TurnCommand): Boolean =
         agentId == command.agentId.value && conversationId == command.conversationId.value
+    private fun CoroutineScope.attachRelay(leaseToken: Long) {
+        coroutineContext[TurnInputAcknowledgementListener]?.takeIf { it.relaysInput }?.let { relay ->
+            engine.relayListeners.update { it + (leaseToken to relay) }
+            coroutineContext.job.invokeOnCompletion { engine.relayListeners.update { it - leaseToken } }
+        }
+    }
+    private fun logAcquisition(command: TurnCommand, lease: TurnLease, key: TurnRuntimeKey) {
+        Telemetry.event(
+            "AppServerTurnEngine", "activeTurn.acquired",
+            "runtimeId" attr command.runtimeId.value,
+            "agentId" attr command.agentId.value,
+            "conversationId" attr command.conversationId.value,
+            "key" attr key.toString(),
+            "acquiredAtMs" attr lease.acquiredAtMs,
+            "processRole" attr lease.processRole,
+            "leaseToken" attr lease.token,
+            "settleDeadlineMs" attr engine.terminalSettleQuietMs,
+            "watchdogDeadlineMs" attr engine.turnIdleTimeoutMs,
+        )
+    }
 }

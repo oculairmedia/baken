@@ -4,8 +4,8 @@ import ca.oculair.baken.data.turn.TurnMachine.Event
 import ca.oculair.baken.data.turn.TurnMachine.State
 import ca.oculair.baken.data.turn.TurnMachine.Step
 
-import ca.oculair.baken.data.turn.TurnMachine.Effect
-import ca.oculair.baken.data.turn.TurnMachine.Timer
+import ca.oculair.baken.data.turn.effect.Effect
+import ca.oculair.baken.data.turn.effect.Timer
 
 /** collect: client-only quiet, idle and reconnect deadlines. */
 internal fun Step.arm(kind: Timer, at: Long) = Step(
@@ -16,9 +16,11 @@ internal fun Step.cancel(kind: Timer) = if (kind !in state.deadlines) this else 
     state.copy(deadlines = state.deadlines - kind), effects + Effect.CancelTimer(kind),
 )
 
-internal fun Step.watch(now: Long): Step =
-    if (state.outcome != null || state.approvals.isNotEmpty() || state.policy.idleMs <= 0) cancel(Timer.Idle)
-    else arm(Timer.Idle, now + state.policy.idleMs)
+internal fun Step.watch(now: Long): Step {
+    if (state.outcome != null) return cancel(Timer.Idle)
+    if (state.approvals.isNotEmpty() || state.policy.idleMs <= 0) return cancel(Timer.Idle)
+    return arm(Timer.Idle, now + state.policy.idleMs)
+}
 
 internal fun State.disconnect(now: Long): Step = if (interruptedAt != null) Step(this)
     else Step(copy(interruptedAt = now)).arm(Timer.Reconnect, now + policy.reconnectMs)
@@ -29,7 +31,16 @@ internal fun State.reconnect(event: Event.Reconnected): Step {
     else Step(copy(interruptedAt = null)).cancel(Timer.Reconnect)
 }
 
+private fun Event.TimerFired.paused(): Boolean {
+    if (kind != Timer.Idle) return false
+    if (approvals) return true
+    return queued && !generationLost
+}
+
 internal fun State.timer(event: Event.TimerFired): Step {
+    if (event.paused()) {
+        return Step(this).watch(event.now)
+    }
     val deadline = deadlines[event.kind] ?: return Step(this)
     if (event.now < deadline) return Step(this).arm(event.kind, deadline)
     return when (event.kind) {

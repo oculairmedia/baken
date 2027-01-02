@@ -3,13 +3,13 @@ package ca.oculair.baken.data.runtime
 import ca.oculair.baken.data.turn.TurnMachine
 import ca.oculair.baken.data.turn.TurnOutcome
 
-import ca.oculair.baken.data.turn.TurnMachine.Effect
+import ca.oculair.baken.data.turn.effect.Effect
 import ca.oculair.baken.data.turn.TurnMachine.Event
 import ca.oculair.baken.data.turn.TurnMachine.State
-import ca.oculair.baken.data.turn.TurnMachine.Kind
+import ca.oculair.baken.data.turn.effect.Kind
 import ca.oculair.baken.data.turn.TurnMachine.Policy
-import ca.oculair.baken.data.turn.TurnMachine.Received
-import ca.oculair.baken.data.turn.TurnMachine.Timer
+import ca.oculair.baken.data.turn.effect.Received
+import ca.oculair.baken.data.turn.effect.Timer
 import kotlin.test.Test
 import kotlin.test.assertEquals
 

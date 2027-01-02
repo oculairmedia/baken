@@ -40,14 +40,7 @@ internal suspend fun AppServerTurnEngine.releaseLease(run: TurnRun) {
         queuedInputRemoval.removeIfQueued(facts, slot.runtimeScopeOrDefault(), run.lease.queuedInput.clientMessageId)
     }
     val releasedOwner = slot.owner
-    val releasedLease = slot.lease
-    if (releasedLease?.token == leaseToken) {
-        inboundControlRegistry.releaseClaimsForLease(
-            leaseToken = leaseToken,
-            connectionGeneration = releasedLease.connectionGeneration,
-        )
-        slot.apply(Event.Release(leaseToken))
-    }
+    releaseClaims(slot, leaseToken)
     if (releasedOwner?.lastTerminal == null || releaseReason != TurnReleaseReason.NORMAL_COMPLETION) {
         Telemetry.event(
             "AppServerTurnEngine", "activeTurn.releasedWithoutTerminal",
@@ -81,8 +74,15 @@ internal suspend fun AppServerTurnEngine.releaseLease(run: TurnRun) {
     )
 }
 internal fun AppServerTurnEngine.noteOwnerTerminal(note: OwnerTerminalNote, lease: LeaseRef) {
-    if (lease.current == null) return
-    val slot = lease.slot
-    val current = lease.current ?: return
-    slot.apply(Event.Observed(lease.token, current.withTerminal(note, nowMs()).metadata()))
+    lease.slot.apply(Event.TerminalNoted(lease.token, note.status.name, note.source, nowMs(), note.seq, note.scopeMatched))
+}
+private fun AppServerTurnEngine.releaseClaims(slot: TurnLeaseSlot, leaseToken: Long) {
+    val releasedLease = slot.lease
+    if (releasedLease?.token == leaseToken) {
+        inboundControlRegistry.releaseClaimsForLease(
+            leaseToken = leaseToken,
+            connectionGeneration = releasedLease.connectionGeneration,
+        )
+        slot.apply(Event.Release(leaseToken))
+    }
 }

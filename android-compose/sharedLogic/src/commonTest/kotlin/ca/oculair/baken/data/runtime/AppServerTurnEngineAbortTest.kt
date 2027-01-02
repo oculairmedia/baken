@@ -59,18 +59,14 @@ class AppServerTurnEngineAbortTest {
     @Test
     fun anAbortAnswerCannotSettleASuccessorLeaseOrConnection() {
         val owner = TurnLease(1, "runtime", runtime.agentId, runtime.conversationId, 0, TurnLeasePhase.Streaming, runId = "run-1")
-        fun freshSlot() = TurnLeaseSlot(TurnRuntimeKey(runtime.agentId, runtime.conversationId))
-        var slot = freshSlot()
-        slot.lease = owner
+        var slot = slotHolding(owner)
         assertTrue(owner.stillOwnsAbort(slot, "run-1", generation = 0))
         assertFalse(owner.stillOwnsAbort(slot, "run-1", generation = 1))
-        slot.lease = owner.copy(token = 2)
+        slot = slotHolding(owner.copy(token = 2))
         assertFalse(owner.stillOwnsAbort(slot, "run-1", generation = 0))
-        slot = freshSlot()
-        slot.lease = owner.copy(connectionGeneration = 1)
+        slot = slotHolding(owner.copy(connectionGeneration = 1))
         assertFalse(owner.stillOwnsAbort(slot, "run-1", generation = 1))
-        slot = freshSlot()
-        slot.lease = owner.copy(runId = "run-2")
+        slot = slotHolding(owner.copy(runId = "run-2"))
         assertFalse(owner.stillOwnsAbort(slot, "run-1", generation = 0))
     }
 

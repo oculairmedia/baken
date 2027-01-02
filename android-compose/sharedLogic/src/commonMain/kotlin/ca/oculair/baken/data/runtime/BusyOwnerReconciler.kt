@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.effect.Effect
+
 import ca.oculair.baken.data.turn.TurnMachine.Event
 
 import ca.oculair.baken.data.turn.TurnLeasePhase
@@ -26,8 +28,8 @@ internal class BusyOwnerReconciler(
      * owner dead (the server's loop is idle); otherwise the turn is rejected with [rejectSameKey].
      */
     suspend fun acquireOrReject(slot: TurnLeaseSlot, lease: TurnLease) {
-        if (slot.casLease(null, lease)) return
-        if (reconcile(slot) && slot.casLease(null, lease)) return
+        if (slot.acquire(lease)) return
+        if (reconcile(slot) && slot.acquire(lease)) return
         rejectSameKey(slot, lease)
     }
 
@@ -112,7 +114,7 @@ internal class BusyOwnerReconciler(
             val current = slot.lease ?: return null
             if (current.token != token) return null
             if (current.isEnding) return null
-            if (slot.casLease(current, current.copy(phase = TurnLeasePhase.Retiring))) return current
+            if (ca.oculair.baken.data.turn.effect.Effect.Retired in slot.apply(Event.Retire(token, current.phase)).effects) return current
         }
     }
 }

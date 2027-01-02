@@ -19,14 +19,7 @@ internal fun AppServerTurnEngine.noteOwnerScopeDecision(
     seq: Long?,
     lease: LeaseRef,
 ) {
-    if (lease.current == null) return
-    val current = lease.current ?: return
-    lease.slot.apply(Event.Observed(lease.token, current.metadata().copy(
-        lastTerminalScopeMatched = scopeMatched,
-        lastTerminalSource = source,
-        lastTerminalAtMs = nowMs(),
-        lastTerminalSeq = seq ?: current.lastTerminalSeq,
-    )))
+    lease.slot.apply(Event.TerminalNoted(lease.token, null, source, nowMs(), seq, scopeMatched))
 }
 internal fun AppServerTurnEngine.noteCompletedSettle(frameSeq: Long?, lease: LeaseRef) {
     lease.slot.boundaryGate.noteSettled(lease.current?.runId)

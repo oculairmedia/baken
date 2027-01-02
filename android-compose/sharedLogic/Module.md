@@ -1678,3 +1678,7 @@ Device speech dependency checks, native batch port and verified download ranges.
 # Package ca.oculair.baken.data.turn
 
 Immutable turn events, transition rules and effects independent of the App Server transport.
+
+# Package ca.oculair.baken.data.turn.effect
+
+Transport-independent frame facts and effect payloads for the turn interpreter.

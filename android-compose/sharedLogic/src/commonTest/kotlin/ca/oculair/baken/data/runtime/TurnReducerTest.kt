@@ -1,5 +1,7 @@
 package ca.oculair.baken.data.runtime
 
+import ca.oculair.baken.data.turn.effect.Effect
+
 import ca.oculair.baken.data.turn.TurnOutcome
 
 import ca.oculair.baken.data.turn.TurnMachine
@@ -37,7 +39,7 @@ class TurnReducerTest {
             if (state.outcome != null || token != state.token) {
                 assertEquals(TurnMachine.Step(state), step)
             } else {
-                assertEquals(listOf<TurnMachine.Effect>(TurnMachine.Effect.StopCollection), step.effects)
+                assertEquals(listOf<Effect>(Effect.StopCollection), step.effects)
                 assertEquals(state.copy(outcome = event, phase = TurnLeasePhase.Retiring), step.state)
                 assertTrue(ended.add(token))
             }

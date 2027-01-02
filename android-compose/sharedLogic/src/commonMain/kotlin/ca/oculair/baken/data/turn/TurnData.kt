@@ -1,6 +1,6 @@
 package ca.oculair.baken.data.turn
 
-internal data class TurnScope(val agentId: String, val conversationId: String, val actingUserId: String? = null)
+
 
 internal data class ReleaseEvidence(
     val releaseReason: String,
