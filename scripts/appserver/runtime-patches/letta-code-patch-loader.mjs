@@ -2698,11 +2698,43 @@ function mapSite(site, rename) {
   return { token: rename(site.token), replacement: rename(site.replacement) };
 }
 
+// 0.34.145 retains the current execution state but changed listener and storage sites.
+function release145Site(site) {
+  if (site.token.startsWith("      close().then")) {
+    return mapSite(site, text => text.replace("      close().then(() => {", "      await shutdownMonitors();")
+      .replace("        console.log(", "    }\n    console.log("));
+  }
+  if (site.token.startsWith("  if (params.command.run_id &&")) {
+    const pause = `    if (scopedRuntime.queueRuntime.pause({ taskNotifications: true }) === 0)
+      return false;
+    resolvedDeps.emitRuntimeStateUpdates(scopedRuntime, scope);
+    return true;`;
+    return {
+      token: site.token.replace("!hasPendingApprovals) {\n    return false;", "!hasPendingApprovals) {\n" + pause),
+      replacement: site.replacement.replace("    try {", `    if (!params.command.run_id && scopedRuntime.queueRuntime.pause({ taskNotifications: true }) > 0) {
+      resolvedDeps.emitRuntimeStateUpdates(scopedRuntime, scope);
+      return true;
+    }
+    try {`),
+    };
+  }
+  return mapSite(site, text => text
+    .replace("turnFinishedMessage && preparedTurnFinished && !options.teleportHandoff) {", "turnFinishedMessage)")
+    .replaceAll("isRuntimeScope(c.runtime)", "isRuntimeScope2(c.runtime)"));
+}
+
+function isRelease145(source) {
+  return source.includes("function readJsonlFileSuffix(path34, maxBytes) {");
+}
+
 function exactOncePatch(id, sites, consequence) {
   return (state) => {
     const release = Array.isArray(sites) ? sites :
       (state.patched.includes("function newExecutionState(agentId, conversationId, parentAgentId) {") ? sites.current : sites.legacy);
-    const choices = release.map(site => Array.isArray(site) ? site : [site]);
+    const choices = release.map(site => Array.isArray(site) ? [...site] : [site]);
+    if (isRelease145(state.patched)) {
+      for (const group of choices) for (const [index, site] of group.entries()) group[index] = release145Site(site);
+    }
     const counts = choices.map(group => group.reduce((n, site) => n + countOccurrences(state.patched, site.token), 0));
     if (!counts.every((count) => count === 1)) {
       state.skippedPatches += 1;
@@ -3506,7 +3538,13 @@ function agentMessageTurns(state) {
 
 function conversationTurnLock(state) {
   if (state.patched.includes(TURN_LOCK_MARK)) return;
-  const sites = state.patched.includes("function newExecutionState(agentId, conversationId, parentAgentId) {") ? TURN_LOCK_CURRENT : TURN_LOCK_SITES;
+  const sites = state.patched.includes("function newExecutionState(agentId, conversationId, parentAgentId) {") ? [...TURN_LOCK_CURRENT] : TURN_LOCK_SITES;
+  if (isRelease145(state.patched)) {
+    // Sync recovery now claims its own owner; decline before it races a headless holder.
+    const token = '  await withSyncRecovery(runtime, async (owner2) => {';
+    sites[6] = { token, replacement: `  if (globalThis.__lcpTurnLock.holder(getBackend(), agentId, conversationId)) throw declined;
+${token}` };
+  }
   const counts = sites.map(({ token }) => countOccurrences(state.patched, token));
   if (!counts.every((count) => count === 1)) {
     state.skippedPatches += 1;
@@ -4570,7 +4608,8 @@ function providerAbort(state) {
   const resolution = "...this.abortSignal ? { abortSignal: this.abortSignal } : {}";
   const request = "...this.abortSignal ? { signal: this.abortSignal } : {}";
   const backoff = "await sleepWithAbort(delayMs, this.abortSignal);";
-  const counts = [[PROVIDER_EXECUTE, 1], [assignment, 1], [resolution, 2], [request, 1], [backoff, 1], ["this.abortSignal", 8]];
+  const resolutions = isRelease145(state.patched) ? 1 : 2;
+  const counts = [[PROVIDER_EXECUTE, 1], [assignment, 1], [resolution, resolutions], [request, 1], [backoff, 1], ["this.abortSignal", 4 + 2 * resolutions]];
   if (counts.some(([token, count]) => countOccurrences(state.patched, token) !== count)) {
     state.skippedPatches += 1;
     if (state.warn) process.stderr.write(`[letta-code-patch] WARN: lcp-provider-request-cancel anchors drifted in ${state.path}; Stop does not abort the provider request\n`);
