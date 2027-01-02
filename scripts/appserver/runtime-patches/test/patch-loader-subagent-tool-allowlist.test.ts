@@ -103,6 +103,8 @@ function childComposition(source: string) {
     extract(source, "function getInternalToolName("),
     extract(source, "function matchesClientToolAllowlistEntry("),
     ...(source.includes("function selectBuiltInTools(") ? [
+      // Bash description rendering is unrelated to whether Bash survives selection.
+      'const buildBashDescriptionForPlatform = () => "Bash", resolvedModelForm = form => form;',
       extract(source, "function selectBuiltInTools("),
       extract(source, "function filterNamedClientTools("),
       extract(source, "function excludedClientTools("),
