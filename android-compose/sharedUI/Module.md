@@ -277,6 +277,10 @@ Image-byte to Compose bitmap decoding contracts and actual implementations. Call
 
 Markdown rendering and streaming document/parser state. [LocalSharedRichMarkdownRenderer](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.markdown/-local-shared-rich-markdown-renderer.html) and [LocalMermaidDiagramRenderer](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.markdown/-local-mermaid-diagram-renderer.html) are optional rendering seams; message persistence, transport parsing and untrusted-code execution do not belong in markdown presentation.
 
+# Package ca.oculair.baken.ui.markdown.speech
+
+Speech indexing maps rendered blocks to spoken offsets and identifies the single block that owns line following.
+
 # Package ca.oculair.baken.ui.mascot
 
 Agent avatars/mascots, identity, presence, gaze and seat coordination. Supply [MascotHost](https://oculairmedia.github.io/baken/api/sharedUI/ca.oculair.baken.ui.mascot/-mascot-host/index.html), registry/transport locals and still-store bindings; native renderer creation and authoritative agent metadata persistence remain host/data responsibilities.
