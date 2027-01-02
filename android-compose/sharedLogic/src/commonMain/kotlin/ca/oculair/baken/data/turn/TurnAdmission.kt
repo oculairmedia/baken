@@ -7,10 +7,10 @@ import ca.oculair.baken.data.turn.TurnMachine.Step
 
 /** runTurn: reject overlap before acquiring the next lease. */
 internal fun State.acquire(event: Event.AcquireLease): Step {
-    if (phase != TurnLeasePhase.Terminal || event.token in usedTokens) return Step(this, listOf(Effect.Busy))
+    if (phase != TurnLeasePhase.Terminal || event.token == token) return Step(this, listOf(Effect.Busy))
     val next = State(
         event.token, event.generation, TurnLeasePhase.Preparing, owner = event.owner,
-        cachedScope = cachedScope, usedTokens = usedTokens + event.token,
+        cachedScope = cachedScope,
     )
     return Step(next, listOf(Effect.Acquire))
 }

@@ -32,7 +32,6 @@ internal object TurnMachine {
         val generation: Long = 0,
         val phase: TurnLeasePhase = TurnLeasePhase.Terminal,
         val policy: Policy = Policy(),
-        val usedTokens: Set<Long> = emptySet(),
         val owner: Owner? = null,
         val cachedScope: TurnScope? = null,
         val superseded: Set<String> = emptySet(),

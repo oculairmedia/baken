@@ -36,7 +36,7 @@ class TurnMachineRaceTest : AppServerTurnEngineFixture() {
         slot.apply(Event.Release(2))
         assertEquals(1L, slot.lease?.token)
         slot.apply(Event.Release(1))
-        assertFalse(slot.acquire(owner))
+        assertFalse(slot.acquire(owner.copy(token = 1)), "the lease that just ended stays refused")
     }
 
     @Test

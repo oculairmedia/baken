@@ -6,5 +6,5 @@ import ca.oculair.baken.data.turn.TurnMachine.Step
 
 /** release: discard the lease but retain its token fence. */
 internal fun State.release(): Step = Step(
-    State(token = token, outcome = outcome, cachedScope = cachedScope, usedTokens = usedTokens), listOf(Effect.Release),
+    State(token = token, outcome = outcome, cachedScope = cachedScope), listOf(Effect.Release),
 )
