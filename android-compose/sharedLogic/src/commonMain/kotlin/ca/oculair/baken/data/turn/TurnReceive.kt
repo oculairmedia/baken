@@ -79,6 +79,5 @@ private fun State.rejectReason(frame: Received): String? {
     if (frame.generation != generation) return "stale_generation"
     if (frame.runId in children) return "child"
     if (frame.syncReply) return "sync_reply"
-    if (differentScope(frame)) return "scope"
-    return null
+    return if (differentScope(frame)) "scope" else null
 }
