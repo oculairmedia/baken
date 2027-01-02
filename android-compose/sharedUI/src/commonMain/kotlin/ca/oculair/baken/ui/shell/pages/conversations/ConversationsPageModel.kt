@@ -52,6 +52,7 @@ internal data class ConversationsPageActions(
     val onCreateAgent: (() -> Unit)? = null,
     val rowMenu: (ShellConversationRowModel) -> List<LettaMenuItem> = { emptyList() },
     val browseOnly: Boolean = false,
+    val visibilityAction: (@Composable (String) -> Unit)? = null,
     val pageEnd: (@Composable () -> Unit)? = null,
 )
 

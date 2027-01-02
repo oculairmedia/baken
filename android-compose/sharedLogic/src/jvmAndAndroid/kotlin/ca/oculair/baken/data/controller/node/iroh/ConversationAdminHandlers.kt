@@ -165,6 +165,21 @@ object ConversationAdminHandlers {
     ) {
         router.registerScoped("conversation.list") { params, context ->
             val agentId = param(params, AdminParamKey("agent_id"))
+            if (params?.get("include_hidden") == JsonPrimitive(true)) {
+                // Owner browse is separate from both held recents and discovery. Never share a
+                // private page with ordinary readers or emit discovery events for hidden rows.
+                if (context.authorizedAgentIds != null || context.authorizedConversationIds != null) {
+                    adminError("forbidden: hidden browse requires unrestricted scope")
+                }
+                return@registerScoped NativeAdmin.require(nativeClient, NativeAdminOp.ConversationList) { client ->
+                    val query = JsonObject(params.filterKeys { it in setOf("after", "summary_search", "include_hidden") } +
+                        ("limit" to JsonPrimitive(40)))
+                    val reply = client.conversationList(AppServerCommand.ConversationList(
+                        requestId = NativeAdmin.requestId(), query = query,
+                    ))
+                    if (reply.success) reply.conversations else null
+                }
+            }
             primeDiscovery(nativeClient, discovery, context)
             val conversations = NativeAdmin.require(nativeClient, NativeAdminOp.ConversationList) { c ->
                 if (wantsVisibleConversationPage(params)) {

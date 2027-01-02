@@ -139,10 +139,11 @@ private fun ConversationsRosterList(
         modifier = Modifier.fillMaxSize(),
     ) { model, row ->
         val rowActions = conversationRowActions(model, panel).copy(allowArchive = !actions.browseOnly)
-        if (model == last && actions.pageEnd != null) {
+        if (actions.visibilityAction != null || (model == last && actions.pageEnd != null)) {
             Column {
                 ShellConversationRow(model, rowActions, row, ui)
-                actions.pageEnd.invoke()
+                actions.visibilityAction?.invoke(model.id)
+                if (model == last) actions.pageEnd?.invoke()
             }
         } else {
             ShellConversationRow(model, rowActions, row, ui)
