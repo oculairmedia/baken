@@ -63,6 +63,8 @@ class EndpointSpeakerTest {
         /** The first sample of a sentence's audio names the sentence. */
         const val FIRST_SAMPLE = 100
 
+        fun wordOf(sample: Short): String = WORDS[sample - FIRST_SAMPLE]
+
         fun samplesOf(word: String): ShortArray = shortArrayOf((FIRST_SAMPLE + WORDS.indexOf(word)).toShort(), 2, 3)
     }
 
@@ -113,8 +115,7 @@ class EndpointSpeakerTest {
                     val expected = if (!chosen) words else if (fail) words.drop(1) else emptyList()
                     assertEquals(expected.toSet(), server.spoken.toSet())
                     assertEquals(expected.size, server.spoken.size, "each sentence is asked for once")
-                    val heard = output.heard.map { WORDS[it.toInt() - FIRST_SAMPLE] }
-                    if (!chosen) assertEquals(words, heard, "heard in the order of the reply")
+                    if (!chosen) assertEquals(words, output.heard.map(::wordOf), "heard in the order of the reply")
                     assertEquals(words - expected.toSet(), fixture.port.words)
                     assertEquals(fail, fixture.setup.speakerFailed.value)
                     if (!chosen) assertEquals(0, fixture.reads)
