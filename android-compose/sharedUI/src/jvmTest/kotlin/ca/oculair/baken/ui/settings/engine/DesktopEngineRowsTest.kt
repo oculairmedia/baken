@@ -37,13 +37,10 @@ class DesktopEngineRowsTest {
         assertEquals(0, creations)
     }
 
-    @Test fun settingsRows() {
-        val store = VoiceSetupStore(InMemorySecureSettingsStore(), null)
-        val rows = desktopPlugins(store).asEngineCatalog().entries()
-        val os = System.getProperty("os.name")
-        val x64 = System.getProperty("os.arch") in setOf("amd64", "x86_64")
-        val supported = x64 && (os.startsWith("Windows") || os == "Linux")
-        val names = if (supported) listOf("Miskal English") else emptyList()
-        assertEquals(names, rows.take(1).map { it.name })
+    /** The library check is kept for the process, so run it here instead of depending on earlier tests. */
+    @Test fun engineWithoutItsPackagedLibraryIsNotOffered() = runBlocking {
+        val catalog = desktopPlugins(VoiceSetupStore(InMemorySecureSettingsStore(), null)).asEngineCatalog()
+        catalog.restore()
+        assertEquals(emptyList(), catalog.entries().map { it.name })
     }
 }

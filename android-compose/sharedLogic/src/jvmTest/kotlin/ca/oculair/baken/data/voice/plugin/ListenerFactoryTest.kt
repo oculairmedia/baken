@@ -240,8 +240,9 @@ class ListenerFactoryTest {
     @Test fun desktopRows() {
         Fixture().use { f ->
             fun rows(os: String, arch: String) =
-                desktopPlugins(f.setup, os, arch).rows().filterNot { it.speaking }.map { it.id }
-            assertEquals("miskal-en", rows("Windows 11", "amd64").first())
+                desktopPlugins(f.setup, os, arch).rows().filterNot { it.speaking }.map { it.id to it.name }
+            assertEquals("miskal-en" to "Miskal English", rows("Windows 11", "amd64").first())
+            assertEquals("miskal-en" to "Miskal English", rows("Linux", "amd64").first())
             assertTrue(rows("Linux", "arm64").isEmpty())
             assertTrue(rows("Mac OS X", "x86_64").isEmpty())
         }
