@@ -412,7 +412,6 @@ class AppServerServeIrohCommand : CliktCommand(
         if (notebookGrantsFile != null) ca.oculair.baken.wrapper.notebook.requireNotebookHostDurability()
         val host = WrapperHostResources(CoroutineScope(Dispatchers.IO))
         runWithLifecycleCleanup(
-            scope = host.scope,
             cleanup = {
                 // Drain while the endpoint can still relay final frames. Close the child last.
                 cleanupAfterDrain(

@@ -5,14 +5,13 @@ import ca.oculair.baken.data.controller.node.iroh.IrohPairingService
 import ca.oculair.baken.data.node.NodeAppServerConnection
 import ca.oculair.baken.data.node.NodeComposition
 import ca.oculair.baken.cli.commands.runtime.WrapperHostResources
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlin.system.exitProcess
 
 /**
- * Runs [action] for [scope] with one cleanup that happens exactly once, whether [action] returns,
+ * Runs [action] with one cleanup that happens exactly once, whether [action] returns,
  * fails or the process is stopped by a shutdown signal:
  *
  * - A shutdown hook fires the cleanup for a SIGTERM/Ctrl+C stop;
@@ -20,13 +19,12 @@ import kotlin.system.exitProcess
  *   status 1, so a broken host never lingers half-serving;
  * - every other exit deregisters the hook and fires the cleanup too.
  *
- * A cancellation is rethrown untouched: [scope]'s own cancellation is not a host error; the cleanup
+ * A cancellation is rethrown untouched: a cancelled host is not a broken one; the cleanup
  * still runs. It lives here rather than in `AppServerServeIrohCommand` to keep that command within
  * its size limits, and is a top-level function so a test can drive it with its own hook and exit
  * seams.
  */
 internal suspend fun <T> runWithLifecycleCleanup(
-    scope: CoroutineScope,
     cleanup: suspend () -> Unit,
     shutdownHookRegistry: (Thread) -> Unit = { Runtime.getRuntime().addShutdownHook(it) },
     shutdownHookDeregistry: (Thread) -> Unit = { runCatching { Runtime.getRuntime().removeShutdownHook(it) } },
@@ -48,11 +46,11 @@ internal suspend fun <T> runWithLifecycleCleanup(
 
     try {
         return action()
-    } catch (stopped: kotlinx.coroutines.CancellationException) {
-        throw stopped
-    } catch (failed: Exception) {
-        System.err.println("[iroh-app-server] Error: ${failed.message}")
-        failed.printStackTrace()
+    } catch (expectedCancellation: kotlinx.coroutines.CancellationException) {
+        throw expectedCancellation
+    } catch (expectedFailure: RuntimeException) {
+        // Whatever a broken host threw is the operator's only clue; name it, then leave.
+        System.err.println("[iroh-app-server] Error: ${expectedFailure.javaClass.name}: ${expectedFailure.message}")
         withContext(NonCancellable) {
             shutdownHookDeregistry(shutdownHook)
             executeCleanup()

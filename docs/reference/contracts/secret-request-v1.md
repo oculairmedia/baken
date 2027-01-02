@@ -265,11 +265,18 @@ Owner extension: `secret.request.give` takes exactly `{agentId, fieldName}` from
 The target agent must be in device scope. The host derives the item as `<agent-root>/<fieldName>`
 and returns the pending record. Values are accepted only by the regular submit route.
 
-The JVM wrapper opts in with `-Dbaken.secretDirectory=/absolute/private/directory` under paired-only
-policy. Pre-create a dedicated local POSIX directory owned by the wrapper user with mode 0700;
-allow only one wrapper process and keep untrusted processes under separate OS accounts. Files are
-plaintext mode 0600, not encrypted; use an encrypted volume. This provider does not export `$NAME`
-to the agent runtime or insert the value into messages.
+**Stage 4 store (2026-01-02): the App Server's own agent store.** The JVM wrapper offers the routes
+under paired-only policy with no opt-in property and nothing to create by hand. A value is written
+through `AppServerAgentSecretsSource` (`secret_list` and `secret_apply`) over the wrapper's local
+connection to the App Server, into the requesting agent's own secret store, so the agent reads it as
+`$NAME` in the commands it runs and this host keeps no copy. One slot is one agent plus one name:
+item `agents/<agentId>/<NAME>` and one field, `value`; `NAME` is `AgentSecretKeys.normalize`d
+(trimmed, upper case) and a name that stays invalid is refused before the form opens. `put` decides
+create-or-replace from a list taken immediately before the write under one lock per agent, `delete`
+unsets, and `get` keeps only the one key; `SecretVaultWriter` therefore undoes a failed read-back.
+The wrapper's own directory holds only the request journal, `~/.baken/secret-requests`, created on
+first use with mode 0700; it holds no value. Neither the App Server's frames nor this path logs a
+value: `AgentSecretsRedaction` blanks `secret_list_response` and `secret_apply` frames.
 
 *route* Stage 2 (letta-mobile-n2stx.2.4), in `ca.oculair.baken.data.controller.node.iroh.secrets`.
 
@@ -281,10 +288,11 @@ to the agent runtime or insert the value into messages.
   even when handed one. Two limits: the policy is whatever the caller passes, since the factory cannot see the
   endpoint, so this check is only as good as the future wiring; the per-call backstop is R3 (an
   anonymous endpoint's sessions are never paired devices, so even routes built for a paired-peers
-  policy refuse them, test-pinned). And today the feature is inert because nothing in production calls
-  `forHost` at all (no keystore provider exists yet), not because `forHost` answers null on real
-  hosts. The classes exist only in the JVM host (decision 8). All six methods register together, and
-  only then is host capability `secret.request.v1` advertised.
+  policy refuse them, test-pinned). Production now calls it: `hostSecretRequests` builds the feature
+  from `SecretRequestsWiring` once the wrapper is connected to its App Server (stage 4, above), so a
+  paired-only host with a reachable agent store offers the routes and the tool. The classes exist
+  only in the JVM host (decision 8). All six methods register together, and only then is host
+  capability `secret.request.v1` advertised.
 - **R2 Gate.** At the connection's capability gate the human methods need peer capability
   `secret.request.answer` and the agent methods `secret.request.agent` (`admin.full` passes both, as
   for every method). No role grants either.
@@ -359,7 +367,8 @@ Server's logs, the admin RPC transport, a real provider's own storage or the cli
 
 ## Non-goals
 
-No real keystore provider or vault contact in any stage so far (stage 4). Out of v1 entirely: agent-callable keystore reads; rotation;
+The keystore provider (stage 4) is the App Server's own agent store, not an external vault; no
+external vault is contacted. Out of v1 entirely: agent-callable keystore reads; rotation;
 deleting a single field; multiple fields per request; requests for another agent; delegation of
 answering to an agent; reading a value back to any client; recovering the outcome of an
 interrupted write.

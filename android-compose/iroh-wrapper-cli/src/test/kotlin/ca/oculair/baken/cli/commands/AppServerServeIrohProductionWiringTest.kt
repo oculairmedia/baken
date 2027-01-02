@@ -63,7 +63,6 @@ class AppServerServeIrohProductionWiringTest {
 
         val job = launch {
             runWithLifecycleCleanup(
-                scope = scope,
                 cleanup = {
                     cleanupRan = true
                     scope.cancel()
@@ -95,7 +94,6 @@ class AppServerServeIrohProductionWiringTest {
 
         val failure = runCatching {
             runWithLifecycleCleanup(
-                scope = scope,
                 cleanup = {
                     cleanupCount.incrementAndGet()
                     scope.cancel()
@@ -104,7 +102,7 @@ class AppServerServeIrohProductionWiringTest {
                 shutdownHookDeregistry = {},
                 exitHandler = { throw IllegalStateException("process exited: $it") },
             ) {
-                throw RuntimeException("partial initialization failure")
+                throw IllegalStateException("partial initialization failure")
             }
         }.exceptionOrNull()
 

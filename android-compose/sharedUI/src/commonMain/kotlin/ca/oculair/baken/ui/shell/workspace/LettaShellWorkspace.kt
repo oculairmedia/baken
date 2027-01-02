@@ -48,6 +48,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import ca.oculair.baken.data.secrets.client.secretRequests
 import ca.oculair.baken.ui.secrets.LocalGiveAgents
 import ca.oculair.baken.ui.secrets.LocalGiveChannel
+import ca.oculair.baken.ui.secrets.LocalSecretRequestHost
 import ca.oculair.baken.ui.secrets.SecretRequestHost
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
@@ -131,16 +132,25 @@ fun LettaShellWorkspace(
     val mailboxClient = remember(mailboxRpc) { mailboxRpc?.let(::AdminRpcMailboxClient) }
     ProvideShortcutHub {
         ProvideWorkspaceMailboxModule(state, mailboxClient, authorizedMailboxContexts, mailboxActions) {
-            WorkspaceSurface(state, host, modifier)
+            WorkspaceSurface(state, host, modifier, SecretEntry(secrets, secretChannel))
         }
     }
 }
+
+/** What the shell's secret request card, secure form and "give a key" action read, all from one channel. */
+private class SecretEntry(
+    /** Lists and answers requests; null when this host has no secret request client. */
+    val host: SecretRequestHost?,
+    /** The session the owner's "give a key" action sends over. */
+    val channel: ca.oculair.baken.data.transport.api.IChannelTransport?,
+)
 
 @Composable
 private fun WorkspaceSurface(
     state: LettaShellWorkspaceState,
     host: LettaShellWorkspaceHost,
     modifier: Modifier,
+    secrets: SecretEntry,
 ) {
     val placementTabs = rememberPlacementTabs(state.layout.lanesStore)
     val ownViewers = remember { CanvasDocumentViewerRegistry() }
@@ -178,8 +188,8 @@ private fun WorkspaceSurface(
                                 LocalPlacementTabs provides placementTabs.takeUnless { fit.compact },
                                 LocalSharedNotesToggle provides
                                     rememberSharedNotesToggle(LocalShellSharedNotes.current, state.layout.lanesStore, fit.compact),
-                                LocalSecretRequestHost provides secrets,
-                                LocalGiveChannel provides secretChannel,
+                                LocalSecretRequestHost provides secrets.host,
+                                LocalGiveChannel provides secrets.channel,
                                 LocalGiveAgents provides state.navigation.rail.agents,
                             ) {
                                 ProvideCanvasDocumentViewerRegistry(viewers) {
