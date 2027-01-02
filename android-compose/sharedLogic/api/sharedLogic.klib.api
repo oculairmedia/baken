@@ -65243,16 +65243,6 @@ final class ca.oculair.baken.data.voice.output/VoiceSessionControls { // ca.ocul
     final fun setSpeechSpeed(ca.oculair.baken.data.voice.endpoint/SpeechSpeed) // ca.oculair.baken.data.voice.output/VoiceSessionControls.setSpeechSpeed|setSpeechSpeed(ca.oculair.baken.data.voice.endpoint.SpeechSpeed){}[0]
 }
 
-final class ca.oculair.baken.data.voice.output/VoiceSwitches { // ca.oculair.baken.data.voice.output/VoiceSwitches|null[0]
-    constructor <init>(kotlin/Boolean, kotlin/Boolean, kotlin/Function1<kotlin/Boolean, kotlin/Unit>, kotlin/Function1<kotlin/Boolean, kotlin/Unit>) // ca.oculair.baken.data.voice.output/VoiceSwitches.<init>|<init>(kotlin.Boolean;kotlin.Boolean;kotlin.Function1<kotlin.Boolean,kotlin.Unit>;kotlin.Function1<kotlin.Boolean,kotlin.Unit>){}[0]
-    final val microphoneOff // ca.oculair.baken.data.voice.output/VoiceSwitches.microphoneOff|{}microphoneOff[0]
-        final fun <get-microphoneOff>(): kotlin/Boolean // ca.oculair.baken.data.voice.output/VoiceSwitches.microphoneOff.<get-microphoneOff>|<get-microphoneOff>(){}[0]
-    final val readAloud // ca.oculair.baken.data.voice.output/VoiceSwitches.readAloud|{}readAloud[0]
-        final fun <get-readAloud>(): kotlin/Boolean // ca.oculair.baken.data.voice.output/VoiceSwitches.readAloud.<get-readAloud>|<get-readAloud>(){}[0]
-    final fun microphoneTurned(kotlin/Boolean) // ca.oculair.baken.data.voice.output/VoiceSwitches.microphoneTurned|microphoneTurned(kotlin.Boolean){}[0]
-    final fun readAloudTurned(kotlin/Boolean) // ca.oculair.baken.data.voice.output/VoiceSwitches.readAloudTurned|readAloudTurned(kotlin.Boolean){}[0]
-}
-
 final class ca.oculair.baken.data.voice.output/VoiceTurnClock { // ca.oculair.baken.data.voice.output/VoiceTurnClock|null[0]
     constructor <init>(ca.oculair.baken.data.voice.output/VoiceSpeaker, kotlin/Long) // ca.oculair.baken.data.voice.output/VoiceTurnClock.<init>|<init>(ca.oculair.baken.data.voice.output.VoiceSpeaker;kotlin.Long){}[0]
 

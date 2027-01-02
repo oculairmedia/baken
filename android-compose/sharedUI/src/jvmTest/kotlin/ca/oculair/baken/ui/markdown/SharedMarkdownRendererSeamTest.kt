@@ -5,7 +5,7 @@ package ca.oculair.baken.ui.markdown
 import ca.oculair.baken.ui.markdown.speech.SpeechIndex
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.Modifier
@@ -64,6 +64,7 @@ class SharedMarkdownRendererSeamTest {
         val source = "hello world ".repeat(60).trim()
         val edge = mutableStateOf(0)
         val ink = SpeechInk(SpeechIndex(source) { it }, source, edge)
+        val viewport = ScrollState(0)
         val lines = mutableListOf<Rect>()
         var following = true
         val driver = SpeechFollow { rect, scroll ->
@@ -75,7 +76,7 @@ class SharedMarkdownRendererSeamTest {
         setContent {
             MaterialTheme {
                 CompositionLocalProvider(LocalSpeechInk provides ink, LocalSpeechFollow provides driver) {
-                    Box(Modifier.size(160.dp, 90.dp).verticalScroll(rememberScrollState())) {
+                    Box(Modifier.size(160.dp, 90.dp).verticalScroll(viewport)) {
                         SharedMarkdownText(text = source)
                     }
                 }
@@ -83,14 +84,18 @@ class SharedMarkdownRendererSeamTest {
         }
         onNodeWithText(source).assertExists()
         waitForIdle()
+        val start = viewport.value
         edge.value = source.length / 2
         waitForIdle()
         assertTrue(lines.last().top > lines.first().bottom)
+        val position = viewport.value
+        assertTrue(position > start, "The scroll container must move to follow the spoken line")
         following = false
         val previous = lines.toList()
         edge.value = source.length - 1
         waitForIdle()
         assertEquals(previous, lines)
+        assertEquals(position, viewport.value)
     }
 
     @Test
@@ -107,11 +112,23 @@ class SharedMarkdownRendererSeamTest {
             onNodeWithText(body).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action?.invoke(layouts)
             return layouts.single()
         }
+        val nodeId = onNodeWithText(body).fetchSemanticsNode().id
         val before = layout()
-        ink.value = SpeechInk(SpeechIndex(body) { it }, body, mutableStateOf(5))
-        assertSame(before, layout())
+        fun assertUnchanged() {
+            val current = layout()
+            // Semantics can return a fresh result wrapper around the same measured paragraph.
+            assertSame(before.multiParagraph, current.multiParagraph)
+            assertEquals(before.size, current.size)
+            assertEquals(before.layoutInput.text, current.layoutInput.text)
+            assertEquals(nodeId, onNodeWithText(body).fetchSemanticsNode().id)
+        }
+        val edge = mutableStateOf(5)
+        ink.value = SpeechInk(SpeechIndex(body) { it }, body, edge)
+        assertUnchanged()
+        edge.value = body.length
+        assertUnchanged()
         ink.value = null
-        assertSame(before, layout())
+        assertUnchanged()
     }
 
     @Test

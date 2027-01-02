@@ -4,7 +4,6 @@ import ca.oculair.baken.data.storage.InMemorySecureSettingsStore
 import ca.oculair.baken.data.voice.endpoint.SpeechSpeed
 import ca.oculair.baken.data.voice.session.VoiceSetupStore
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -31,7 +30,7 @@ class StoredSwitchesTest {
         )
 
     @Test
-    fun bothSwitchesStartOnForSomeoneWhoNeverTouchedThem() = runBlocking {
+    fun bothSwitchesStartOnForSomeoneWhoNeverTouchedThem() {
         val settings = InMemorySecureSettingsStore()
         val store = store(settings)
         assertFalse(store.switches.microphoneOff, "the microphone is on")
@@ -43,7 +42,7 @@ class StoredSwitchesTest {
     }
 
     @Test
-    fun theSwitchesOutliveTheSessionAndARestart() = runBlocking {
+    fun theSwitchesOutliveTheSessionAndARestart() {
         val settings = InMemorySecureSettingsStore()
         val first = controls(store(settings))
         first.setMicrophoneMuted(true)
@@ -66,7 +65,7 @@ class StoredSwitchesTest {
     }
 
     @Test
-    fun nothingElseTurnsTheSwitchesOff() = runBlocking {
+    fun nothingElseTurnsTheSwitchesOff() {
         val settings = InMemorySecureSettingsStore()
         val store = store(settings)
         // Everything else the setup stores: the speed, the wake phrase, the end-of-turn silence, the endpoint.
