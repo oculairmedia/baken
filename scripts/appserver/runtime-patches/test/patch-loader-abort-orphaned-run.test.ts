@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { patchLettaCodeSourceResultForTest } from "../letta-code-patch-loader.mjs";
 import { resolveDeployedLettaBundle } from "./bundle-fixtures.ts";
 
-const anchor = `  if (params.command.run_id && (!hasCurrentTurn || params.command.run_id !== lifecycleSnapshot.runId)) {
+const legacyAnchor = `  if (params.command.run_id && (!hasCurrentTurn || params.command.run_id !== lifecycleSnapshot.runId)) {
     return false;
   }
   if (!hasCurrentTurn && !hasPendingApprovals) {
@@ -52,7 +52,7 @@ test("orphan cancellation and current turn protection", async () => {
     const lifecycle = { snapshot: () => current ? { kind: "active", runId: "current" } : { kind: "idle" } };
     return fn(listener, { command: { runtime: { agent_id: agentId, conversation_id: conversationId }, run_id: runId } }, {
       getActiveRuntime: () => listener, getPendingControlRequestCount: () => 0,
-      getOrCreateScopedRuntime: () => ({ turnLifecycle: lifecycle }),
+      getOrCreateScopedRuntime: () => ({ turnLifecycle: lifecycle, queueRuntime: { pause: () => 0 } }),
     });
   }
   active = "orphan"; assert.equal(await abort("orphan"), true); assert.equal(active, undefined);
@@ -68,6 +68,13 @@ test("orphan cancellation and current turn protection", async () => {
 test("pinned anchors apply once and drift is atomic", () => {
   assert.ok(path);
   const raw = readFileSync(path, "utf8");
+  const anchor = raw.includes("scopedRuntime.queueRuntime.pause({ taskNotifications: true })")
+    ? legacyAnchor.replace("!hasPendingApprovals) {\n    return false;", `!hasPendingApprovals) {
+    if (scopedRuntime.queueRuntime.pause({ taskNotifications: true }) === 0)
+      return false;
+    resolvedDeps.emitRuntimeStateUpdates(scopedRuntime, scope);
+    return true;`)
+    : legacyAnchor;
   assert.equal(raw.split(anchor).length, 2);
   const result = patchLettaCodeSourceResultForTest(raw);
   // 0.34.98 loads new agents natively; only the older bundle needs agentLazyload.

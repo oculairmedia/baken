@@ -170,6 +170,8 @@ function appServerTurn(patched: string, deps: {
     getConversationWorkingDirectory: () => "/tmp",
     getOrCreateConversationPermissionModeStateRef: () => ({}),
     createTurnCorrelation: () => ({ clientMessageIds: [] }),
+    bindInlineExternalTools: () => undefined,
+    createTurnOwnership: () => ({ record: () => ({}), recordInput: () => {}, durableInputIdentities: [], terminalConsumerIds: [] }),
     createTurnDurabilityOwnership: () => ({ record: () => ({}), recordInput: () => {}, durableInputIdentities: [], terminalConsumerIds: [] }),
     createBuffers: () => ({}),
     createTurnFinalizer: () => ({
@@ -219,6 +221,7 @@ test("lcp-conversation-turn-lock: one counted patch on the deployed bundle, ever
   const current = bundle.includes("function newExecutionState(agentId, conversationId, parentAgentId) {");
   const sites = current ? {
     ...SITES,
+    syncRecovery: bundle.includes("await withSyncRecovery(runtime,") ? "  await withSyncRecovery(runtime, async (owner2) => {" : SITES.syncRecovery,
     appServerWait: SITES.appServerWait.replace('const setup = await prepareListenerTurn', 'const queuedConsumer = () => createQueuedTurnConsumer'),
     appServerRelease: '  } finally {\n    await finalizer2.close(connectionId, msgRunIds.at(-1));\n  }\n}\nvar init_turn = __esm(() => {\n',
   } : {
@@ -573,6 +576,14 @@ test("lcp-conversation-turn-lock: App Server sync does not turn another process'
   if (!s) return;
   const holder = await startHolder(s);
   try {
+    if (s.patched.includes("await withSyncRecovery(runtime,")) {
+      const guard = s.patched.match(/  if \(globalThis\.__lcpTurnLock\.holder\(getBackend\(\), agentId, conversationId\)\) throw declined;\n(?=  await withSyncRecovery)/);
+      assert.ok(guard);
+      const run = new Function("getBackend", "agentId", "conversationId", "declined", guard[0] + 'return "recovering";');
+      assert.throws(() => run(() => s.backend, "agent-a", "default", Error("declined")), /declined/);
+      assert.equal(run(() => s.backend, "agent-b", "default"), "recovering");
+      return;
+    }
     const from = s.patched.indexOf("async function recoverApprovalStateForSync(runtime, scope, deps = {}, opts = {}) {");
     const to = s.patched.indexOf("  const initialEligibility = await getRecoveryEligibility(runtime);", from);
     assert.ok(from > 0 && to > from);
