@@ -429,6 +429,7 @@ class EndpointVoiceEngineFactory(
      * The microphone, reopened when a device goes away and silent while muted: the wake standby's shared
      * one (in its own frame format) when the wake phrase is on, else the platform's.
      */
+    @Suppress("UnusedParameter")
     internal fun microphone(request: VoiceEngineRequest): RecoveringFrameSource {
         val standby = wake()
         val shared = standby?.takeIf { it.format == format }

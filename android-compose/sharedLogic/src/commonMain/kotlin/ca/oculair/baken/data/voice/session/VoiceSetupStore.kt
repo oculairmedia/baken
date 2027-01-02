@@ -19,6 +19,7 @@ import ca.oculair.baken.data.voice.endpoint.SpeechEndpointLocality
 import ca.oculair.baken.data.voice.endpoint.SpeechSpeed
 import ca.oculair.baken.data.voice.endpoint.SpeechTransportPolicy
 import ca.oculair.baken.data.voice.host.client.VoiceRoute
+import ca.oculair.baken.data.voice.output.VoiceSwitches
 import ca.oculair.baken.data.voice.session.choice.VoicePipeline
 import ca.oculair.baken.data.voice.speaker.SpeakerGate
 import ca.oculair.baken.data.voice.vad.EndOfTurnPolicy
@@ -328,21 +329,13 @@ class VoiceSetupStore(
         state.value = readVoiceSetup(settings, storedKey != null)
     }
 
-    /** Whether the microphone is off (its capture and speech recognition stop); the person's switch, kept across sessions. */
-    val microphoneOff: Boolean get() = settings.getString(KEY_MICROPHONE_OFF) == "true"
-
-    /** Stores whether the microphone is off; takes effect at once, in a running session too. */
-    fun setMicrophoneOff(off: Boolean) {
-        settings.putString(KEY_MICROPHONE_OFF, off.toString())
-    }
-
-    /** Whether replies are read aloud; the person's switch, kept across sessions. */
-    val readAloud: Boolean get() = settings.getString(KEY_READ_ALOUD_OFF) != "true"
-
-    /** Stores whether replies are read aloud; takes effect at once, in a running session too. */
-    fun setReadAloud(on: Boolean) {
-        settings.putString(KEY_READ_ALOUD_OFF, (!on).toString())
-    }
+    /** The two switches' stored values, kept with the rest of the setup. */
+    val switches: VoiceSwitches = VoiceSwitches(
+        microphoneOff = settings.getString(VoiceSwitches.KEY_MICROPHONE_OFF) == "true",
+        readAloud = settings.getString(VoiceSwitches.KEY_READ_ALOUD_OFF) != "true",
+        saveMicrophoneOff = { off -> settings.putString(VoiceSwitches.KEY_MICROPHONE_OFF, off.toString()) },
+        saveReadAloud = { on -> settings.putString(VoiceSwitches.KEY_READ_ALOUD_OFF, (!on).toString()) },
+    )
 
     /** Whether the server ear shows the person's words live; see [VoiceSetup.livePartials]. */
     val livePartials: Boolean get() = state.value.livePartials
@@ -427,12 +420,6 @@ class VoiceSetupStore(
 
         /** Which ear voice mode listens with ([VoiceListening]). */
         const val KEY_LISTENING: String = "voice.listening"
-
-        /** Whether the microphone is off (capture and speech recognition stopped). */
-        const val KEY_MICROPHONE_OFF: String = "voice.microphoneOff"
-
-        /** Whether replies are not read aloud (no sentence is generated). */
-        const val KEY_READ_ALOUD_OFF: String = "voice.readAloudOff"
 
         /** The speech speed multiplier ([SpeechSpeed]). */
         const val KEY_SPEECH_SPEED: String = "voice.speechSpeed"
