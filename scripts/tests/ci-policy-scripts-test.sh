@@ -322,7 +322,7 @@ docs_compiles_in_separate_process() {
   [[ "$before_generation" != "$job" && "$before_generation" == *"$docs_precompile_step"$'\n' ]] || return 1
   local generation="${job#*      - name: Generate shared API reference}"
   [[ "$generation" == *'set -o pipefail'* ]] || return 1
-  [[ "$generation" == *'./gradlew --no-daemon --no-parallel --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -PdokkaSourceRef=${{ github.sha }} --console=plain :dokkaGeneratePublicationHtml 2>&1 | tee dokka-diagnostics.log'* ]]
+  [[ "$generation" == *'./gradlew "-Dorg.gradle.jvmargs=-Xmx8g -XX:MaxMetaspaceSize=1536m -XX:+UseZGC -Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED" --no-daemon --no-parallel --max-workers=2 -Pkotlin.compiler.execution.strategy=in-process -PdokkaSourceRef=${{ github.sha }} --console=plain :dokkaGeneratePublicationHtml 2>&1 | tee dokka-diagnostics.log'* ]]
 }
 
 docs_compiles_in_separate_process "$api_docs_job" || fail 'API documentation must precompile Android in a separate single-use JVM'
