@@ -1,0 +1,11 @@
+<resources>
+    <string name="chats_untitled">Untitled chat</string>
+    <string name="chats_hidden">Hidden</string>
+    <string name="chats_hide">Hide</string>
+    <string name="chats_reveal">Make visible</string>
+    <string name="chats_origin">Hidden · Created %1$s, started by unknown</string>
+    <string name="chats_unknown">Unknown</string>
+    <string name="chats_search_titles">Search chat titles</string>
+    <string name="chats_failure">Could not access chat visibility. Check the host version and permissions.</string>
+    <string name="chats_changed">Chat visibility changed</string>
+</resources>
