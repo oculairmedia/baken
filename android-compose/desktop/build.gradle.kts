@@ -205,9 +205,6 @@ sourceSets.main {
 tasks.named<Jar>("jar") {
     from(stageDesktopMermaidNative)
 }
-tasks.named<JavaExec>("run") {
-    classpath(stageDesktopMermaidNative)
-}
 // The native image's resource registration reads the same staged directories (-PnucleusGraalvm=true).
 tasks.configureEach {
     if (name == "generateGraalvmProjectResourceMetadata") {
@@ -1390,6 +1387,7 @@ tasks.configureEach {
 // working touch keyboard on Compose Multiplatform).
 afterEvaluate {
     tasks.named<JavaExec>("run") {
+        classpath(stageDesktopMermaidNative)
         // Dev launches keep a class-data-sharing archive of what startup loaded: the first run
         // writes it, later runs map it instead of loading and verifying those classes again. The
         // JVM rewrites it by itself when the JDK or the jars change.
