@@ -1,0 +1,76 @@
+name: Full nightly
+on:
+  schedule:
+    - cron: '15 6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+jobs:
+  android:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/android.yml
+    secrets: inherit
+  desktop:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/desktop.yml
+  core:
+    if: github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/core.yml
+  report:
+    if: always() && github.ref == 'refs/heads/main'
+    needs: [android, desktop, core]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      statuses: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Collect JUnit reports
+        if: contains(needs.*.result, 'failure')
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          pattern: '@(failed-*|*-jvmtest-*)'
+          path: reports
+      - name: Record nightly status and summarize failures
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GREEN: ${{ needs.android.result == 'success' && needs.desktop.result == 'success' && needs.core.result == 'success' }}
+        run: |
+          if [[ $GREEN == true ]]; then
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=success -f context=nightly-green \
+              -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            exit 0
+          fi
+          {
+            printf '## Failed jobs and tests\n```text\n'
+            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.conclusion=="failure") | .name'
+            python3 - <<'PY'
+          import pathlib, xml.etree.ElementTree as ET
+          for path in pathlib.Path('reports').rglob('TEST-*.xml'):
+              for case in ET.parse(path).iter('testcase'):
+                  if case.find('failure') is not None or case.find('error') is not None:
+                      print(case.get('classname'), case.get('name'))
+          PY
+            green=$(gh run list -w nightly.yml -b main --status success --limit 1 --json headSha --jq '.[0].headSha // empty')
+            printf '\nFirst-parent changes since %s\n' "${green:-bootstrap (latest 50)}"
+            if [[ -n $green ]]; then
+              git log --first-parent --oneline "$green..HEAD"
+            else
+              git log --first-parent --oneline -50
+            fi
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1

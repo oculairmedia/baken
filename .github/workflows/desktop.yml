@@ -20,6 +20,7 @@ name: Desktop Installer
 # a status that never reports.
 
 on:
+  workflow_call:
   push:
     branches: [main]
     paths:

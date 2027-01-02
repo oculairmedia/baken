@@ -7,6 +7,7 @@ name: Rust core
 # path, which would leave a required context pending forever (the same reason
 # iroh-probe.yml moved its filter into a `changes` job).
 on:
+  workflow_call:
   workflow_dispatch:
   pull_request:
   push:
@@ -60,7 +61,7 @@ jobs:
         run: |
           set -euo pipefail
           event="${{ github.event_name }}"
-          if [ "$event" = "workflow_dispatch" ]; then
+          if [ "$event" = "workflow_dispatch" ] || [ "$event" = "schedule" ]; then
             printf "rust=true\nhost=true\n" >> "$GITHUB_OUTPUT"
             echo "Rust core: full run (manual dispatch)." >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -461,7 +462,7 @@ jobs:
   # Test branches only: a wrapper package for a rehearsal. ubuntu-22.04 has glibc 2.35, so the library
   # also loads on the Debian 12 host (2.36); ubuntu-latest links against 2.39.
   wrapper-package:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
     runs-on: ubuntu-22.04
     timeout-minutes: 45
     permissions:

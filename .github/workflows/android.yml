@@ -1,6 +1,7 @@
 name: Android APK CI
 
 on:
+  workflow_call:
   push:
     branches: [main]
     paths:
@@ -39,12 +40,6 @@ on:
   merge_group:
     types: [checks_requested]
   workflow_dispatch:
-  # Nightly signed play-release APK build + size/R8 validation (letta-mobile-viidn). Main pushes
-  # no longer build it: that leg was ~47 of the ~52 min Android APK CI tail. Scheduled runs only
-  # run the build-apk matrix (see the `github.event_name != 'schedule'` job gates below); 06:15 UTC
-  # sits clear of the 07:00 android-perf gate and the 07:30 release probes.
-  schedule:
-    - cron: "15 6 * * *"
 
 concurrency:
   # Every queue entry has its own head_ref, so entries never share (or cancel) a group.
@@ -72,7 +67,6 @@ env:
 jobs:
   api-contract-windows:
     runs-on: windows-latest
-    if: github.event_name != 'schedule'
     # 35 to 39 minutes on a good day; it was cut off at 45 on 2026-12-30.
     timeout-minutes: 60
     defaults:
@@ -191,7 +185,6 @@ jobs:
   # on Windows; Linux CI skips those cases. Not part of required-test: it runs beside it.
   node-windows-tests:
     runs-on: windows-latest
-    if: github.event_name != 'schedule'
     timeout-minutes: 60
     defaults:
       run:
@@ -277,7 +270,6 @@ jobs:
   test:
     name: test-workload
     runs-on: ubuntu-latest
-    if: github.event_name != 'schedule'
     timeout-minutes: 75
     permissions:
       contents: read
@@ -630,10 +622,16 @@ jobs:
   # (always both suites on main pushes; on a PR only when the diff touches or
   # affects sharedUI/desktop — the skip rides step-level gates + a summary,
   # never a skipped job, because required-test rejects `skipped`).
+      - name: Preserve failed test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-${{ github.job }}
+          path: android-compose/**/build/test-results/**/TEST-*.xml
+
   shared-ui-desktop-tests:
     name: shared-ui-desktop-tests
     runs-on: ubuntu-latest
-    if: github.event_name != 'schedule'
     # The desktop suite has hung before (see shared-multiplatform); keep the
     # step-level watchdog as the early diagnostic signal and this as the backstop.
     timeout-minutes: 40
@@ -819,7 +817,6 @@ jobs:
     # The changed-file guardrailDetekt rules run inside the required `test` job.
     name: detekt
     # Keep the nightly run APK-only now that test-workload is not a prerequisite.
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -943,7 +940,6 @@ jobs:
     # Healthy runs finish in ~10-14 minutes (the sharedLogic JVM suite alone is ~10-12). timeout-minutes is a backstop;
     # do not raise it to paper over a hung test process.
     runs-on: ubuntu-latest
-    if: github.event_name != 'schedule'
     timeout-minutes: 30
     defaults:
       run:
@@ -1111,7 +1107,7 @@ jobs:
     name: test
     runs-on: ubuntu-latest
     needs: [test, api-docs, api-contract-windows, web-wasm, pr-body-gate, shared-ui-desktop-tests]
-    if: always() && github.event_name != 'schedule'
+    if: always()
     timeout-minutes: 5
     permissions:
       contents: read
@@ -1141,7 +1137,6 @@ jobs:
 
   api-docs:
     runs-on: ubuntu-latest
-    if: github.event_name != 'schedule'
     timeout-minutes: 40
     permissions:
       contents: read
@@ -1289,7 +1284,6 @@ jobs:
   web-wasm:
     name: web-wasm
     runs-on: ubuntu-latest
-    if: github.event_name != 'schedule'
     timeout-minutes: 40
     permissions:
       contents: read
@@ -1510,6 +1504,13 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+      - name: Preserve failed test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: failed-${{ github.job }}
+          path: android-compose/**/build/test-results/**/TEST-*.xml
+
   assemble-web-pages:
     name: assemble-web-pages
     needs: [web-wasm, api-docs, test]
@@ -1679,7 +1680,6 @@ jobs:
   # /opt/baken/iroh-wrapper/releases/<sha>/ via the deployment runbook.
   build-iroh-wrapper:
     runs-on: ubuntu-latest
-    if: github.event_name != 'schedule'
     timeout-minutes: 25
     defaults:
       run:
@@ -1787,7 +1787,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: shared-multiplatform
-    if: always() && github.event_name != 'schedule'
+    if: always()
     steps:
       - name: Verify shared-multiplatform succeeded
         run: |
@@ -1806,7 +1806,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs: build-iroh-wrapper
-    if: always() && github.event_name != 'schedule'
+    if: always()
     steps:
       - name: Verify build-iroh-wrapper succeeded
         run: |
