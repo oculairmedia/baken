@@ -9,6 +9,7 @@ import ca.oculair.baken.data.voice.audio.PlaybackProgress
 import ca.oculair.baken.data.voice.engine.VoiceEar
 import ca.oculair.baken.data.voice.engine.VoiceEarEvent
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,23 +23,22 @@ import kotlinx.coroutines.launch
  * spoken progress keeps moving.
  */
 internal class LivePlayback(private val player: AudioPlayer, private val muted: StateFlow<Boolean>) : AudioPlayer {
-    override suspend fun play(chunks: Flow<PcmChunk>, onLevel: (AudioLevel) -> Unit) = coroutineScope {
-        val follower = launch(start = CoroutineStart.UNDISPATCHED) { muted.collect { player.setMuted(it) } }
-        try {
-            player.play(chunks, onLevel)
-        } finally {
-            follower.cancel()
-        }
+    override suspend fun play(chunks: Flow<PcmChunk>, onLevel: (AudioLevel) -> Unit) = followingMute {
+        player.play(chunks, onLevel)
     }
 
     override suspend fun playTracked(
         chunks: Flow<PcmChunk>,
         onLevel: (AudioLevel) -> Unit,
         onPlayed: (PlaybackProgress) -> Unit,
-    ) = coroutineScope {
+    ) = followingMute {
+        player.playTracked(chunks, onLevel, onPlayed)
+    }
+
+    private suspend fun followingMute(playback: suspend () -> Unit) = coroutineScope {
         val follower = launch(start = CoroutineStart.UNDISPATCHED) { muted.collect { player.setMuted(it) } }
         try {
-            player.playTracked(chunks, onLevel, onPlayed)
+            playback()
         } finally {
             follower.cancel()
         }
@@ -74,23 +74,36 @@ internal class ListeningGate(
         // Opened for the switch as it is now, then again at every change: a switch already off opens
         // nothing, and one turned off closes what was open before anything else is collected.
         muted.collectLatest { off ->
-            val open = inTurn
-            inTurn = false
             if (off) {
-                send(VoiceEarEvent.InputLevel(AudioLevel.Silent))
-                // A turn the ear had open ends now with no words: the loop closes it (nothing to send)
-                // instead of waiting forever for an end of turn nothing is listening for.
-                if (open) send(VoiceEarEvent.EndOfTurn(VoiceUtterance(VoiceText.Empty)))
+                val open = inTurn
+                inTurn = false
+                silence(open)
             } else {
-                restarted()
-                ear.listen().collect { event ->
-                    if (muted.value) return@collect
-                    if (!inTurn && event.starts()) turnStarted()
-                    inTurn = (inTurn || event.starts()) && !event.endsTurn()
-                    send(event)
-                }
+                forward { event -> inTurn = continuesTurn(inTurn, event) }
             }
         }
+    }
+
+    private suspend fun ProducerScope<VoiceEarEvent>.silence(open: Boolean) {
+        send(VoiceEarEvent.InputLevel(AudioLevel.Silent))
+        if (open) send(VoiceEarEvent.EndOfTurn(VoiceUtterance(VoiceText.Empty)))
+    }
+
+    private suspend fun ProducerScope<VoiceEarEvent>.forward(accept: (VoiceEarEvent) -> Unit) {
+        restarted()
+        ear.listen().collect { event ->
+            if (muted.value) return@collect
+            accept(event)
+            send(event)
+        }
+    }
+
+    private fun continuesTurn(open: Boolean, event: VoiceEarEvent): Boolean {
+        if (event.endsTurn()) return false
+        if (open) return true
+        if (!event.starts()) return false
+        turnStarted()
+        return true
     }
 
     private fun VoiceEarEvent.starts() = this == VoiceEarEvent.SpeechStarted || this is VoiceEarEvent.PartialTranscript

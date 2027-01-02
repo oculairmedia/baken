@@ -14,7 +14,7 @@ internal fun isWokenSilently(microphoneMuted: Boolean): Boolean = microphoneMute
  * setup ([ca.oculair.baken.data.voice.session.VoiceSetupStore.switches]) and written through its own
  * [saveMicrophoneOff] and [saveReadAloud].
  */
-class VoiceSwitches internal constructor(
+internal class VoiceSwitches(
     /** Whether the microphone is off. */
     val microphoneOff: Boolean,
     /** Whether replies are read aloud. */

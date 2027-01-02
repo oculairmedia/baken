@@ -8,7 +8,7 @@ import ca.oculair.baken.data.voice.endpoint.SpeechSpeed
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -46,7 +46,7 @@ class LiveCallReadAloudTest {
         )
 
     @Test
-    fun aLiveCallFollowsReadAloudForItsWholeLength() = runBlocking {
+    fun aLiveCallFollowsReadAloudForItsWholeLength() = runTest {
         val controls = controls(liveSwitches())
         val player = RecordingPlayer()
         // As the controller gives it to a call: the live playback follows the switch while it plays.
@@ -64,7 +64,7 @@ class LiveCallReadAloudTest {
     }
 
     @Test
-    fun aLiveCallStartedWithReadAloudOffIsSilentUntilItIsSwitchedOn() = runBlocking {
+    fun aLiveCallStartedWithReadAloudOffIsSilentUntilItIsSwitchedOn() = runTest {
         val controls = controls(liveSwitches())
         controls.setSpeakerMuted(true)
         val player = RecordingPlayer()

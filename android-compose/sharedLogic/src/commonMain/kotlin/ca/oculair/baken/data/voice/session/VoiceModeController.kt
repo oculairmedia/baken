@@ -393,7 +393,7 @@ class VoiceModeController(
         if (wake) running?.wake()
         // A wake hit starts nothing while the microphone is off (its phrase is paused) or before setup is ready.
         if (wake && isWokenSilently(controls.microphoneMuted.value)) return
-        if (!routing.starts(kind, running, microphone::granted, call != null)) return
+        if (!routing.starts(kind, running?.healthy, microphone::granted, call != null)) return
         end(VoiceModeState.Off, RESTARTED)
         val setup = store.setup.value
         val route = routing.resolve(setup)
@@ -842,16 +842,16 @@ private class SessionRouting(
     /** What a session started now would still lack. */
     fun gapNow(setup: VoiceSetup): VoiceSetupGap? = gap(setup, now(setup))
 
+    /** Only an explicit start can replace an unhealthy session. Null means there is no session. */
+    fun starts(kind: VoiceActivationKind, runningHealthy: Boolean?, granted: () -> Boolean, calling: Boolean): Boolean {
+        if (calling || runningHealthy == true) return false
+        return kind != VoiceActivationKind.WAKE_WORD || admitsWake(idle = runningHealthy == null, granted)
+    }
+
     /**
      * Whether a wake hit may start a session: none runs ([idle]), and the setup, the microphone grant and
      * the route are ready. Checked in that order; [granted] is asked only when the setup is complete.
      */
-    /** Whether [kind] starts a session beside the one [running]: nothing runs, and a wake hit is admitted. */
-    fun starts(kind: VoiceActivationKind, running: LiveVoice?, granted: () -> Boolean, calling: Boolean): Boolean {
-        if (calling || running?.healthy == true) return false
-        return kind != VoiceActivationKind.WAKE_WORD || admitsWake(idle = running == null, granted)
-    }
-
     fun admitsWake(idle: Boolean, granted: () -> Boolean): Boolean =
         idle && gapNow(store.setup.value) == null && granted() && !pending
 

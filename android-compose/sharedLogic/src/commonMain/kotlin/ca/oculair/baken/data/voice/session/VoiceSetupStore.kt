@@ -333,7 +333,7 @@ class VoiceSetupStore(
      * The two switches as stored, read now and written through the store: the person's alone, kept
      * with the rest of the setup, so they outlive a session and a restart.
      */
-    val switches: VoiceSwitches get() = VoiceSwitches(
+    internal val switches: VoiceSwitches get() = VoiceSwitches(
         microphoneOff = settings.getString(VoiceSwitches.KEY_MICROPHONE_OFF) == "true",
         readAloud = settings.getString(VoiceSwitches.KEY_READ_ALOUD_OFF) != "true",
         saveMicrophoneOff = { off -> settings.putString(VoiceSwitches.KEY_MICROPHONE_OFF, off.toString()) },

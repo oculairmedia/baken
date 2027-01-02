@@ -9,15 +9,13 @@ import ca.oculair.baken.data.voice.live.capture.CaptureEncoding
 import ca.oculair.baken.data.voice.live.capture.CaptureFormat
 import ca.oculair.baken.data.voice.live.capture.CaptureSink
 import ca.oculair.baken.data.voice.live.capture.LiveMicrophone
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -46,7 +44,7 @@ private class CountingCapture : AudioCapture {
  */
 class LiveMicrophoneMuteTest {
     @Test
-    fun theDeviceIsNeverOpenedWhileTheMicrophoneIsOff() = runBlocking {
+    fun theDeviceIsNeverOpenedWhileTheMicrophoneIsOff() = runTest {
         val muted = MutableStateFlow(true)
         val capture = CountingCapture()
         val sent = mutableListOf<Int>()
@@ -54,11 +52,10 @@ class LiveMicrophoneMuteTest {
         val failures = mutableListOf<VoiceErrorCode>()
         val microphone = LiveMicrophone(
             capture, CaptureFormat(PcmFormat(24_000), BLOCK),
-            CaptureEncoding({ CountingEncoder() }, Dispatchers.Default),
+            CaptureEncoding({ CountingEncoder() }, StandardTestDispatcher(testScheduler)),
             CaptureSink(muted, { levels += it }, { run -> sent += run.first().toInt() }, { code, _ -> failures += code }),
         )
-        val scope = CoroutineScope(Dispatchers.Default)
-        microphone.start(scope)
+        microphone.start(backgroundScope)
         withTimeout(5_000) { while (sent.size < 2) delay(10) }
         assertEquals(0, capture.opens, "the microphone is not opened while it is off")
         assertTrue(sent.all { it == 0 }, "silence is sent, so the host's clock keeps running")
@@ -68,8 +65,6 @@ class LiveMicrophoneMuteTest {
         assertEquals(1, capture.opens, "switching on opens the microphone once")
         assertEquals(emptyList(), failures)
         microphone.stop()
-        scope.coroutineContext[kotlinx.coroutines.Job]?.cancelAndJoin()
-        Unit
     }
 
     private companion object {
